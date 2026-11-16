@@ -37,6 +37,9 @@ jobs:
       - name: Guard de traducciones (HU-460)
         run: node scripts/check-i18n.mjs
 
+      - name: Pruebas de scripts (runner de migraciones)
+        run: node --test scripts/__tests__/*.test.mjs
+
       - name: Type-check
         run: pnpm turbo run type-check
 
