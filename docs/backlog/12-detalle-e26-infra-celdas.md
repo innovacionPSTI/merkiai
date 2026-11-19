@@ -64,7 +64,7 @@ medición de uso por celda/tenant; tope por plan. **Estado:** 🟡 en código (v
 > para elegir el proveedor de datos por costo/caso sin reescribir la app.
 
 **Módulo:** `DbTarget.kind` (`supabase` | `postgres`); adaptador Postgres directo con **RLS por
-GUC `app.tenant_id`** + rol dedicado (ADR-001); migraciones aplicables a ambos destinos. **Estado:** 🔲
+GUC `app.tenant_id`** + rol dedicado (ADR-001); migraciones aplicables a ambos destinos. **Estado:** 🔲 — depende de **HU-438** (fábrica única) y **HU-444** (`withTenant`); la implementación alternativa se hará con **Kysely** detrás de las funciones de `packages/database` (ver ola "costuras de datos").
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|
@@ -134,3 +134,102 @@ celda base del modelo de precios. **Estado:** 🔲
 | AC-2 | Umbrales | Alertas al acercarse a `capacity_limit` → disparar HU-436 (nueva celda) |
 | AC-3 | Estados | Celda `active/filling/full/draining`; la colocación respeta el estado |
 | AC-4 | Costos | Costo por celda alimenta el modelo de precios/márgenes (go-to-market) |
+
+---
+
+# Ola "costuras de datos" — antes de salir a producción (decisión nov-2026)
+
+> **Decisión (v294):** se **mantiene Supabase** como proveedor de la celda compartida y de la
+> base de plataforma, pero se reducen las dependencias **antes del go-live** (aún no hay
+> clientes, así que el costo de hacerlo es mínimo). No se adopta un ORM de forma masiva: las
+> costuras dejan el cambio de proveedor reducido a reimplementar `packages/database` y la
+> fábrica de conexiones. Si más adelante una celda usa Neon/RDS/Aurora, esa implementación
+> alternativa se hace con un *query builder* liviano (**Kysely**, o Drizzle solo para consultas),
+> nunca Prisma. Ver ADR-008 §"Costuras de datos".
+>
+> **Diagnóstico de partida:** ~720 consultas usan la API REST de Supabase (`.from(...)`); ~380
+> ya viven en `packages/database` y **~340 están en las apps** (admin ~180 · console ~90 · web
+> ~70, en 112 archivos). Además, el enrutamiento a tenants **dedicados** solo existe en las
+> páginas del storefront: el admin (`getAdminDb`) y el cliente de máquina de web
+> (`getMachineDb`: webhooks, crons, APIs) siempre usan la base compartida.
+>
+> **Orden sugerido:** HU-438 → HU-439 → HU-444 → HU-445. HU-438 es **bloqueante** para el
+> primer tenant dedicado.
+
+## HU-438 — Fábrica única de conexiones por tenant (compartida o dedicada) · E26
+
+> Como plataforma, quiero que **toda** conexión a datos de un tenant (storefront, admin,
+> webhooks, crons) se cree en un solo lugar que resuelva su destino, para que un tenant
+> dedicado nunca quede con datos partidos entre dos bases y para poder cambiar de proveedor
+> tocando un solo módulo.
+
+**Talla:** M · **Módulo:** `@merkiai/tenancy` (sobre `resolveDbTarget` y el `DbTarget` que ya
+entrega `resolve-tenant` del console) + reemplazo de `getAdminDb`, `getMachineDb`,
+`getRequestCatalogDb`, `getRequestUserDb` por llamadas a la fábrica. Caché de la resolución por
+tenant (memoria por instancia; Redis con HU-434). **Bloqueante para el primer tenant dedicado.**
+**Estado:** 🔲
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Un solo punto | Ningún archivo de las apps crea un cliente de Supabase directamente; todos usan la fábrica (guard en CI) |
+| AC-2 | Tenant compartido | Comportamiento idéntico al actual (mismas variables, misma RLS) — cero regresión |
+| AC-3 | Tenant dedicado en el admin | El panel lee y escribe en la base dedicada del tenant (no en la compartida) |
+| AC-4 | Tenant dedicado en webhooks/crons | Confirmación de pago, inventario y cartera del tenant dedicado ocurren en su base |
+| AC-5 | Fail-closed | Si el destino dedicado no se puede resolver, la operación falla con error (nunca cae a la compartida) |
+| AC-6 | Caché | La resolución por tenant se reutiliza durante un TTL corto; un cambio de `db_ref` se refleja sin redeploy |
+
+## HU-439 — Consultas solo en `packages/database` + guard en CI · E26
+
+> Como equipo, quiero que las apps no armen consultas a la base y llamen funciones con nombre
+> de negocio, para que cambiar el acceso a datos (proveedor, celda, *query builder*) se haga en
+> un solo paquete.
+
+**Talla:** L (por módulos) · **Módulo:** mover las ~340 consultas de `apps/admin`, `apps/console`
+y `apps/web` a funciones de `packages/database` (que reciben `db` por parámetro), con sus
+pruebas; script de CI que falla si aparece `.from(`/`.rpc(` fuera de `packages/database` (lista
+de excepciones temporal que se vacía por módulo). Orden: pagos/pedidos → inventario/cartera →
+catálogo → contenido → consola. **Estado:** 🔲
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Guard | CI falla si se agrega una consulta nueva fuera de `packages/database` |
+| AC-2 | Migración por módulos | Cada módulo movido conserva su comportamiento (tests verdes, E2E verdes) |
+| AC-3 | Cero excepciones | Al cerrar la HU, la lista de excepciones del guard queda vacía |
+| AC-4 | Política | No se agregan dependencias exclusivas de Supabase (Realtime, Edge Functions, Auth de Supabase); documentado en ADR-008 |
+
+## HU-444 — Contexto de tenant para RLS sin PostgREST (`withTenant`) · E26
+
+> Como plataforma, quiero un helper que fije el contexto de tenant/rol en Postgres por
+> transacción, para que la misma RLS funcione si una celda se consulta con un driver directo
+> (Neon/RDS/Aurora) en lugar de la API REST de Supabase.
+
+**Talla:** S · **Módulo:** `withTenant(conn, { tenantId, role, claims }, fn)` en
+`@merkiai/tenancy`: `begin` → `set local role authenticated|service_role` →
+`set_config('request.jwt.claims', …, true)` → `fn` → `commit`; pruebas contra un Postgres real
+en CI (contenedor de servicio) que verifican que las políticas existentes aíslan igual que vía
+PostgREST. Base de HU-433. **Estado:** 🔲
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Aislamiento | Con `withTenant(A)` una consulta directa solo ve filas del tenant A (mismas políticas actuales) |
+| AC-2 | Sin fugas entre transacciones | El contexto es local a la transacción (`set local` / `is_local=true`); una conexión reutilizada no hereda el tenant anterior |
+| AC-3 | Roles | `authenticated` respeta RLS; `service_role` solo donde hoy se usa (islas sin sesión) |
+| AC-4 | CI | La suite corre contra Postgres en el pipeline (no solo con mocks) |
+
+## HU-445 — Prueba de carga y capacidad de la celda compartida · E26
+
+> Como operador, quiero conocer cuántos tenants soporta una celda compartida con tráfico
+> realista, para fijar `capacity_limit`, las alertas y el momento de subir cómputo o abrir otra
+> celda.
+
+**Talla:** M · **Módulo:** escenario de carga (k6/Artillery) en **staging**: N tenants sembrados
+con catálogo y pedidos típicos, mezcla de navegación/checkout/admin; métricas de CPU, RAM,
+latencia p95 y consultas/s por tamaño de cómputo; revisión de índices por `tenant_id` en tablas
+grandes (pedidos, productos, movimientos). Alimenta HU-437 y el modelo de costos. **Estado:** 🔲
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Medición | Tabla "tenants soportados" por tamaño de cómputo (Micro/Small/Medium) con p95 < 500 ms |
+| AC-2 | Índices | Las consultas más frecuentes usan índices que empiezan por `tenant_id` (plan de ejecución revisado) |
+| AC-3 | Umbrales | Alertas definidas (CPU/disco > 70 %, p95) y documentadas en el runbook |
+| AC-4 | Costos | El `N` medido actualiza `MODELO-COSTOS` (costo por tenant en celda compartida) |
