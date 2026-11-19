@@ -14,10 +14,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
-import {
-  saveSectionDraft, publishSectionDraft, discardSectionDraft,
-  saveItemDraft, publishItemDraft, discardItemDraft,
-} from '@merkiai/database'
+import { saveSectionDraft, publishSectionDraft, discardSectionDraft, saveItemDraft, publishItemDraft, discardItemDraft, getCmsNodeType } from '@merkiai/database'
 import { validateSectionPayload, validateItemByItemType } from '@/lib/section-validation'
 
 export async function POST(req: NextRequest) {
@@ -46,8 +43,7 @@ export async function POST(req: NextRequest) {
     if (resource === 'sections') {
       if (action === 'save') {
         // Valida el overlay contra el contrato del bloque (resuelve el tipo por id).
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const type = (await (db.from('page_sections') as any).select('section_type').eq('id', id).maybeSingle()).data?.section_type
+        const type = await getCmsNodeType(db, 'sections', id)
         if (typeof type === 'string') {
           const v = validateSectionPayload(type, patch)
           if (!v.ok) return NextResponse.json({ error: 'Datos inválidos', details: v.errors }, { status: 422 })
@@ -57,8 +53,7 @@ export async function POST(req: NextRequest) {
       else await discardSectionDraft(id, db)
     } else {
       if (action === 'save') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const itemType = (await (db.from('section_items') as any).select('item_type').eq('id', id).maybeSingle()).data?.item_type
+        const itemType = await getCmsNodeType(db, 'items', id)
         if (typeof itemType === 'string') {
           const v = validateItemByItemType(itemType, patch)
           if (!v.ok) return NextResponse.json({ error: 'Datos inválidos', details: v.errors }, { status: 422 })
