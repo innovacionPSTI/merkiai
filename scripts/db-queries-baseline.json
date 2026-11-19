@@ -12,15 +12,10 @@
   "apps/console/src/app/api/internal/tenants/[id]/route.ts": 6,
   "apps/console/src/app/api/internal/tenants/route.ts": 2,
   "apps/console/src/lib/billing-runtime.ts": 10,
-  "apps/console/src/lib/custom-domains.ts": 11,
   "apps/console/src/lib/dedicated-target.ts": 1,
-  "apps/console/src/lib/domain-service.ts": 3,
   "apps/console/src/lib/fee-collection.ts": 11,
-  "apps/console/src/lib/merkiai-pagos.ts": 9,
   "apps/console/src/lib/plans.ts": 1,
-  "apps/console/src/lib/platform-settings.ts": 2,
   "apps/console/src/lib/presets.ts": 2,
   "apps/console/src/lib/provisioning.ts": 4,
-  "apps/console/src/lib/secret-store.ts": 3,
   "apps/console/src/lib/tenant-infra.ts": 6
 }

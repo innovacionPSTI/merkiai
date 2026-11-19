@@ -10,7 +10,9 @@
     "./client": "./src/client.ts",
     "./queries": "./src/queries/index.ts",
     "./blocks": "./src/blocks/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./platform": "./src/platform/index.ts",
+    "./platform/*": "./src/platform/*.ts"
   },
   "dependencies": {
     "@merkiai/i18n": "workspace:*",
