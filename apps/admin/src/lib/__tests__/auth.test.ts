@@ -4,7 +4,7 @@
  * getAdminUser (HU-158): resolución de tenant por profiles.tenant_id.
  */
 jest.mock('@/stack', () => ({ stackServerApp: { getUser: jest.fn() } }))
-jest.mock('@merkiai/database', () => ({ createServerClient: jest.fn() }))
+jest.mock('@merkiai/database', () => ({ ...require('@merkiai/database/testing').realDataFns(), createServerClient: jest.fn() }))
 jest.mock('../active-tenant', () => ({ getActiveTenantId: jest.fn() }))
 
 import { stackServerApp } from '@/stack'

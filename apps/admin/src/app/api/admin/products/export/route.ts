@@ -1,4 +1,4 @@
-import { productsToCsv, logAudit, type ExportProduct } from '@merkiai/database'
+import { productsToCsv, logAudit, type ExportProduct, listProductsForExport } from '@merkiai/database'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
@@ -15,10 +15,7 @@ export async function GET() {
   if (!userCanManageData(adminUser)) return NextResponse.json({ error: 'Permisos insuficientes para exportar datos' }, { status: 403 })
 
   const supabase = getAdminDb(adminUser.tenantId)
-  const { data, error } = await supabase
-    .from('products')
-    .select('slug, name, description, featured, active, seo_title, seo_desc, images, variant_options, category:categories(name), variants:product_variants(*)')
-    .order('created_at', { ascending: true })
+  const { data, error } = await listProductsForExport(supabase)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

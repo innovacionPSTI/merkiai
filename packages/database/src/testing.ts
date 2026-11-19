@@ -28,6 +28,10 @@ export const REAL_DATA_FNS = [
   'findReceivableDocumentForPayment', 'getDocumentBalance', 'listTenantsWithOpenReceivables', 'listPastDueOpenDocumentIds',
   'subscribeNewsletter', 'findIdBySlugInAnyLocale', 'getBaseSlug', 'listTranslatedSlugs',
   'getStoreEmailSettings', 'linkLocationToParty', 'getProductionOrderOutput',
+  'getAdminDashboardData', 'getSellerDashboardData', 'getContentDashboardData',
+  // productos (admin)
+  'getProductWithRelations', 'getProductSlug', 'updateProduct', 'insertProduct', 'countTenantProducts',
+  'deleteProductWithVariants', 'deleteVariant', 'getVariantStockMap', 'upsertVariants', 'insertVariants', 'listProductsForExport',
 ] as const
 
 declare const jest: { requireActual<T>(m: string): T }

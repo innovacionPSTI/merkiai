@@ -4,7 +4,7 @@
  * HU-173 — límite de productos por plan en la creación (admin).
  */
 const mockFrom = jest.fn()
-jest.mock('@merkiai/database', () => ({ createServerClient: () => ({ from: mockFrom }) }))
+jest.mock('@merkiai/database', () => ({ ...require('@merkiai/database/testing').realDataFns(), createServerClient: () => ({ from: mockFrom }) }))
 // HU-158 Etapa 2: la ruta usa getAdminUser (tenant) + getAdminDb (cliente RLS).
 jest.mock('@/lib/auth', () => ({
   getAdminUser: jest.fn(async () => ({ email: 'a@x.com', displayName: 'A', role: 'admin', tenantId: 't1', needsWorkspaceSelection: false })),

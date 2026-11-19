@@ -19,6 +19,8 @@ jest.mock('@/lib/auth', () => ({
 }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => require('@merkiai/database').createServerClient() }))
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: jest.fn(),
   // La validación (HU-218.4) se ejercita en section-validation.test.ts. Aquí se
   // neutraliza (schema undefined → validación no-op) para probar el flujo CRUD.
