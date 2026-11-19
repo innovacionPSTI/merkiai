@@ -13,6 +13,8 @@
 import { NextRequest } from 'next/server'
 
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: jest.fn(),
   restoreStockForOrder: jest.fn().mockResolvedValue(undefined),
   // ADR-004: la ruta resuelve la config de correo por instancia/legacy.

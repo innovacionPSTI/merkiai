@@ -1,4 +1,4 @@
-import { setReturnStatus, restoreStockForOrder, logAudit, addStoreCredit } from '@merkiai/database'
+import { setReturnStatus, restoreStockForOrder, logAudit, addStoreCredit, findOrderByNumber } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
@@ -48,8 +48,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const creditAmount = Math.round(Number(body?.creditAmount))
   if (status === 'approved' && Number.isFinite(creditAmount) && creditAmount > 0) {
     try {
-      const { data: order } = await db
-        .from('orders').select('id, customer_id').eq('order_number', res.returnRow.order_number).maybeSingle()
+      const { data: order } = await findOrderByNumber(res.returnRow.order_number, db, { columns: 'id, customer_id' })
       if (order?.customer_id) {
         await addStoreCredit(
           { customerId: order.customer_id as string, delta: creditAmount, reason: 'refund', orderId: order.id as number },

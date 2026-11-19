@@ -165,3 +165,15 @@ export async function upsertCustomerByEmail(
     .single()
   return (data as { id: string } | null) ?? null
 }
+
+/** Cliente por email normalizado (id, nombre, email) o `null`. */
+export async function findCustomerByEmail(email: string, db: Db): Promise<{ id: string; name: string | null; email: string } | null> {
+  const { data } = await db.from('customers').select('id, name, email').eq('email', email.trim().toLowerCase()).maybeSingle()
+  return (data as { id: string; name: string | null; email: string } | null) ?? null
+}
+
+/** Email y nombre de un cliente por id (o `null`). */
+export async function getCustomerContact(id: string, db: Db): Promise<{ email: string | null; name: string | null } | null> {
+  const { data } = await db.from('customers').select('email, name').eq('id', id).maybeSingle()
+  return (data as { email: string | null; name: string | null } | null) ?? null
+}

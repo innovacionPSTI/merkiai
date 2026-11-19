@@ -4,7 +4,7 @@
  */
 import {
   findOrderByNumber, updateOrderByNumber, patchOrderByNumber,
-  findCustomerIdForUser, saveCheckoutAddressIfNew, isSafeShipmentRef, findOrderTenantByShipment, subscribeNewsletter, getVariantPrices, getVariantPricesWithCategory,
+  findCustomerIdForUser, saveCheckoutAddressIfNew, isSafeShipmentRef, findOrderTenantByShipment, subscribeNewsletter, sanitizeSearchTerm, listAdminOrders, getVariantPrices, getVariantPricesWithCategory,
 } from '../index'
 import type { Db } from '../../client'
 
@@ -19,7 +19,7 @@ function fakeDb(reply: (c: Call) => { data?: unknown; error?: unknown }) {
       calls.push(call)
       const chain: Record<string, unknown> = {}
       const done = () => Promise.resolve({ data: null, error: null, ...reply(call) })
-      for (const op of ['select', 'eq', 'in', 'order', 'update', 'insert', 'delete', 'or', 'upsert', 'limit']) {
+      for (const op of ['select', 'eq', 'in', 'order', 'update', 'insert', 'delete', 'or', 'upsert', 'limit', 'range', 'not', 'lt']) {
         chain[op] = (...args: unknown[]) => { call.ops.push([op, args]); return chain }
       }
       chain.single = () => { call.ops.push(['single', []]); return done() }
@@ -113,5 +113,19 @@ describe('HU-439 · envíos y newsletter', () => {
   it('subscribeNewsletter informa si ya estaba activo', async () => {
     const { db } = fakeDb((c) => ({ data: c.ops.some(([o]) => o === 'select') ? { active: true } : null }))
     await expect(subscribeNewsletter('t', 'a@b.co', db)).resolves.toEqual({ wasAlreadyActive: true })
+  })
+})
+
+describe('HU-439 · pedidos del panel', () => {
+  it('sanitizeSearchTerm elimina caracteres de control del filtro', () => {
+    expect(sanitizeSearchTerm(' ana,status.eq.x (y)% ')).toBe('ana status.eq.x y')
+  })
+
+  it('listAdminOrders aplica estado, búsqueda segura y paginación', async () => {
+    const { db, calls } = fakeDb(() => ({ data: [], count: 0 } as never))
+    await listAdminOrders(db, { status: 'paid', q: 'ana,x', offset: 20, limit: 20 })
+    expect(calls[0].ops).toContainEqual(['range', [20, 39]])
+    expect(calls[0].ops).toContainEqual(['eq', ['status', 'paid']])
+    expect(calls[0].ops).toContainEqual(['or', ['order_number.ilike.%ana x%,customer_name.ilike.%ana x%,customer_email.ilike.%ana x%']])
   })
 })

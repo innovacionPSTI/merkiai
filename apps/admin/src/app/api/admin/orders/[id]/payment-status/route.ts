@@ -7,7 +7,7 @@
  * Seguridad: guard admin (super_admin/admin/vendedor); solo acepta 'approved' o
  * 'rejected'; nunca accesible desde el sitio público.
  */
-import { applyStockForOrder, restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail } from '@merkiai/database'
+import { applyStockForOrder, restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail, updateOrderById } from '@merkiai/database'
 import { getAdminDb } from '@/lib/admin-db'
 import type { Database } from '@merkiai/database'
 import { NextRequest } from 'next/server'
@@ -54,12 +54,7 @@ export async function PATCH(
     ...(payment_status === 'approved' ? { status: 'processing' as const } : {}),
   }
 
-  const { data: order, error } = await supabase
-    .from('orders')
-    .update(updatePayload)
-    .eq('id', orderId)
-    .select()
-    .single()
+  const { data: order, error } = await updateOrderById(orderId, updatePayload, supabase)
 
   if (error || !order) {
     return NextResponse.json({ error: 'No se pudo actualizar el pedido' }, { status: 500 })

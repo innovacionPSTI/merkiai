@@ -1,14 +1,13 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { getStoreCreditBalance, addStoreCredit, logAudit } from '@merkiai/database'
+import { getStoreCreditBalance, addStoreCredit, logAudit, findCustomerByEmail } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
 
 // HU-148 · saldo a favor por cliente (buscar por email). Gated por "cupones".
 async function resolve(email: string, db: ReturnType<typeof getAdminDb>) {
-  const { data } = await db.from('customers').select('id, name, email').eq('email', email.trim().toLowerCase()).maybeSingle()
-  return data as { id: string; name: string | null; email: string } | null
+  return findCustomerByEmail(email, db)
 }
 
 export async function GET(req: NextRequest) {

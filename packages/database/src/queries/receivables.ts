@@ -748,3 +748,18 @@ export async function findReceivableDocumentForPayment(db: Db, tenantId: string,
     customer: c ? { name: c.name ?? null, email: c.email ?? null, phone: c.phone ?? null } : null,
   }
 }
+
+/** Tenants con documentos de cartera abiertos (cron cross-tenant del compartido). */
+export async function listTenantsWithOpenReceivables(db: Db): Promise<string[]> {
+  const { data, error } = await t(db).from('receivable_documents')
+    .select('tenant_id').in('payment_status', ['open', 'partial', 'overdue']).limit(10000)
+  if (error) throw new Error(`list_failed: ${error.message}`)
+  return [...new Set(((data ?? []) as Array<{ tenant_id: string }>).map((r) => r.tenant_id))]
+}
+
+/** Ids de documentos abiertos con fecha límite anterior a `today` (YYYY-MM-DD). */
+export async function listPastDueOpenDocumentIds(db: Db, today: string): Promise<number[]> {
+  const { data } = await t(db).from('receivable_documents').select('id')
+    .in('payment_status', ['open', 'partial']).lt('due_date', today)
+  return ((data ?? []) as Array<{ id: number }>).map((d) => d.id)
+}

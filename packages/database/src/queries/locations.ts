@@ -97,3 +97,9 @@ async function clearDefault(db: Db, tenantId?: string): Promise<void> {
   if (tenantId) q = q.eq('tenant_id', tenantId)
   await q
 }
+
+/** HU-439 · Vincula una ubicación (consignación) a su contraparte. */
+export async function linkLocationToParty(db: Db, locationId: number, partyId: string): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (db as any).from('locations').update({ party_id: partyId }).eq('id', locationId)
+}

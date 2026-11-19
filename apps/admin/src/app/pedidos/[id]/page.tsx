@@ -1,5 +1,5 @@
 import { requireAdminDb } from '@/lib/admin-context'
-import { getReturnsForOrder } from '@merkiai/database'
+import { getReturnsForOrder, findOrderById } from '@merkiai/database'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -24,11 +24,7 @@ const STATUS_ORDER = ['pending', 'processing', 'shipped', 'delivered']
 export default async function PedidoDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { db: supabase } = await requireAdminDb()
-  const { data: order } = await supabase
-    .from('orders')
-    .select('*')
-    .eq('id', Number(id))
-    .single()
+  const { data: order } = await findOrderById(Number(id), supabase, { required: true })
 
   if (!order) notFound()
 

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail } from '@merkiai/database'
+import { restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail, updateOrderById } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 
@@ -17,12 +17,7 @@ export async function PATCH(
     const { status } = await req.json()
     const supabase = getAdminDb(adminUser.tenantId)
 
-    const { data: order, error } = await supabase
-      .from('orders')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', Number(id))
-      .select()
-      .single()
+    const { data: order, error } = await updateOrderById(Number(id), { status, updated_at: new Date().toISOString() }, supabase)
 
     if (error) throw error
 

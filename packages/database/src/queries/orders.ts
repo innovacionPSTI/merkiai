@@ -273,3 +273,67 @@ export async function updateOrderStatusByShipment(ref: ShipmentRef, status: Orde
   const res = await matchShipment(db.from('orders').update({ status, updated_at: new Date().toISOString() }), ref).select().single()
   return { data: (res.data as OrderRow | null) ?? null, error: res.error }
 }
+
+// ── HU-439 · pedidos en el panel admin ───────────────────────────────────────
+
+/** Lee un pedido por id (default `*`; `required` → `.single()`). */
+export async function findOrderById(
+  id: number,
+  db: Db,
+  opts: { columns?: string; required?: boolean } = {},
+): Promise<OrderResult> {
+  const q = db.from('orders').select(opts.columns ?? '*').eq('id', id)
+  const res = opts.required ? await q.single() : await q.maybeSingle()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Actualiza un pedido por id y devuelve las columnas pedidas (default `*`). */
+export async function updateOrderById(
+  id: number,
+  patch: OrderPatch,
+  db: Db,
+  opts: { columns?: string } = {},
+): Promise<OrderResult> {
+  const res = await db.from('orders').update(patch).eq('id', id).select(opts.columns ?? '*').single()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Quita caracteres que alterarían un filtro `or(...)` de PostgREST. */
+export function sanitizeSearchTerm(q: string): string {
+  return q.replace(/[,()*%\\]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+export interface AdminOrderListItem {
+  id: number; order_number: string; customer_name: string; customer_email: string
+  total: number; currency: string | null; status: string; tracking_number: string | null; created_at: string
+}
+
+/** Listado paginado del panel (filtro por estado y búsqueda por número/cliente). */
+export async function listAdminOrders(
+  db: Db,
+  opts: { status?: string; q?: string; offset: number; limit: number },
+): Promise<{ orders: AdminOrderListItem[]; count: number }> {
+  let query = db
+    .from('orders')
+    .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(opts.offset, opts.offset + opts.limit - 1)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (opts.status) query = query.eq('status', opts.status as any)
+  const term = sanitizeSearchTerm(opts.q ?? '')
+  if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%,customer_email.ilike.%${term}%`)
+  const { data, count } = await query
+  return { orders: (data ?? []) as unknown as AdminOrderListItem[], count: count ?? 0 }
+}
+
+/** Pedidos enviados con guía de transportadora (para programar recolección). */
+export async function listShippedOrdersWithShipment(db: Db, limit = 100) {
+  const { data } = await db
+    .from('orders')
+    .select('id, order_number, customer_name, skydropx_shipment_id, tracking_number')
+    .eq('status', 'shipped')
+    .not('skydropx_shipment_id', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  return data ?? []
+}

@@ -9,7 +9,8 @@
     "./types": "./src/types.ts",
     "./client": "./src/client.ts",
     "./queries": "./src/queries/index.ts",
-    "./blocks": "./src/blocks/index.ts"
+    "./blocks": "./src/blocks/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "dependencies": {
     "@merkiai/i18n": "workspace:*",

@@ -9,6 +9,7 @@ import { formatDate } from '@merkiai/i18n'
 import { moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
+import { listAdminOrders, listShippedOrdersWithShipment } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Pedidos' }
 export const dynamic = 'force-dynamic'
@@ -39,34 +40,12 @@ export default async function PedidosAdminPage({
 
   const { db: supabase } = await requireAdminDb()
 
-  // ── Consulta principal ────────────────────────────────────────────────────
-  let query = supabase
-    .from('orders')
-    .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range(offset, offset + PAGE_SIZE - 1)
-
-  if (status) query = query.eq('status', status)
-
-  // Búsqueda: order_number, customer_name o customer_email
-  if (q) {
-    query = query.or(
-      `order_number.ilike.%${q}%,customer_name.ilike.%${q}%,customer_email.ilike.%${q}%`
-    )
-  }
-
-  const { data: orders, count } = await query
-  const totalPages = Math.ceil((count ?? 0) / PAGE_SIZE)
+  // ── Consulta principal (búsqueda: número de pedido, nombre o email) ─────
+  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE })
+  const totalPages = Math.ceil(count / PAGE_SIZE)
 
   // Pickup modal: pedidos enviados con guía Skydropx
-  const { data: shippedOrders } = await supabase
-    .from('orders')
-    .select('id, order_number, customer_name, skydropx_shipment_id, tracking_number')
-    .eq('status', 'shipped')
-    .not('skydropx_shipment_id', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(100)
-
+  const shippedOrders = await listShippedOrdersWithShipment(supabase, 100)
 
   // Construye URL para los filtros conservando los demás params
   function filterHref(params: Record<string, string | undefined>) {

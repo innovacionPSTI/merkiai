@@ -199,3 +199,9 @@ export async function setOnboardingState(
   if (error) throw error
   return next
 }
+
+/** HU-439 · Credenciales de correo legado de `store_config` (o `null`). */
+export async function getStoreEmailSettings(db: Db): Promise<{ resend_api_key: string | null; resend_from_email: string | null; store_name: string | null } | null> {
+  const { data } = await db.from('store_config').select('resend_api_key, resend_from_email, store_name').single()
+  return (data as { resend_api_key: string | null; resend_from_email: string | null; store_name: string | null } | null) ?? null
+}
