@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
-import { buildTemplatePackage, type Theme } from '@merkiai/database'
+import { buildTemplatePackage, type Theme, getTheme } from '@merkiai/database'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -19,7 +19,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (isNaN(themeId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
   const db = getAdminDb(user.tenantId)
-  const { data, error } = await db.from('themes').select('*').eq('id', themeId).maybeSingle()
+  const { data, error } = await getTheme(themeId, db)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Plantilla no encontrada' }, { status: 404 })
 

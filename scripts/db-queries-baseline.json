@@ -1,12 +1,8 @@
 {
   "apps/admin/src/app/actions/ui-locale.ts": 1,
   "apps/admin/src/app/api/admin/backup/route.ts": 3,
-  "apps/admin/src/app/api/admin/cms/[resource]/route.ts": 7,
   "apps/admin/src/app/api/admin/export/route.ts": 7,
   "apps/admin/src/app/api/admin/import/route.ts": 7,
-  "apps/admin/src/app/api/admin/themes/[id]/export/route.ts": 1,
-  "apps/admin/src/app/api/admin/themes/[id]/route.ts": 5,
-  "apps/admin/src/app/api/admin/themes/route.ts": 2,
   "apps/admin/src/app/api/admin/upload/route.ts": 1,
   "apps/admin/src/app/api/internal/owners/route.ts": 3,
   "apps/admin/src/lib/auth.ts": 1,

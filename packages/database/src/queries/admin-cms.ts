@@ -105,3 +105,84 @@ export async function updateMediaAltText(key: string, altText: string | null, db
   const { data, error } = await db.from('media_assets').update({ alt_text: altText, updated_at: new Date().toISOString() }).eq('key', key).select().single()
   return { data: (data as MediaRow | null) ?? null, error }
 }
+
+// ── CRUD genérico de las tablas del CMS (pages / page_sections / section_items) ─
+
+export type CmsTable = 'pages' | 'page_sections' | 'section_items'
+const CMS_TABLES: readonly CmsTable[] = ['pages', 'page_sections', 'section_items']
+function assertCmsTable(table: string): asserts table is CmsTable {
+  if (!CMS_TABLES.includes(table as CmsTable)) throw new Error(`[cms] tabla no permitida: ${table}`)
+}
+
+export async function listCmsRows(
+  db: Db, table: CmsTable, filter?: { field: string; value: string | number },
+): Promise<{ data: Record<string, unknown>[] | null; error: PostgrestError | null }> {
+  assertCmsTable(table)
+  let q = t(db).from(table).select('*').order('order_index')
+  if (filter) q = q.eq(filter.field, filter.value)
+  const { data, error } = await q
+  return { data: data ?? null, error }
+}
+
+export async function insertCmsRow(db: Db, table: CmsTable, row: Record<string, unknown>): Promise<{ data: Record<string, unknown> | null; error: PostgrestError | null }> {
+  assertCmsTable(table)
+  const { data, error } = await t(db).from(table).insert(row).select().single()
+  return { data: data ?? null, error }
+}
+
+export async function updateCmsRow(
+  db: Db, table: CmsTable, pk: { field: 'key' | 'id'; value: string | number }, patch: Record<string, unknown>,
+): Promise<{ data: Record<string, unknown> | null; error: PostgrestError | null }> {
+  assertCmsTable(table)
+  const { data, error } = await t(db).from(table).update(patch).eq(pk.field, pk.value).select().single()
+  return { data: data ?? null, error }
+}
+
+export async function deleteCmsRow(db: Db, table: CmsTable, pk: { field: 'key' | 'id'; value: string | number }): Promise<{ error: PostgrestError | null }> {
+  assertCmsTable(table)
+  const { error } = await t(db).from(table).delete().eq(pk.field, pk.value)
+  return { error }
+}
+
+export async function countTenantPages(db: Db, tenantId: string): Promise<number> {
+  const { count } = await db.from('pages').select('key', { count: 'exact', head: true }).eq('tenant_id', tenantId)
+  return count ?? 0
+}
+
+// ── plantillas visuales (themes) ─────────────────────────────────────────────
+
+type ThemeRow = Database['public']['Tables']['themes']['Row']
+type ThemeInsert = Database['public']['Tables']['themes']['Insert']
+type ThemeUpdate = Database['public']['Tables']['themes']['Update']
+
+export async function listThemes(db: Db): Promise<{ data: ThemeRow[] | null; error: PostgrestError | null }> {
+  const { data, error } = await db.from('themes').select('*').order('created_at', { ascending: true })
+  return { data: (data as ThemeRow[] | null) ?? null, error }
+}
+
+export async function getTheme(id: number, db: Db): Promise<{ data: ThemeRow | null; error: PostgrestError | null }> {
+  const { data, error } = await db.from('themes').select('*').eq('id', id).maybeSingle()
+  return { data: (data as ThemeRow | null) ?? null, error }
+}
+
+export async function insertTheme(row: ThemeInsert, db: Db): Promise<{ data: ThemeRow | null; error: PostgrestError | null }> {
+  const { data, error } = await db.from('themes').insert(row).select().single()
+  return { data: (data as ThemeRow | null) ?? null, error }
+}
+
+export async function patchTheme(id: number, patch: ThemeUpdate, db: Db): Promise<{ data: ThemeRow | null; error: PostgrestError | null }> {
+  const { data, error } = await db.from('themes').update(patch).eq('id', id).select().single()
+  return { data: (data as ThemeRow | null) ?? null, error }
+}
+
+/** Deja activa solo la plantilla indicada. */
+export async function activateTheme(id: number, db: Db): Promise<{ error: PostgrestError | null }> {
+  await db.from('themes').update({ is_active: false }).eq('is_active', true)
+  const { error } = await db.from('themes').update({ is_active: true }).eq('id', id)
+  return { error }
+}
+
+export async function removeTheme(id: number, db: Db): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('themes').delete().eq('id', id)
+  return { error }
+}

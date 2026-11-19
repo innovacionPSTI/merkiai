@@ -15,6 +15,7 @@ import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { validateSectionPayload, validateItemByItemType } from '@/lib/section-validation'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS, FEATURES, featureDeniedMessage } from '@/lib/entitlements'
+import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, updateCmsRow, deleteCmsRow } from '@merkiai/database'
 
 /** HU-359 · tipos de bloque cuya creación depende de una capacidad del plan. */
 const SECTION_FEATURE: Record<string, string> = {
@@ -90,20 +91,18 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 
   const supabase = getAdminDb(adminUser!.tenantId)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let query = (supabase.from(config.table) as any).select('*').order('order_index')
-
+  let filter: { field: string; value: string | number } | undefined
   if (config.filterParam && config.filterField) {
     const filterValue = new URL(req.url).searchParams.get(config.filterParam)
     if (filterValue) {
       const value = config.pkNumeric && config.filterParam === 'section_id'
         ? Number(filterValue)
         : filterValue
-      query = query.eq(config.filterField, value)
+      filter = { field: config.filterField, value }
     }
   }
 
-  const { data, error } = await query
+  const { data, error } = await listCmsRows(supabase, config.table, filter)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data ?? [])
 }
@@ -155,12 +154,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   if (resource === 'pages') {
     const { entitlements } = await getTenantEntitlements(adminUser!.tenantId)
     if (entitlements) {
-      const { count } = await supabase
-        .from('pages')
-        .select('key', { count: 'exact', head: true })
-        .eq('tenant_id', adminUser!.tenantId)
+      const count = await countTenantPages(supabase, adminUser!.tenantId)
       try {
-        enforceLimit(entitlements, LIMITS.MAX_PAGES, count ?? 0)
+        enforceLimit(entitlements, LIMITS.MAX_PAGES, count)
       } catch (e) {
         if (e instanceof EntitlementError) {
           return NextResponse.json({ error: e.message, code: e.code, key: e.key }, { status: 403 })
@@ -170,11 +166,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.from(config.table) as any)
-    .insert({ ...body, tenant_id: adminUser!.tenantId, created_at: now, updated_at: now })
-    .select()
-    .single()
+  const { data, error } = await insertCmsRow(supabase, config.table, { ...body, tenant_id: adminUser!.tenantId, created_at: now, updated_at: now })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
@@ -214,8 +206,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (resource === 'sections') {
     const type = typeof fields.section_type === 'string'
       ? (fields.section_type as string)
-      : (await (supabase.from('page_sections') as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-          .select('section_type').eq('id', resolvedPk).maybeSingle()).data?.section_type
+      : await getCmsNodeType(supabase, 'sections', Number(resolvedPk))
     if (typeof type === 'string') {
       const v = validateSectionPayload(type, fields)
       if (!v.ok) return NextResponse.json({ error: 'Datos inválidos', details: v.errors }, { status: 422 })
@@ -225,20 +216,14 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (resource === 'items') {
     const itemType = typeof fields.item_type === 'string'
       ? (fields.item_type as string)
-      : (await (supabase.from('section_items') as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-          .select('item_type').eq('id', resolvedPk).maybeSingle()).data?.item_type
+      : await getCmsNodeType(supabase, 'items', Number(resolvedPk))
     if (typeof itemType === 'string') {
       const v = validateItemByItemType(itemType, fields)
       if (!v.ok) return NextResponse.json({ error: 'Datos inválidos', details: v.errors }, { status: 422 })
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.from(config.table) as any)
-    .update({ ...fields, updated_at: now })
-    .eq(config.pk, resolvedPk)
-    .select()
-    .single()
+  const { data, error } = await updateCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk }, { ...fields, updated_at: now })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
@@ -263,10 +248,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   const resolvedPk = config.pkNumeric ? Number(pkValue) : pkValue
   const supabase = getAdminDb(adminUser!.tenantId)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase.from(config.table) as any)
-    .delete()
-    .eq(config.pk, resolvedPk)
+  const { error } = await deleteCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })

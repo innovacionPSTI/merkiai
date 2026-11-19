@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { activateTheme, patchTheme, getTheme, removeTheme } from '@merkiai/database'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -32,11 +33,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   // Activar tema: desactivar todos primero, luego activar éste
   if (body.setActive === true) {
-    await supabase.from('themes').update({ is_active: false }).eq('is_active', true)
-    const { error: activateErr } = await supabase
-      .from('themes')
-      .update({ is_active: true })
-      .eq('id', themeId)
+    const { error: activateErr } = await activateTheme(themeId, supabase)
     if (activateErr) return NextResponse.json({ error: activateErr.message }, { status: 500 })
     return NextResponse.json({ ok: true })
   }
@@ -66,12 +63,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: 'Sin campos para actualizar' }, { status: 400 })
   }
 
-  const { data, error: dbError } = await supabase
-    .from('themes')
-    .update(updates)
-    .eq('id', themeId)
-    .select()
-    .single()
+  const { data, error: dbError } = await patchTheme(themeId, updates, supabase)
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ theme: data })
@@ -88,17 +80,13 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
 
   const supabase = getAdminDb(user!.tenantId)
 
-  const { data: theme } = await supabase
-    .from('themes')
-    .select('is_active, is_default')
-    .eq('id', themeId)
-    .maybeSingle()
+  const { data: theme } = await getTheme(themeId, supabase)
 
   if (!theme) return NextResponse.json({ error: 'Tema no encontrado' }, { status: 404 })
   if (theme.is_active) return NextResponse.json({ error: 'No se puede eliminar el tema activo' }, { status: 400 })
   if (theme.is_default) return NextResponse.json({ error: 'No se puede eliminar el tema por defecto' }, { status: 400 })
 
-  const { error: dbError } = await supabase.from('themes').delete().eq('id', themeId)
+  const { error: dbError } = await removeTheme(themeId, supabase)
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
