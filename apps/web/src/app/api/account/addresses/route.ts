@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from '@/stack'
-import { ensureCustomer } from '@merkiai/database'
+import { ensureCustomer, listCustomerAddresses, clearDefaultAddress, insertCustomerAddress } from '@merkiai/database'
 import { getRequestUserDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context';
 import { getMachineDb } from '@/lib/machine-db'
@@ -28,11 +28,7 @@ export async function GET() {
     }, getMachineDb(tenantId))
 
     const db = await getRequestUserDb(user.id)
-    const { data: addresses, error } = await db
-      .from('customer_addresses').select('*')
-      .eq('customer_id', customer.id)
-      .order('is_default', { ascending: false })
-      .order('created_at', { ascending: false })
+    const { data: addresses, error } = await listCustomerAddresses(customer.id, db)
 
     if (error) throw error
     // HU-468 · países disponibles para el formulario (mercados de la tienda).
@@ -72,16 +68,11 @@ export async function POST(request: NextRequest) {
 
     // Si la nueva es default, quitar el default anterior
     if (body.is_default) {
-      await db.from('customer_addresses')
-        .update({ is_default: false })
-        .eq('customer_id', customer.id)
-        .eq('is_default', true)
+      await clearDefaultAddress(customer.id, db)
     }
 
     // Insert con tenant_id explícito (calza `with check` + FK compuesta).
-    const { data: address, error } = await db
-      .from('customer_addresses')
-      .insert({
+    const { data: address, error } = await insertCustomerAddress({
         customer_id: customer.id,
         label: body.label ?? null,
         full_name: body.full_name,
@@ -95,9 +86,7 @@ export async function POST(request: NextRequest) {
         phone_e164: chk.phoneE164,
         is_default: body.is_default ?? false,
         tenant_id: tenantId,
-      })
-      .select()
-      .single()
+      }, db)
 
     if (error) throw error
     return NextResponse.json({ address })

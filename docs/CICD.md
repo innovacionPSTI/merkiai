@@ -33,7 +33,9 @@ feature/* ──PR──▶ test ──PR──▶ develop ──PR──▶ mai
 - **`.github/workflows/ci.yml`** — en push/PR a `test`/`develop`/`main`: **guard de variables
   de entorno** (`scripts/check-env-docs.mjs`, HU-364: falla si el código usa una variable no
   documentada en `.env.example`), **guard de conexiones por tenant** (`scripts/check-db-clients.mjs`,
-  HU-438: ningún cliente de datos fuera de la fábrica única), `type-check`, `lint`, `test` (unitarias/integración, vía Turbo).
+  HU-438: ningún cliente de datos fuera de la fábrica única), **guard de consultas**
+  (`scripts/check-db-queries.mjs`, HU-439: trinquete por archivo en `scripts/db-queries-baseline.json`;
+  falla si aparece una consulta `.from(`/`.rpc(` nueva en las apps), `type-check`, `lint`, `test` (unitarias/integración, vía Turbo).
   Gate rápido, sin red externa.
 - **`ci.yml` · job `E2E · Type-check`** — compila la suite `apps/e2e` (sin navegadores) para que una spec rota no llegue al entorno.
 - **`.github/workflows/smoke.yml`** — **post-despliegue a producción** (cuando Vercel reporta un deploy exitoso a *Production*, o a mano): corre solo las pruebas `@smoke` del storefront contra `vars.PROD_WEB_URL`, **de solo lectura** (sin seed, sin sesión, sin pedidos). Environment `production`.

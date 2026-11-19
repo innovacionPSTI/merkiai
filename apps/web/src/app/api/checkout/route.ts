@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale } from '@merkiai/i18n'
@@ -50,62 +50,9 @@ async function saveAddressForUser(
     // el lookup del cliente por stack_id/email ya no puede cruzar tiendas.
     const supabase = getMachineDb(tenantId)
 
-    // Buscar el customer
-    let { data: customer } = await supabase
-      .from('customers')
-      .select('id')
-      .eq('stack_id', stackUserId)
-      .eq('tenant_id', tenantId)
-      .maybeSingle()
-
-    if (!customer) {
-      const { data: byEmail } = await supabase
-        .from('customers')
-        .select('id')
-        .eq('email', userEmail)
-        .eq('tenant_id', tenantId)
-        .maybeSingle()
-      customer = byEmail
-    }
-
-    if (!customer?.id) return
-
-    // Verificar si ya existe una dirección igual para no duplicar
-    const { data: existing } = await supabase
-      .from('customer_addresses')
-      .select('id')
-      .eq('customer_id', customer.id)
-      .eq('address', shipping.address)
-      .eq('city', shipping.city)
-      .maybeSingle()
-
-    if (existing) return // Ya guardada, no duplicar
-
-    // Si no tiene dirección default, esta será la default
-    const { data: hasDefault } = await supabase
-      .from('customer_addresses')
-      .select('id')
-      .eq('customer_id', customer.id)
-      .eq('is_default', true)
-      .maybeSingle()
-
-    const isDefault = !hasDefault
-
-    await supabase.from('customer_addresses').insert({
-      customer_id: customer.id,
-      full_name: shipping.name,
-      phone: shipping.phone,
-      address: shipping.address,
-      city: shipping.city,
-      department: shipping.department,
-      postal_code: shipping.postal_code,
-      // HU-468 · país, barrio/colonia y teléfono E.164 (CO por defecto).
-      country: shipping.country ?? 'CO',
-      neighborhood: shipping.neighborhood ?? null,
-      phone_e164: shipping.phone_e164 ?? null,
-      is_default: isDefault,
-      tenant_id: tenantId,
-    })
+    const customerId = await findCustomerIdForUser({ stackId: stackUserId, email: userEmail }, supabase, tenantId)
+    if (!customerId) return
+    await saveCheckoutAddressIfNew(customerId, tenantId, shipping, supabase)
   } catch {
     // Non-critical — never block the checkout
   }
@@ -215,7 +162,7 @@ export async function POST(req: NextRequest) {
       const bundleList = await getBundlesByIds(bundleIds, mdbPricing)
       for (const b of bundleList) bundleMap.set(b.id, { name: b.name, price: b.price, components: b.components })
       const compVariantIds = bundleList.flatMap((b) => b.components.map((c) => c.variant_id))
-      const { data: compRows } = await mdbPricing.from('product_variants').select('id, price, product_id').in('id', compVariantIds.length ? compVariantIds : [0])
+      const compRows = await getVariantPrices(compVariantIds, mdbPricing)
       // HU-467 · precios del kit y de sus componentes en la moneda del pedido.
       if (pricing.converting) {
         for (const [id, b] of bundleMap) {
@@ -237,9 +184,7 @@ export async function POST(req: NextRequest) {
     // kits). Se ignora el `price`/`subtotal` que envía el cliente. Para pedidos
     // normales coincide con el del cliente; si un precio cambió, manda el servidor.
     const normalVariantIds = rawItems.filter((i) => !i.bundle_id && i.variant_id).map((i) => i.variant_id as number)
-    const { data: priceRows } = normalVariantIds.length
-      ? await mdbPricing.from('product_variants').select('id, price, product_id').in('id', normalVariantIds)
-      : { data: [] as Array<{ id: number; price: number; product_id: number }> }
+    const priceRows = await getVariantPrices(normalVariantIds, mdbPricing)
     // HU-467 · precio en la moneda del pedido (lista del mercado o tasa fija).
     const dbPrice = new Map<number, number>()
     for (const r of (priceRows ?? []) as Array<{ id: number; price: number; product_id: number }>) {
@@ -326,14 +271,10 @@ export async function POST(req: NextRequest) {
       const activePromos = promotionsForCurrency(await listActivePromotions(mdb), pricing)
       if (activePromos.length > 0) {
         const vids = orderItems.map((i) => i.variant_id).filter((v): v is number => !!v)
-        const { data: vrows } = await mdb
-          .from('product_variants')
-          .select('id, price, product_id, products!inner(category_id)')
-          .in('id', vids)
+        const vrows = await getVariantPricesWithCategory(vids, mdb)
         const priceMap = new Map<number, { price: number; product_id: number; category_id: number | null }>()
-        for (const v of (vrows ?? []) as any[]) {
-          const prod = Array.isArray(v.products) ? v.products[0] : v.products
-          priceMap.set(v.id, { price: dbPrice.get(v.id) ?? priceIn(pricing, { basePrice: Number(v.price), variantId: v.id, productId: v.product_id }) ?? 0, product_id: v.product_id, category_id: prod?.category_id ?? null })
+        for (const v of vrows) {
+          priceMap.set(v.id, { price: dbPrice.get(v.id) ?? priceIn(pricing, { basePrice: Number(v.price), variantId: v.id, productId: v.product_id }) ?? 0, product_id: v.product_id, category_id: v.category_id })
         }
         const cartLines = orderItems
           .map((i) => {
@@ -425,8 +366,8 @@ export async function POST(req: NextRequest) {
         if (use_store_credit && !pricing.converting) {
           const su = await stackServerApp.getUser().catch(() => null)
           if (su?.id) {
-            const { data: cust } = await mdb.from('customers').select('id').eq('stack_id', su.id).maybeSingle()
-            if (cust?.id) { creditCustomerId = cust.id as string; storeCredit = await getStoreCreditBalance(creditCustomerId, mdb) }
+            const custId = await findCustomerIdByStackId(su.id, mdb)
+            if (custId) { creditCustomerId = custId; storeCredit = await getStoreCreditBalance(creditCustomerId, mdb) }
           }
         }
         const plan = computeRedemption(effectiveTotal, giftCardBalance, storeCredit)
@@ -652,23 +593,17 @@ export async function POST(req: NextRequest) {
         // Persistir el CodigoSeguimiento (obligatorio para consultar estado y para
         // finalizar Daviplata) y el número de transacción en la orden.
         if (result.codigoSeguimiento || result.numeroTransaccion) {
-          await getMachineDb(tenantId)
-            .from('orders')
-            .update({
-              tucompra_codigo_seguimiento: result.codigoSeguimiento ?? null,
-              tucompra_numero_transaccion: result.numeroTransaccion ?? null,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', order.id)
+          await patchOrderById(order.id, {
+            tucompra_codigo_seguimiento: result.codigoSeguimiento ?? null,
+            tucompra_numero_transaccion: result.numeroTransaccion ?? null,
+            updated_at: new Date().toISOString(),
+          }, getMachineDb(tenantId))
         }
 
         // Se distingue el RECHAZO del cliente (código 1) del ERROR/CONFIGURACIÓN
         // (código 99). En ambos casos se marca el pedido rechazado (no huérfano).
         if (result.codigoRespuesta === '1' || result.codigoRespuesta === '99') {
-          await getMachineDb(tenantId)
-            .from('orders')
-            .update({ payment_status: 'rejected', updated_at: new Date().toISOString() })
-            .eq('id', order.id)
+          await patchOrderById(order.id, { payment_status: 'rejected', updated_at: new Date().toISOString() }, getMachineDb(tenantId))
 
           if (result.codigoRespuesta === '1') {
             // Rechazo de la entidad (resultado de negocio, NO error de servidor).
@@ -796,11 +731,7 @@ export async function POST(req: NextRequest) {
       // del mismo intento DEBE volver a descontar (si no, aplicaría el crédito sin cobro).
       if (redeemState.idempotencyKey) {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (mdbc as any).from('store_value_redemptions')
-            .delete()
-            .eq('tenant_id', redeemState.tenantId)
-            .eq('idempotency_key', redeemState.idempotencyKey)
+          await clearRedemptionIdempotency(redeemState.tenantId, redeemState.idempotencyKey, mdbc)
         } catch (e) {
           console.error('[checkout] limpieza idempotencia:', e instanceof Error ? e.message : e)
         }

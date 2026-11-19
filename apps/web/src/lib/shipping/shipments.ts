@@ -9,7 +9,7 @@
  * so the webhook can still respond 200 and avoid retries.
  */
 
-import { getShippingConfig, resolveShippingCreds } from '@merkiai/database'
+import { getShippingConfig, resolveShippingCreds, findOrderByNumber, patchOrderByNumber } from '@merkiai/database'
 import { getMachineDb } from '@/lib/machine-db'
 import { SkydropxProvider } from './providers/skydropx'
 import { calculateParcel } from './types'
@@ -33,12 +33,7 @@ export async function createShipmentForOrder(
   const supabase = getMachineDb(tenantId)
 
     // 1. Load the order
-    const { data: order, error: orderErr } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
-      .single()
+    const { data: order, error: orderErr } = await findOrderByNumber(orderNumber, supabase, { tenantId, required: true })
 
     if (orderErr || !order) {
       console.error('[shipments] Orden no encontrada:', orderNumber)
@@ -133,9 +128,7 @@ export async function createShipmentForOrder(
     const result = await provider.createShipment(destination, parcel)
 
     // 6. Persist the shipment data in the order
-    const { error: updateErr } = await supabase
-      .from('orders')
-      .update({
+    const { error: updateErr } = await patchOrderByNumber(orderNumber, {
         // Columnas genéricas (HU-282) + legacy skydropx_* por compatibilidad.
         shipment_provider:    provider.name,
         shipment_external_id: result.shipmentId,
@@ -146,9 +139,7 @@ export async function createShipmentForOrder(
         shipping_cost_final:  result.total,
         status:               'processing',
         updated_at:           new Date().toISOString(),
-      })
-      .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
+      }, supabase, { tenantId })
 
     if (updateErr) {
       console.error('[shipments] Error guardando shipment en orden:', updateErr)

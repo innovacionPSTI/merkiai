@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { resolveActivePayment, TuCompraGateway } from '@merkiai/database'
+import { resolveActivePayment, TuCompraGateway, findOrderByNumber } from '@merkiai/database'
 import { reconcileTuCompraOrder } from '@/lib/tucompra-reconcile'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
@@ -56,12 +56,7 @@ export async function POST(req: NextRequest) {
     // antes service-role): un número de pedido de otra tienda no se puede finalizar aquí.
     const { tenantId } = await resolveTenant()
     const supabase = getMachineDb(tenantId)
-    const { data: ord } = await supabase
-      .from('orders')
-      .select('payment_method, payment_status, tucompra_codigo_seguimiento')
-      .eq('order_number', order)
-      .eq('tenant_id', tenantId)
-      .maybeSingle()
+    const { data: ord } = await findOrderByNumber(order, supabase, { columns: 'payment_method, payment_status, tucompra_codigo_seguimiento', tenantId })
 
     if (!ord) return NextResponse.json({ error: 'Pedido no encontrado' }, { status: 404 })
     if (ord.payment_method !== 'tucompra') {

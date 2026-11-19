@@ -6,7 +6,7 @@
  * el abono en cartera en vez de buscar un pedido.
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyReceivableLink, receivablePaymentReference, resolveActivePayment, gatewayFromInstance, checkRateLimit } from '@merkiai/database'
+import { verifyReceivableLink, receivablePaymentReference, resolveActivePayment, gatewayFromInstance, checkRateLimit, findReceivableDocumentForPayment, getDocumentBalance } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
 import { baseUrlFromRequest } from '@/lib/base-url'
@@ -30,13 +30,10 @@ export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
   const rl = await checkRateLimit(db, { tenantId, bucket: 'receivables.pay', ident: ip, windowSecs: 60, max: 10, lockSecs: 300 })
   if (!rl.allowed) return back('Demasiados intentos. Espera unos minutos e intenta de nuevo.')
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const anyDb = db as any
-  const [{ data: doc }, { data: bal }] = await Promise.all([
-    anyDb.from('receivable_documents').select('id, number, payment_status, customers(name, email, phone)').eq('id', documentId).eq('tenant_id', tenantId).maybeSingle(),
-    anyDb.from('receivable_document_balances').select('balance').eq('document_id', documentId).maybeSingle(),
+  const [doc, { balance }] = await Promise.all([
+    findReceivableDocumentForPayment(db, tenantId, documentId),
+    getDocumentBalance(db, documentId),
   ])
-  const balance = Number(bal?.balance ?? 0)
   if (!doc || doc.payment_status === 'void' || balance <= 0) return back()
 
   let active
@@ -49,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const gateway = gatewayFromInstance(active.provider, active.credentials, active.settings)
-    const c = Array.isArray(doc.customers) ? doc.customers[0] : doc.customers
+    const c = doc.customer
     const reference = receivablePaymentReference(documentId)
     const url = await gateway.createPaymentUrl({
       orderNumber: reference,

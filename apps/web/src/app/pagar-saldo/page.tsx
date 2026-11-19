@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { verifyReceivableLink, type Modality } from '@merkiai/database'
+import { verifyReceivableLink, type Modality, findReceivableDocumentForPayment, getDocumentBalance } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
 import { formatMoney } from '@merkiai/i18n'
@@ -28,15 +28,12 @@ export default async function PagarSaldoPage({ searchParams }: { searchParams: P
   let doc: { number: string; modality: Modality; balance: number; party: string | null } | null = null
   if (valid) {
     const db = getMachineDb(tenantId)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const anyDb = db as any
-    const [{ data: d }, { data: b }] = await Promise.all([
-      anyDb.from('receivable_documents').select('number, modality, payment_status, customers(name)').eq('id', documentId).eq('tenant_id', tenantId).maybeSingle(),
-      anyDb.from('receivable_document_balances').select('balance').eq('document_id', documentId).maybeSingle(),
+    const [d, b] = await Promise.all([
+      findReceivableDocumentForPayment(db, tenantId, documentId),
+      getDocumentBalance(db, documentId),
     ])
     if (d && d.payment_status !== 'void') {
-      const c = Array.isArray(d.customers) ? d.customers[0] : d.customers
-      doc = { number: d.number, modality: d.modality, balance: Number(b?.balance ?? 0), party: c?.name ?? null }
+      doc = { number: d.number, modality: d.modality as Modality, balance: b.balance, party: d.customer?.name ?? null }
     }
   }
 

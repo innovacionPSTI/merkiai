@@ -94,3 +94,32 @@ async function claimGuestOrders(db: Db, tenantId: string, email: string, custome
     /* non-critical */
   }
 }
+
+// ── HU-439 · búsquedas del cliente sin provisioning ──────────────────────────
+
+/** Id del cliente vinculado a un usuario de Stack Auth (o `null`). */
+export async function findCustomerIdByStackId(stackId: string, db: Db, tenantId?: string): Promise<string | null> {
+  let q = db.from('customers').select('id').eq('stack_id', stackId)
+  if (tenantId) q = q.eq('tenant_id', tenantId)
+  const { data } = await q.maybeSingle()
+  return (data?.id as string | undefined) ?? null
+}
+
+/** Id del cliente por email (o `null`). */
+export async function findCustomerIdByEmail(email: string, db: Db, tenantId?: string): Promise<string | null> {
+  let q = db.from('customers').select('id').eq('email', email)
+  if (tenantId) q = q.eq('tenant_id', tenantId)
+  const { data } = await q.maybeSingle()
+  return (data?.id as string | undefined) ?? null
+}
+
+/** Por `stack_id` y, si no hay, por email (invitado que luego se registró). */
+export async function findCustomerIdForUser(
+  user: { stackId: string; email?: string | null },
+  db: Db,
+  tenantId?: string,
+): Promise<string | null> {
+  const byStack = await findCustomerIdByStackId(user.stackId, db, tenantId)
+  if (byStack || !user.email) return byStack
+  return findCustomerIdByEmail(user.email, db, tenantId)
+}

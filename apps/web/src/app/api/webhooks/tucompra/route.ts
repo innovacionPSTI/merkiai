@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { resolveActivePayment, resolveEmailConfig, TuCompraGateway, applyStockForOrder, markWebhookEventProcessed } from '@merkiai/database'
+import { resolveActivePayment, resolveEmailConfig, TuCompraGateway, applyStockForOrder, markWebhookEventProcessed, findOrderByNumber, updateOrderByNumber } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
 import { amountCoversOrder } from '@/lib/payment-guards'
@@ -82,11 +82,7 @@ export async function POST(req: NextRequest) {
   }
 
   // codigoSeguimiento persistido (obligatorio para consultarEstadoTransaccion).
-  const { data: preOrder } = await supabase
-    .from('orders')
-    .select('tucompra_codigo_seguimiento, total')
-    .eq('order_number', orderReference)
-    .maybeSingle()
+  const { data: preOrder } = await findOrderByNumber(orderReference, supabase, { columns: 'tucompra_codigo_seguimiento, total' })
 
   // Estado autoritativo: re-consulta a la API (no se confía en el payload).
   const status = await gateway.queryStatusByReference(orderReference, preOrder?.tucompra_codigo_seguimiento ?? '')
@@ -114,12 +110,7 @@ export async function POST(req: NextRequest) {
     ...(paymentStatus === 'approved' ? { status: 'processing' as const } : {}),
   }
 
-  const { data: updatedOrder, error } = await supabase
-    .from('orders')
-    .update(updatePayload)
-    .eq('order_number', orderReference)
-    .select()
-    .maybeSingle()
+  const { data: updatedOrder, error } = await updateOrderByNumber(orderReference, updatePayload, supabase)
 
   if (error) {
     console.error('[webhook/tucompra] Error actualizando orden:', error)
@@ -142,7 +133,7 @@ export async function POST(req: NextRequest) {
 
     const shipment = await createShipmentForOrder(orderReference, tenantId)
     if (shipment && emailConfig) {
-      const { data: shippedOrder } = await supabase.from('orders').select('*').eq('order_number', orderReference).single()
+      const { data: shippedOrder } = await findOrderByNumber(orderReference, supabase, { required: true })
       if (shippedOrder?.tracking_number) {
         const { sendShippingNotification } = await import('@/lib/email')
         await deliverStorefrontEmail(supabase, { tenantId, type: 'order.shipped', to: updatedOrder.customer_email, entity: orderReference, provider: ec?.provider }, () => sendShippingNotification(shippedOrder as unknown as Order, emailConfig))

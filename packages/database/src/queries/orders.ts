@@ -1,5 +1,6 @@
+import type { PostgrestError } from '@supabase/supabase-js'
 import type { Db } from '../client'
-import type { Order, OrderItem, ShippingAddress } from '../types'
+import type { Database, Order, OrderItem, ShippingAddress } from '../types'
 
 export interface CreateOrderInput {
   /** HU-467 · moneda fija del pedido, impuesto, tasa usada y mercado. */
@@ -170,4 +171,72 @@ export async function updateOrderStatus(
 
   if (error) throw error
   return data as unknown as Order
+}
+
+// ── HU-439 · pagos/pedidos: lectura y actualización por número de pedido ──────
+// Las usan webhooks de pasarelas, conciliaciones y el estado del checkout. El
+// cliente `db` ya viene acotado por RLS al tenant; `tenantId` añade el filtro
+// explícito donde el llamador lo exigía (defensa en profundidad).
+
+type OrderRow = Database['public']['Tables']['orders']['Row']
+type OrderPatch = Database['public']['Tables']['orders']['Update']
+
+export interface OrderByNumberOptions {
+  /** Filtro explícito por tenant (además de la RLS). */
+  tenantId?: string
+  /**
+   * `true` = exactamente una fila (`.single()`: sin fila → `error`).
+   * `false` (default) = cero o una (`.maybeSingle()`: sin fila → `data` null).
+   */
+  required?: boolean
+}
+
+export interface OrderResult {
+  data: OrderRow | null
+  error: PostgrestError | null
+}
+
+/** Lee un pedido por `order_number` con las columnas pedidas (default `*`). */
+export async function findOrderByNumber(
+  orderNumber: string,
+  db: Db,
+  opts: OrderByNumberOptions & { columns?: string } = {},
+): Promise<OrderResult> {
+  let q = db.from('orders').select(opts.columns ?? '*').eq('order_number', orderNumber)
+  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  const res = opts.required ? await q.single() : await q.maybeSingle()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Actualiza un pedido por `order_number` y devuelve la fila resultante. */
+export async function updateOrderByNumber(
+  orderNumber: string,
+  patch: OrderPatch,
+  db: Db,
+  opts: OrderByNumberOptions = {},
+): Promise<OrderResult> {
+  let q = db.from('orders').update(patch).eq('order_number', orderNumber)
+  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  const sel = q.select()
+  const res = opts.required ? await sel.single() : await sel.maybeSingle()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Actualiza un pedido por id (sin devolver la fila). */
+export async function patchOrderById(id: number, patch: OrderPatch, db: Db): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('orders').update(patch).eq('id', id)
+  return { error }
+}
+
+/** Actualiza un pedido por `order_number` (sin devolver la fila). */
+export async function patchOrderByNumber(
+  orderNumber: string,
+  patch: OrderPatch,
+  db: Db,
+  opts: { tenantId?: string } = {},
+): Promise<{ error: PostgrestError | null }> {
+  let q = db.from('orders').update(patch).eq('order_number', orderNumber)
+  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  const { error } = await q
+  return { error }
 }

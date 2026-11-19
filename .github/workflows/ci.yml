@@ -40,6 +40,9 @@ jobs:
       - name: Guard de conexiones por tenant (HU-438)
         run: node scripts/check-db-clients.mjs
 
+      - name: Guard de consultas solo en packages/database (HU-439)
+        run: node scripts/check-db-queries.mjs
+
       - name: Type-check
         run: pnpm turbo run type-check
 

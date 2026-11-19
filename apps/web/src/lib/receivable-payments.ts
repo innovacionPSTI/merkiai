@@ -5,7 +5,7 @@
  * idempotente por transacción, con el cliente RLS del tenant.
  */
 import { NextResponse } from 'next/server'
-import { registerPayment } from '@merkiai/database'
+import { registerPayment, findReceivableDocumentForPayment } from '@merkiai/database'
 import { getMachineDb } from './machine-db'
 
 // Mismo formato que `receivablePaymentReference` (@merkiai/database): CXC-<doc>-<ts>.
@@ -32,8 +32,7 @@ export async function handleReceivableWebhook(input: {
     return NextResponse.json({ ok: true, receivable: 'no_amount' })
   }
   const db = getMachineDb(input.tenantId)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: doc } = await (db as any).from('receivable_documents').select('id, party_id').eq('id', parsed.documentId).eq('tenant_id', input.tenantId).maybeSingle()
+  const doc = await findReceivableDocumentForPayment(db, input.tenantId, parsed.documentId)
   if (!doc) {
     console.warn(`[webhook/${input.provider}] documento de cartera ${parsed.documentId} no encontrado`)
     return NextResponse.json({ ok: true, receivable: 'not_found' })

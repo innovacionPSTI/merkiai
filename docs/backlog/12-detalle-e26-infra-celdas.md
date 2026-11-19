@@ -211,7 +211,17 @@ del webhook. Limitación conocida: Realtime (websocket) no se enruta (no se usa 
 y `apps/web` a funciones de `packages/database` (que reciben `db` por parámetro), con sus
 pruebas; script de CI que falla si aparece `.from(`/`.rpc(` fuera de `packages/database` (lista
 de excepciones temporal que se vacía por módulo). Orden: pagos/pedidos → inventario/cartera →
-catálogo → contenido → consola. **Estado:** 🔲
+catálogo → contenido → consola. **Estado:** 🟡 (v296) — guard + módulo pagos/pedidos del storefront.
+
+**Avance (v296):** guard `scripts/check-db-queries.mjs` en CI con trinquete por archivo
+(`scripts/db-queries-baseline.json`; `pnpm db:queries:update` tras migrar un módulo). Línea base
+inicial: 350 consultas en 117 archivos. Migrado el módulo **pagos/pedidos del storefront** (webhooks
+de las 5 pasarelas, conciliaciones Bold/TuCompra, checkout, estado del pago, guía de envío, abonos
+de cartera, "pagar saldo", saldo a favor, direcciones del comprador, repreciado del carrito) a
+funciones de `packages/database` (`findOrderByNumber`, `updateOrderByNumber`, `patchOrderByNumber`,
+`patchOrderById`, `findCustomerIdForUser`, `saveCheckoutAddressIfNew`, `customer-addresses.ts`,
+`variant-prices.ts`, `findReceivableDocumentForPayment`, `clearRedemptionIdempotency`) con pruebas.
+Quedan **295 consultas en 98 archivos** (admin 181, consola 97, web 17).
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|
