@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { updateBlogPost, deleteBlogPost } from '@merkiai/database'
 
 export async function PATCH(
   request: NextRequest,
@@ -23,9 +24,7 @@ export async function PATCH(
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     const supabase = getAdminDb(adminUser.tenantId)
-    const { error } = await supabase
-      .from('blog_posts')
-      .update({
+    const { error } = await updateBlogPost(id, {
         title:       title.trim(),
         slug:        slug.trim(),
         excerpt:     excerpt     ?? null,
@@ -36,8 +35,7 @@ export async function PATCH(
         published_at: published_at ?? null,
         seo_title:   seo_title   ?? null,
         seo_desc:    seo_desc    ?? null,
-      })
-      .eq('id', id)
+      }, supabase)
 
     if (error) {
       console.error('[blog PATCH]', error)
@@ -64,7 +62,7 @@ export async function DELETE(
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     const supabase = getAdminDb(adminUser.tenantId)
-    const { error } = await supabase.from('blog_posts').delete().eq('id', id)
+    const { error } = await deleteBlogPost(id, supabase)
 
     if (error) {
       console.error('[blog DELETE]', error)

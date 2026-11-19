@@ -1,6 +1,7 @@
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { listNewsletterSubscribers } from '@merkiai/database'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -17,10 +18,7 @@ export async function GET() {
   if (error) return error
 
   const supabase = getAdminDb(user!.tenantId)
-  const { data, error: dbError } = await supabase
-    .from('newsletter_subscribers')
-    .select('*')
-    .order('subscribed_at', { ascending: false })
+  const { data, error: dbError } = await listNewsletterSubscribers(supabase)
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ subscribers: data ?? [] })

@@ -77,3 +77,46 @@ export async function listProductsForExport(db: Db): Promise<Result<Array<Record
     .order('created_at', { ascending: true })
   return { data: (data as unknown as Array<Record<string, unknown>> | null) ?? null, error }
 }
+
+// ── importación y acciones en lote ───────────────────────────────────────────
+
+/** Productos del tenant con slug y variantes (id, sku, atributos) para importar. */
+export async function listProductsForImport(db: Db): Promise<Array<{ id: number; slug: string; variants: Array<{ id: number; sku: string | null; attributes: Record<string, string> | null }> }>> {
+  const { data } = await db.from('products').select('id, slug, variants:product_variants(id, sku, attributes)')
+  return (data ?? []) as unknown as Array<{ id: number; slug: string; variants: Array<{ id: number; sku: string | null; attributes: Record<string, string> | null }> }>
+}
+
+/** Patch de producto sin devolver la fila. */
+export async function patchProduct(id: number, patch: ProductUpdate, db: Db): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('products').update(patch).eq('id', id)
+  return { error }
+}
+
+/** Borra solo el producto (p. ej. revertir un alta fallida sin variantes). */
+export async function deleteProduct(id: number, db: Db): Promise<void> {
+  await db.from('products').delete().eq('id', id)
+}
+
+export async function updateVariant(id: number, patch: Database['public']['Tables']['product_variants']['Update'], db: Db): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('product_variants').update(patch).eq('id', id)
+  return { error }
+}
+
+/** Mismo cambio en varios productos. */
+export async function patchProducts(ids: number[], patch: ProductUpdate, db: Db): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('products').update(patch).in('id', ids)
+  return { error }
+}
+
+/** Borra varios productos y antes sus variantes (FK). */
+export async function deleteProductsWithVariants(ids: number[], db: Db): Promise<{ error: PostgrestError | null }> {
+  await db.from('product_variants').delete().in('product_id', ids)
+  const { error } = await db.from('products').delete().in('id', ids)
+  return { error }
+}
+
+/** Todas las categorías del tenant (id, nombre), activas o no. */
+export async function listCategoryNames(db: Db): Promise<Array<{ id: number; name: string }>> {
+  const { data } = await db.from('categories').select('id, name')
+  return (data ?? []) as Array<{ id: number; name: string }>
+}

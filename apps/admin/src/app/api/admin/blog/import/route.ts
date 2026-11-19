@@ -1,4 +1,4 @@
-import { parseBlogPostsCsv, BLOG_IMPORT_TEMPLATE } from '@merkiai/database'
+import { parseBlogPostsCsv, BLOG_IMPORT_TEMPLATE, listBlogSlugs, createBlogPost, updateBlogPost } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   const { posts, errors: parseErrors } = parseBlogPostsCsv(csv)
   const db = getAdminDb(tenantId)
 
-  const { data: existing } = await db.from('blog_posts').select('id, slug')
+  const existing = await listBlogSlugs(db)
   const idBySlug = new Map<string, number>((existing ?? []).map((p: any) => [p.slug, p.id]))
 
   const skipped: { slug: string; reason: string }[] = []
@@ -67,12 +67,12 @@ export async function POST(req: NextRequest) {
   })
 
   for (const p of toCreate) {
-    const { error } = await db.from('blog_posts').insert({ slug: p.slug, ...fields(p), tenant_id: tenantId })
+    const { error } = await createBlogPost({ slug: p.slug, ...fields(p), tenant_id: tenantId }, db)
     if (error) summary.errors.push({ slug: p.slug, message: error.message })
     else summary.created++
   }
   for (const p of toUpdate) {
-    const { error } = await db.from('blog_posts').update(fields(p)).eq('id', idBySlug.get(p.slug)!)
+    const { error } = await updateBlogPost(idBySlug.get(p.slug)!, fields(p), db)
     if (error) summary.errors.push({ slug: p.slug, message: error.message })
     else summary.updated++
   }

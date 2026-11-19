@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { logAudit } from '@merkiai/database'
+import { logAudit, patchProducts, deleteProductsWithVariants } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanManageData } from '@/lib/roles'
@@ -28,26 +28,25 @@ export async function POST(req: NextRequest) {
 
   switch (action) {
     case 'activate':
-      ({ error } = await supabase.from('products').update({ active: true }).in('id', ids)); break
+      ({ error } = await patchProducts(ids, { active: true }, supabase)); break
     case 'deactivate':
-      ({ error } = await supabase.from('products').update({ active: false }).in('id', ids)); break
+      ({ error } = await patchProducts(ids, { active: false }, supabase)); break
     case 'feature':
-      ({ error } = await supabase.from('products').update({ featured: true }).in('id', ids)); break
+      ({ error } = await patchProducts(ids, { featured: true }, supabase)); break
     case 'unfeature':
-      ({ error } = await supabase.from('products').update({ featured: false }).in('id', ids)); break
+      ({ error } = await patchProducts(ids, { featured: false }, supabase)); break
     case 'set_category': {
       const category_id = body?.category_id === null || body?.category_id === ''
         ? null
         : Number(body?.category_id)
       if (category_id !== null && !Number.isInteger(category_id))
         return NextResponse.json({ error: 'Categoría inválida' }, { status: 400 })
-      ;({ error } = await supabase.from('products').update({ category_id }).in('id', ids))
+      ;({ error } = await patchProducts(ids, { category_id }, supabase))
       break
     }
     case 'delete':
       // Las variantes se eliminan primero (FK). RLS confina al tenant.
-      await supabase.from('product_variants').delete().in('product_id', ids)
-      ;({ error } = await supabase.from('products').delete().in('id', ids)); break
+      ;({ error } = await deleteProductsWithVariants(ids, supabase)); break
     default:
       return NextResponse.json({ error: 'Acción no reconocida' }, { status: 400 })
   }

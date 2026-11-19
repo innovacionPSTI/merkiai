@@ -1,4 +1,4 @@
-import { parseCategoriesCsv, CATEGORY_IMPORT_TEMPLATE } from '@merkiai/database'
+import { parseCategoriesCsv, CATEGORY_IMPORT_TEMPLATE, listCategorySlugs, insertCategory, patchCategory } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { logAudit } from '@merkiai/database'
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const { categories, errors: parseErrors } = parseCategoriesCsv(csv)
   const supabase = getAdminDb(tenantId)
 
-  const { data: existing } = await supabase.from('categories').select('id, slug')
+  const existing = await listCategorySlugs(supabase)
   const idBySlug = new Map<string, number>((existing ?? []).map((c: any) => [c.slug, c.id]))
 
   const skipped: { slug: string; reason: string }[] = []
@@ -78,17 +78,14 @@ export async function POST(req: NextRequest) {
 
   // 1ª pasada: crear/actualizar (sin parent todavía).
   for (const c of toCreate) {
-    const { data, error } = await supabase
-      .from('categories')
-      .insert({ slug: c.slug, ...fields(c), tenant_id: tenantId })
-      .select('id').single()
+    const { data, error } = await insertCategory({ slug: c.slug, ...fields(c), tenant_id: tenantId }, supabase, 'id')
     if (error || !data) { summary.errors.push({ slug: c.slug, message: error?.message ?? 'Error al crear' }); continue }
     idBySlug.set(c.slug, data.id)
     summary.created++
   }
   for (const c of toUpdate) {
     const id = idBySlug.get(c.slug)!
-    const { error } = await supabase.from('categories').update(fields(c)).eq('id', id)
+    const { error } = await patchCategory(id, fields(c), supabase)
     if (error) { summary.errors.push({ slug: c.slug, message: error.message }); continue }
     summary.updated++
   }
@@ -103,7 +100,7 @@ export async function POST(req: NextRequest) {
       continue
     }
     if (parentId === id) continue // nunca autoreferencia
-    await supabase.from('categories').update({ parent_id: parentId ?? null }).eq('id', id)
+    await patchCategory(id, { parent_id: parentId ?? null }, supabase)
   }
 
   await logAudit(supabase, {

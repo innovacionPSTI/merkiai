@@ -6,6 +6,7 @@ import CsvImportModal from '@/components/CsvImportModal'
 import { formatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
+import { listAdminBlogPosts } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Blog' }
 export const dynamic = 'force-dynamic'
@@ -13,10 +14,7 @@ export const dynamic = 'force-dynamic'
 export default async function BlogAdminPage() {
   const tx = await getAdminTx()
   const { db: supabase } = await requireAdminDb()
-  const { data: posts } = await supabase
-    .from('blog_posts')
-    .select('*')
-    .order('created_at', { ascending: false })
+  const { data: posts } = await listAdminBlogPosts(supabase)
 
   return (
     <div>
