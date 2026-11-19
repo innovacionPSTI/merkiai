@@ -6,6 +6,7 @@ import { getAdminUser } from '@/lib/auth'
 import { ASSIGNABLE_ROLES, ROLE_CONFIG } from '@/lib/roles'
 import type { AssignableRole, AdminRole } from '@/lib/roles'
 import { stackServerApp } from '@/stack'
+import { listTeamProfiles, findProfileRoleByEmail, updateProfileNameByEmail, insertTeamProfile, updateProfileRoleByEmail, deleteProfileByEmail } from '@merkiai/database'
 
 /** Verifica si el usuario autenticado puede gestionar usuarios */
 function requireUserManager(adminUser: Awaited<ReturnType<typeof getAdminUser>>) {
@@ -21,11 +22,7 @@ export async function GET() {
   }
 
   const supabase = getAdminDb(adminUser!.tenantId)
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role, created_at')
-    .in('role', ['super_admin', 'admin', 'vendedor', 'gestor_tienda', 'miembro'])
-    .order('created_at', { ascending: false })
+  const { data, error } = await listTeamProfiles(supabase, ['super_admin', 'admin', 'vendedor', 'gestor_tienda', 'miembro'])
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data ?? [])
@@ -91,39 +88,26 @@ export async function POST(request: NextRequest) {
   // En caso de conflicto por email, se actualiza solo el nombre — nunca el id ni el rol.
   const supabase = getAdminDb(adminUser!.tenantId)
 
-  const { data: existingProfile } = await supabase
-    .from('profiles')
-    .select('id, role')
-    .eq('email', email)
-    .maybeSingle()
+  const existingProfile = await findProfileRoleByEmail(email, supabase)
 
   let profile: { id: string; email: string | null; full_name: string | null; role: string; created_at: string } | null = null
   let dbError: { message: string } | null = null
 
   if (existingProfile) {
     // Perfil ya existe → actualizar solo el nombre (el rol lo gestiona el admin después)
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ full_name: full_name ?? null })
-      .eq('email', email)
-      .select('id, email, full_name, role, created_at')
-      .single()
+    const { data, error } = await updateProfileNameByEmail(email, full_name ?? null, supabase)
     profile = data
     dbError = error
   } else {
     // Perfil nuevo → insertar con UUID generado en servidor
-    const { data, error } = await supabase
-      .from('profiles')
-      .insert({
+    const { data, error } = await insertTeamProfile({
         id:         randomUUID(),
         email,
         full_name:  full_name ?? null,
         role:       'miembro',
         tenant_id:  adminUser!.tenantId,
         created_at: new Date().toISOString(),
-      })
-      .select('id, email, full_name, role, created_at')
-      .single()
+      }, supabase)
     profile = data
     dbError = error
   }
@@ -172,11 +156,7 @@ export async function PATCH(request: NextRequest) {
 
   const supabase = getAdminDb(adminUser!.tenantId)
 
-  const { data: target } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('email', email)
-    .maybeSingle()
+  const target = await findProfileRoleByEmail(email, supabase)
 
   if (target?.role === 'super_admin') {
     return NextResponse.json({ error: 'No se puede modificar a un super_admin' }, { status: 403 })
@@ -192,12 +172,7 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .update({ role })
-    .eq('email', email)
-    .select()
-    .single()
+  const { data, error } = await updateProfileRoleByEmail(email, role, supabase)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
@@ -221,11 +196,7 @@ export async function DELETE(request: NextRequest) {
 
   const supabase = getAdminDb(adminUser!.tenantId)
 
-  const { data: target } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('email', email)
-    .maybeSingle()
+  const target = await findProfileRoleByEmail(email, supabase)
 
   if (target?.role === 'super_admin') {
     return NextResponse.json({ error: 'No se puede revocar a un super_admin' }, { status: 403 })
@@ -236,7 +207,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Solo un super_admin puede eliminar a otros admins' }, { status: 403 })
   }
 
-  const { error } = await supabase.from('profiles').delete().eq('email', email)
+  const { error } = await deleteProfileByEmail(email, supabase)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })

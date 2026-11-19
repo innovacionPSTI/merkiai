@@ -5,6 +5,7 @@ import { getAdminUser } from '@/lib/auth'
 import { ROLE_CONFIG } from '@/lib/roles'
 import type { AdminRole } from '@/lib/roles'
 import UsuariosClient from './UsuariosClient'
+import { listTeamProfiles } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Usuarios' }
 export const dynamic = 'force-dynamic'
@@ -18,11 +19,7 @@ export default async function UsuariosPage() {
   }
 
   const { db: supabase } = await requireAdminDb()
-  const { data: users } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role, created_at')
-    .in('role', ['super_admin', 'admin', 'vendedor', 'gestor_tienda'])
-    .order('created_at', { ascending: false })
+  const { data: users } = await listTeamProfiles(supabase, ['super_admin', 'admin', 'vendedor', 'gestor_tienda'])
 
   return (
     <UsuariosClient

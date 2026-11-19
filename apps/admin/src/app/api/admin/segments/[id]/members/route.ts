@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { listSegmentMembers, addSegmentMembers, removeSegmentMember } from '@merkiai/database'
+import { listSegmentMembers, addSegmentMembers, removeSegmentMember, findCustomerByEmail } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const body = await req.json().catch(() => ({}))
   const email = String(body.email ?? '').trim().toLowerCase()
   if (!email) return NextResponse.json({ error: 'Email requerido' }, { status: 400 })
-  const { data: customer } = await g.db.from('customers').select('id').eq('email', email).maybeSingle()
+  const customer = await findCustomerByEmail(email, g.db)
   if (!customer?.id) return NextResponse.json({ error: 'No hay un cliente con ese email en tu tienda.' }, { status: 404 })
   await addSegmentMembers(Number(id), [customer.id as string], g.db, g.adminUser.tenantId)
   return NextResponse.json({ ok: true })

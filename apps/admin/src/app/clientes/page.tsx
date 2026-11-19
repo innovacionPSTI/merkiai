@@ -2,6 +2,7 @@ import { requireAdminDb } from '@/lib/admin-context'
 import type { Metadata } from 'next'
 import ClientesClient from './ClientesClient'
 import type { ClientRow } from './ClientesClient'
+import { listProfileEmails, listRegisteredCustomers, listOrdersForCustomerStats } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Clientes' }
 export const dynamic = 'force-dynamic'
@@ -10,31 +11,19 @@ export default async function ClientesPage() {
   const { db: supabase } = await requireAdminDb()
 
   // ── 1. Emails de administradores (excluir del listado de clientes) ──────────
-  const { data: adminProfiles } = await supabase
-    .from('profiles')
-    .select('email')
-
-  const adminEmails = new Set(
-    (adminProfiles ?? []).map((p) => p.email).filter(Boolean) as string[],
-  )
+  const adminEmails = new Set(await listProfileEmails(supabase))
 
   // ── 2. Clientes registrados con cuenta (tabla customers) ─────────────────────
   // customers se pobla desde /api/auth/welcome al momento del registro.
   // Reemplaza el recorrido paginado de Stack Auth API — una sola query SQL.
-  const { data: registeredCustomers } = await supabase
-    .from('customers')
-    .select('id, email, name, phone, stack_id, created_at')
-    .order('created_at', { ascending: false })
+  const registeredCustomers = await listRegisteredCustomers(supabase)
 
   const registeredEmailSet = new Set(
     (registeredCustomers ?? []).map((c) => c.email),
   )
 
   // ── 3. Estadísticas de pedidos por email ─────────────────────────────────────
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('customer_email, customer_name, customer_phone, total, currency, created_at')
-    .order('created_at', { ascending: false })
+  const orders = await listOrdersForCustomerStats(supabase)
 
   type OrderStats = {
     name: string | null

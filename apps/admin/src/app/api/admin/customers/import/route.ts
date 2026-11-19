@@ -1,4 +1,4 @@
-import { parseCustomersCsv, CUSTOMER_IMPORT_TEMPLATE } from '@merkiai/database'
+import { parseCustomersCsv, CUSTOMER_IMPORT_TEMPLATE, listCustomerEmails, insertCustomers, patchCustomer } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const { customers, errors: parseErrors } = parseCustomersCsv(csv)
   const db = getAdminDb(tenantId)
 
-  const { data: existing } = await db.from('customers').select('id, email')
+  const existing = await listCustomerEmails(db)
   const idByEmail = new Map<string, string>((existing ?? []).map((c: any) => [String(c.email).toLowerCase(), c.id]))
 
   const skipped: { slug: string; reason: string }[] = []
@@ -62,16 +62,14 @@ export async function POST(req: NextRequest) {
   if (previewOnly) return NextResponse.json({ preview: true, ...summary })
 
   if (toCreate.length > 0) {
-    const { error } = await db.from('customers').insert(
-      toCreate.map((c) => ({ email: c.email, name: c.name, phone: c.phone, tenant_id: tenantId })),
-    )
+    const { error } = await insertCustomers(toCreate.map((c) => ({ email: c.email, name: c.name, phone: c.phone, tenant_id: tenantId })), db)
     if (error) summary.errors.push({ slug: '(lote)', message: error.message })
     else summary.created = toCreate.length
   }
 
   for (const c of toUpdate) {
     const id = idByEmail.get(c.email)!
-    const { error } = await db.from('customers').update({ name: c.name, phone: c.phone }).eq('id', id)
+    const { error } = await patchCustomer(id, { name: c.name, phone: c.phone }, db)
     if (error) summary.errors.push({ slug: c.email, message: error.message })
     else summary.updated++
   }
