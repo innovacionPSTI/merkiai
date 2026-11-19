@@ -9,10 +9,7 @@
 import { cache } from 'react'
 import { headers } from 'next/headers'
 import { normalizeLocale, DEFAULT_LOCALE } from '@merkiai/i18n'
-import {
-  listMarkets, storeDefaultLocale, enabledLocales, localizeRows, findIdByTranslatedSlug, translationIndex, availableLocales, slugForLocale,
-  type TranslatableEntity, type Db,
-} from '@merkiai/database'
+import { listMarkets, storeDefaultLocale, enabledLocales, localizeRows, findIdByTranslatedSlug, translationIndex, availableLocales, slugForLocale, type TranslatableEntity, type Db, findIdBySlugInAnyLocale, getBaseSlug } from '@merkiai/database'
 import { buildAlternates, localizedPath, type LocaleConfig } from './locale-routing'
 import { localizePrices } from './request-pricing'
 import { resolveTenant } from './tenant-context'
@@ -63,17 +60,10 @@ export async function resolveBaseSlug(db: Db, entity: 'product' | 'blog_post', s
   if (id === null) {
     // Slug traducido de OTRO idioma (p. ej. cambio de idioma en el selector):
     // se resuelve igual y la página redirige al slug correcto (HU-462).
-    const table = entity === 'product' ? 'product_translations' : 'blog_post_translations'
-    const fk = entity === 'product' ? 'product_id' : 'post_id'
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (db as any).from(table).select(fk).eq('slug', slug).limit(1)
-    id = (data?.[0]?.[fk] as number | undefined) ?? null
+    id = await findIdBySlugInAnyLocale(db, entity, slug)
   }
   if (id === null) return null
-  const table = entity === 'product' ? 'products' : 'blog_posts'
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (db as any).from(table).select('slug').eq('id', id).maybeSingle()
-  return (data?.slug as string | undefined) ?? null
+  return getBaseSlug(db, entity, id)
 }
 
 /** Configuración de idiomas de la tienda (mercados), una vez por petición. */

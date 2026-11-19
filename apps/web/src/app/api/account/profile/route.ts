@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from '@/stack'
-import { ensureCustomer } from '@merkiai/database'
+import { ensureCustomer, getCustomerProfile, updateCustomerProfile } from '@merkiai/database'
 import { getRequestUserDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context';
 import { getMachineDb } from '@/lib/machine-db'
@@ -25,8 +25,7 @@ export async function GET() {
     }, getMachineDb(tenantId))
 
     const db = await getRequestUserDb(user.id)
-    const { data } = await db
-      .from('customers').select('name, phone, email').eq('id', customer.id).maybeSingle()
+    const data = await getCustomerProfile(customer.id, db)
 
     return NextResponse.json({
       name:  data?.name  ?? user.displayName ?? '',
@@ -53,14 +52,7 @@ export async function PATCH(req: NextRequest) {
     }, getMachineDb(tenantId))
 
     const db = await getRequestUserDb(user.id)
-    const { error } = await db
-      .from('customers')
-      .update({
-        name:       body.name  ?? undefined,
-        phone:      body.phone ?? undefined,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', customer.id)
+    const { error } = await updateCustomerProfile(customer.id, { name: body.name, phone: body.phone }, db)
 
     if (error) throw error
 

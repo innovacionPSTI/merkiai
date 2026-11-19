@@ -240,3 +240,36 @@ export async function patchOrderByNumber(
   const { error } = await q
   return { error }
 }
+
+// ── HU-439 · pedidos por guía de envío (webhook de transportadora) ───────────
+
+export interface ShipmentRef { shipmentId?: string | null; trackingNumber?: string | null }
+
+const SAFE_SHIPMENT_ID = /^[A-Za-z0-9_-]{1,100}$/
+
+/** `true` si el id/guía es seguro para el filtro (evita inyectar condiciones). */
+export function isSafeShipmentRef(ref: ShipmentRef): boolean {
+  if (ref.shipmentId) return SAFE_SHIPMENT_ID.test(String(ref.shipmentId))
+  return !ref.trackingNumber || SAFE_SHIPMENT_ID.test(String(ref.trackingNumber))
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function matchShipment(q: any, ref: ShipmentRef) {
+  if (!isSafeShipmentRef(ref)) throw new Error('[orders] referencia de envío inválida')
+  // Columna genérica con fallback a la legacy para órdenes previas; si no hay id, por guía.
+  return ref.shipmentId
+    ? q.or(`shipment_external_id.eq.${ref.shipmentId},skydropx_shipment_id.eq.${ref.shipmentId}`)
+    : q.eq('tracking_number', ref.trackingNumber)
+}
+
+/** Tenant del pedido asociado a un envío (lectura de arranque del webhook). */
+export async function findOrderTenantByShipment(ref: ShipmentRef, db: Db): Promise<string | null> {
+  const { data } = await matchShipment(db.from('orders').select('tenant_id'), ref).maybeSingle()
+  return (data?.tenant_id as string | undefined) ?? null
+}
+
+/** Cambia el estado del pedido asociado a un envío y devuelve la fila. */
+export async function updateOrderStatusByShipment(ref: ShipmentRef, status: OrderPatch['status'], db: Db): Promise<OrderResult> {
+  const res = await matchShipment(db.from('orders').update({ status, updated_at: new Date().toISOString() }), ref).select().single()
+  return { data: (res.data as OrderRow | null) ?? null, error: res.error }
+}

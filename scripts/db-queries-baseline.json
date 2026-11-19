@@ -87,14 +87,5 @@
   "apps/console/src/lib/presets.ts": 2,
   "apps/console/src/lib/provisioning.ts": 4,
   "apps/console/src/lib/secret-store.ts": 3,
-  "apps/console/src/lib/tenant-infra.ts": 6,
-  "apps/web/src/app/(account)/account/page.tsx": 3,
-  "apps/web/src/app/(account)/account/profile/page.tsx": 1,
-  "apps/web/src/app/api/account/profile/route.ts": 2,
-  "apps/web/src/app/api/auth/welcome/route.ts": 1,
-  "apps/web/src/app/api/newsletter/route.ts": 2,
-  "apps/web/src/app/api/webhooks/skydropx/route.ts": 2,
-  "apps/web/src/app/sitemap.ts": 1,
-  "apps/web/src/lib/request-locale.ts": 2,
-  "apps/web/src/lib/vip-access.ts": 3
+  "apps/console/src/lib/tenant-infra.ts": 6
 }

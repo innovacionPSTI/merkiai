@@ -4,7 +4,7 @@
  */
 import {
   findOrderByNumber, updateOrderByNumber, patchOrderByNumber,
-  findCustomerIdForUser, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory,
+  findCustomerIdForUser, saveCheckoutAddressIfNew, isSafeShipmentRef, findOrderTenantByShipment, subscribeNewsletter, getVariantPrices, getVariantPricesWithCategory,
 } from '../index'
 import type { Db } from '../../client'
 
@@ -19,7 +19,7 @@ function fakeDb(reply: (c: Call) => { data?: unknown; error?: unknown }) {
       calls.push(call)
       const chain: Record<string, unknown> = {}
       const done = () => Promise.resolve({ data: null, error: null, ...reply(call) })
-      for (const op of ['select', 'eq', 'in', 'order', 'update', 'insert', 'delete']) {
+      for (const op of ['select', 'eq', 'in', 'order', 'update', 'insert', 'delete', 'or', 'upsert', 'limit']) {
         chain[op] = (...args: unknown[]) => { call.ops.push([op, args]); return chain }
       }
       chain.single = () => { call.ops.push(['single', []]); return done() }
@@ -93,5 +93,25 @@ describe('HU-439 · precios de variantes', () => {
   it('aplana la categoría del producto', async () => {
     const { db } = fakeDb(() => ({ data: [{ id: 1, price: 100, product_id: 9, products: [{ category_id: 3 }] }] }))
     await expect(getVariantPricesWithCategory([1], db)).resolves.toEqual([{ id: 1, price: 100, product_id: 9, category_id: 3 }])
+  })
+})
+
+describe('HU-439 · envíos y newsletter', () => {
+  it('isSafeShipmentRef rechaza caracteres que inyectarían filtros', () => {
+    expect(isSafeShipmentRef({ shipmentId: 'abc-123' })).toBe(true)
+    expect(isSafeShipmentRef({ shipmentId: 'x,tenant_id.neq.y' })).toBe(false)
+    expect(isSafeShipmentRef({ trackingNumber: 'TRK_1' })).toBe(true)
+  })
+
+  it('findOrderTenantByShipment usa id genérico + legacy', async () => {
+    const { db, calls } = fakeDb(() => ({ data: { tenant_id: 't9' } }))
+    await expect(findOrderTenantByShipment({ shipmentId: 's1' }, db)).resolves.toBe('t9')
+    expect(calls[0].ops).toContainEqual(['or', ['shipment_external_id.eq.s1,skydropx_shipment_id.eq.s1']])
+    await expect(findOrderTenantByShipment({ shipmentId: 'a,b' }, db)).rejects.toThrow()
+  })
+
+  it('subscribeNewsletter informa si ya estaba activo', async () => {
+    const { db } = fakeDb((c) => ({ data: c.ops.some(([o]) => o === 'select') ? { active: true } : null }))
+    await expect(subscribeNewsletter('t', 'a@b.co', db)).resolves.toEqual({ wasAlreadyActive: true })
   })
 })

@@ -211,7 +211,7 @@ del webhook. Limitación conocida: Realtime (websocket) no se enruta (no se usa 
 y `apps/web` a funciones de `packages/database` (que reciben `db` por parámetro), con sus
 pruebas; script de CI que falla si aparece `.from(`/`.rpc(` fuera de `packages/database` (lista
 de excepciones temporal que se vacía por módulo). Orden: pagos/pedidos → inventario/cartera →
-catálogo → contenido → consola. **Estado:** 🟡 (v296) — guard + módulo pagos/pedidos del storefront.
+catálogo → contenido → consola. **Estado:** 🟡 (v297) — guard + storefront completo; faltan admin y consola.
 
 **Avance (v296):** guard `scripts/check-db-queries.mjs` en CI con trinquete por archivo
 (`scripts/db-queries-baseline.json`; `pnpm db:queries:update` tras migrar un módulo). Línea base
@@ -221,7 +221,10 @@ de cartera, "pagar saldo", saldo a favor, direcciones del comprador, repreciado 
 funciones de `packages/database` (`findOrderByNumber`, `updateOrderByNumber`, `patchOrderByNumber`,
 `patchOrderById`, `findCustomerIdForUser`, `saveCheckoutAddressIfNew`, `customer-addresses.ts`,
 `variant-prices.ts`, `findReceivableDocumentForPayment`, `clearRedemptionIdempotency`) con pruebas.
-Quedan **295 consultas en 98 archivos** (admin 181, consola 97, web 17).
+**v297:** storefront (`apps/web`) **completo — 0 consultas**: cuenta/perfil, bienvenida, newsletter,
+VIP, slugs por idioma/sitemap y webhook de Skydropx (`findOrderTenantByShipment`,
+`updateOrderStatusByShipment`, con la validación anti-inyección dentro del paquete). Quedan **278
+consultas en 89 archivos** (admin 181, consola 97).
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

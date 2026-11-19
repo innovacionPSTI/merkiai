@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { getProducts, getBlogPosts, availableLocales, slugForLocale } from '@merkiai/database'
+import { getProducts, getBlogPosts, availableLocales, slugForLocale, listTranslatedSlugs, type Db } from '@merkiai/database'
 import { getStoreContext } from '@/lib/store-context'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { localizedUrl } from '@/lib/locale-routing'
@@ -49,8 +49,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [products, posts, productTr, postTr] = await Promise.all([
     getProducts(undefined, ctx.db).catch(() => []),
     getBlogPosts(undefined, ctx.db).catch(() => []),
-    multi ? loadTranslations(ctx.db, 'product_translations', 'product_id') : Promise.resolve(new Map<number, TrRow[]>()),
-    multi ? loadTranslations(ctx.db, 'blog_post_translations', 'post_id') : Promise.resolve(new Map<number, TrRow[]>()),
+    multi ? loadTranslations(ctx.db, 'product') : Promise.resolve(new Map<number, TrRow[]>()),
+    multi ? loadTranslations(ctx.db, 'blog_post') : Promise.resolve(new Map<number, TrRow[]>()),
   ])
 
   const routes = (prefix: string, id: number, slug: string, idx: Map<number, TrRow[]>, base: Omit<Entry, 'url'>) => {
@@ -77,17 +77,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 }
 
 /** Traducciones (locale + slug) de toda la tienda, agrupadas por entidad. */
-async function loadTranslations(db: unknown, table: string, fk: string): Promise<Map<number, TrRow[]>> {
-  const out = new Map<number, TrRow[]>()
+async function loadTranslations(db: unknown, entity: 'product' | 'blog_post'): Promise<Map<number, TrRow[]>> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (db as any).from(table).select(`${fk}, locale, slug`)
-    for (const r of (data ?? []) as Array<Record<string, unknown>>) {
-      const id = Number(r[fk])
-      const list = out.get(id) ?? []
-      list.push({ locale: String(r.locale), slug: (r.slug as string | null) ?? null })
-      out.set(id, list)
-    }
-  } catch { /* sin traducciones */ }
-  return out
+    return await listTranslatedSlugs(db as Db, entity)
+  } catch {
+    return new Map() // sin traducciones
+  }
 }

@@ -1,4 +1,4 @@
-import { listLiveVipGates, customerSegmentIds, resolveProductGate } from '@merkiai/database'
+import { listLiveVipGates, customerSegmentIds, resolveProductGate, findCustomerIdByStackId, getVariantPricesWithCategory } from '@merkiai/database'
 import type { GateStatus, VipGateCampaign } from '@merkiai/database'
 import { stackServerApp } from '@/stack'
 import { resolveTenant } from '@/lib/tenant-context'
@@ -18,8 +18,7 @@ export async function getViewerSegmentIds(tenantId: string): Promise<number[]> {
   const user = await stackServerApp.getUser().catch(() => null)
   if (!user) return []
   const db = getMachineDb(tenantId)
-  const { data: customer } = await db.from('customers').select('id').eq('stack_id', user.id).maybeSingle()
-  return customerSegmentIds(db, (customer?.id as string) ?? null)
+  return customerSegmentIds(db, await findCustomerIdByStackId(user.id, db))
 }
 
 /** Resuelve el gate de un producto para el visitante actual. */
@@ -52,21 +51,20 @@ export async function findLockedVariants(
 ): Promise<number[]> {
   if (!variantIds.length) return []
   const db = getMachineDb(tenantId)
-  const [gates, memberSegmentIds, variantsRes] = await Promise.all([
+  const [gates, memberSegmentIds, variants] = await Promise.all([
     listLiveVipGates(db),
     getViewerSegmentIds(tenantId),
-    db.from('product_variants').select('id, product_id, products!inner(id, category_id)').in('id', variantIds),
+    getVariantPricesWithCategory(variantIds, db),
   ])
   if (gates.length === 0) return []
   const locked: number[] = []
-  for (const v of (variantsRes.data ?? []) as any[]) {
-    const prod = Array.isArray(v.products) ? v.products[0] : v.products
+  for (const v of variants) {
     const gate = resolveProductGate(gates, {
-      productId: v.product_id as number,
-      categoryId: (prod?.category_id as number) ?? null,
+      productId: v.product_id,
+      categoryId: v.category_id,
       memberSegmentIds,
     })
-    if (gate.status === 'locked') locked.push(v.id as number)
+    if (gate.status === 'locked') locked.push(v.id)
   }
   return locked
 }
@@ -83,16 +81,15 @@ export async function computeVipMemberDiscount(
 ): Promise<number> {
   if (!items.length) return 0
   const db = getMachineDb(tenantId)
-  const [gates, memberSegmentIds, variantsRes] = await Promise.all([
+  const [gates, memberSegmentIds, variants] = await Promise.all([
     listLiveVipGates(db),
     getViewerSegmentIds(tenantId),
-    db.from('product_variants').select('id, price, product_id, products!inner(category_id)').in('id', items.map((i) => i.variant_id)),
+    getVariantPricesWithCategory(items.map((i) => i.variant_id), db),
   ])
   if (gates.length === 0) return 0
   const vmap = new Map<number, { price: number; product_id: number; category_id: number | null }>()
-  for (const v of (variantsRes.data ?? []) as any[]) {
-    const prod = Array.isArray(v.products) ? v.products[0] : v.products
-    vmap.set(v.id, { price: Number(v.price), product_id: v.product_id, category_id: prod?.category_id ?? null })
+  for (const v of variants) {
+    vmap.set(v.id, { price: Number(v.price), product_id: v.product_id, category_id: v.category_id })
   }
   let discount = 0
   for (const i of items) {

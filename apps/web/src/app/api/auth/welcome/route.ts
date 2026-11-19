@@ -1,7 +1,7 @@
 import { getRequestLocale } from '@/lib/request-locale'
 import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from '@/stack'
-import { resolveEmailConfig, ensureCustomer } from '@merkiai/database'
+import { resolveEmailConfig, ensureCustomer, upsertCustomerByEmail } from '@merkiai/database'
 import { sendWelcomeEmail, buildEmailConfig } from '@/lib/email'
 import { resolveTenant } from '@/lib/tenant-context';
 import { getMachineDb } from '@/lib/machine-db'
@@ -72,12 +72,7 @@ export async function POST(request: NextRequest) {
     } else {
       // Sin stackId (race post-registro): upsert tenant-scoped por email.
       const supabase = getMachineDb(tenantId) // HU-227: RLS por tenant
-      const { data } = await supabase
-        .from('customers')
-        .upsert({ email, name: displayName, tenant_id: tenantId }, { onConflict: 'tenant_id,email' })
-        .select('id')
-        .single()
-      customer = data ?? null
+      customer = await upsertCustomerByEmail(tenantId, email, displayName, supabase)
     }
 
     // ── 3. Email de bienvenida ────────────────────────────────────────────────
