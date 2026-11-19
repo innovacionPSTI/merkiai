@@ -6,7 +6,7 @@
  */
 
 import { stackServerApp } from '@/stack'
-import { createServerClient } from '@merkiai/database'
+import { createServerClient, listProfilesByEmail } from '@merkiai/database'
 import type { AdminRole, AdminSection } from './roles'
 import { isAdminRole, effectiveSections } from './roles'
 import { getActiveTenantId } from './active-tenant'
@@ -52,10 +52,7 @@ export async function getAdminUser(): Promise<AdminUser | null> {
   if (!user?.primaryEmail) return null
 
   const supabase = createServerClient()
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('role, full_name, tenant_id')
-    .eq('email', user.primaryEmail)
+  const { data, error } = await listProfilesByEmail(user.primaryEmail, supabase)
 
   if (error) {
     console.error('[auth] getAdminUser: error consultando profiles:', error.message)

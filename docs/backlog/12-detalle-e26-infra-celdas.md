@@ -211,7 +211,7 @@ del webhook. Limitación conocida: Realtime (websocket) no se enruta (no se usa 
 y `apps/web` a funciones de `packages/database` (que reciben `db` por parámetro), con sus
 pruebas; script de CI que falla si aparece `.from(`/`.rpc(` fuera de `packages/database` (lista
 de excepciones temporal que se vacía por módulo). Orden: pagos/pedidos → inventario/cartera →
-catálogo → contenido → consola. **Estado:** 🟡 (v297) — guard + storefront completo; faltan admin y consola.
+catálogo → contenido → consola. **Estado:** 🟡 (v298) — guard + storefront y panel admin completos; falta la consola.
 
 **Avance (v296):** guard `scripts/check-db-queries.mjs` en CI con trinquete por archivo
 (`scripts/db-queries-baseline.json`; `pnpm db:queries:update` tras migrar un módulo). Línea base
@@ -223,8 +223,16 @@ funciones de `packages/database` (`findOrderByNumber`, `updateOrderByNumber`, `p
 `variant-prices.ts`, `findReceivableDocumentForPayment`, `clearRedemptionIdempotency`) con pruebas.
 **v297:** storefront (`apps/web`) **completo — 0 consultas**: cuenta/perfil, bienvenida, newsletter,
 VIP, slugs por idioma/sitemap y webhook de Skydropx (`findOrderTenantByShipment`,
-`updateOrderStatusByShipment`, con la validación anti-inyección dentro del paquete). Quedan **278
-consultas en 89 archivos** (admin 181, consola 97).
+`updateOrderStatusByShipment`, con la validación anti-inyección dentro del paquete).
+
+**v298:** panel admin (`apps/admin`) **completo — 0 consultas**: pedidos/pagos/cartera, tablero,
+productos (CRUD, importación, lote, export), categorías, blog, newsletter, equipo y clientes, CMS
+(CRUD genérico con lista blanca de tablas, duplicar, borradores), navegación, medios, plantillas,
+snapshot del sitio y respaldos. Módulos nuevos: `dashboard`, `admin-products`, `admin-categories`,
+`admin-content`, `admin-users`, `admin-lookups`, `admin-cms`, `admin-site-snapshot`. La búsqueda de
+pedidos del panel ahora sanea el término (`sanitizeSearchTerm`) antes del filtro `or(...)`. Pruebas:
+`@merkiai/database/testing` → `realDataFns()` para que los mocks de las apps ejecuten las funciones
+reales. Quedan **97 consultas en 24 archivos, todas en la consola** (plano de plataforma).
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

@@ -1,12 +1,4 @@
 {
-  "apps/admin/src/app/actions/ui-locale.ts": 1,
-  "apps/admin/src/app/api/admin/backup/route.ts": 3,
-  "apps/admin/src/app/api/admin/export/route.ts": 7,
-  "apps/admin/src/app/api/admin/import/route.ts": 7,
-  "apps/admin/src/app/api/admin/upload/route.ts": 1,
-  "apps/admin/src/app/api/internal/owners/route.ts": 3,
-  "apps/admin/src/lib/auth.ts": 1,
-  "apps/admin/src/lib/ui-locale.ts": 1,
   "apps/console/src/app/(dash)/infraestructura/page.tsx": 1,
   "apps/console/src/app/(dash)/merkiai-pagos/page.tsx": 2,
   "apps/console/src/app/(dash)/page.tsx": 1,

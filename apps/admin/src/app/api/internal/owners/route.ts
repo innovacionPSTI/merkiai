@@ -12,7 +12,7 @@
 import { randomUUID } from 'crypto'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { createServerClient } from '@merkiai/database'
+import { createServerClient, findTenantProfile, updateTenantProfile, insertProfile } from '@merkiai/database'
 import { withInternalAuth } from '@/lib/internal-route'
 
 /**
@@ -45,35 +45,26 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
   const supabase = createServerClient()
 
   // profiles es único por (tenant_id, email): resolvemos dentro del tenant.
-  const { data: existing } = await supabase
-    .from('profiles')
-    .select('id, role')
-    .eq('email', email)
-    .eq('tenant_id', tenantId)
-    .maybeSingle()
+  const existing = await findTenantProfile(supabase, tenantId, email)
 
   if (existing) {
     // Nunca degradar/alterar a un super_admin desde el control plane.
     if (existing.role === 'super_admin') {
       return NextResponse.json({ ok: true, unchanged: true, reason: 'super_admin' })
     }
-    const { error } = await supabase
-      .from('profiles')
-      .update({ role: role as OwnerRole, ...(fullName ? { full_name: fullName } : {}) })
-      .eq('email', email)
-      .eq('tenant_id', tenantId)
+    const { error } = await updateTenantProfile(supabase, tenantId, email, { role: role as OwnerRole, ...(fullName ? { full_name: fullName } : {}) })
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ ok: true, updated: true })
   }
 
-  const { error } = await supabase.from('profiles').insert({
+  const { error } = await insertProfile({
     id: randomUUID(),
     email,
     full_name: fullName,
     role: role as OwnerRole,
     tenant_id: tenantId,
     created_at: new Date().toISOString(),
-  })
+  }, supabase)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true, created: true }, { status: 201 })
 })

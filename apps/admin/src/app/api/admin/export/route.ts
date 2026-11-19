@@ -20,6 +20,7 @@
 import { getAdminDb } from '@/lib/admin-db'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
+import { readSiteSnapshot } from '@merkiai/database'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -36,34 +37,10 @@ export async function GET() {
 
   const db = getAdminDb(user!.tenantId)
 
-  const [
-    storeConfig,
-    adminConfig,
-    themes,
-    navItems,
-    pages,
-    sections,
-    sectionItems,
-  ] = await Promise.all([
-    db.from('store_config').select('*').eq('id', 1).maybeSingle(),
-    db.from('admin_config').select('*').eq('id', 1).maybeSingle(),
-    db.from('themes').select('*').order('id'),
-    db.from('nav_items').select('*').order('order_index'),
-    db.from('pages').select('*').order('order_index'),
-    db.from('page_sections').select('*').order('order_index'),
-    db.from('section_items').select('*').order('order_index'),
-  ])
-
   const snapshot = {
     version: 3,
     exported_at: new Date().toISOString(),
-    store_config:  storeConfig.data  ?? null,
-    admin_config:  adminConfig.data  ?? null,
-    themes:        themes.data       ?? [],
-    nav_items:     navItems.data     ?? [],
-    pages:         pages.data        ?? [],
-    page_sections: sections.data     ?? [],
-    section_items: sectionItems.data ?? [],
+    ...(await readSiteSnapshot(db)),
   }
 
   return new NextResponse(JSON.stringify(snapshot, null, 2), {

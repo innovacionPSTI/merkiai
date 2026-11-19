@@ -29,6 +29,7 @@ export const REAL_DATA_FNS = [
   'findReceivableDocumentForPayment', 'getDocumentBalance', 'listTenantsWithOpenReceivables', 'listPastDueOpenDocumentIds',
   'subscribeNewsletter', 'findIdBySlugInAnyLocale', 'getBaseSlug', 'listTranslatedSlugs',
   'getStoreEmailSettings', 'linkLocationToParty', 'getProductionOrderOutput',
+  'findTenantProfile', 'updateTenantProfile', 'insertProfile', 'listProfilesByEmail', 'getProfileUiLocale', 'setProfilesUiLocale',
   'getAdminDashboardData', 'getSellerDashboardData', 'getContentDashboardData',
   // productos (admin)
   'getProductWithRelations', 'getProductSlug', 'updateProduct', 'insertProduct', 'countTenantProducts',
@@ -39,7 +40,7 @@ export const REAL_DATA_FNS = [
 /** Módulos creados en HU-439: se exponen completos. */
 export const REAL_DATA_MODULES = [
   './queries/customer-addresses', './queries/variant-prices', './queries/newsletter', './queries/dashboard',
-  './queries/admin-products', './queries/admin-categories', './queries/admin-content', './queries/admin-users', './queries/admin-lookups', './queries/admin-cms',
+  './queries/admin-products', './queries/admin-categories', './queries/admin-content', './queries/admin-users', './queries/admin-lookups', './queries/admin-cms', './queries/admin-site-snapshot',
 ] as const
 
 declare const jest: { requireActual<T>(m: string): T }

@@ -87,3 +87,42 @@ export async function patchCustomer(id: string, patch: { name?: string | null; p
   const { error } = await db.from('customers').update(patch as never).eq('id', id)
   return { error }
 }
+
+// ── perfiles por tenant (alta de dueños desde el control plane) ──────────────
+
+export async function findTenantProfile(db: Db, tenantId: string, email: string): Promise<{ id: string; role: string } | null> {
+  const { data } = await db.from('profiles').select('id, role').eq('email', email).eq('tenant_id', tenantId).maybeSingle()
+  return (data as { id: string; role: string } | null) ?? null
+}
+
+export async function updateTenantProfile(db: Db, tenantId: string, email: string, patch: { role: string; full_name?: string }): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('profiles').update(patch as never).eq('email', email).eq('tenant_id', tenantId)
+  return { error }
+}
+
+export async function insertProfile(
+  row: { id: string; email: string; full_name: string | null; role: string; tenant_id: string; created_at: string },
+  db: Db,
+): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('profiles').insert(row as never)
+  return { error }
+}
+
+// ── identidad del operador (todas sus membresías) ────────────────────────────
+
+/** Perfiles (rol, nombre, tenant) de un email en todas las tiendas. */
+export async function listProfilesByEmail(email: string, db: Db): Promise<{ data: Array<{ role: string; full_name: string | null; tenant_id: string }> | null; error: PostgrestError | null }> {
+  const { data, error } = await db.from('profiles').select('role, full_name, tenant_id').eq('email', email)
+  return { data: (data as Array<{ role: string; full_name: string | null; tenant_id: string }> | null) ?? null, error }
+}
+
+/** Idioma del panel del usuario (o `null`). */
+export async function getProfileUiLocale(email: string, db: Db): Promise<string | null> {
+  const { data } = await db.from('profiles').select('ui_locale' as never).eq('email', email).not('ui_locale' as never, 'is', null).limit(1)
+  return ((data?.[0] as { ui_locale?: string } | undefined)?.ui_locale) ?? null
+}
+
+/** Guarda el idioma del panel en todos los perfiles del email. */
+export async function setProfilesUiLocale(email: string, locale: string, db: Db): Promise<void> {
+  await db.from('profiles').update({ ui_locale: locale } as never).eq('email', email)
+}

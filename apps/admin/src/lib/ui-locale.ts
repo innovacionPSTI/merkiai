@@ -6,7 +6,7 @@
  */
 import { cache } from 'react'
 import { cookies, headers } from 'next/headers'
-import { createServerClient } from '@merkiai/database'
+import { createServerClient, getProfileUiLocale } from '@merkiai/database'
 import { normalizeLocale, matchAcceptLanguage, DEFAULT_LOCALE, createTranslator, translatePhrase } from '@merkiai/i18n'
 import { stackServerApp } from '../stack'
 
@@ -15,8 +15,7 @@ export const ADMIN_LOCALE_COOKIE = 'merkiai_admin_locale'
 /** Preferencia guardada del usuario (fail-safe: null si la columna aún no existe). */
 async function profileLocale(email: string): Promise<string | null> {
   try {
-    const { data } = await createServerClient().from('profiles').select('ui_locale').eq('email', email).not('ui_locale', 'is', null).limit(1)
-    return normalizeLocale((data?.[0] as { ui_locale?: string } | undefined)?.ui_locale ?? null)
+    return normalizeLocale(await getProfileUiLocale(email, createServerClient()))
   } catch {
     return null
   }
