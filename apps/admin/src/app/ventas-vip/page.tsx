@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
-import { listSegments, listCampaigns } from '@merkiai/database'
+import { listSegments, listCampaigns, listActiveProductOptions, listCategoryOptions } from '@merkiai/database'
 import { requireAdminDb } from '@/lib/admin-context'
 import { getTenantEntitlements, resolveFeature, FEATURES } from '@/lib/entitlements'
 import { userCanAccess } from '@/lib/roles'
@@ -30,8 +30,8 @@ export default async function VentasVipPage() {
   const [segments, campaigns, products, categories] = await Promise.all([
     listSegments(db),
     listCampaigns(db),
-    db.from('products').select('id, name').eq('active', true).order('name'),
-    db.from('categories').select('id, name').order('name'),
+    listActiveProductOptions(db),
+    listCategoryOptions(db),
   ])
 
   return (
@@ -43,8 +43,8 @@ export default async function VentasVipPage() {
       <VipManager
         initialSegments={segments}
         initialCampaigns={campaigns}
-        products={products.data ?? []}
-        categories={categories.data ?? []}
+        products={products}
+        categories={categories}
       />
     </div>
   )

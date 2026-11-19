@@ -8,6 +8,7 @@ import { getOnboardingOptions } from '@/lib/onboarding'
 import { resolveFeature, resolveLimit, featureAllowed, FEATURES, LIMITS } from '@merkiai/tenancy'
 import ConstructorClient from '@/components/constructor/ConstructorClient'
 import { T } from '@merkiai/ui'
+import { listPagesForBuilder, getStoreConfigRow } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,9 +53,9 @@ export default async function ConstructorPage() {
         .map((p) => ({ key: p.key, label: p.name || p.key, description: p.description ?? undefined }))
     }
   }
-  const [{ data: pages }, { data: cfgRow }] = await Promise.all([
-    supabase.from('pages').select('key, label, slug, style, page_type, enabled, meta_title, meta_description, show_in_footer').order('order_index'),
-    supabase.from('store_config').select('*').maybeSingle(),
+  const [pages, cfgRow] = await Promise.all([
+    listPagesForBuilder(supabase),
+    getStoreConfigRow(supabase),
   ])
   // HU-371 · subconjunto EDITORIAL de la configuración para "Ajustes de sitio".
   const cfg = (cfgRow ?? null) as Record<string, unknown> | null

@@ -2,7 +2,7 @@ import { requireAdminDb } from '@/lib/admin-context'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
 import MediaClient from './MediaClient'
-import { getStorageUsage } from '@merkiai/database'
+import { getStorageUsage, listMediaAssets } from '@merkiai/database'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
 import { formatNumber } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
@@ -15,8 +15,8 @@ export default async function MediaPage() {
   const tx = await getAdminTx()
   const { db: supabase, adminUser } = await requireAdminDb()
   const tenantId = adminUser.tenantId
-  const [{ data }, usage, ent] = await Promise.all([
-    supabase.from('media_assets').select('*').order('created_at', { ascending: false }).limit(200),
+  const [data, usage, ent] = await Promise.all([
+    listMediaAssets(supabase, 200),
     getStorageUsage(supabase, tenantId).catch(() => null),
     getTenantEntitlements(tenantId).catch(() => ({ entitlements: null })),
   ])

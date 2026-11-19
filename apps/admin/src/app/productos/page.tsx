@@ -5,7 +5,7 @@ import { PageHeader, Icon } from '@merkiai/ui'
 import ProductosSearch from './ProductosSearch'
 import ImportProductsModal from './ImportProductsModal'
 import ProductsTable from './ProductsTable'
-import { getStoreConfig } from '@merkiai/database'
+import { getStoreConfig, listAdminProducts, listCategoryOptions } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanManageData } from '@/lib/roles'
@@ -30,16 +30,7 @@ export default async function ProductosPage({
   const adminUser = await getAdminUser()
   if (!adminUser) redirect('/no-autorizado')
   const supabase = getAdminDb(adminUser.tenantId)
-  let query = supabase
-    .from('products')
-    .select('*, variants:product_variants(*), category:categories(name)')
-    .order('created_at', { ascending: false })
-
-  if (q) {
-    query = query.ilike('name', `%${q}%`)
-  }
-
-  const { data: products } = await query
+  const products = await listAdminProducts(supabase, { q })
 
   // HU-106 · umbral de stock bajo configurable + filtro opcional "stock=bajo".
   const lowStockThreshold = (await getStoreConfig(supabase, adminUser.tenantId)).low_stock_threshold
@@ -49,7 +40,7 @@ export default async function ProductosPage({
   const visibleProducts = stockFilter ? (products ?? []).filter(isLow) : (products ?? [])
 
   // HU-131 · categorías para la acción masiva "cambiar categoría".
-  const { data: categories } = await supabase.from('categories').select('id, name').order('name')
+  const categories = await listCategoryOptions(supabase)
 
   return (
     <div>

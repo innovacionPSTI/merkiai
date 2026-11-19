@@ -1,4 +1,4 @@
-import { getVariantTypes } from '@merkiai/database'
+import { getVariantTypes, listCategoryOptions } from '@merkiai/database'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import ProductForm from '../ProductForm'
@@ -14,8 +14,8 @@ export default async function NuevoProductoPage() {
   const adminUser = await getAdminUser()
   if (!adminUser) redirect('/no-autorizado')
   const supabase = getAdminDb(adminUser.tenantId)
-  const [{ data: categories }, variantTypes] = await Promise.all([
-    supabase.from('categories').select('id, name').eq('active', true).order('name'),
+  const [categories, variantTypes] = await Promise.all([
+    listCategoryOptions(supabase, { activeOnly: true }),
     getVariantTypes(true, supabase),
   ])
 
