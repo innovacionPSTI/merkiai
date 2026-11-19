@@ -6,62 +6,12 @@ import { createPayzenBillingProvider, type BillingProvider, type DunningPolicy, 
 import { platformDb } from './platform-db'
 import { getSecretsVault } from './vault'
 import { createBillingMailer } from './billing-email'
-import type { BillingDeps, BillingRepo, SubscriptionRow } from './billing'
+import type { BillingDeps, BillingRepo } from './billing'
+import { makeBillingRepoRaw, listSubscriptionRows } from '@merkiai/database/platform/billing'
 
-const SUB_COLS = 'tenant_id, plan, billing_interval, amount_cents, currency, status, provider_subscription_id, payment_token_ref, current_period_end, past_due_since, failed_attempts'
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function makeBillingRepo(db: any): BillingRepo {
-  const fail = (op: string, error: { message: string } | null) => { if (error) throw new Error(`[billing-repo] ${op}: ${error.message}`) }
-  return {
-    async insertEvent(e) {
-      const { error } = await db.from('billing_events').insert({
-        tenant_id: e.tenantId, provider: e.provider, event_key: e.eventKey, type: e.type,
-        amount_cents: e.amountCents, currency: e.currency, payload: e.payload ?? {},
-      })
-      if (error?.code === '23505') return 'duplicate'
-      fail('insertEvent', error)
-      return 'inserted'
-    },
-    async deleteEvent(provider, eventKey) {
-      const { error } = await db.from('billing_events').delete().eq('provider', provider).eq('event_key', eventKey)
-      fail('deleteEvent', error)
-    },
-    async getSubscription(tenantId) {
-      const { data, error } = await db.from('subscriptions').select(SUB_COLS).eq('tenant_id', tenantId).maybeSingle()
-      fail('getSubscription', error)
-      return (data as SubscriptionRow | null) ?? null
-    },
-    async upsertSubscription(row) {
-      const { error } = await db.from('subscriptions').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id' })
-      fail('upsertSubscription', error)
-    },
-    async setTenantStatus(tenantId, status) {
-      const { error } = await db.from('tenants').update({ status }).eq('id', tenantId)
-      fail('setTenantStatus', error)
-    },
-    async getTenantContact(tenantId) {
-      const { data, error } = await db.from('tenants').select('name, owner_email, plan').eq('id', tenantId).maybeSingle()
-      fail('getTenantContact', error)
-      return data ? { name: data.name, email: data.owner_email ?? null, plan: data.plan } : null
-    },
-    async getPlan(key) {
-      const { data, error } = await db.from('plans').select('key, name, price_cents, currency').eq('key', key).maybeSingle()
-      fail('getPlan', error)
-      return data ?? null
-    },
-    async listPastDue() {
-      const { data, error } = await db.from('subscriptions').select(SUB_COLS).eq('status', 'past_due')
-      fail('listPastDue', error)
-      return (data as SubscriptionRow[] | null) ?? []
-    },
-    async listEvents(tenantId, limit) {
-      const { data, error } = await db.from('billing_events').select('type, amount_cents, currency, created_at')
-        .eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(limit)
-      fail('listEvents', error)
-      return data ?? []
-    },
-  }
+// HU-439 · el repo vive en @merkiai/database/platform/billing
+export function makeBillingRepo(db: unknown): BillingRepo {
+  return makeBillingRepoRaw(db) as BillingRepo
 }
 
 /** Proveedor PayZen desde env. Lanza si no está configurado (fail-closed). */
@@ -108,10 +58,7 @@ export interface SubscriptionOverview {
 /** Suscripciones de todos los tenants para la vista de la consola (sin secretos). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function listSubscriptionsOverview(db: any = platformDb()): Promise<SubscriptionOverview[]> {
-  const { data, error } = await db.from('subscriptions')
-    .select('tenant_id, plan, billing_interval, amount_cents, currency, status, current_period_end, failed_attempts, provider_subscription_id, payment_token_ref, tenants(name)')
-    .order('status', { ascending: true })
-  if (error) throw new Error(`[billing] listado: ${error.message}`)
+  const data = await listSubscriptionRows(db)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (data ?? []).map((r: any) => ({
     tenantId: r.tenant_id as string,

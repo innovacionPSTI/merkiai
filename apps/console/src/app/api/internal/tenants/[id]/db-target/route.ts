@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { isSharedDbRef, resolveDedicatedTarget } from '@/lib/dedicated-target'
+import { getTenant } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,11 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
   const db = platformDb()
 
-  const { data: tenant, error } = await db
-    .from('tenants')
-    .select('id, db_ref')
-    .eq('id', id)
-    .maybeSingle()
+  const { data: tenant, error } = await getTenant(db, id, 'id, db_ref')
   if (error) return NextResponse.json({ error: 'lookup_failed' }, { status: 503, headers: NO_STORE })
   if (!tenant) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE })
 

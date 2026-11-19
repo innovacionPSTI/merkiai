@@ -4,6 +4,7 @@
  */
 import { platformDb } from './platform-db'
 import type { InventoryModel } from './preset-validation'
+import { listPresetRows, getPresetRow } from '@merkiai/database/platform/tenants'
 
 export interface PresetRow {
   key: string
@@ -29,12 +30,7 @@ const COLS =
   'key, name, niche, description, theme, template, home_sections, sample_categories, sample_products, inventory_model, available_in_plans, active, version, thumbnail_url, blueprint'
 
 export async function getPresets(): Promise<PresetRow[]> {
-  const { data } = await platformDb()
-    .from('presets')
-    .select(COLS)
-    .order('niche', { ascending: true })
-    .order('name', { ascending: true })
-  return (data ?? []) as PresetRow[]
+  return (await listPresetRows(platformDb(), COLS)) as PresetRow[]
 }
 
 /** Presets aplicables a un plan: activos y (available_in_plans vacío = todos). */
@@ -47,8 +43,7 @@ export async function getPresetsForPlan(planKey: string): Promise<PresetRow[]> {
 
 /** Un preset por key (o null). */
 export async function getPresetByKey(key: string): Promise<PresetRow | null> {
-  const { data } = await platformDb().from('presets').select(COLS).eq('key', key).maybeSingle()
-  return (data as PresetRow) ?? null
+  return ((await getPresetRow(platformDb(), key, COLS)) as PresetRow | null) ?? null
 }
 
 /**

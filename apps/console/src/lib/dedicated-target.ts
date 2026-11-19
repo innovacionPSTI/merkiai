@@ -12,6 +12,7 @@
  */
 import { assertInfraConfig, isActiveInfraConfig, toDbTarget, type TenantInfraConfig } from '@merkiai/tenancy'
 import { getSecretResolver } from '@/lib/vault'
+import { getInfraConfigRow } from '@merkiai/database/platform/tenant-infra'
 
 export interface StoreDbTarget {
   url: string
@@ -26,11 +27,7 @@ export function isSharedDbRef(dbRef: string | null | undefined): boolean {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function resolveDedicatedTarget(db: any, tenantId: string, dbRef: string): Promise<StoreDbTarget> {
-  const { data: row, error } = await db
-    .from('tenant_infra_config')
-    .select('tenant_id, db_ref, db_url, base_url, sentry_dsn, region, secret_ref_anon_key, secret_ref_service_key, secret_ref_jwt_secret, status')
-    .eq('tenant_id', tenantId)
-    .maybeSingle()
+  const { data: row, error } = await getInfraConfigRow(db, tenantId)
   if (error) throw new Error(`lectura de tenant_infra_config: ${error.message}`)
   if (!row) throw new Error(`tenant dedicado sin tenant_infra_config (db_ref ${dbRef})`)
 

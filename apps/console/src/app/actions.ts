@@ -13,6 +13,7 @@ import { adminIdentity } from '@/lib/admin-identity'
 import { provisionOwnerProfile, seedTenantConfigViaAdmin, purgeTenantViaAdmin } from '@/lib/admin-provision'
 import { parseInfraForm, upsertTenantInfra, deleteTenantInfra, getInfraSecretRefs, setInfraSecretRefs } from '@/lib/tenant-infra'
 import { getSecretsVault } from '@/lib/vault'
+import { getTenant, updateTenant, deleteTenant as deleteTenantRow, upsertPlanRow, countTenantsOnPlan, deletePlanRow, upsertPresetRow, deletePresetRow } from '@merkiai/database/platform/tenants'
 
 const SUBDOMAIN_RE = /^[a-z0-9-]{2,40}$/
 
@@ -111,7 +112,7 @@ async function inviteTenantOwner__impl(
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Email inválido.' }
 
   const db = platformDb()
-  const { data } = await db.from('tenants').select('stack_team_id, name').eq('id', id).maybeSingle()
+  const { data } = await getTenant(db, id, 'stack_team_id, name')
   const row = data as { stack_team_id?: string | null; name?: string } | null
 
   const identity = adminIdentity()
@@ -147,7 +148,7 @@ async function inviteTenantOwner__impl(
   // habilita el acceso; sin esto el dueño se une al Team pero ve "Sin acceso".
   const prof = await provisionOwnerProfile({ email, tenantId: id, role: 'super_admin' })
   // Denormaliza el dueño en la fila del tenant (para mostrarlo en el listado).
-  await db.from('tenants').update({ owner_email: email }).eq('id', id)
+  await updateTenant(db, id, { owner_email: email })
   revalidatePath('/')
   if (!prof.ok) {
     return { ok: false, error: `No se pudo asignar el rol de super admin: ${prof.error}` }
@@ -187,7 +188,7 @@ async function deleteTenant__impl(
   if (!purge.ok) warnings.push(`No se purgaron los datos de tienda (${purge.error}).`)
 
   // 2) Borra el Team en Stack Auth (no dejar huérfanos). Best-effort.
-  const { data } = await db.from('tenants').select('stack_team_id').eq('id', id).maybeSingle()
+  const { data } = await getTenant(db, id, 'stack_team_id')
   const teamId = (data as { stack_team_id?: string | null } | null)?.stack_team_id
   const identity = adminIdentity()
   if (teamId && identity?.deleteOrg) {
@@ -196,7 +197,7 @@ async function deleteTenant__impl(
 
   // 3) Borra la fila de plataforma. (El wildcard *.merkiai.com es compartido: no
   //    hay DNS por-tenant que desmontar.)
-  const { error } = await db.from('tenants').delete().eq('id', id)
+  const { error } = await deleteTenantRow(db, id)
   if (error) return { ok: false, error: `No se pudo eliminar el tenant: ${error.message}` }
   revalidatePath('/')
   return {
@@ -213,7 +214,7 @@ async function setTenantStatus__impl(formData: FormData) {
   const id = String(formData.get('id') ?? '')
   const status = String(formData.get('status') ?? '')
   if (!id || !['active', 'suspended'].includes(status)) return
-  await platformDb().from('tenants').update({ status }).eq('id', id)
+  await updateTenant(platformDb(), id, { status })
   revalidatePath('/')
 }
 
@@ -256,8 +257,7 @@ async function savePlan__impl(formData: FormData) {
     if (secs.length) roleAccess[role] = secs
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await platformDb().from('plans').upsert({ ...parsed.value, role_access: roleAccess } as any, { onConflict: 'key' })
+  await upsertPlanRow(platformDb(), { ...parsed.value, role_access: roleAccess })
   revalidatePath('/')
   revalidatePath('/planes')
 }
@@ -267,10 +267,8 @@ async function deletePlan__impl(formData: FormData) {
   await requirePlatformOperator()
   const key = String(formData.get('key') ?? '').trim()
   if (!key) return
-  const { count } = await platformDb()
-    .from('tenants').select('id', { count: 'exact', head: true }).eq('plan', key)
-  if ((count ?? 0) > 0) return // en uso: no se elimina (la UI avisa)
-  await platformDb().from('plans').delete().eq('key', key)
+  if ((await countTenantsOnPlan(platformDb(), key)) > 0) return // en uso: no se elimina (la UI avisa)
+  await deletePlanRow(platformDb(), key)
   revalidatePath('/planes')
 }
 
@@ -301,9 +299,7 @@ async function savePreset__impl(
   })
   if (!parsed.ok) return { ok: false, error: parsed.error }
 
-  const { error } = await platformDb()
-    .from('presets')
-    .upsert({ ...parsed.value, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+  const { error } = await upsertPresetRow(platformDb(), { ...parsed.value, updated_at: new Date().toISOString() })
   if (error) return { ok: false, error: `No se pudo guardar: ${error.message}` }
   revalidatePath('/presets')
   return { ok: true, message: `Preset "${parsed.value.name}" guardado.` }
@@ -314,7 +310,7 @@ async function deletePreset__impl(formData: FormData) {
   await requirePlatformOperator()
   const key = String(formData.get('key') ?? '').trim()
   if (!key) return
-  await platformDb().from('presets').delete().eq('key', key)
+  await deletePresetRow(platformDb(), key)
   revalidatePath('/presets')
 }
 
@@ -329,7 +325,7 @@ async function setTenantPlan__impl(formData: FormData) {
   const plans = await getPlans()
   if (!plans.some((p) => p.key === plan)) return
 
-  await platformDb().from('tenants').update({ plan }).eq('id', id)
+  await updateTenant(platformDb(), id, { plan })
   revalidatePath('/')
 }
 

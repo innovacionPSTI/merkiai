@@ -11,6 +11,7 @@ import { getSetting, HOSTING_TOKEN_REF_KEY } from '@/lib/platform-settings'
 import { managedProviderId } from '@/lib/hosting'
 import { T } from '@merkiai/ui'
 import { getConsoleTx } from '@/lib/ui-locale'
+import { listTenantNames } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,8 +20,8 @@ const statusTone = (s: InfraConfigStatus): BadgeTone =>
 
 export default async function InfraestructuraPage() {
   const tx = await getConsoleTx()
-  const [{ data: tenants }, configs, tokenRef] = await Promise.all([
-    platformDb().from('tenants').select('id, name').order('name', { ascending: true }),
+  const [tenants, configs, tokenRef] = await Promise.all([
+    listTenantNames(platformDb()),
     listTenantInfra(),
     getSetting(platformDb(), HOSTING_TOKEN_REF_KEY).catch(() => null),
   ])

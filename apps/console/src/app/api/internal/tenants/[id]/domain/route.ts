@@ -10,14 +10,14 @@ import { hasInternalSecret } from '@/lib/auth'
 import { requestDomain } from '@/lib/domain-service'
 import { expectedTxtName, expectedTxtValue } from '@/lib/domain-verification'
 import { getHostingProvider } from '@/lib/hosting'
+import { getTenant } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!hasInternalSecret(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const { id } = await params
-  const { data } = await platformDb()
-    .from('tenants').select('primary_domain, domain_status, domain_requested, domain_verify_token').eq('id', id).maybeSingle()
+  const { data } = await getTenant(platformDb(), id, 'primary_domain, domain_status, domain_requested, domain_verify_token')
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
   const domain = data.domain_requested as string | null

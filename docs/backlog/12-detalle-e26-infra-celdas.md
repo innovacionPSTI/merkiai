@@ -211,7 +211,7 @@ del webhook. Limitación conocida: Realtime (websocket) no se enruta (no se usa 
 y `apps/web` a funciones de `packages/database` (que reciben `db` por parámetro), con sus
 pruebas; script de CI que falla si aparece `.from(`/`.rpc(` fuera de `packages/database` (lista
 de excepciones temporal que se vacía por módulo). Orden: pagos/pedidos → inventario/cartera →
-catálogo → contenido → consola. **Estado:** 🟡 (v298) — guard + storefront y panel admin completos; falta la consola.
+catálogo → contenido → consola. **Estado:** ✅ (v299) — 0 consultas fuera de `packages/database`; línea base del guard vacía (AC-3).
 
 **Avance (v296):** guard `scripts/check-db-queries.mjs` en CI con trinquete por archivo
 (`scripts/db-queries-baseline.json`; `pnpm db:queries:update` tras migrar un módulo). Línea base
@@ -232,7 +232,16 @@ snapshot del sitio y respaldos. Módulos nuevos: `dashboard`, `admin-products`, 
 `admin-content`, `admin-users`, `admin-lookups`, `admin-cms`, `admin-site-snapshot`. La búsqueda de
 pedidos del panel ahora sanea el término (`sanitizeSearchTerm`) antes del filtro `or(...)`. Pruebas:
 `@merkiai/database/testing` → `realDataFns()` para que los mocks de las apps ejecuten las funciones
-reales. Quedan **97 consultas en 24 archivos, todas en la consola** (plano de plataforma).
+reales.
+
+**v299 · consola (plano de plataforma):** nuevo submódulo `@merkiai/database/platform/*`, separado
+del plano de tienda: `tenants` (tenants, resolución host→tenant con validación de charset antes
+del filtro `or`, planes y presets), `tenant-infra`, `billing`, `fee-invoices`, `custom-domains`,
+`domain-service`, `domain-verification`, `platform-settings`, `merkiai-pagos` y `secret-store`.
+Los repos con lógica de negocio (cobranza, cobro de comisiones) conservan su lógica en la consola y
+delegan solo el acceso a datos; los módulos puramente de datos se movieron y la consola los
+re-exporta (`apps/console/src/lib/*.ts`) para no tocar imports. La consola ahora depende de
+`@merkiai/database` (workspace). **Resultado: 0 consultas en `apps/*`.**
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

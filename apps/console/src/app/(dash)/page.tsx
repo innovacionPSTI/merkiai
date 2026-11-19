@@ -6,6 +6,7 @@ import NewTenantForm from './new-tenant-form'
 import TenantManage from './tenant-manage'
 import { T } from '@merkiai/ui'
 import { getConsoleTx } from '@/lib/ui-locale'
+import { listTenants } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,10 +27,7 @@ const statusTone = (s: string): BadgeTone => (s === 'active' ? 'success' : s ===
 export default async function TenantsPage() {
   const tx = await getConsoleTx()
   const [{ data }, plans] = await Promise.all([
-    platformDb()
-      .from('tenants')
-      .select('id, name, subdomain, primary_domain, plan, data_isolation, status, created_at, owner_email')
-      .order('created_at', { ascending: false }),
+    listTenants(platformDb(), { columns: 'id, name, subdomain, primary_domain, plan, data_isolation, status, created_at, owner_email' }),
     getPlans(),
   ])
   const tenants = (data ?? []) as TenantRow[]
