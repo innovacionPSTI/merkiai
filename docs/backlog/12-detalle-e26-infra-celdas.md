@@ -260,7 +260,19 @@ re-exporta (`apps/console/src/lib/*.ts`) para no tocar imports. La consola ahora
 `@merkiai/tenancy`: `begin` → `set local role authenticated|service_role` →
 `set_config('request.jwt.claims', …, true)` → `fn` → `commit`; pruebas contra un Postgres real
 en CI (contenedor de servicio) que verifican que las políticas existentes aíslan igual que vía
-PostgREST. Base de HU-433. **Estado:** 🔲
+PostgREST. Base de HU-433. **Estado:** 🟡 (v300) — implementado; falta la primera corrida verde del job `rls-postgres` en CI.
+
+**Implementación (v300):** `withTenant(conn, { role, tenantId, userId, claims, allowServiceRole }, fn)`
+en `@merkiai/tenancy` (driver-agnóstico: cualquier cliente con `query(text, params)`, p. ej. `pg`).
+Abre transacción, fija `request.jwt.claims` / `request.jwt.claim.sub|role` con `set_config(…, true)`
+y `set local role` (rol de lista blanca), ejecuta `fn`, `commit` o `rollback`. Fail-closed:
+`anon`/`authenticated` exigen `tenantId`; `service_role` exige `allowServiceRole`; `role`/`tenant_id`/`sub`
+no se pueden sobreescribir con `claims`. Pruebas: unitarias con conexión falsa + `with-tenant.pg.test.ts`
+contra Postgres real (emula roles y `auth.jwt()` de Supabase y aplica las políticas REALES de
+`products` leídas de `e17/02` y `e17/09`): aislamiento por tenant, `with check` entre tenants, rol
+sin `is_admin` sin escritura, `service_role` explícito, y que una conexión reutilizada (también tras
+un error) no conserva rol ni claims. Job de CI `rls-postgres` (servicio `postgres:16-alpine`).
+Requiere `pg` como devDependency de `@merkiai/tenancy`.
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

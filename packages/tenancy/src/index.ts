@@ -27,6 +27,9 @@ export type { TenantResolver } from './context'
 export { createTenantClient, createPlatformClient } from './client'
 export type { TenantClientOptions, PlatformClientOptions } from './client'
 
+export { withTenant, buildJwtClaims } from './with-tenant'
+export type { SqlClient, DbRole, TenantContextOptions } from './with-tenant'
+
 export { createRoutedTenantClient, createControlPlaneTargetResolver, rewriteUrl } from './routed-client'
 export type { RoutedTarget, TargetResolver, RoutedClientOptions, ControlPlaneResolverOptions } from './routed-client'
 
