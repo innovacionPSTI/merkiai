@@ -37,6 +37,9 @@ jobs:
       - name: Guard de traducciones (HU-460)
         run: node scripts/check-i18n.mjs
 
+      - name: Guard de conexiones por tenant (HU-438)
+        run: node scripts/check-db-clients.mjs
+
       - name: Type-check
         run: pnpm turbo run type-check
 

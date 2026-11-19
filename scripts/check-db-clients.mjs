@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+/**
+ * HU-438 AC-1 · Guard de la fábrica única de conexiones.
+ *
+ * En el plano de tienda (apps/web, apps/admin) TODO cliente de datos de un tenant
+ * debe salir de la fábrica (`getAdminDb`, `getMachineDb`, `getTenantDb`,
+ * `getRequest*Db`), que enruta a la BD compartida o a la dedicada del tenant.
+ *
+ * Falla (exit 1) si un archivo de app (no test):
+ *   1. importa `createTenantClient` / `createRoutedTenantClient` fuera de la fábrica;
+ *   2. importa valores de `@supabase/supabase-js` (crear clientes a mano);
+ *   3. usa `createServerClient` (service-role, siempre BD compartida) sin estar
+ *      en la lista de excepciones justificadas de abajo.
+ *
+ * Uso: `node scripts/check-db-clients.mjs` (CI).
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const APPS = ['apps/web/src', 'apps/admin/src']
+
+/** Únicos archivos que pueden construir clientes de tenant. */
+const FACTORY = new Set([
+  'apps/web/src/lib/tenant-db.ts',
+  'apps/web/src/lib/machine-db.ts',
+  'apps/admin/src/lib/admin-db.ts',
+])
+
+/**
+ * Excepciones service-role (BD compartida) con su motivo. Cada entrada nueva
+ * requiere revisión: un tenant dedicado NO vive en la BD compartida.
+ */
+const SERVICE_ROLE_ALLOW = {
+  'apps/admin/src/lib/auth.ts': 'identidad del operador (profiles, compartida)',
+  'apps/admin/src/lib/ui-locale.ts': 'idioma del panel (profiles, compartida)',
+  'apps/admin/src/app/actions/ui-locale.ts': 'idioma del panel (profiles, compartida)',
+  'apps/admin/src/app/api/internal/owners/route.ts': 'alta de dueños (profiles, compartida)',
+  'apps/admin/src/app/api/admin/upload/route.ts': 'storage sin RLS (modo legado); pendiente celda dedicada',
+  'apps/admin/src/app/api/internal/tenants/seed/route.ts': 'seed del compartido; dedicado se siembra en el aprovisionamiento de celda (HU-433)',
+  'apps/admin/src/app/api/internal/tenants/purge/route.ts': 'purga del compartido; dedicado se purga con la celda (HU-433)',
+  'apps/admin/src/app/api/internal/receivables/sweep/route.ts': 'cron cross-tenant del compartido; celdas dedicadas corren su propio cron',
+  'apps/web/src/app/api/webhooks/skydropx/route.ts': 'lookup cross-tenant del pedido por guía; pendiente tenant en la URL del webhook',
+}
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    const st = statSync(p)
+    if (st.isDirectory()) {
+      if (name === 'node_modules' || name === '__tests__' || name === '.next') continue
+      walk(p, out)
+    } else if (/\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name)) {
+      out.push(p)
+    }
+  }
+  return out
+}
+
+/** Sentencias import (multi-línea) del archivo. */
+function imports(src) {
+  return [...src.matchAll(/import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g)]
+    .map((m) => ({ typeOnly: !!m[1], names: m[2], from: m[3] }))
+}
+
+const errors = []
+for (const base of APPS) {
+  for (const file of walk(join(ROOT, base))) {
+    const rel = relative(ROOT, file).split('\\').join('/')
+    const src = readFileSync(file, 'utf8')
+    for (const imp of imports(src)) {
+      if (imp.typeOnly) continue
+      if (imp.from === '@supabase/supabase-js' && !/^\{\s*type\s/.test(imp.names)) {
+        const valueNames = imp.names.replace(/[{}]/g, '').split(',').map((s) => s.trim()).filter((s) => s && !s.startsWith('type '))
+        if (valueNames.length) errors.push(`${rel}: importa ${valueNames.join(', ')} de @supabase/supabase-js (usa la fábrica de conexiones)`)
+      }
+      if (imp.from === '@merkiai/tenancy' && /\bcreate(Routed)?TenantClient\b/.test(imp.names) && !FACTORY.has(rel)) {
+        errors.push(`${rel}: crea clientes de tenant fuera de la fábrica (usa getAdminDb/getMachineDb/getTenantDb)`)
+      }
+      if (imp.from.startsWith('@merkiai/database') && /\bcreateServerClient\b/.test(imp.names) && !SERVICE_ROLE_ALLOW[rel]) {
+        errors.push(`${rel}: usa createServerClient (service-role, solo BD compartida). Usa la fábrica o justifica la excepción en scripts/check-db-clients.mjs`)
+      }
+    }
+  }
+}
+
+// Excepciones obsoletas: obliga a limpiar la lista cuando se migra un archivo.
+for (const rel of Object.keys(SERVICE_ROLE_ALLOW)) {
+  let src = ''
+  try { src = readFileSync(join(ROOT, rel), 'utf8') } catch { /* borrado */ }
+  if (!/\bcreateServerClient\b/.test(src)) errors.push(`${rel}: excepción obsoleta en SERVICE_ROLE_ALLOW (ya no usa createServerClient)`)
+}
+
+if (errors.length) {
+  console.error('✗ Guard de conexiones (HU-438):\n  ' + errors.join('\n  '))
+  process.exit(1)
+}
+console.log(`✓ Guard de conexiones (HU-438): fábrica única respetada (${Object.keys(SERVICE_ROLE_ALLOW).length} excepciones service-role justificadas)`)

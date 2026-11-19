@@ -12,10 +12,11 @@
  *   1) aplicar `e17/02_rls_catalog.sql`, y
  *   2) definir `SUPABASE_JWT_SECRET` (Legacy JWT secret) en el entorno.
  */
-import { createTenantClient, mintTenantJwt } from '@merkiai/tenancy'
+import { createRoutedTenantClient } from '@merkiai/tenancy'
 import type { SupabaseRole } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database/types'
 import { resolveTenant, type ResolvedTenant } from './tenant-context'
+import { getDbTargetResolver, sharedTarget } from './db-target'
 
 /**
  * HU-362 · Construye el cliente tenant-scoped usando el **destino dedicado** si el
@@ -24,17 +25,21 @@ import { resolveTenant, type ResolvedTenant } from './tenant-context'
  * el tenant compartido se comporta idéntico). Fail-closed: exige un JWT secret.
  */
 function buildClientFor(resolved: ResolvedTenant, role: SupabaseRole, userId: string) {
-  const target = resolved.dedicatedTarget
-  const url = target?.url ?? process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const anonKey = target?.anonKey ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  const secret = target?.jwtSecret ?? process.env.SUPABASE_JWT_SECRET
-  if (!secret) {
+  const t = resolved.dedicatedTarget
+  // HU-438 · el host ya trae el destino: dedicado (objeto) o compartido (null).
+  // Si `dbRef` es dedicado pero no vino destino, se resuelve por tenantId (fail-closed).
+  const isShared = !resolved.dbRef || resolved.dbRef === 'shared'
+  const target = t ? { url: t.url, anonKey: t.anonKey, jwtSecret: t.jwtSecret } : isShared ? null : undefined
+  if (target === null && !process.env.SUPABASE_JWT_SECRET) {
     throw new Error('[web] JWT secret no disponible: ni dedicatedTarget.jwtSecret ni SUPABASE_JWT_SECRET.')
   }
-  return createTenantClient<Database>({
-    url,
-    anonKey,
-    accessToken: () => mintTenantJwt({ userId, tenantId: resolved.tenantId, secret, role }),
+  return createRoutedTenantClient<Database>({
+    shared: sharedTarget(process.env.SUPABASE_JWT_SECRET),
+    tenantId: resolved.tenantId,
+    userId,
+    role,
+    target,
+    resolveTarget: getDbTargetResolver(),
   })
 }
 
@@ -47,12 +52,14 @@ export function getTenantDb(tenantId: string) {
   if (!secret) {
     throw new Error('[web] SUPABASE_JWT_SECRET no configurado (requerido por getTenantDb)')
   }
-  return createTenantClient<Database>({
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    // Rol `anon` + tenant_id: storefront público acotado por RLS (Opción B).
-    accessToken: () =>
-      mintTenantJwt({ userId: 'storefront-anon', tenantId, secret, role: 'anon' }),
+  // Rol `anon` + tenant_id: storefront público acotado por RLS (Opción B).
+  // HU-438: enrutado a la BD dedicada del tenant si aplica.
+  return createRoutedTenantClient<Database>({
+    shared: sharedTarget(secret),
+    tenantId,
+    userId: 'storefront-anon',
+    role: 'anon',
+    resolveTarget: getDbTargetResolver(),
   })
 }
 
@@ -94,10 +101,12 @@ export function getUserTenantDb(userId: string, tenantId: string) {
   if (!secret) {
     throw new Error('[web] SUPABASE_JWT_SECRET no configurado (requerido por getUserTenantDb)')
   }
-  return createTenantClient<Database>({
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    accessToken: () => mintTenantJwt({ userId, tenantId, secret, role: 'authenticated' }),
+  return createRoutedTenantClient<Database>({
+    shared: sharedTarget(secret),
+    tenantId,
+    userId,
+    role: 'authenticated',
+    resolveTarget: getDbTargetResolver(),
   })
 }
 

@@ -167,7 +167,30 @@ celda base del modelo de precios. **Estado:** 🔲
 entrega `resolve-tenant` del console) + reemplazo de `getAdminDb`, `getMachineDb`,
 `getRequestCatalogDb`, `getRequestUserDb` por llamadas a la fábrica. Caché de la resolución por
 tenant (memoria por instancia; Redis con HU-434). **Bloqueante para el primer tenant dedicado.**
-**Estado:** 🔲
+**Estado:** 🟡 (v295) — AC-1, 2, 3, 5 y 6 ✅; AC-4 parcial.
+
+**Implementación (v295):**
+- `createRoutedTenantClient` (`@merkiai/tenancy`): el cliente se crea **síncrono** (las 511 llamadas
+  no cambian) y se enruta en el primer request — un `fetch` propio reescribe origen y `apikey` al
+  destino dedicado y el `accessToken` firma con su `jwtSecret`. Fallo de resolución o dedicado sin
+  `jwtSecret` → el request falla (nunca cae al compartido).
+- `createControlPlaneTargetResolver`: consulta `GET /api/internal/tenants/{id}/db-target` (console,
+  `x-internal-secret`, sin caché HTTP) con caché por instancia (TTL 60 s, incluye "compartido") y
+  deduplicación en vuelo; los errores no se cachean. Sin `CONSOLE_URL`/`INTERNAL_API_SECRET`
+  (desarrollo single-tenant) → compartido.
+- `getAdminDb`, `getMachineDb`, `getTenantDb`, `getUserTenantDb` y `getRequest*Db` pasan por la
+  fábrica (por host se reusa el `dedicatedTarget` ya resuelto, sin segunda llamada).
+- La service key del dedicado **ya no sale** del control plane (`resolve-tenant` y `db-target`
+  devuelven solo url, anonKey y jwtSecret). Lógica compartida en `apps/console/src/lib/dedicated-target.ts`.
+- Guard en CI `scripts/check-db-clients.mjs` (`pnpm db:clients:check`): prohíbe crear clientes
+  fuera de la fábrica y `createServerClient` (service-role) salvo una lista de excepciones
+  justificadas (falla también si una excepción queda obsoleta).
+
+**Pendiente (AC-4 parcial):** siguen en la BD compartida por service-role, y por tanto no cubren
+tenants dedicados: el cron de cartera (`receivables/sweep`), el webhook de Skydropx (busca el
+pedido por guía sin conocer el tenant), el seed/purga de tenants y la subida a storage en modo
+legado. Se resuelven con el aprovisionamiento de celda (HU-433) y llevando el tenant en la URL
+del webhook. Limitación conocida: Realtime (websocket) no se enruta (no se usa en servidor).
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|
