@@ -35,7 +35,7 @@
 | E20–E23 · Vertical servicios / portal | 🔲 | Todo (HU-310…343) |
 | E24 · Operaciones e inventario | ✅ | — |
 | E25 · Punto de venta | 🔲 | Todo (HU-420…427) |
-| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones 🟡 v295 —, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
+| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones 🟡 v295 —, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga; HU-446 firmar tokens con JWT Signing Keys). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
 | E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
 | E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
 | Seguridad transversal | 🟡 | CORS de APIs públicas (HU-202), rotación de llaves (HU-184), logging seguro (HU-185), PCI SAQ A + integridad de scripts (HU-186/187) |

@@ -153,7 +153,7 @@ celda base del modelo de precios. **Estado:** 🔲
 > páginas del storefront: el admin (`getAdminDb`) y el cliente de máquina de web
 > (`getMachineDb`: webhooks, crons, APIs) siempre usan la base compartida.
 >
-> **Orden sugerido:** HU-438 → HU-439 → HU-444 → HU-445. HU-438 es **bloqueante** para el
+> **Orden sugerido:** HU-438 → HU-439 → HU-444 → HU-445 (HU-446 cuando se active su disparador). HU-438 es **bloqueante** para el
 > primer tenant dedicado.
 
 ## HU-438 — Fábrica única de conexiones por tenant (compartida o dedicada) · E26
@@ -298,3 +298,29 @@ grandes (pedidos, productos, movimientos). Alimenta HU-437 y el modelo de costos
 | AC-2 | Índices | Las consultas más frecuentes usan índices que empiezan por `tenant_id` (plan de ejecución revisado) |
 | AC-3 | Umbrales | Alertas definidas (CPU/disco > 70 %, p95) y documentadas en el runbook |
 | AC-4 | Costos | El `N` medido actualiza `MODELO-COSTOS` (costo por tenant en celda compartida) |
+
+## HU-446 — Firmar los tokens de tenant con JWT Signing Keys (salir del Legacy JWT secret) · E26
+
+> Como plataforma, quiero firmar los JWT con `tenant_id` usando una llave asimétrica registrada en
+> las **JWT Signing Keys** de Supabase, para no depender del *Legacy JWT secret* (HS256) que
+> Supabase marca como legado y podría retirar, y para poder rotar llaves sin cortar el servicio.
+
+**Contexto:** hoy `mintTenantJwt` firma HS256 con `SUPABASE_JWT_SECRET` (el *Legacy JWT secret*).
+En los proyectos nuevos ese secreto aparece como "migrated… still used / only verify": Supabase aún
+acepta los tokens, pero el camino soportado son las llaves asimétricas. Supabase permite **importar
+una llave privada propia** (ES256/RS256) como llave de firma; con ella la app sigue acuñando sus
+tokens y Supabase los verifica por `kid`.
+
+**Talla:** M · **Módulo:** `@merkiai/tenancy` (`mintTenantJwt` con `alg` ES256 + `kid`, llave privada
+JWK desde el vault/env; HS256 queda como modo de compatibilidad), `DbTarget` dedicado con
+`jwtKey` en lugar de `jwtSecret`, runbook de rotación por ambiente. **Estado:** 🔲 · **Disparador:**
+antes de que Supabase anuncie fecha de retiro del legacy secret, o al abrir la primera celda dedicada.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Firma asimétrica | Con `SUPABASE_JWT_PRIVATE_KEY` (JWK) + `SUPABASE_JWT_KID`, los tokens se firman ES256 con `kid` y Supabase/PostgREST los acepta; la RLS por `tenant_id` funciona igual |
+| AC-2 | Compatibilidad | Sin la llave privada, se sigue firmando HS256 con el legacy secret (sin regresión); nunca se mezclan ambos en un mismo token |
+| AC-3 | Rotación sin corte | Runbook: importar la llave como *standby* → rotar a *in use* → esperar el TTL de los tokens (1 h) → revocar el legacy secret; verificado en test y staging antes de producción |
+| AC-4 | Dedicados | El destino de un tenant dedicado entrega su propia llave (`jwtKey`) desde el vault; fail-closed si falta |
+| AC-5 | Secretos | La llave privada vive solo en el vault/variables de servidor; nunca en el repo ni en el cliente; la pública se puede publicar (JWKS) |
+| AC-6 | Pruebas | Unitarias de firma/verificación ES256 y prueba contra Postgres/PostgREST (job de CI) de que el token asimétrico pasa la RLS |
