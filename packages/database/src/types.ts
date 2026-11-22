@@ -1673,6 +1673,63 @@ export type Database = {
         }
         Relationships: []
       }
+      abandoned_carts: {
+        Row: {
+          id: string
+          tenant_id: string
+          email: string
+          customer_name: string | null
+          items: Json
+          subtotal: number
+          currency: string
+          locale: string | null
+          token: string
+          status: string
+          last_activity_at: string
+          reminded_at: string | null
+          recovered_at: string | null
+          recovered_order: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          email: string
+          customer_name?: string | null
+          items?: Json
+          subtotal?: number
+          currency?: string
+          locale?: string | null
+          token: string
+          status?: string
+          last_activity_at?: string
+          reminded_at?: string | null
+          recovered_at?: string | null
+          recovered_order?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          email?: string
+          customer_name?: string | null
+          items?: Json
+          subtotal?: number
+          currency?: string
+          locale?: string | null
+          token?: string
+          status?: string
+          last_activity_at?: string
+          reminded_at?: string | null
+          recovered_at?: string | null
+          recovered_order?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       integration_instances: {
         Row: {
           id: string
@@ -1902,6 +1959,8 @@ export type Database = {
           pdp_recommendations: boolean
           pdp_share_enabled: boolean
           low_stock_threshold: number
+          abandoned_cart_enabled: boolean
+          abandoned_cart_delay_hours: number
           updated_at: string
         }
         Insert: {
@@ -1936,6 +1995,8 @@ export type Database = {
           pdp_recommendations?: boolean
           pdp_share_enabled?: boolean
           low_stock_threshold?: number
+          abandoned_cart_enabled?: boolean
+          abandoned_cart_delay_hours?: number
           updated_at?: string
         }
         Update: {
@@ -1969,6 +2030,8 @@ export type Database = {
           pdp_recommendations?: boolean
           pdp_share_enabled?: boolean
           low_stock_threshold?: number
+          abandoned_cart_enabled?: boolean
+          abandoned_cart_delay_hours?: number
           updated_at?: string
         }
         Relationships: []

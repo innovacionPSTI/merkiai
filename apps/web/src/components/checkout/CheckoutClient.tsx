@@ -77,7 +77,7 @@ function addressToShipping(addr: SavedAddress, countries: string[]): ShippingInf
 }
 
 export default function CheckoutClient({ initialEmail = '', defaultAddress = null, countries = ['CO'] }: Props) {
-  const { items, subtotal, clearCart } = useCartStore()
+  const { items, subtotal, clearCart, currency: cartCurrency } = useCartStore()
   // E28 · HU-465 · textos y formatos en el idioma de la petición.
   const t = useT('web.checkout')
   const tr = useT()
@@ -104,6 +104,41 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   const [gateways, setGateways]           = useState<GatewayOption[]>(FALLBACK_GATEWAYS)
   const [manualPayment, setManualPayment] = useState(false)
   const [loading, setLoading]   = useState(false)
+
+  // HU-109 · si viene del enlace de recuperación, prellenar el correo guardado en la sesión.
+  useEffect(() => {
+    if (contact.email) return
+    try {
+      const saved = sessionStorage.getItem('merkiai.checkout.email')
+      if (saved) { setContact({ email: saved }); sessionStorage.removeItem('merkiai.checkout.email') }
+    } catch { /* sin storage */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // HU-109 · foto del carrito para el recordatorio de carrito abandonado: con el
+  // correo ya escrito, se envía (con espera) al cambiar correo, nombre o carrito.
+  // Mejor esfuerzo: nunca bloquea ni muestra errores.
+  useEffect(() => {
+    const email = contact.email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || items.length === 0) return
+    const timer = setTimeout(() => {
+      fetch('/api/cart/snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          email,
+          name: [shipping.name, shipping.lastname].filter(Boolean).join(' ') || undefined,
+          currency: cartCurrency,
+          items: items.map((i) => ({
+            variantId: i.variantId, productId: i.productId, bundleId: i.bundleId, productSlug: i.productSlug,
+            productName: i.productName, variantLabel: i.variantLabel, price: i.price, qty: i.qty, imageUrl: i.imageUrl,
+          })),
+        }),
+      }).catch(() => { /* mejor esfuerzo */ })
+    }, 1500)
+    return () => clearTimeout(timer)
+  }, [contact.email, shipping.name, shipping.lastname, items, cartCurrency])
 
   // Tu Compra (modalidad integrador): medios habilitados + selección del cliente
   const [tcMethods, setTcMethods] = useState<string[]>([])

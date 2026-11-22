@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale } from '@merkiai/i18n'
@@ -450,7 +450,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Guarda la dirección del usuario logueado (silencioso, no bloquea el checkout)
-    const autoSaveAddress = async () => {
+    // y, HU-109, marca recuperado su carrito abandonado (no se le recordará).
+    const autoSaveAddress = async (orderNumber?: string) => {
+      if (orderNumber) await markCartRecovered(getMachineDb(tenantId), tenantId, email, orderNumber).catch(() => { /* mejor esfuerzo */ })
       try {
         const sessionUser = await stackServerApp.getUser()
         if (sessionUser?.id && sessionUser?.primaryEmail) {
@@ -494,7 +496,7 @@ export async function POST(req: NextRequest) {
       }, mdb)
       await applyStockForOrder(order.order_number).catch((e) => console.error('[checkout] applyStock credit:', e instanceof Error ? e.message : e))
       orderWasCreated = true
-      await autoSaveAddress()
+      await autoSaveAddress(order.order_number)
       return NextResponse.json({ order_number: order.order_number, order_id: order.id, payment_url: null, manual: true, paid_with_credit: true })
     }
 
@@ -520,7 +522,7 @@ export async function POST(req: NextRequest) {
         ...creditOrderFields, ...currencyOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
-      await autoSaveAddress()
+      await autoSaveAddress(order.order_number)
       return NextResponse.json({
         order_number: order.order_number,
         order_id: order.id,
@@ -558,7 +560,7 @@ export async function POST(req: NextRequest) {
         payment_method: 'tucompra', skydropx_rate_id, carrier_name, ...creditOrderFields, ...currencyOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
-      await autoSaveAddress()
+      await autoSaveAddress(order.order_number)
 
       const tcCreds = active!.credentials
       const gw = new TuCompraGateway({
@@ -690,7 +692,7 @@ export async function POST(req: NextRequest) {
     }, getMachineDb(tenantId))
     orderWasCreated = true
 
-    await autoSaveAddress()
+    await autoSaveAddress(order.order_number)
 
     const confirmUrl = `${siteUrl}/checkout/confirmation?order=${order.order_number}`
 

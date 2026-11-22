@@ -54,6 +54,10 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
 
   // Inventario (HU-106): umbral de stock bajo.
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(initialConfig?.low_stock_threshold ?? 5)
+  // HU-109 · recordatorio de carrito abandonado (solo si la migración e17/83 ya corrió).
+  const cartReminderAvailable = Boolean(initialConfig && 'abandoned_cart_enabled' in initialConfig && initialConfig.abandoned_cart_enabled !== undefined)
+  const [cartReminder, setCartReminder] = useState<boolean>(initialConfig?.abandoned_cart_enabled ?? false)
+  const [cartDelayHours, setCartDelayHours] = useState<number>(initialConfig?.abandoned_cart_delay_hours ?? 4)
 
   // Badges de confianza
   const [badges, setBadges] = useState<TrustBadge[]>(initialConfig?.trust_badges ?? [])
@@ -102,6 +106,7 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           pdp_recommendations:    pdpRecommendations,
           pdp_share_enabled:      pdpShareEnabled,
           low_stock_threshold:    lowStockThreshold,
+          ...(cartReminderAvailable ? { abandoned_cart_enabled: cartReminder, abandoned_cart_delay_hours: cartDelayHours } : {}),
           trust_badges:       badges,
           // HU-371 · editorial: solo se envía si NO está en el Constructor (evita sobrescribir)
           ...(editorialInConstructor ? {} : {
@@ -572,6 +577,33 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           </div>
         </div>
       </div>
+
+      {/* Carrito abandonado (HU-109) */}
+      {cartReminderAvailable && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm space-y-4">
+          <div>
+            <h2 className="font-display text-brand-primary text-lg mb-0.5"><T>Carrito abandonado</T></h2>
+            <p className="font-brand text-xs text-brand-primary/40">
+              <T>Envía un correo a quien dejó productos en el carrito después de escribir su correo en el pago. Se envía una sola vez y el cliente puede darse de baja. El texto se edita en Correos → Plantillas.</T>
+            </p>
+          </div>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={cartReminder} onChange={(e) => setCartReminder(e.target.checked)} className="h-4 w-4" />
+            <span className="font-brand text-sm font-semibold text-brand-primary"><T>Enviar recordatorio de carrito abandonado</T></span>
+          </label>
+          <div className="flex items-start gap-3">
+            <input
+              type="number" min={1} max={72} step={1} value={cartDelayHours} disabled={!cartReminder}
+              onChange={(e) => { const n = parseInt(e.target.value, 10); setCartDelayHours(Number.isFinite(n) ? Math.min(72, Math.max(1, n)) : 4) }}
+              className="w-24 rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm text-brand-primary focus:border-brand-primary focus:outline-none disabled:opacity-40"
+            />
+            <div>
+              <span className="font-brand text-sm font-semibold text-brand-primary"><T>Horas de espera</T></span>
+              <p className="font-brand text-xs text-brand-primary/40"><T>Tiempo sin actividad antes de enviar el recordatorio (1 a 72 horas).</T></p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Badges de confianza */}
       <div className="bg-white rounded-2xl p-6 shadow-sm space-y-4">

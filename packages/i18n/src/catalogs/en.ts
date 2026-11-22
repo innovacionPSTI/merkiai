@@ -155,6 +155,13 @@ const en = {
       title: 'Blog', all: 'All', empty: 'No articles published yet.', featured: 'Featured article', read_more: 'Read more →',
       draft: 'Draft mode — This article is not published. Only you can see it.', share: 'Share:', related: 'Related articles',
     },
+    cart_recovery: {
+      restoring: 'Restoring your cart…', invalid_title: 'Invalid link',
+      invalid_body: 'This link is no longer available. You can keep shopping in the store.',
+      done_title: 'This cart is no longer available', done_body: 'You already completed this purchase or the cart expired.',
+      optout_title: "Done, we won't send you more reminders", optout_body: 'You can keep shopping whenever you like.',
+      back_to_shop: 'Go to the store',
+    },
     confirmation: { title: 'Thank you for your order!' },
   },
   admin: {

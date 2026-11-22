@@ -12,6 +12,7 @@ export type EmailTemplateType =
   | 'payment.confirmed' | 'payment.rejected'
   | 'order.processing' | 'order.shipped' | 'order.delivered' | 'order.cancelled' | 'order.exception'
   | 'account.welcome' | 'account.recovery'
+  | 'cart.abandoned'
 
 export interface EmailTemplateDef {
   type: EmailTemplateType
@@ -51,6 +52,10 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
   { type: 'account.recovery', label: 'Recuperar contraseña', vars: ['customer_name', 'reset_url'],
     subject: 'Recupera tu contraseña',
     body: 'Hola {{customer_name}},\n\nPara restablecer tu contraseña entra aquí: {{reset_url}}\n\nSi no fuiste tú, ignora este correo.' },
+  // HU-109 · carrito abandonado.
+  { type: 'cart.abandoned', label: 'Carrito abandonado', vars: ['customer_name', 'items_summary', 'recovery_url', 'unsubscribe_url'],
+    subject: '¿Olvidaste algo? Tu carrito te espera',
+    body: 'Hola {{customer_name}},\n\nDejaste esto en tu carrito: {{items_summary}}.\n\nRetoma tu compra aquí: {{recovery_url}}\n\nSi no quieres recibir más recordatorios: {{unsubscribe_url}}' },
 ]
 
 /**
@@ -77,6 +82,8 @@ const EMAIL_TEMPLATE_TEXT: Record<string, Partial<Record<EmailTemplateType, { la
       body: 'Hi {{customer_name}},\n\nThank you for creating your account. Welcome aboard!' },
     'account.recovery': { label: 'Password recovery', subject: 'Reset your password',
       body: 'Hi {{customer_name}},\n\nTo reset your password go here: {{reset_url}}\n\nIf this was not you, ignore this email.' },
+    'cart.abandoned': { label: 'Abandoned cart', subject: 'Forgot something? Your cart is waiting',
+      body: 'Hi {{customer_name}},\n\nYou left this in your cart: {{items_summary}}.\n\nPick up where you left off: {{recovery_url}}\n\nTo stop these reminders: {{unsubscribe_url}}' },
   },
 }
 

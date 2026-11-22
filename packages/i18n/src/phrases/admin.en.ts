@@ -1915,6 +1915,21 @@ const adminEn: Record<string, string> = {
   "{0}: la lista de precios está en {1} y el mercado vende en {2}.": "{0}: the price list is in {1} and the market sells in {2}.",
   "Nivel raíz": "Root level",
   "Tu plan permite un solo nivel de menú (sin subelementos).": "Your plan allows a single menu level (no sub-items).",
+  "Activa la verificación en dos pasos": "Turn on two-step verification",
+  "Para proteger la tienda, este panel exige un segundo factor. Actívalo una sola vez con una app autenticadora (Google Authenticator, Microsoft Authenticator, 1Password…).": "To protect the store, this panel requires a second factor. Set it up once with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).",
+  "Abre la configuración de tu cuenta.": "Open your account settings.",
+  "En la pestaña «Correo y autenticación» (Email & Auth), activa la autenticación multifactor y escanea el código QR.": "In the “Email & Auth” tab, turn on multi-factor authentication and scan the QR code.",
+  "Ingresa el código de 6 dígitos y vuelve al panel.": "Enter the 6-digit code and come back to the panel.",
+  "Configurar mi cuenta": "Set up my account",
+  "Ya lo activé, continuar": "I turned it on, continue",
+  "¿Perdiste el acceso a tu app autenticadora? Pide al administrador de la plataforma que restablezca tu segundo factor.": "Lost access to your authenticator app? Ask the platform administrator to reset your second factor.",
+  "La consola de plataforma exige un segundo factor. Actívalo una vez con una app autenticadora y vuelve.": "The platform console requires a second factor. Set it up once with an authenticator app and come back.",
+  "Ingresa el código de 6 dígitos y vuelve a la consola.": "Enter the 6-digit code and come back to the console.",
+  "Carrito abandonado": "Abandoned cart",
+  "Envía un correo a quien dejó productos en el carrito después de escribir su correo en el pago. Se envía una sola vez y el cliente puede darse de baja. El texto se edita en Correos → Plantillas.": "Emails shoppers who left products in their cart after entering their email at checkout. It is sent only once and they can unsubscribe. Edit the text in Emails → Templates.",
+  "Enviar recordatorio de carrito abandonado": "Send abandoned cart reminder",
+  "Horas de espera": "Hours to wait",
+  "Tiempo sin actividad antes de enviar el recordatorio (1 a 72 horas).": "Inactivity time before sending the reminder (1 to 72 hours).",
 }
 
 export default adminEn

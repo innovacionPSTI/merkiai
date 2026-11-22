@@ -159,6 +159,13 @@ const es = {
       title: 'Blog', all: 'Todos', empty: 'No hay artículos publicados aún.', featured: 'Artículo destacado', read_more: 'Leer más →',
       draft: 'Modo borrador — Este artículo no está publicado. Solo tú puedes verlo.', share: 'Compartir:', related: 'Artículos relacionados',
     },
+    cart_recovery: {
+      restoring: 'Recuperando tu carrito…', invalid_title: 'Enlace no válido',
+      invalid_body: 'Este enlace ya no está disponible. Puedes seguir comprando en la tienda.',
+      done_title: 'Este carrito ya no está disponible', done_body: 'Ya completaste esta compra o el carrito expiró.',
+      optout_title: 'Listo, no te enviaremos más recordatorios', optout_body: 'Puedes seguir comprando cuando quieras.',
+      back_to_shop: 'Ir a la tienda',
+    },
     confirmation: { title: '¡Gracias por tu compra!' },
   },
   admin: {

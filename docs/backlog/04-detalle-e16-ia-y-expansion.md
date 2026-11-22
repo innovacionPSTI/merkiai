@@ -173,7 +173,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** captura de carrito (`abandoned_carts`), tarea programada, plantilla de email (E8)
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ (v304) — migración `e17/83_abandoned_carts.sql` (tabla + RLS admin + `store_config.abandoned_cart_enabled/delay_hours`). AC-1: el checkout envía la foto del carrito con el correo (`/api/cart/snapshot`, rate limit, solo si la tienda lo activó). AC-2: barrido horario (cron de la consola → `/api/internal/carts/remind` del admin, incluye tenants dedicados) envía UN correo con la plantilla editable `cart.abandoned` y enlace `/carrito/recuperar?t=…` que repone el carrito (precios recalculados en servidor) y baja `&baja=1`. AC-3: al crear el pedido se marca recuperado. AC-4: activación y horas (1–72) en Configuración. El correo no viaja en la URL; carritos inactivos > 30 días expiran.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
