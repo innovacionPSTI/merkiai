@@ -166,7 +166,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** capa de logging con redacción; revisión de `console.*` en webhooks
-**Estado:** 🟡 (v301) — AC-1 y AC-2 ✅: `redactForLog`/`redactString`/`safeLog` en `@merkiai/database` (redacción por clave y por patrón: correos, PAN de 13–19 dígitos, `Bearer`, JWT, llaves `sk_/pk_/sb_secret_`), aplicados a las respuestas de TuCompra, errores de Skydropx y de envío de correo de invitación; el error-reporter amplía sus claves sensibles. AC-3 (retención/acceso) depende de la configuración del proveedor de logs.
+**Estado:** ✅ (v314) — AC-1 y AC-2 ✅ (v301): `redactForLog`/`redactString`/`safeLog` en `@merkiai/database` (redacción por clave y por patrón: correos, PAN de 13–19 dígitos, `Bearer`, JWT, llaves `sk_/pk_/sb_secret_`), aplicados a las respuestas de TuCompra, errores de Skydropx y de envío de correo de invitación; el error-reporter amplía sus claves sensibles. AC-3 ✅ (v314): barrido diario de retención (`queries/retention.ts`, admin `/api/internal/retention/sweep`, cron de la consola 08:30 UTC) — auditoría ≥365 días (default 400, `RETENTION_AUDIT_DAYS`), correos 180 (`RETENTION_EMAIL_DAYS`), carritos cerrados 90, avisos de stock enviados 180, Web Vitals 30, contadores de rate limit 2; política documentada en `docs/SEGURIDAD-CUMPLIMIENTO.md`. Logs de infraestructura: retención del proveedor.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

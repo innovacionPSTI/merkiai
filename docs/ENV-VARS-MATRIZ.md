@@ -86,6 +86,7 @@
 | `STORAGE_S3_ACCESS_KEY_ID` · `STORAGE_S3_SECRET_ACCESS_KEY` *(solo r2/s3)* | **Llaves** del bucket (permiso de escritura solo sobre ese bucket). Con celdas (HU-430) pasan a kms-vault por celda | propio | propio | — |
 | `STORAGE_PUBLIC_BASE_URL` *(solo r2/s3)* | Dominio público del bucket (URL de los archivos). Mismo valor en web | media prod | media dev | — |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+| `RETENTION_AUDIT_DAYS` · `RETENTION_EMAIL_DAYS` *(opcionales, HU-185)* | Días que se conservan la auditoría (mín. 365, default 400) y el registro de correos (mín. 30, default 180) | vacío | vacío | vacío |
 
 ## merkiai-console (control plane / plataforma)
 

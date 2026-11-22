@@ -114,3 +114,17 @@ Aplica por ambiente (test, staging, producción). Sin downtime: las llaves anter
 Primera activación (datos en claro previos a HU-184): paso 1, poner la llave en el ambiente, paso 3 y luego
 `CREDENTIALS_ENCRYPTION_REQUIRED=true`.
 
+## Retención de datos operativos (HU-185 AC-3)
+
+Barrido **diario** (cron de la consola `/api/internal/retention/sweep`, 08:30 UTC → admin `/api/internal/retention/sweep`):
+
+| Tabla | Se conserva | Notas |
+|---|---|---|
+| `audit_log` | 400 días (`RETENTION_AUDIT_DAYS`, **mínimo 365**) | PCI DSS 10.7. Append-only para el panel (sin DELETE por RLS); solo la purga el barrido con el cliente de servicio en la base compartida |
+| `email_log` | 180 días (`RETENTION_EMAIL_DAYS`, mínimo 30) | Contiene correos de clientes |
+| `abandoned_carts` | 90 días tras cerrarse (recuperado / baja / vencido) | Los abiertos vencen a los 30 días sin actividad (HU-109) |
+| `stock_notifications` | 180 días tras avisar | Las pendientes no se tocan |
+| `web_vitals` | 30 días | Sin datos personales |
+| `rate_limit_counters` | 2 días sin uso | |
+
+Acceso: todas con RLS por tenant (`is_admin`); la auditoría solo se lee desde Sistema → Auditoría. Los logs de infraestructura (Vercel/Supabase/Sentry) siguen la retención de cada proveedor (configúrala en su panel; Sentry: 90 días por defecto).
