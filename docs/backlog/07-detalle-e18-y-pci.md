@@ -199,7 +199,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** inventario de scripts + integridad (CSP/SRI), detección de manipulación
-**Estado:** 🔲 Pendiente (roadmap) — aplica si se pasa de redirect a widget embebido (SAQ A-EP)
+**Estado:** ✅ (v302) · **No aplicable en modo redirect (AC-3), con guarda automática** — todas las pasarelas (Wompi, Mercado Pago, Bold, PayZen, TuCompra) usan redirección: ningún JS de pasarela corre en el checkout. `payment-scripts-integrity.test.ts` (CI) falla si la CSP autoriza scripts/iframes/conexiones de pasarelas o si un componente carga su JS; en ese caso se reabre esta HU para pasar a SAQ A-EP (inventario + SRI + detección de cambios).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
