@@ -64,7 +64,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** asignación de ubicación de fulfillment por orden, integración con envíos (E7)
-**Estado:** 🔲 Pendiente (roadmap) — depende de HU-177
+**Estado:** ✅ Hecho (v307) — migración `e17/86_fulfillment_routing.sql` (`orders.fulfillment_location_id/fulfillment_routing`, `locations.ships_orders/postal_code/phone`, `store_config.fulfillment_routing_mode`); capa `queries/fulfillment-routing.ts`: AC-1 modo `default` (sede predeterminada) o `auto` (sede con TODO el pedido en el ledger, preferencia misma ciudad > departamento > predeterminada) y reasignación manual sin guía (Pedidos → detalle → «Despacha desde», auditado); AC-2 la venta y su reverso salen de la sede asignada (fijada una sola vez) y la reasignación mueve la salida en el ledger; AC-3 la guía de Skydropx usa la dirección de la sede como origen (vacíos desde Configuración → Envíos) — la cotización del checkout sigue con el origen de la config; AC-4 sin sede que cubra → `uncovered` con aviso y filtro en Pedidos.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

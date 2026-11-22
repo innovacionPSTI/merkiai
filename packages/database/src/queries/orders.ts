@@ -314,7 +314,7 @@ export interface AdminOrderListItem {
 /** Listado paginado del panel (filtro por estado y búsqueda por número/cliente). */
 export async function listAdminOrders(
   db: Db,
-  opts: { status?: string; q?: string; offset: number; limit: number },
+  opts: { status?: string; q?: string; offset: number; limit: number; uncovered?: boolean },
 ): Promise<{ orders: AdminOrderListItem[]; count: number }> {
   let query = db
     .from('orders')
@@ -323,6 +323,8 @@ export async function listAdminOrders(
     .range(opts.offset, opts.offset + opts.limit - 1)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if (opts.status) query = query.eq('status', opts.status as any)
+  // HU-179 · pedidos sin sede con stock suficiente (requieren elegir sede).
+  if (opts.uncovered) query = query.eq('fulfillment_routing', 'uncovered')
   const term = sanitizeSearchTerm(opts.q ?? '')
   if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%,customer_email.ilike.%${term}%`)
   const { data, count } = await query

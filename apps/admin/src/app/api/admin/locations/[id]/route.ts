@@ -39,6 +39,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (typeof body?.allows_pickup === 'boolean') patch.allows_pickup = body.allows_pickup
     if ('pickup_hours' in body) patch.pickup_hours = typeof body.pickup_hours === 'string' ? body.pickup_hours.slice(0, 120) : null
     if ('pickup_instructions' in body) patch.pickup_instructions = typeof body.pickup_instructions === 'string' ? body.pickup_instructions.slice(0, 300) : null
+    // HU-179 · despacho a domicilio y datos de origen de la guía.
+    if (typeof body?.ships_orders === 'boolean') patch.ships_orders = body.ships_orders
+    if ('postal_code' in body) patch.postal_code = typeof body.postal_code === 'string' && body.postal_code.trim() ? body.postal_code.trim().slice(0, 20) : null
+    if ('phone' in body) patch.phone = typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim().slice(0, 30) : null
     if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'Nada que actualizar' }, { status: 400 })
     const location = await updateLocation(db, id, patch)
     return NextResponse.json(location)

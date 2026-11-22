@@ -58,6 +58,8 @@ export type StoreConfig = {
   abandoned_cart_delay_hours: number
   /** HU-110 · retiro en tienda habilitado. */
   pickup_enabled: boolean
+  /** HU-179 · ruteo de despacho (ausente si la migración e17/86 no corrió). */
+  fulfillment_routing_mode?: 'default' | 'auto'
   /** Estado del onboarding reanudable (HU-236 v2). null = sin empezar. */
   onboarding_state: OnboardingState | null
   updated_at: string

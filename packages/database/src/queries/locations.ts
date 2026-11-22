@@ -30,6 +30,10 @@ export interface Location {
   allows_pickup?: boolean
   pickup_instructions?: string | null
   pickup_hours?: string | null
+  /** HU-179 · despacha pedidos a domicilio; datos de origen de la guía. */
+  ships_orders?: boolean
+  postal_code?: string | null
+  phone?: string | null
 }
 
 /** Id de la ubicación por defecto (o la primera activa, o null). Puro. */
@@ -72,7 +76,7 @@ export async function createLocation(
 export async function updateLocation(
   db: Db,
   id: number,
-  patch: Partial<{ name: string; kind: LocationKind; address: string | null; city: string | null; department: string | null; active: boolean; allows_pickup: boolean; pickup_instructions: string | null; pickup_hours: string | null }>,
+  patch: Partial<{ name: string; kind: LocationKind; address: string | null; city: string | null; department: string | null; active: boolean; allows_pickup: boolean; pickup_instructions: string | null; pickup_hours: string | null; ships_orders: boolean; postal_code: string | null; phone: string | null }>,
 ): Promise<Location> {
   const { data, error } = await db
     .from('locations')

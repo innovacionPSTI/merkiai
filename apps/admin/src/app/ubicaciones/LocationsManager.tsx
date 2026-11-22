@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
-interface Row { id: number; code: string; name: string; kind: string; city: string | null; is_default: boolean; active: boolean; address?: string | null; allows_pickup?: boolean; pickup_hours?: string | null; pickup_instructions?: string | null }
+interface Row { id: number; code: string; name: string; kind: string; city: string | null; is_default: boolean; active: boolean; address?: string | null; allows_pickup?: boolean; pickup_hours?: string | null; pickup_instructions?: string | null; department?: string | null; ships_orders?: boolean; postal_code?: string | null; phone?: string | null }
 const KIND_LABEL: Record<string, string> = { warehouse: 'Bodega', store: 'Tienda', pickup: 'Punto de retiro', consignment: 'Aliado (consignación)' }
 
 export default function LocationsManager({ locations: initial }: { locations: Row[] }) {
@@ -27,6 +27,10 @@ export default function LocationsManager({ locations: initial }: { locations: Ro
   const [editing, setEditing] = useState<number | null>(null)
   const [draft, setDraft] = useState<{ address: string; pickup_hours: string; pickup_instructions: string }>({ address: '', pickup_hours: '', pickup_instructions: '' })
   const pickupSupported = rows.some((r) => r.allows_pickup !== undefined)
+  // HU-179 · despacho a domicilio desde la sede (origen de la guía).
+  const routingSupported = rows.some((r) => r.ships_orders !== undefined)
+  const [shipEditing, setShipEditing] = useState<number | null>(null)
+  const [ship, setShip] = useState({ address: '', city: '', department: '', postal_code: '', phone: '' })
 
   async function reload() {
     const res = await fetch('/api/admin/locations')
@@ -93,6 +97,7 @@ export default function LocationsManager({ locations: initial }: { locations: Ro
               <th className="text-left px-4 py-3"><T>Código</T></th>
               <th className="text-left px-4 py-3"><T>Tipo</T></th>
               <th className="text-left px-4 py-3"><T>Ciudad</T></th>
+              {routingSupported && <th className="text-left px-4 py-3"><T>Despacho</T></th>}
               {pickupSupported && <th className="text-left px-4 py-3"><T>Retiro en tienda</T></th>}
               <th className="text-right px-4 py-3"><T>Acciones</T></th>
             </tr>
@@ -105,6 +110,20 @@ export default function LocationsManager({ locations: initial }: { locations: Ro
                 <td className="px-4 py-3 text-brand-primary/60"><code>{r.code}</code></td>
                 <td className="px-4 py-3 text-brand-primary/70">{KIND_LABEL[r.kind] ?? r.kind}</td>
                 <td className="px-4 py-3 text-brand-primary/60">{r.city ?? '—'}</td>
+                {routingSupported && (
+                  <td className="px-4 py-3">
+                    {r.kind === 'consignment' ? <span className="text-xs text-brand-primary/40">—</span> : (<>
+                      <label className="flex items-center gap-2 font-brand text-xs text-brand-primary">
+                        <input type="checkbox" checked={r.ships_orders !== false} onChange={(e) => patch(r.id, { ships_orders: e.target.checked })} />
+                        {r.ships_orders !== false ? <T>Despacha pedidos</T> : <T>No</T>}
+                      </label>
+                      {r.ships_orders !== false && (
+                        <button onClick={() => { setShipEditing(shipEditing === r.id ? null : r.id); setShip({ address: r.address ?? '', city: r.city ?? '', department: r.department ?? '', postal_code: r.postal_code ?? '', phone: r.phone ?? '' }) }}
+                          className="font-brand text-xs text-brand-primary underline mt-1"><T>Dirección de despacho</T></button>
+                      )}
+                    </>)}
+                  </td>
+                )}
                 {pickupSupported && (
                   <td className="px-4 py-3">
                     <label className="flex items-center gap-2 font-brand text-xs text-brand-primary">
@@ -124,9 +143,26 @@ export default function LocationsManager({ locations: initial }: { locations: Ro
                   </div>
                 </td>
               </tr>
+              {shipEditing === r.id && (
+                <tr key={`${r.id}-ship`} className="bg-slate-50">
+                  <td colSpan={7} className="px-4 py-3">
+                    <p className="font-brand text-xs text-brand-primary/60 mb-2"><T>Origen de las guías de los pedidos que despacha esta sede. Lo que dejes vacío se toma de Configuración → Envíos.</T></p>
+                    <div className="flex flex-wrap items-end gap-3">
+                      {([['address', 'Dirección', 'flex-1 min-w-[200px]'], ['city', 'Ciudad', 'w-36'], ['department', 'Departamento', 'w-40'], ['postal_code', 'Código postal', 'w-28'], ['phone', 'Teléfono', 'w-36']] as const).map(([k, label, cls]) => (
+                        <label key={k} className={cls}>
+                          <span className="font-brand text-xs font-semibold text-brand-primary block mb-1">{tx(label)}</span>
+                          <input value={ship[k]} onChange={(e) => setShip({ ...ship, [k]: e.target.value })} className="w-full border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm" />
+                        </label>
+                      ))}
+                      <button onClick={async () => { await patch(r.id, { address: ship.address || null, city: ship.city || null, department: ship.department || null, postal_code: ship.postal_code || null, phone: ship.phone || null }); setShipEditing(null) }}
+                        className="rounded-full bg-brand-primary text-brand-cream px-4 py-2 font-brand text-sm"><T>Guardar</T></button>
+                    </div>
+                  </td>
+                </tr>
+              )}
               {editing === r.id && (
                 <tr key={`${r.id}-pickup`} className="bg-slate-50">
-                  <td colSpan={6} className="px-4 py-3">
+                  <td colSpan={7} className="px-4 py-3">
                     <div className="flex flex-wrap items-end gap-3">
                       <label className="flex-1 min-w-[200px]">
                         <span className="font-brand text-xs font-semibold text-brand-primary block mb-1"><T>Dirección</T></span>

@@ -13,6 +13,7 @@
  * reintentos de webhook. Esta capa NO decide cuándo se llama (eso lo hará el
  * cableado del checkout, Fase 2, detrás de flag).
  */
+import { ensureFulfillmentLocation } from './fulfillment-routing'
 import type { Db } from '../client'
 import { recordMovement } from './stock-movements'
 import { getBomByOutput } from './bom'
@@ -111,6 +112,13 @@ async function loadOrder(db: Db, orderNumber: string): Promise<{ tenant_id: stri
   }
 }
 
+/** Sede de fulfillment (HU-179); compatibilidad si la migración e17/86 no corrió. */
+async function fulfillmentLocationFor(db: Db, orderNumber: string, pickupLocationId: number | null): Promise<number | null> {
+  const routed = await ensureFulfillmentLocation(db, orderNumber).catch(() => null)
+  if (routed?.locationId) return routed.locationId
+  return pickupLocationId ?? pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+}
+
 /**
  * Anexa al libro las salidas `sale` de un pedido (idempotente por `op_key`).
  * Devuelve el nº de movimientos anexados (nuevos). Solo afecta a las variantes
@@ -121,10 +129,10 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
   if (!order) return 0
   const consumptions = await resolveVariantConsumptions(db, order.items.map((i) => i.variant_id))
   const plan = planSaleMovements(order.items, consumptions)
-  // E18·HU-177: fija la ubicación de fulfillment (la predeterminada del tenant;
-  // null si no hay ninguna definida → libro sin ubicación, como hasta hoy).
-  // HU-181: un pedido de retiro en tienda sale de SU ubicación de retiro.
-  const locationId = order.pickup_location_id ?? pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+  // E18·HU-177/179: sale de la sede de fulfillment del pedido (ruteo HU-179: la
+  // asignada o la que se decide ahora y queda fija). HU-181: un retiro sale de
+  // SU punto de retiro. Sin sedes → libro sin ubicación, como hasta hoy.
+  const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
     const res = await recordMovement(db, {
@@ -154,7 +162,7 @@ export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Pr
   if (!order) return 0
   const consumptions = await resolveVariantConsumptions(db, order.items.map((i) => i.variant_id))
   const plan = planSaleMovements(order.items, consumptions)
-  const locationId = order.pickup_location_id ?? pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+  const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
     const res = await recordMovement(db, {

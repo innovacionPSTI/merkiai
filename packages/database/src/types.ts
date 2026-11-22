@@ -215,6 +215,8 @@ export type Database = {
         Row: {
           fulfillment_method: string
           pickup_location_id: number | null
+          fulfillment_location_id: number | null
+          fulfillment_routing: string | null
           id: number
           tenant_id: string
           order_number: string
@@ -263,6 +265,8 @@ export type Database = {
         Insert: {
           fulfillment_method?: string
           pickup_location_id?: number | null
+          fulfillment_location_id?: number | null
+          fulfillment_routing?: string | null
           id?: number
           tenant_id?: string
           order_number: string
@@ -311,6 +315,8 @@ export type Database = {
         Update: {
           fulfillment_method?: string
           pickup_location_id?: number | null
+          fulfillment_location_id?: number | null
+          fulfillment_routing?: string | null
           id?: number
           tenant_id?: string
           order_number?: string
@@ -1202,6 +1208,9 @@ export type Database = {
       locations: {
         Row: {
           allows_pickup: boolean
+          ships_orders: boolean
+          postal_code: string | null
+          phone: string | null
           pickup_instructions: string | null
           pickup_hours: string | null
           id: number
@@ -1219,6 +1228,9 @@ export type Database = {
         }
         Insert: {
           allows_pickup?: boolean
+          ships_orders?: boolean
+          postal_code?: string | null
+          phone?: string | null
           pickup_instructions?: string | null
           pickup_hours?: string | null
           id?: number
@@ -1236,6 +1248,9 @@ export type Database = {
         }
         Update: {
           allows_pickup?: boolean
+          ships_orders?: boolean
+          postal_code?: string | null
+          phone?: string | null
           pickup_instructions?: string | null
           pickup_hours?: string | null
           code?: string
@@ -1943,6 +1958,7 @@ export type Database = {
       store_config: {
         Row: {
           pickup_enabled: boolean
+          fulfillment_routing_mode: string
           id: number
           tenant_id: string
           template: string
@@ -1981,6 +1997,7 @@ export type Database = {
         }
         Insert: {
           pickup_enabled?: boolean
+          fulfillment_routing_mode?: string
           id?: number
           tenant_id?: string
           whatsapp_number?: string | null
@@ -2018,6 +2035,7 @@ export type Database = {
         }
         Update: {
           pickup_enabled?: boolean
+          fulfillment_routing_mode?: string
           id?: number
           whatsapp_number?: string | null
           store_name?: string

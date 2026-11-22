@@ -9,7 +9,7 @@ import { formatDate } from '@merkiai/i18n'
 import { moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
-import { listAdminOrders, listShippedOrdersWithShipment } from '@merkiai/database'
+import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Pedidos' }
 export const dynamic = 'force-dynamic'
@@ -41,7 +41,10 @@ export default async function PedidosAdminPage({
   const { db: supabase } = await requireAdminDb()
 
   // ── Consulta principal (búsqueda: número de pedido, nombre o email) ─────
-  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE })
+  const uncovered = sp.sin_sede === '1'
+  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered })
+  // HU-179 · aviso de pedidos que ninguna sede cubría completo.
+  const uncoveredCount = await countUncoveredOrders(supabase)
   const totalPages = Math.ceil(count / PAGE_SIZE)
 
   // Pickup modal: pedidos enviados con guía Skydropx
@@ -66,6 +69,13 @@ export default async function PedidosAdminPage({
           action={<PickupModal shippedOrders={(shippedOrders ?? []) as unknown as Parameters<typeof PickupModal>[0]['shippedOrders']} />}
         />
       </div>
+
+      {uncoveredCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 font-brand text-sm text-amber-800">
+          <span>{tx('{n} pedido(s) sin una sede con todo el stock: elige desde qué sede se despachan.', { n: uncoveredCount })}</span>
+          <Link href={uncovered ? '/pedidos' : '/pedidos?sin_sede=1'} className="font-semibold underline">{uncovered ? tx('Ver todos') : tx('Ver pedidos')}</Link>
+        </div>
+      )}
 
       {/* Búsqueda */}
       <PedidosSearch defaultQ={q} />

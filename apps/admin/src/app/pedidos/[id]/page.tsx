@@ -1,5 +1,5 @@
 import { requireAdminDb } from '@/lib/admin-context'
-import { getReturnsForOrder, findOrderById } from '@merkiai/database'
+import { getReturnsForOrder, findOrderById, listShippingLocations } from '@merkiai/database'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -8,6 +8,7 @@ import OrderNotes from './OrderNotes'
 import ReconcileBoldButton from './ReconcileBoldButton'
 import PaymentStatusValidator from './PaymentStatusValidator'
 import ReturnsManager from './ReturnsManager'
+import FulfillmentLocation from './FulfillmentLocation'
 import { formatMoney, formatAddress, formatPhone } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 
@@ -32,6 +33,11 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
   const timelineSteps = isPickupOrder
     ? TIMELINE_STEPS.map((s) => (s.status === 'shipped' ? { ...s, label: 'Listo para retiro' } : s.status === 'delivered' ? { ...s, label: 'Retirado' } : s))
     : TIMELINE_STEPS
+
+  // HU-179 · sede que despacha (solo si la migración e17/86 corrió y hay sedes).
+  const routingSupported = 'fulfillment_location_id' in (order as object)
+  const shipLocations = routingSupported && !isPickupOrder ? await listShippingLocations(supabase).catch(() => []) : []
+  const o179 = order as { fulfillment_location_id?: number | null; fulfillment_routing?: string | null; skydropx_shipment_id?: string | null; tracking_number?: string | null }
 
   // HU-107a · devoluciones del pedido (historial + gestión).
   const returns = await getReturnsForOrder(supabase, order.id).catch(() => [])
@@ -184,6 +190,16 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
             )}
           </div>
 
+          {/* HU-179 · sede de despacho */}
+          {shipLocations.length > 0 && (
+            <FulfillmentLocation
+              orderId={order.id}
+              locations={shipLocations.map((l) => ({ id: l.id, name: l.name ?? String(l.id) }))}
+              currentId={o179.fulfillment_location_id ?? null}
+              routing={o179.fulfillment_routing ?? null}
+              locked={!!(o179.skydropx_shipment_id || o179.tracking_number)}
+            />
+          )}
           {/* Notas internas */}
           <OrderNotes orderId={order.id} initialNotes={(order as any).internal_notes ?? null} />
 
