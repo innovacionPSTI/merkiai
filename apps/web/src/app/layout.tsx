@@ -12,6 +12,7 @@ import { getPageLang } from '@/lib/request-locale'
 import { getRequestCurrency } from '@/lib/request-pricing'
 import CartCurrencySync from '@/components/cart/CartCurrencySync'
 import { I18nProvider } from '@/components/i18n/I18nProvider'
+import WebVitalsReporter from '@/components/perf/WebVitalsReporter'
 import './globals.css'
 
 // ── Fuentes ───────────────────────────────────────────────────────────────────
@@ -129,6 +130,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </StackTheme>
         </StackProvider>
         {analyticsEnabled && <Analytics />}
+        {/* HU-155 · Core Web Vitals reales por página (sin datos personales). */}
+        <WebVitalsReporter />
       </body>
     </html>
   )

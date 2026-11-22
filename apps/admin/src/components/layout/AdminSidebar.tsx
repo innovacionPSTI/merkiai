@@ -178,6 +178,7 @@ const NAV: NavNode[] = [
       { kind: 'leaf', href: '/usuarios',          icon: <Icon name="users" />,    label: 'Usuarios',   section: 'usuarios' },
       { kind: 'leaf', href: '/ubicaciones',       icon: <Icon name="tenant" />,   label: 'Ubicaciones', section: 'sistema' },
       { kind: 'leaf', href: '/auditoria',         icon: <Icon name="audit" />,    label: 'Auditoría',  section: 'sistema' },
+      { kind: 'leaf', href: '/rendimiento',       icon: <Icon name="rocket" />,   label: 'Rendimiento', section: 'sistema' },
       { kind: 'leaf', href: '/emails',            icon: <Icon name="bell" />,     label: 'Correos',    section: 'sistema' },
       { kind: 'leaf', href: '/sistema/apariencia', icon: <Icon name="settings" />, label: 'Apariencia', section: 'sistema' },
     ],

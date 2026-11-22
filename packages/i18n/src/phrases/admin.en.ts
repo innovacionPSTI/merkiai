@@ -2000,6 +2000,21 @@ const adminEn: Record<string, string> = {
   "Cada semana": "Every week",
   "Cada mes": "Every month",
   "Cada año": "Every year",
+  // HU-155 · rendimiento
+  "Rendimiento": "Performance",
+  "Rendimiento de la tienda": "Store performance",
+  "Velocidad real que perciben tus clientes (Core Web Vitals), por página. Las más lentas primero.": "Real speed your customers experience (Core Web Vitals), per page. Slowest first.",
+  "{n} día(s)": "{n} day(s)",
+  "La medición se activa al aplicar la migración de base de datos de rendimiento.": "Measurement starts once the performance database migration is applied.",
+  "{n} página(s) fuera del presupuesto (alguna métrica en «Lento»). Revisa imágenes pesadas, scripts de terceros y bloques que cambian de tamaño al cargar.": "{n} page(s) over budget (some metric is \"Slow\"). Check heavy images, third-party scripts and blocks that resize while loading.",
+  "Todas las páginas con datos suficientes están dentro del presupuesto.": "All pages with enough data are within budget.",
+  "Visitas": "Visits",
+  "Aún no hay mediciones en este período.": "No measurements in this period yet.",
+  "Bueno": "Good",
+  "Mejorable": "Needs improvement",
+  "Lento": "Slow",
+  "Pocos datos": "Not enough data",
+  "Presupuesto (umbral «Bueno»): LCP ≤ {lcp}, INP ≤ {inp}, CLS ≤ {cls}. Se clasifica con al menos 5 visitas. {total} mediciones en el período.": "Budget (\"Good\" threshold): LCP ≤ {lcp}, INP ≤ {inp}, CLS ≤ {cls}. Rated with at least 5 visits. {total} measurements in the period.",
 }
 
 export default adminEn

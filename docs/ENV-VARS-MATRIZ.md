@@ -52,6 +52,7 @@
 | `ADMIN_PREVIEW_ORIGIN` | Origin del admin autorizado a incrustar el iframe de preview | admin prod | admin dev | admin test |
 | `STORAGE_PUBLIC_BASE_URL` *(solo con R2/S3)* | Dominio público del bucket: habilita las imágenes en `next/image` y la CSP (HU-432). = admin | media prod | media dev | omitir |
 | `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` *(opcional, HU-434)* | Rate limit en **Redis** (Upstash REST) para cupones, gift cards y pago de saldo. Sin ellas se usa la RPC de Postgres (y memoria como último recurso) | recomendado | opcional | omitir |
+| `NEXT_PUBLIC_VITALS_SAMPLE_RATE` *(opcional, HU-155)* | Fracción de visitas que envían Core Web Vitals (0–1). Default 1 | `1` (o `0.3` con mucho tráfico) | `1` | `0` |
 | `MAINTENANCE_MODE` | Cierra la tienda si `true` | `false` | `false` | `false` |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | Observabilidad opcional (guarded) | opcional | omitir | omitir |
 | ~~`DRAFT_SECRET`~~ | **Muerta** (reemplazada por preview por-tenant HU-128) | borrar | borrar | borrar |

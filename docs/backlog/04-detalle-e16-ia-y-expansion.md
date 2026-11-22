@@ -1259,7 +1259,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** captura de Web Vitals, reporte, presupuesto en CI
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ Hecho (v312) — migración `e17/89_web_vitals.sql`; `queries/web-vitals.ts`. AC-1: `WebVitalsReporter` (layout de la tienda, `next/web-vitals`) envía LCP/INP/CLS/FCP/TTFB con `sendBeacon` a `POST /api/vitals` (siempre 204; valida, normaliza la ruta sin slugs/ids ni datos personales, máx. 10 por envío; muestreo `NEXT_PUBLIC_VITALS_SAMPLE_RATE`; retención 30 días con poda ocasional). AC-2: presupuesto = umbrales de Google (`VITAL_BUDGET`, p75, mínimo 5 visitas) con aviso de páginas fuera del presupuesto (`budgetBreaches`). AC-3: admin Sistema → Rendimiento: p75 por página (LCP/INP/CLS/TTFB), filtros 1/7/28 días y móvil/escritorio, peores primero.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
