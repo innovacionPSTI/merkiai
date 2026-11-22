@@ -5,7 +5,7 @@
 ### HU-202 — Política CORS + hardening de endpoints internos/API · E14
 > Como plataforma, quiero una política CORS explícita y endpoints internos blindados, para no exponer APIs a orígenes no autorizados.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔶 Parcial — **hecho:** `hasInternalSecret` con comparación timing-safe + rechazo de `Origin` (deny navegador) en los `/api/internal` del console; host validado con charset estricto. Pendiente: allowlist CORS de APIs públicas.
+**Estimación:** M (5 puntos) · **Estado:** ✅ (v301) — `corsDecision`/`corsHeaders`/`parseAllowedOrigins` en `@merkiai/tenancy/security`, aplicados en el middleware de web y admin: cross-origin **denegado por defecto** (preflight 403), allowlist opcional `API_CORS_ALLOWED_ORIGINS` sin comodines ni credenciales, métodos/cabeceras mínimos y `Vary: Origin`; se mantiene el bloqueo CSRF por Origin y los `/api/internal` timing-safe.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

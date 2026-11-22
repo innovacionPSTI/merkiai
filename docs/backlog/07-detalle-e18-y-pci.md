@@ -166,7 +166,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** capa de logging con redacción; revisión de `console.*` en webhooks
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** 🟡 (v301) — AC-1 y AC-2 ✅: `redactForLog`/`redactString`/`safeLog` en `@merkiai/database` (redacción por clave y por patrón: correos, PAN de 13–19 dígitos, `Bearer`, JWT, llaves `sk_/pk_/sb_secret_`), aplicados a las respuestas de TuCompra, errores de Skydropx y de envío de correo de invitación; el error-reporter amplía sus claves sensibles. AC-3 (retención/acceso) depende de la configuración del proveedor de logs.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

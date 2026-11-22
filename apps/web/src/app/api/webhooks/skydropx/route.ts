@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { createServerClient, resolveEmailConfig, resolveShippingCreds, markWebhookEventProcessed, normalizeShipmentStatus, isSafeShipmentRef, findOrderTenantByShipment, updateOrderStatusByShipment } from '@merkiai/database'
 import { getMachineDb } from '@/lib/machine-db'
+import { tryResolveTenantByHost } from '@/lib/tenant-context'
 import { sendShippingNotification, buildEmailConfig } from '@/lib/email'
 import type { Order } from '@merkiai/database'
 
@@ -84,9 +85,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, skipped: true })
   }
 
-  // Bootstrap: identificar el pedido (y su tenant). Única lectura cross-tenant
-  // legítima (la URL del webhook es global); solo lee `tenant_id`.
-  const tenantId = await findOrderTenantByShipment(shipmentRef, createServerClient())
+  // HU-438 · Tenant del webhook:
+  //  1) Por el HOST (la URL que muestra el admin es la del dominio de la tienda):
+  //     se busca el pedido con el cliente del tenant (RLS + su base, compartida
+  //     o dedicada). Un pedido de otro tenant simplemente no aparece.
+  //  2) Compatibilidad: URL global sin tienda → lookup cross-tenant (service-role,
+  //     solo `tenant_id`, BD compartida). No cubre tenants dedicados: configurar
+  //     el webhook con el dominio de la tienda.
+  const byHost = await tryResolveTenantByHost().catch(() => null)
+  let tenantId: string | null
+  if (byHost) {
+    tenantId = await findOrderTenantByShipment(shipmentRef, getMachineDb(byHost.tenantId))
+  } else {
+    tenantId = await findOrderTenantByShipment(shipmentRef, createServerClient())
+    if (tenantId) console.warn('[webhook/skydropx] URL global (sin tienda): configura el webhook con el dominio de la tienda')
+  }
   if (!tenantId) return NextResponse.json({ ok: true, warning: 'order_not_found' })
   // HU-227: a partir de aquí todo va acotado por RLS al tenant del pedido.
   const supabase = getMachineDb(tenantId)

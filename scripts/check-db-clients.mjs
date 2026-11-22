@@ -37,11 +37,10 @@ const SERVICE_ROLE_ALLOW = {
   'apps/admin/src/lib/ui-locale.ts': 'idioma del panel (profiles, compartida)',
   'apps/admin/src/app/actions/ui-locale.ts': 'idioma del panel (profiles, compartida)',
   'apps/admin/src/app/api/internal/owners/route.ts': 'alta de dueños (profiles, compartida)',
+  'apps/admin/src/lib/provisioning-db.ts': 'seed/purga de tenants compartidos (sin dueño aún); dedicados van por la fábrica',
   'apps/admin/src/app/api/admin/upload/route.ts': 'storage sin RLS (modo legado); pendiente celda dedicada',
-  'apps/admin/src/app/api/internal/tenants/seed/route.ts': 'seed del compartido; dedicado se siembra en el aprovisionamiento de celda (HU-433)',
-  'apps/admin/src/app/api/internal/tenants/purge/route.ts': 'purga del compartido; dedicado se purga con la celda (HU-433)',
-  'apps/admin/src/app/api/internal/receivables/sweep/route.ts': 'cron cross-tenant del compartido; celdas dedicadas corren su propio cron',
-  'apps/web/src/app/api/webhooks/skydropx/route.ts': 'lookup cross-tenant del pedido por guía; pendiente tenant en la URL del webhook',
+  'apps/admin/src/app/api/internal/receivables/sweep/route.ts': 'descubre tenants con cartera abierta en la BD compartida; los dedicados los envía la consola',
+  'apps/web/src/app/api/webhooks/skydropx/route.ts': 'solo compatibilidad: webhook con URL global (sin dominio de tienda); por host usa la fábrica',
 }
 
 function walk(dir, out = []) {

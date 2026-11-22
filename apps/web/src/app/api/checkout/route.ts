@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale } from '@merkiai/i18n'
@@ -588,7 +588,8 @@ export async function POST(req: NextRequest) {
           pais: 'CO',
         }, metodo)
 
-        console.log('[checkout/tucompra] result:', JSON.stringify(result), 'método:', tc.method, 'id:', cfgMethod.id)
+        // HU-185: sin volcar la respuesta completa de la pasarela (puede traer datos del pagador).
+        safeLog('info', 'checkout.tucompra', 'resultado de la pasarela', { codigoRespuesta: result.codigoRespuesta, estado: result.estado, metodo: tc.method, metodoId: cfgMethod.id })
 
         // Persistir el CodigoSeguimiento (obligatorio para consultar estado y para
         // finalizar Daviplata) y el número de transacción en la orden.

@@ -6,8 +6,9 @@
  *   2. Recalcula estados (marca VENCIDOS los documentos con fecha/cuota pasada).
  *   3. Envía RECORDATORIOS de pago antes/después del vencimiento (si la tienda los activó).
  *
- * Descubre los tenants con documentos abiertos (única lectura cross-tenant,
- * solo `tenant_id`) y opera cada uno con su cliente RLS (`getAdminDb`).
+ * Descubre los tenants con documentos abiertos en la BD compartida (única lectura
+ * cross-tenant, solo `tenant_id`) y suma los tenants DEDICADOS que envía la consola
+ * (`dedicatedTenantIds`, HU-438). Opera cada uno con `getAdminDb` (fábrica → su base).
  */
 import { NextResponse } from '@/lib/api-response'
 import { createServerClient, expireLayaways, refreshDocumentStatus, getReceivablesSettings, listDueForReminder, markReminderSent, resolveEmailConfig, sendRawEmail, MODALITY_LABEL, type EmailConfig, listTenantsWithOpenReceivables, listPastDueOpenDocumentIds, getCustomerContact } from '@merkiai/database'
@@ -20,10 +21,14 @@ export const dynamic = 'force-dynamic'
 const money = (n: number) => formatMoney(n)
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
-export const POST = withInternalAuth(async () => {
+export const POST = withInternalAuth(async (req: Request) => {
+  const body = (await req.json().catch(() => ({}))) as { dedicatedTenantIds?: unknown }
+  const dedicated = Array.isArray(body.dedicatedTenantIds)
+    ? body.dedicatedTenantIds.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
+    : []
   let tenants: string[]
   try {
-    tenants = await listTenantsWithOpenReceivables(createServerClient())
+    tenants = [...new Set([...(await listTenantsWithOpenReceivables(createServerClient())), ...dedicated])]
   } catch (e) {
     return NextResponse.json({ error: 'list_failed', detail: e instanceof Error ? e.message : String(e) }, { status: 502 })
   }

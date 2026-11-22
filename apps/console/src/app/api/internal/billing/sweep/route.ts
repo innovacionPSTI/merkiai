@@ -17,6 +17,7 @@ import { getSecretsVault } from '@/lib/vault'
 import { collectFees, makeFeeRepo } from '@/lib/fee-collection'
 import { createBillingMailer } from '@/lib/billing-email'
 import { sweepDunning } from '@/lib/billing'
+import { listDedicatedTenantIds } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,8 +37,13 @@ async function run() {
     const adminUrl = process.env.ADMIN_APP_URL
     if (adminUrl && process.env.INTERNAL_API_SECRET) {
       try {
+        // HU-438: la consola conoce los tenants dedicados (su cartera vive en su base).
+        const dedicatedTenantIds = await listDedicatedTenantIds(db).catch(() => [])
         const r = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/receivables/sweep`, {
-          method: 'POST', headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET }, cache: 'no-store',
+          method: 'POST',
+          headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET, 'content-type': 'application/json' },
+          body: JSON.stringify({ dedicatedTenantIds }),
+          cache: 'no-store',
         })
         receivables = await r.json().catch(() => ({ status: r.status }))
       } catch (err) {

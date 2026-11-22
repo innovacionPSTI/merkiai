@@ -167,7 +167,7 @@ celda base del modelo de precios. **Estado:** 🔲
 entrega `resolve-tenant` del console) + reemplazo de `getAdminDb`, `getMachineDb`,
 `getRequestCatalogDb`, `getRequestUserDb` por llamadas a la fábrica. Caché de la resolución por
 tenant (memoria por instancia; Redis con HU-434). **Bloqueante para el primer tenant dedicado.**
-**Estado:** 🟡 (v295) — AC-1, 2, 3, 5 y 6 ✅; AC-4 parcial.
+**Estado:** ✅ (v301) — AC-1…AC-6 cumplidos; queda solo el modo de compatibilidad documentado abajo.
 
 **Implementación (v295):**
 - `createRoutedTenantClient` (`@merkiai/tenancy`): el cliente se crea **síncrono** (las 511 llamadas
@@ -186,11 +186,17 @@ tenant (memoria por instancia; Redis con HU-434). **Bloqueante para el primer te
   fuera de la fábrica y `createServerClient` (service-role) salvo una lista de excepciones
   justificadas (falla también si una excepción queda obsoleta).
 
-**Pendiente (AC-4 parcial):** siguen en la BD compartida por service-role, y por tanto no cubren
-tenants dedicados: el cron de cartera (`receivables/sweep`), el webhook de Skydropx (busca el
-pedido por guía sin conocer el tenant), el seed/purga de tenants y la subida a storage en modo
-legado. Se resuelven con el aprovisionamiento de celda (HU-433) y llevando el tenant en la URL
-del webhook. Limitación conocida: Realtime (websocket) no se enruta (no se usa en servidor).
+**Cierre AC-4 (v301):**
+- **Webhook de Skydropx:** resuelve la tienda por el HOST (la URL que muestra el admin es la del
+  dominio de la tienda) y busca el pedido con el cliente del tenant (su base). La URL global sin
+  tienda queda solo como compatibilidad (service-role, BD compartida, con aviso en logs).
+- **Cron de cartera:** la consola envía los `dedicatedTenantIds` (tenants activos con `db_ref` propio)
+  y el admin los suma a los descubiertos en la BD compartida; cada uno se opera con `getAdminDb`.
+- **Seed/purga de tenants:** `getProvisioningDb` — compartido → service-role (como antes);
+  dedicado → cliente de la fábrica hacia SU base (RLS admin). Fail-closed si el destino no resuelve.
+- Subida a storage en modo legado (sin RLS) sigue en la compartida: se retira al activar
+  `STORAGE_RLS_ENFORCED=true` (requerido en todos los ambientes) y con HU-432.
+Limitación conocida: Realtime (websocket) no se enruta (no se usa en servidor).
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

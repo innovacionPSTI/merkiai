@@ -124,6 +124,22 @@ function strictMode(): boolean {
 }
 
 /**
+ * HU-438 · Tenant del Host SOLO si el host mapea a un tenant (sin fallback al
+ * tenant por defecto y sin lanzar). Para webhooks que llegan por el dominio de
+ * la tienda y necesitan saber si pueden confiar en el host o deben usar otra vía.
+ */
+export async function tryResolveTenantByHost(resolver: TenantResolver = defaultResolver()): Promise<ResolvedTenant | null> {
+  const h = await headers()
+  const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').toLowerCase().replace(/:\d+$/, '')
+  if (!host) return null
+  const hit = cache.get(host)
+  if (hit && hit.expires > Date.now()) return hit.value
+  const resolved = await resolver.resolveByHost(host).catch(() => null)
+  if (resolved) cache.set(host, { value: resolved, expires: Date.now() + RESOLVE_TTL_MS })
+  return resolved
+}
+
+/**
  * Resuelve el tenant de la petición actual a partir del Host.
  * - Modo interino (default): fail-open al tenant por defecto si no hay host o el
  *   resolver no encuentra (single-tenant / error transitorio del control plane).

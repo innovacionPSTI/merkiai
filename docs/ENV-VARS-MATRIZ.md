@@ -39,6 +39,7 @@
 | `INTERNAL_API_SECRET` | **Secreto server-to-server**. Igual en las 3 apps del ambiente. Sin él (o sin `CONSOLE_URL`) Merkiai Pagos no cobra (fail-closed) | compartido-prod | compartido-dev | compartido-test |
 | `NEXT_PUBLIC_ROOT_DOMAIN` | Dominio raíz para subdominios por host | dominio prod | dominio dev | dominio test |
 | `TENANT_RESOLUTION_STRICT` | Multi-tenant real fail-closed | `true` | `true` | `true` |
+| `API_CORS_ALLOWED_ORIGINS` (web, admin · opcional) | HU-202 · orígenes externos que pueden llamar `/api` (coma, sin comodines). Vacío = deny cross-origin | vacío | vacío | vacío |
 | `NEXT_PUBLIC_HEXCLAVE_PROJECT_ID` | Proyecto Stack **web/compradores** | propio | propio | propio |
 | `NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY` | Client key de ese Stack web | propio | propio | propio |
 | `HEXCLAVE_SECRET_SERVER_KEY` | **Server key** del Stack web | propio | propio | propio |

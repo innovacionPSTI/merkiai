@@ -31,6 +31,7 @@ export const REAL_DATA_FNS = [
   'getStoreEmailSettings', 'linkLocationToParty', 'getProductionOrderOutput',
   'findTenantProfile', 'updateTenantProfile', 'insertProfile', 'listProfilesByEmail', 'getProfileUiLocale', 'setProfilesUiLocale',
   'getAdminDashboardData', 'getSellerDashboardData', 'getContentDashboardData',
+  'safeLog', 'redactForLog', 'redactString',
   // productos (admin)
   'getProductWithRelations', 'getProductSlug', 'updateProduct', 'insertProduct', 'countTenantProducts',
   'deleteProductWithVariants', 'deleteVariant', 'getVariantStockMap', 'upsertVariants', 'insertVariants', 'listProductsForExport',

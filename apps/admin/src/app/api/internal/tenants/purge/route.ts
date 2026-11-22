@@ -11,7 +11,8 @@
  */
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { createServerClient, purgeTenantData } from '@merkiai/database'
+import { purgeTenantData } from '@merkiai/database'
+import { getProvisioningDb } from '@/lib/provisioning-db'
 import { withInternalAuth } from '@/lib/internal-route'
 
 export const POST = withInternalAuth(async (req: NextRequest) => {
@@ -21,7 +22,9 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
     return NextResponse.json({ error: 'tenantId es requerido' }, { status: 400 })
   }
   try {
-    const res = await purgeTenantData(tenantId, createServerClient())
+    // HU-438: compartido → service-role; dedicado → su base (fábrica).
+    const { db } = await getProvisioningDb(tenantId)
+    const res = await purgeTenantData(tenantId, db)
     const hasErr = Object.values(res.results).some((v) => v !== 'ok')
     return NextResponse.json(res, { status: hasErr ? 207 : 200 })
   } catch (e) {

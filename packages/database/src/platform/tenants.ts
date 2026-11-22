@@ -134,3 +134,9 @@ export async function deletePresetRow(db: PDb, key: string): Promise<void> {
   await db.from('presets').delete().eq('key', key)
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** HU-438 · Tenants activos con base dedicada (fuera del clúster compartido). */
+export async function listDedicatedTenantIds(db: PDb): Promise<string[]> {
+  const { data } = await db.from('tenants').select('id, db_ref').not('db_ref', 'is', null).neq('db_ref', 'shared').in('status', ['active', 'trialing', 'past_due'])
+  return ((data ?? []) as Array<{ id: string }>).map((t) => t.id)
+}

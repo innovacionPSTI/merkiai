@@ -6,7 +6,7 @@ import { getAdminUser } from '@/lib/auth'
 import { ASSIGNABLE_ROLES, ROLE_CONFIG } from '@/lib/roles'
 import type { AssignableRole, AdminRole } from '@/lib/roles'
 import { stackServerApp } from '@/stack'
-import { listTeamProfiles, findProfileRoleByEmail, updateProfileNameByEmail, insertTeamProfile, updateProfileRoleByEmail, deleteProfileByEmail } from '@merkiai/database'
+import { safeLog, listTeamProfiles, findProfileRoleByEmail, updateProfileNameByEmail, insertTeamProfile, updateProfileRoleByEmail, deleteProfileByEmail } from '@merkiai/database'
 
 /** Verifica si el usuario autenticado puede gestionar usuarios */
 function requireUserManager(adminUser: Awaited<ReturnType<typeof getAdminUser>>) {
@@ -246,7 +246,7 @@ async function sendPasswordSetupEmail(email: string): Promise<boolean> {
 
     if (!res.ok) {
       const body = await res.text()
-      console.error('[usuarios] send-reset-email failed:', res.status, body)
+      safeLog('error', 'admin.usuarios', `send-reset-email failed (${res.status})`, body)
     }
 
     return res.ok

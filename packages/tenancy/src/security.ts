@@ -93,3 +93,40 @@ export function generateNonce(): string {
 export function nonceScriptSrc(nonce: string, opts: { dev?: boolean } = {}): string {
   return `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ''} https: 'unsafe-inline'`
 }
+
+// ── HU-202 · CORS explícito para las APIs ──────────────────────────────────────
+
+/** `API_CORS_ALLOWED_ORIGINS` → orígenes normalizados (`https://dominio`), sin comodines. */
+export function parseAllowedOrigins(raw: string | undefined | null): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
+    .filter((s) => /^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(s))
+}
+
+export type CorsDecision =
+  | { kind: 'same-origin' }                      // sin Origin o mismo host: no aplica CORS
+  | { kind: 'allowed'; origin: string }          // origen en la allowlist
+  | { kind: 'denied' }                           // cross-origin no permitido
+
+/** Decide la política CORS de una petición a /api. Por defecto **deny** cross-origin. PURO. */
+export function corsDecision(origin: string | null, host: string | null, allowed: readonly string[]): CorsDecision {
+  if (!origin) return { kind: 'same-origin' }
+  let o: URL
+  try { o = new URL(origin) } catch { return { kind: 'denied' } }
+  if (origin === 'null') return { kind: 'denied' }
+  if (o.host.toLowerCase() === (host ?? '').toLowerCase()) return { kind: 'same-origin' }
+  const norm = `${o.protocol}//${o.host}`.toLowerCase()
+  return allowed.includes(norm) ? { kind: 'allowed', origin: norm } : { kind: 'denied' }
+}
+
+/** Cabeceras CORS para un origen permitido: métodos/cabeceras mínimos, SIN credenciales ni `*`. */
+export function corsHeaders(origin: string): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Max-Age': '600',
+    Vary: 'Origin',
+  }
+}

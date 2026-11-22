@@ -19,6 +19,7 @@
 
 import { createHash, timingSafeEqual } from 'crypto'
 import type { PaymentGateway, CreatePaymentParams, PaymentStatus, WebhookPaymentData } from './types'
+import { safeLog } from '../../lib/redact'
 
 export interface TuCompraConfig {
   usuario: string
@@ -199,9 +200,8 @@ export class TuCompraGateway implements PaymentGateway {
       }
       return undefined
     }
-    // Log crudo (sin secretos: la respuesta no contiene el token) para diagnóstico
-    // del flujo integrador. Aparece en los logs del servidor Next.js.
-    console.log('[TuCompra confirmacionTransaccion] respuesta:', JSON.stringify(d))
+    // HU-185: diagnóstico del flujo integrador SIN datos sensibles (redactado).
+    safeLog('info', 'tucompra.confirmacionTransaccion', 'respuesta de la pasarela', d)
     return {
       codigoRespuesta: pick('CodigoRespuesta', 'codigoRespuesta') ?? '99',
       descripcion: pick('Descripcion', 'descripcion', 'mensaje', 'Mensaje'),

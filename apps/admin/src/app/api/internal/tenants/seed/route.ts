@@ -13,13 +13,13 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import {
-  createServerClient,
   seedTenantConfig,
   applyPresetToStore,
   type PresetPayload,
   type ApplyPresetLimits,
 } from '@merkiai/database'
 import { withInternalAuth } from '@/lib/internal-route'
+import { getProvisioningDb } from '@/lib/provisioning-db'
 
 /**
  * Cuerpo aceptado:
@@ -46,7 +46,8 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
   }
 
   try {
-    const db = createServerClient()
+    // HU-438: compartido → service-role; dedicado → su base (fábrica).
+    const { db } = await getProvisioningDb(tenantId)
     const preset = body.preset
     // La config nace con las secciones del preset (si hay) o el default genérico.
     const seed = await seedTenantConfig(
