@@ -41,7 +41,7 @@ export default function ProfileForm({ initialName, initialPhone, email }: Props)
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">
             Correo electrónico
           </label>
-          <input
+          <input aria-label="Correo electrónico"
             type="email"
             value={email}
             disabled
@@ -56,7 +56,7 @@ export default function ProfileForm({ initialName, initialPhone, email }: Props)
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">
             Nombre completo
           </label>
-          <input
+          <input aria-label="Nombre completo"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -71,7 +71,7 @@ export default function ProfileForm({ initialName, initialPhone, email }: Props)
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">
             Teléfono (opcional)
           </label>
-          <input
+          <input aria-label="Teléfono (opcional)"
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}

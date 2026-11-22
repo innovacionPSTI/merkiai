@@ -542,7 +542,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
               <p className="font-brand text-brand-primary/60 mb-5">
                 Ingresa el <strong>código OTP</strong> que Daviplata te envió para confirmar el pago del pedido <strong>{tcFlow.order}</strong>.
               </p>
-              <input
+              <input aria-label="Código OTP"
                 type="text" inputMode="numeric" value={tcOtp}
                 onChange={(e) => setTcOtp(e.target.value)} placeholder="Código OTP"
                 className="w-full border border-brand-primary/20 rounded-xl px-4 py-3 font-brand text-center text-lg tracking-widest mb-3 focus:outline-none focus:border-brand-primary"
@@ -597,7 +597,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                 <div className="space-y-4">
                   <div>
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{t('email')} *</label>
-                    <input type="email" value={contact.email} onChange={(e) => setContact({ email: e.target.value })} placeholder={t('email_placeholder')} required
+                    <input aria-label={t('email')} type="email" value={contact.email} onChange={(e) => setContact({ email: e.target.value })} placeholder={t('email_placeholder')} required
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                   </div>
                   <button onClick={() => contact.email && setStep(2)} disabled={!contact.email}
@@ -645,7 +645,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     {[{ key: 'name', label: t('first_name'), placeholder: '' }, { key: 'lastname', label: t('last_name'), placeholder: '' }].map((f) => (
                       <div key={f.key}>
                         <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{f.label} *</label>
-                        <input type="text" value={shipping[f.key as keyof ShippingInfo]} onChange={(e) => setShipping({ ...shipping, [f.key]: e.target.value })} placeholder={f.placeholder}
+                        <input aria-label={f.label} type="text" value={shipping[f.key as keyof ShippingInfo]} onChange={(e) => setShipping({ ...shipping, [f.key]: e.target.value })} placeholder={f.placeholder}
                           className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                       </div>
                     ))}
@@ -655,7 +655,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   {countries.length > 1 && (
                     <div>
                       <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{tr('address.country')} *</label>
-                      <select value={shipping.country}
+                      <select aria-label={tr('address.country')} value={shipping.country}
                         onChange={(e) => {
                           setShipping({ ...shipping, country: e.target.value, department: '', city: '', neighborhood: '', postal_code: '' })
                           setRatesFetched(false); setAvailableRates([]); setSelectedRateId(null)
@@ -669,7 +669,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   {/* Dirección */}
                   <div>
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{t('address')} *</label>
-                    <input type="text" value={shipping.address}
+                    <input aria-label={t('address')} type="text" value={shipping.address}
                       onChange={(e) => setShipping({ ...shipping, address: e.target.value })}
                       placeholder={t('address_placeholder')}
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
@@ -717,7 +717,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">
                       {t('postal_code')} <span className="font-normal text-brand-primary/40">{t('optional')}</span>
                     </label>
-                    <input type="text" value={shipping.postal_code}
+                    <input aria-label={t('six_digits')} type="text" value={shipping.postal_code}
                       onChange={(e) => {
                         const v = e.target.value.replace(/\D/g, '').slice(0, 6)
                         setShipping({ ...shipping, postal_code: v })
@@ -741,7 +741,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   {/* Teléfono */}
                   <div>
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{t('phone')} *</label>
-                    <input type="tel" value={shipping.phone}
+                    <input aria-label={t('phone')} type="tel" value={shipping.phone}
                       onChange={(e) => setShipping({ ...shipping, phone: e.target.value })}
                       placeholder={`+${getRegion(shipping.country).callingCode} ${getRegion(shipping.country).phoneExample}`}
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
@@ -869,7 +869,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                         </div>
                         {tc.method === 'pse' && (
                           <div className="space-y-2">
-                            <select value={tc.bankCode} onChange={(e) => setTc((p) => ({ ...p, bankCode: e.target.value }))} className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
+                            <select aria-label="Banco" value={tc.bankCode} onChange={(e) => setTc((p) => ({ ...p, bankCode: e.target.value }))} className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
                               <option value="">Selecciona tu banco…</option>
                               {tcBanks.map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
                             </select>
@@ -884,18 +884,18 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                         )}
                         {tc.method && (
                           <div className="flex gap-2">
-                            <select value={tc.docType} onChange={(e) => setTc((p) => ({ ...p, docType: e.target.value }))} className="shrink-0 border border-brand-primary/20 rounded-xl px-3 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
+                            <select aria-label="Tipo de documento" value={tc.docType} onChange={(e) => setTc((p) => ({ ...p, docType: e.target.value }))} className="shrink-0 border border-brand-primary/20 rounded-xl px-3 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
                               <option value="1">CC</option>
                               <option value="3">CE</option>
                               <option value="4">TI</option>
                               <option value="2">NIT</option>
                               <option value="5">Pasaporte</option>
                             </select>
-                            <input type="text" inputMode="numeric" value={tc.document} onChange={(e) => setTc((p) => ({ ...p, document: e.target.value }))} placeholder="Número de documento" className="flex-1 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
+                            <input aria-label="Número de documento" type="text" inputMode="numeric" value={tc.document} onChange={(e) => setTc((p) => ({ ...p, document: e.target.value }))} placeholder="Número de documento" className="flex-1 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                           </div>
                         )}
                         {(tc.method === 'nequi' || tc.method === 'daviplata') && (
-                          <input type="tel" value={tc.phone} onChange={(e) => setTc((p) => ({ ...p, phone: e.target.value }))} placeholder="Celular (ej. 3001234567)" className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
+                          <input aria-label="Celular" type="tel" value={tc.phone} onChange={(e) => setTc((p) => ({ ...p, phone: e.target.value }))} placeholder="Celular (ej. 3001234567)" className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                         )}
                         <p className="font-brand text-[11px] text-brand-primary/40">Al confirmar te llevaremos a Tu Compra para completar el pago de forma segura.</p>
                       </div>
@@ -960,7 +960,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   <div className="space-y-1.5">
                     <p className="font-brand text-xs font-semibold text-brand-primary">{t('have_coupon')}</p>
                     <div className="flex gap-2">
-                      <input
+                      <input aria-label={t('coupon_placeholder')}
                         type="text"
                         value={couponCode}
                         onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCouponError('') }}
@@ -984,7 +984,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
               {/* HU-148 · Gift card + saldo a favor */}
               <div className="space-y-2">
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label={t('gift_card_placeholder')}
                     type="text" value={giftCardCode}
                     onChange={(e) => { setGiftCardCode(e.target.value); setGiftCardBalance(0); setGiftCardError('') }}
                     onKeyDown={(e) => e.key === 'Enter' && applyGiftCard()}

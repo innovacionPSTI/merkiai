@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 export default function CarritoLayout({ children }: { children: React.ReactNode }) {
   return (
     <StoreShell>
-      <main>{children}</main>
+      <main id="contenido" tabIndex={-1} className="focus:outline-none">{children}</main>
     </StoreShell>
   )
 }

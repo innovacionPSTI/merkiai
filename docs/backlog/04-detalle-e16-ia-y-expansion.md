@@ -1242,7 +1242,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `apps/web` + `packages/ui` (semántica, foco, contraste, teclado, ARIA)
-**Estado:** 🔲 Pendiente (roadmap v17) — transversal a todo el sitio público
+**Estado:** ✅ Hecho (v313) — AC-1: enlace «Saltar al contenido» (primer foco, i18n) + `<main id="contenido">` en público/carrito/checkout/cuenta, foco visible global (HU-248); AC-2: guard `scripts/check-a11y.mjs` en CI (AST de TS sobre `apps/web` y `packages/ui`: img-alt, button-name, control-label, click-anchor/div, tabindex) y corrección de 57 hallazgos (49 campos sin etiqueta → aria-label con el texto de su rótulo, botones de icono del carrito/carrusel con nombre, telones `aria-hidden`, selects de orden/banco); AC-3/AC-4: E2E `a11y.store.spec.ts` con axe (WCAG 2.1 A/AA) en home, catálogo, ficha, carrito, checkout y consulta de pedido — falla con violaciones serious/critical (incluye contraste AA de cada tema) y adjunta el resto; pruebas de teclado (skip link y foco visible). Tamaños táctiles: los cubre axe `target-size` cuando aplique.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

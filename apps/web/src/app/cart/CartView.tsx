@@ -197,7 +197,7 @@ export default function CartView({ density = 'comfortable' }: Props) {
 
             {/* Cupón */}
             <div className="flex gap-2 mb-5">
-              <input
+              <input aria-label={t('coupon_placeholder')}
                 type="text"
                 placeholder={t('coupon_placeholder')}
                 className="flex-1 border border-brand-primary/20 rounded-xl px-3 py-2 font-brand text-sm focus:outline-none focus:border-brand-primary"

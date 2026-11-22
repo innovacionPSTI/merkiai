@@ -57,7 +57,7 @@ export default function GuestOrderLookupPage() {
         <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
           <div>
             <label className="font-brand text-xs text-brand-primary/50 block mb-1">{t('number')}</label>
-            <input
+            <input aria-label={t('number')}
               value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)}
               placeholder={t('number_placeholder')}
               className="w-full border border-gray-200 rounded-xl px-4 py-2.5 font-brand text-sm text-brand-primary focus:outline-none focus:border-brand-primary"
@@ -65,7 +65,7 @@ export default function GuestOrderLookupPage() {
           </div>
           <div>
             <label className="font-brand text-xs text-brand-primary/50 block mb-1">{t('email')}</label>
-            <input
+            <input aria-label={t('email')}
               type="email" value={email} onChange={(e) => setEmail(e.target.value)}
               placeholder={t('email_placeholder')}
               className="w-full border border-gray-200 rounded-xl px-4 py-2.5 font-brand text-sm text-brand-primary focus:outline-none focus:border-brand-primary"

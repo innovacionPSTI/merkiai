@@ -43,6 +43,9 @@ jobs:
       - name: Guard de consultas solo en packages/database (HU-439)
         run: node scripts/check-db-queries.mjs
 
+      - name: Accesibilidad del storefront (HU-154)
+        run: node scripts/check-a11y.mjs
+
       - name: Type-check
         run: pnpm turbo run type-check
 

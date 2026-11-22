@@ -217,7 +217,7 @@ export function PromptModal({ open, title, fields, submitLabel = 'Guardar', onSu
           {fields.map((f) => (
             <div key={f.key}>
               <label className="font-brand text-xs text-brand-primary/50 block mb-1">{f.label}{f.required ? ' *' : ''}</label>
-              <input
+              <input aria-label={f.label}
                 autoFocus={f === fields[0]}
                 value={values[f.key] ?? ''}
                 onChange={(e) => set(f.key, e.target.value)}

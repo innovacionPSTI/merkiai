@@ -5,6 +5,10 @@
  */
 const es = {
   common: {
+    skip_to_content: 'Saltar al contenido',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    go_to_slide: 'Ir a la diapositiva {n}',
     loading: 'Cargando…',
     save: 'Guardar',
     cancel: 'Cancelar',
@@ -105,6 +109,7 @@ const es = {
       gift_card_error: 'Error validando la gift card.', submit_error: 'No pudimos procesar tu pedido. Intenta de nuevo.',
     },
     shop: {
+      sort_by: 'Ordenar por',
       filters: 'Filtros', clear: 'Limpiar', category: 'Categoría', all: 'Todas', price: 'Precio', min_price: 'Precio mínimo',
       max_price: 'Precio máximo', apply: 'Aplicar', catalog: 'Catálogo', count: '{count, plural, one {# producto} other {# productos}}',
       filtered: 'filtrados', no_results: 'No hay productos con estos filtros.', clear_filters: 'Limpiar filtros', close_filters: 'Cerrar filtros',

@@ -84,7 +84,7 @@ export default function ForgotPasswordForm() {
                 <label className="font-brand text-sm font-semibold text-brand-primary block mb-1.5">
                   Email
                 </label>
-                <input
+                <input aria-label="Email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

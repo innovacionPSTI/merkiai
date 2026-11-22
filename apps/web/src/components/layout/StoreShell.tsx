@@ -19,6 +19,7 @@ import { LOCALE_INFO, type Locale } from '@merkiai/i18n'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
 import LocaleSuggest from '@/components/i18n/LocaleSuggest'
 import { getLocaleConfig, getPageLang } from '@/lib/request-locale'
+import { getT } from '@/lib/i18n-server'
 
 /**
  * Claves reservadas de las REGIONES de chrome (HU-372). Son páginas del CMS
@@ -49,9 +50,14 @@ export default async function StoreShell({ children }: { children: React.ReactNo
   const [localeCfg, currentLocale] = await Promise.all([getLocaleConfig(), getPageLang()])
   const localeOptions = localeCfg.locales.map((code) => ({ code, label: LOCALE_INFO[code as Locale]?.label ?? code }))
   const footerBlocks = footerSections.filter((s) => s.section_type !== 'partial_ref')
+  const tc = await getT('common')
 
   return (
     <>
+      {/* HU-154 · enlace para saltar la navegación (visible al recibir foco por teclado). */}
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-brand-primary focus:px-4 focus:py-2 focus:font-brand focus:text-sm focus:text-brand-cream">
+        {tc('skip_to_content')}
+      </a>
       {localeOptions.length > 1 && <LocaleSuggest locales={localeOptions} current={currentLocale} />}
       {headerBlocks.length > 0 ? (
         <header>

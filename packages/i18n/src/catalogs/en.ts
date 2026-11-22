@@ -1,6 +1,10 @@
 /** English (base). Regional catalogs (`en-US`) override only differences. */
 const en = {
   common: {
+    skip_to_content: 'Skip to content',
+    previous: 'Previous',
+    next: 'Next',
+    go_to_slide: 'Go to slide {n}',
     loading: 'Loading…',
     save: 'Save',
     cancel: 'Cancel',
@@ -101,6 +105,7 @@ const en = {
       gift_card_error: 'Error validating the gift card.', submit_error: "We couldn't process your order. Please try again.",
     },
     shop: {
+      sort_by: 'Sort by',
       filters: 'Filters', clear: 'Clear', category: 'Category', all: 'All', price: 'Price', min_price: 'Minimum price',
       max_price: 'Maximum price', apply: 'Apply', catalog: 'Catalog', count: '{count, plural, one {# product} other {# products}}',
       filtered: 'filtered', no_results: 'No products match these filters.', clear_filters: 'Clear filters', close_filters: 'Close filters',

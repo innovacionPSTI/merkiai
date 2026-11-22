@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { SectionItem } from '@merkiai/database'
+import { useT } from '@/components/i18n/I18nProvider'
 
 interface HeroCarouselProps {
   items: SectionItem[]
 }
 
 export default function HeroCarousel({ items }: HeroCarouselProps) {
+  const tc = useT('common')
   const [current, setCurrent] = useState(0)
 
   const next = useCallback(
@@ -124,6 +126,7 @@ export default function HeroCarousel({ items }: HeroCarouselProps) {
         <>
           <button
             onClick={prev}
+            aria-label={tc('previous')}
             className="absolute left-4 top-1/2 -translate-y-1/2 z-10 p-3 bg-brand-cream/10 hover:bg-brand-cream/20 rounded-full text-brand-cream transition-colors backdrop-blur-sm"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -132,6 +135,7 @@ export default function HeroCarousel({ items }: HeroCarouselProps) {
           </button>
           <button
             onClick={next}
+            aria-label={tc('next')}
             className="absolute right-4 top-1/2 -translate-y-1/2 z-10 p-3 bg-brand-cream/10 hover:bg-brand-cream/20 rounded-full text-brand-cream transition-colors backdrop-blur-sm"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -145,6 +149,8 @@ export default function HeroCarousel({ items }: HeroCarouselProps) {
               <button
                 key={i}
                 onClick={() => setCurrent(i)}
+                aria-label={tc('go_to_slide', { n: i + 1 })}
+                aria-current={i === current ? 'true' : undefined}
                 className={`rounded-full transition-all duration-300 ${
                   i === current
                     ? 'w-6 h-2 bg-brand-cream'

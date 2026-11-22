@@ -39,14 +39,14 @@ export default function RegionalAddressFields({ value, onChange }: { value: Regi
         />
         <div>
           <label className={labelCls}>{t(region.cityLabelKey)} *</label>
-          <input type="text" value={value.city} onChange={(e) => onChange({ city: e.target.value })} className={inputCls} />
+          <input aria-label={t(region.cityLabelKey)} type="text" value={value.city} onChange={(e) => onChange({ city: e.target.value })} className={inputCls} />
         </div>
       </div>
 
       {region.neighborhood !== 'none' && (
         <div>
           <label className={labelCls}>{t('address.neighborhood')}{region.neighborhood === 'required' ? ' *' : ''}</label>
-          <input type="text" value={value.neighborhood} onChange={(e) => onChange({ neighborhood: e.target.value })} className={inputCls} />
+          <input aria-label={t('address.neighborhood')} type="text" value={value.neighborhood} onChange={(e) => onChange({ neighborhood: e.target.value })} className={inputCls} />
         </div>
       )}
 
@@ -54,7 +54,7 @@ export default function RegionalAddressFields({ value, onChange }: { value: Regi
         <label className={labelCls}>
           {t('address.postal_code')}{region.postalCode.required ? ' *' : <span className="font-normal text-brand-primary/40"> {t('web.checkout.optional')}</span>}
         </label>
-        <input
+        <input aria-label={t('address.postal_code')}
           type="text"
           value={value.postal_code}
           onChange={(e) => onChange({ postal_code: normalizePostalCode(region.country, e.target.value).slice(0, region.postalCode.maxLength) })}

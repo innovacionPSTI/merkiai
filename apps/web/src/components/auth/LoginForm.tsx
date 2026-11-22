@@ -75,7 +75,7 @@ export default function LoginForm() {
             <label className="font-brand text-sm font-semibold text-brand-primary block mb-1.5">
               Email
             </label>
-            <input
+            <input aria-label="Email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -98,7 +98,7 @@ export default function LoginForm() {
                 ¿La olvidaste?
               </Link>
             </div>
-            <input
+            <input aria-label="Contraseña"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

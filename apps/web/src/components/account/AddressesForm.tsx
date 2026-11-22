@@ -66,7 +66,7 @@ function AddressFormFields({
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">
             Nombre completo *
           </label>
-          <input
+          <input aria-label="Nombre completo"
             type="text"
             value={form.full_name}
             onChange={(e) => onChange('full_name', e.target.value)}
@@ -79,7 +79,7 @@ function AddressFormFields({
         {/* Teléfono */}
         <div>
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">Teléfono</label>
-          <input
+          <input aria-label="Teléfono"
             type="tel"
             value={form.phone}
             onChange={(e) => onChange('phone', e.target.value)}
@@ -91,7 +91,7 @@ function AddressFormFields({
         {/* Etiqueta */}
         <div>
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">Etiqueta</label>
-          <input
+          <input aria-label="Etiqueta"
             type="text"
             value={form.label}
             onChange={(e) => onChange('label', e.target.value)}
@@ -103,7 +103,7 @@ function AddressFormFields({
         {/* Dirección */}
         <div className="sm:col-span-2">
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">Dirección *</label>
-          <input
+          <input aria-label="Dirección"
             type="text"
             value={form.address}
             onChange={(e) => onChange('address', e.target.value)}
@@ -117,7 +117,7 @@ function AddressFormFields({
         {countries.length > 1 && (
           <div className="sm:col-span-2">
             <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">{tr('address.country')} *</label>
-            <select value={form.country} onChange={(e) => onCountryChange(e.target.value)}
+            <select aria-label={tr('address.country')} value={form.country} onChange={(e) => onCountryChange(e.target.value)}
               className="w-full border border-gray-200 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary bg-white">
               {countries.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
             </select>
@@ -158,7 +158,7 @@ function AddressFormFields({
           <label className="font-brand text-xs font-semibold text-brand-primary block mb-1">
             Código postal <span className="font-normal text-brand-primary/40">(opcional)</span>
           </label>
-          <input
+          <input aria-label="Código postal"
             type="text"
             value={form.postal_code}
             onChange={(e) => onChange('postal_code', e.target.value.replace(/\D/g, '').slice(0, 6))}
