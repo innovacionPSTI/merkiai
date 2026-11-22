@@ -15,7 +15,8 @@
  */
 import { ensureFulfillmentLocation } from './fulfillment-routing'
 import type { Db } from '../client'
-import { recordMovement } from './stock-movements'
+import { appendMovement } from './stock-movements'
+import { safeLog } from '../lib/redact'
 import { getBomByOutput } from './bom'
 import { listUoms } from './stock-items'
 import { listLocations, pickDefaultLocationId } from './locations'
@@ -135,7 +136,10 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
   const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
-    const res = await recordMovement(db, {
+    // HU-177 AC-2/AC-4: anexado atómico por (ítem, sede). Un pedido pagado SIEMPRE
+    // deja su salida (el checkout ya validó stock); si la sede queda en negativo
+    // se registra un aviso para el operador.
+    const res = await appendMovement(db, {
       tenant_id: order.tenant_id,
       stock_item_id: m.stock_item_id,
       location_id: locationId,
@@ -146,8 +150,11 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
       ref_type: 'order',
       ref_id: orderNumber,
       op_key: `sale:${orderNumber}:${m.stock_item_id}`,
-    })
-    if (!res.deduped) applied += 1
+    }, { allowNegative: true })
+    if (res.status === 'applied') applied += 1
+    if (res.status === 'applied' && res.availableAfter != null && res.availableAfter < 0) {
+      safeLog('warn', 'ledger.sale', `stock negativo en la sede tras la venta ${orderNumber}`, { stock_item_id: m.stock_item_id, location_id: locationId, available: res.availableAfter })
+    }
   }
   return applied
 }
@@ -165,7 +172,7 @@ export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Pr
   const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
-    const res = await recordMovement(db, {
+    const res = await appendMovement(db, {
       tenant_id: order.tenant_id,
       stock_item_id: m.stock_item_id,
       location_id: locationId,
@@ -177,7 +184,7 @@ export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Pr
       ref_id: orderNumber,
       op_key: `sale-reverse:${orderNumber}:${m.stock_item_id}`,
     })
-    if (!res.deduped) applied += 1
+    if (res.status === 'applied') applied += 1
   }
   return applied
 }

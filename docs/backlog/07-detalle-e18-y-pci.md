@@ -28,7 +28,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** proyección `inventory_levels` derivada del ledger (E24 · HU-401), RPCs `decrement/restore` con `p_location_id`
-**Estado:** 🟡 **(verificado v291: F1: ubicación en la venta + disponible por ubicación en el kardex; faltan RPCs de reserva por ubicación)** — (roadmap) — **enabler del modelo; depende de E24 · HU-400/401**
+**Estado:** ✅ Hecho (v308) — F1 (v291): ubicación en la venta + disponible por ubicación en el kardex. Cierre: migración `e17/87_ledger_atomic_by_location.sql` con la RPC `ledger_append` (candado transaccional por tenant+ítem+ubicación, idempotencia por `op_key`, salida rechazada con `insufficient` si dejaría la sede en negativo sin permiso) y la vista `stock_item_available_total` (AC-3). `appendMovement` / `getAggregateAvailability` en `queries/stock-movements.ts` (caen al anexado simple sin la migración). Venta y reverso usan el anexado atómico (venta pagada siempre se registra; negativo → aviso en logs); la reasignación de sede de HU-179 rechaza sedes sin stock (o fuerza con confirmación) y deshace lo movido si falla a mitad. AC-4 probado contra Postgres real (`packages/tenancy/src/__tests__/ledger-append.pg.test.ts`, job `rls-postgres`): dos salidas concurrentes de 3 sobre 5 → una aplicada y otra `insufficient`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

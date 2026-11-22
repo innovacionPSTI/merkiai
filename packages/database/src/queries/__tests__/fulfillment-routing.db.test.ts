@@ -32,7 +32,22 @@ function fakeDb(tables: Record<string, Row[]>) {
     }
     return q
   }
-  return { from } as never
+  // Emula la RPC ledger_append (e17/87): idempotencia + control de negativo por (ítem, sede).
+  const rpc = async (name: string, args: { p_row: Row; p_allow_negative: boolean }) => {
+    if (name !== 'ledger_append') return { data: null, error: { code: 'PGRST202', message: 'no rpc' } }
+    const mv = (tables.stock_movements ??= [])
+    const r = args.p_row
+    const dup = mv.find((m) => m.op_key === r.op_key)
+    const avail = mv.filter((m) => m.stock_item_id === r.stock_item_id && m.location_id === r.location_id).reduce((a, m) => a + Number(m.qty_base), base0(r))
+    if (dup) return { data: [{ id: dup.id, status: 'deduped', available_after: avail }], error: null }
+    if (Number(r.qty_base) < 0 && !args.p_allow_negative && avail + Number(r.qty_base) < 0) return { data: [{ id: null, status: 'insufficient', available_after: avail }], error: null }
+    const row = { id: nextId++, ...r }
+    mv.push(row)
+    return { data: [{ id: row.id, status: 'applied', available_after: avail + Number(r.qty_base) }], error: null }
+  }
+  // Saldo inicial de la sede tomado de la proyección sembrada en el test.
+  const base0 = (r: Row) => Number((tables.stock_item_available ?? []).find((a) => a.stock_item_id === r.stock_item_id && a.location_id === r.location_id)?.available ?? 0)
+  return { from, rpc } as never
 }
 
 const base = () => ({
@@ -67,8 +82,19 @@ describe('HU-179 · ruteo con BD', () => {
     const r = await reassignFulfillmentLocation(db, 'O1', 1)
     expect(r).toEqual({ ok: true, moved: 1 })
     const moves = tables.stock_movements.map((m) => [m.movement_type, m.location_id, m.qty])
-    expect(moves).toEqual([['return', 2, 2], ['sale', 1, 2]])
+    expect(moves).toEqual([['sale', 1, 2], ['return', 2, 2]])
     expect(tables.orders[0]).toMatchObject({ fulfillment_location_id: 1, fulfillment_routing: 'manual' })
+  })
+
+  it('sede sin stock suficiente → 409 insufficient sin mover nada; con force se mueve', async () => {
+    const tables = base()
+    tables.stock_item_available[0].available = 1 // sede 1 solo tiene 1 (el pedido pide 2)
+    const db = fakeDb(tables)
+    await ensureFulfillmentLocation(db, 'O1')
+    expect(await reassignFulfillmentLocation(db, 'O1', 1)).toMatchObject({ ok: false, status: 409, code: 'insufficient' })
+    expect(tables.stock_movements).toHaveLength(0)
+    expect(tables.orders[0].fulfillment_location_id).toBe(2)
+    expect(await reassignFulfillmentLocation(db, 'O1', 1, { force: true })).toEqual({ ok: true, moved: 1 })
   })
 
   it('con guía no se puede reasignar', async () => {

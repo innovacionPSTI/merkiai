@@ -1979,6 +1979,7 @@ const adminEn: Record<string, string> = {
   "Asignada a mano": "Assigned manually",
   "Ninguna sede tenía todo el pedido": "No location had the whole order",
   "Departamento": "State / department",
+  "Asignar igual (la sede quedará con stock negativo)": "Assign anyway (the location will go negative)",
 }
 
 export default adminEn

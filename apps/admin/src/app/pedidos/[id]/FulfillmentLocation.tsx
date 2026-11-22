@@ -24,18 +24,23 @@ export default function FulfillmentLocation({ orderId, locations, currentId, rou
   const [value, setValue] = useState<string>(currentId ? String(currentId) : '')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [needsForce, setNeedsForce] = useState(false)
   const current = locations.find((l) => l.id === currentId)
 
-  async function save() {
+  async function save(force = false) {
     if (!value) return
-    setBusy(true); setMsg(null)
+    setBusy(true); setMsg(null); setNeedsForce(false)
     try {
       const res = await fetch(`/api/admin/orders/${orderId}/fulfillment`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ location_id: Number(value) }),
+        body: JSON.stringify({ location_id: Number(value), force }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) { setMsg({ ok: false, text: data.error ?? tx('No se pudo cambiar la sede') }); return }
+      if (!res.ok) {
+        setMsg({ ok: false, text: data.error ?? tx('No se pudo cambiar la sede') })
+        if (data.code === 'insufficient') setNeedsForce(true)
+        return
+      }
       setMsg({ ok: true, text: data.moved ? tx('Sede actualizada; el inventario se movió a la nueva sede.') : tx('Sede actualizada.') })
       router.refresh()
     } finally { setBusy(false) }
@@ -62,11 +67,17 @@ export default function FulfillmentLocation({ orderId, locations, currentId, rou
             {!currentId && <option value="">{tx('Elegir sede…')}</option>}
             {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
-          <button type="button" onClick={save} disabled={busy || !value || Number(value) === currentId}
+          <button type="button" onClick={() => save()} disabled={busy || !value || Number(value) === currentId}
             className="rounded-full bg-brand-primary text-brand-cream px-4 py-2 font-brand text-xs disabled:opacity-40">
             {busy ? tx('Guardando…') : tx('Cambiar')}
           </button>
         </div>
+      )}
+      {needsForce && (
+        <button type="button" onClick={() => save(true)} disabled={busy}
+          className="font-brand text-xs text-amber-800 underline disabled:opacity-40">
+          <T>Asignar igual (la sede quedará con stock negativo)</T>
+        </button>
       )}
       {msg && <p role="status" className={`font-brand text-xs ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}
     </div>

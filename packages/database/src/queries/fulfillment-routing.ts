@@ -15,7 +15,7 @@
  */
 import type { Db } from '../client'
 import { resolveVariantConsumptions, planSaleMovements, type SaleMovementIntent } from './sale-ledger'
-import { recordMovement } from './stock-movements'
+import { appendMovement, type MovementInput } from './stock-movements'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const t = (db: Db) => db as any
@@ -195,8 +195,8 @@ export async function getShipOriginForOrder(db: Db, orderNumber: string): Promis
  * en la nueva (misma cantidad), trazadas al pedido.
  */
 export async function reassignFulfillmentLocation(
-  db: Db, orderNumber: string, locationId: number,
-): Promise<{ ok: true; moved: number } | { ok: false; error: string; status: number }> {
+  db: Db, orderNumber: string, locationId: number, opts: { force?: boolean } = {},
+): Promise<{ ok: true; moved: number } | { ok: false; error: string; status: number; code?: 'insufficient' }> {
   const order = await loadRoutingOrder(db, orderNumber)
   if (!order) return { ok: false, error: 'Pedido no encontrado', status: 404 }
   if (order.fulfillment_method === 'pickup') return { ok: false, error: 'Los pedidos de retiro salen de su punto de retiro', status: 409 }
@@ -213,10 +213,24 @@ export async function reassignFulfillmentLocation(
   if (order.stock_applied && !order.stock_restored) {
     const plan = await salePlan(db, order.items)
     const stamp = Date.now().toString(36)
+    const leg = (m: SaleMovementIntent, location: number | null, type: 'sale' | 'return', reason: string, key: string): MovementInput => ({
+      tenant_id: order.tenant_id, stock_item_id: m.stock_item_id, qty: m.qty_base, uom_factor: 1, ref_type: 'order', ref_id: orderNumber,
+      location_id: location, movement_type: type, reason, op_key: `${key}:${orderNumber}:${m.stock_item_id}:${stamp}`,
+    })
+    const done: SaleMovementIntent[] = []
     for (const m of plan) {
-      const base = { tenant_id: order.tenant_id, stock_item_id: m.stock_item_id, qty: m.qty_base, uom_factor: 1, ref_type: 'order', ref_id: orderNumber }
-      await recordMovement(db, { ...base, location_id: from, movement_type: 'return', reason: 'Reasignación de despacho (sale de esta sede)', op_key: `reroute-in:${orderNumber}:${m.stock_item_id}:${stamp}` })
-      await recordMovement(db, { ...base, location_id: locationId, movement_type: 'sale', reason: 'Reasignación de despacho', op_key: `reroute-out:${orderNumber}:${m.stock_item_id}:${stamp}` })
+      // HU-177 AC-4: la salida en la sede nueva es atómica y, salvo `force`, no
+      // puede dejarla en negativo. Si falla a mitad, se deshace lo ya movido.
+      const out = await appendMovement(db, leg(m, locationId, 'sale', 'Reasignación de despacho', 'reroute-out'), { allowNegative: !!opts.force })
+      if (out.status === 'insufficient') {
+        for (const d of done) {
+          await appendMovement(db, leg(d, locationId, 'return', 'Reasignación cancelada', 'reroute-undo-in'))
+          await appendMovement(db, leg(d, from, 'sale', 'Reasignación cancelada', 'reroute-undo-out'))
+        }
+        return { ok: false, status: 409, code: 'insufficient', error: 'La sede elegida no tiene stock suficiente para este pedido' }
+      }
+      await appendMovement(db, leg(m, from, 'return', 'Reasignación de despacho (sale de esta sede)', 'reroute-in'))
+      done.push(m)
       moved += 1
     }
   }

@@ -29,7 +29,7 @@ it('reasigna la sede, mueve inventario y audita', async () => {
   const res = await call('7', { location_id: 3 })
   expect(res.status).toBe(200)
   expect(await res.json()).toEqual({ ok: true, moved: 2 })
-  expect(reassign).toHaveBeenCalledWith({}, 'ORD-7', 3)
+  expect(reassign).toHaveBeenCalledWith({}, 'ORD-7', 3, { force: false })
   expect(logAudit).toHaveBeenCalledWith({}, expect.objectContaining({ action: 'order.fulfillment_location', entityId: 'ORD-7' }))
 })
 
