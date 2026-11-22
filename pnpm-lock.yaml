@@ -63,6 +63,9 @@ importers:
       '@merkiai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@sentry/nextjs':
+        specifier: ^11.9.0
+        version: 11.9.0(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)
       '@stackframe/stack':
         specifier: ^2.7.4
         version: 2.8.108(patch_hash=vcvr456ueh5zmu4m4jhyjih5mu)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(tailwindcss@3.4.19(tsx@4.23.0))(zod@3.25.76)
@@ -157,6 +160,9 @@ importers:
       '@merkiai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@sentry/nextjs':
+        specifier: ^11.9.0
+        version: 11.9.0(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)
       '@stackframe/stack':
         specifier: ^2.7.4
         version: 2.8.108(patch_hash=vcvr456ueh5zmu4m4jhyjih5mu)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(zod@4.6.7)

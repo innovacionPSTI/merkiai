@@ -12,6 +12,7 @@ import { getAdminDb } from '@/lib/admin-db'
 import type { Database } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 
 type OrderUpdate = Database['public']['Tables']['orders']['Update']
@@ -57,6 +58,7 @@ export async function PATCH(
   const { data: order, error } = await updateOrderById(orderId, updatePayload, supabase)
 
   if (error || !order) {
+    if (error) reportAdminError(error, 'order.payment_status', user, { order_id: orderId })
     return NextResponse.json({ error: 'No se pudo actualizar el pedido' }, { status: 500 })
   }
 
@@ -69,9 +71,9 @@ export async function PATCH(
 
   // Inventario (idempotente): aprobar descuenta stock; rechazar lo repone si estaba descontado
   if (payment_status === 'approved') {
-    await applyStockForOrder(order.order_number).catch((e) => console.error('[payment-status] stock:', e))
+    await applyStockForOrder(order.order_number).catch((e) => { console.error('[payment-status] stock:', e); reportAdminError(e, 'order.payment_status.stock', user, { order: order.order_number }) })
   } else {
-    await restoreStockForOrder(order.order_number).catch((e) => console.error('[payment-status] stock:', e))
+    await restoreStockForOrder(order.order_number).catch((e) => { console.error('[payment-status] stock:', e); reportAdminError(e, 'order.payment_status.restock', user, { order: order.order_number }) })
   }
 
   // Email de confirmación al cliente. Se AWAITea: en serverless el trabajo tras

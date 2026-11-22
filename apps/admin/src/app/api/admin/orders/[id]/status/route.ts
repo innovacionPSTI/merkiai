@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail, updateOrderById } from '@merkiai/database'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 
@@ -10,10 +11,12 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let actor: { tenantId: string; role: string } | null = null
   try {
     const { id } = await params
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    actor = adminUser
     const { status } = await req.json()
     const supabase = getAdminDb(adminUser.tenantId)
 
@@ -30,7 +33,7 @@ export async function PATCH(
 
     // Inventario: al cancelar un pedido se repone el stock descontado (idempotente)
     if (status === 'cancelled' && order) {
-      await restoreStockForOrder(order.order_number).catch((e) => console.error('[status] stock restore:', e))
+      await restoreStockForOrder(order.order_number).catch((e) => { console.error('[status] stock restore:', e); reportAdminError(e, 'order.status.restock', adminUser, { order: order.order_number }) })
     }
 
     // ── Email al cliente ────────────────────────────────────────────────────
@@ -80,6 +83,7 @@ export async function PATCH(
 
     return NextResponse.json(order)
   } catch (err) {
+    reportAdminError(err, 'order.status', actor)
     return NextResponse.json({ error: 'Error actualizando estado' }, { status: 500 })
   }
 }

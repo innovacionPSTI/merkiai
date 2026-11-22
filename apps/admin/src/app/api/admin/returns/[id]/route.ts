@@ -1,6 +1,7 @@
 import { setReturnStatus, restoreStockForOrder, logAudit, addStoreCredit, findOrderByNumber } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
@@ -38,9 +39,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // Reposición de stock al aprobar (idempotente: solo repone si se había descontado).
   if (status === 'approved' && restock) {
-    await restoreStockForOrder(res.returnRow.order_number).catch((e) =>
-      console.error('[returns] restock:', e instanceof Error ? e.message : e),
-    )
+    await restoreStockForOrder(res.returnRow.order_number).catch((e) => {
+      console.error('[returns] restock:', e instanceof Error ? e.message : e)
+      reportAdminError(e, 'return.restock', user, { return_id: returnId })
+    })
   }
 
   // HU-148 (AC-3) · reembolso como saldo a favor. Al aprobar, si se indica un

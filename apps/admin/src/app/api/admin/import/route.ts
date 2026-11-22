@@ -31,6 +31,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- upsert de snapshot heterogéneo: las filas se validan por RLS/constraints, no por tipos estáticos. */
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { upsertSnapshotRows } from '@merkiai/database'
@@ -128,6 +129,7 @@ export async function POST(req: NextRequest) {
       { status: hasErrors ? 207 : 200 }
     )
   } catch (err: unknown) {
+    reportAdminError(err, 'site.import', user)
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Error al importar' },
       { status: 500 }
