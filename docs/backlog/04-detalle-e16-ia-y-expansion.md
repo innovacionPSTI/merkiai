@@ -562,7 +562,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (`content_revisions`), admin (editor de páginas)
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ Hecho (v306) — migración `e17/85_content_revisions.sql`; capa `queries/content-revisions.ts` (foto página+secciones+ítems, agrupación de ediciones del mismo autor en 2 min, poda a 50 por página, diff legible); registro best-effort tras cada cambio del CMS (`[resource]`, borradores, duplicar, importar página, estructura de sitio); admin `/historial` (Constructor → ··· → Historial de versiones) y `GET/POST /api/admin/cms/revisions` con auditoría `cms.page.restore`. Restaurar guarda antes la foto actual (`before_restore`) y luego la restauración (`restore`).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

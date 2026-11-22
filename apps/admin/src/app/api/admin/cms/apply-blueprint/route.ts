@@ -12,6 +12,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { recordPageRevision } from '@/lib/page-revisions'
 import { seedBlueprint, type SiteBlueprint } from '@merkiai/database'
 import { getOnboardingOptions } from '@/lib/onboarding'
 import { getTenantEntitlements, requireFeature, EntitlementError, FEATURES } from '@/lib/entitlements'
@@ -35,12 +36,17 @@ export async function POST(req: NextRequest) {
   if (!preset?.blueprint) return NextResponse.json({ error: 'La estructura elegida no existe o está vacía.' }, { status: 404 })
 
   try {
+    const db = getAdminDb(adminUser.tenantId)
     const results = await seedBlueprint(
-      getAdminDb(adminUser.tenantId),
+      db,
       adminUser.tenantId,
       preset.blueprint as unknown as SiteBlueprint,
       { maxPages: opts.limits?.pages ?? undefined },
     )
+    // HU-127: revisión inicial de cada página sembrada.
+    for (const [k, v] of Object.entries(results)) {
+      if (k.startsWith('page:') && v === 'ok') await recordPageRevision(db, adminUser, { pageKey: k.slice(5) }, 'import')
+    }
     return NextResponse.json({ ok: true, results })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Error' }, { status: 500 })

@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { recordPageRevision } from '@/lib/page-revisions'
 import { userCanAccess } from '@/lib/roles'
 import { importPagePackage, PagePackageError } from '@merkiai/database'
 
@@ -30,7 +31,9 @@ export async function POST(req: NextRequest) {
   if (!SLUG_RE.test(slug)) return NextResponse.json({ error: 'slug inválido (a-z, 0-9, guiones)' }, { status: 400 })
 
   try {
-    const page = await importPagePackage(pkg, getAdminDb(user.tenantId), { key, slug, label })
+    const db = getAdminDb(user.tenantId)
+    const page = await importPagePackage(pkg, db, { key, slug, label })
+    await recordPageRevision(db, user, { pageKey: key }, 'import')
     return NextResponse.json({ page }, { status: 201 })
   } catch (e) {
     if (e instanceof PagePackageError) return NextResponse.json({ error: e.message }, { status: 422 })

@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { recordPageRevision } from '@/lib/page-revisions'
 import { userCanAccess } from '@/lib/roles'
 import { duplicateCmsNode } from '@merkiai/database'
 
@@ -25,7 +26,10 @@ export async function POST(req: NextRequest) {
   const db = getAdminDb(user.tenantId)
   try {
     const r = await duplicateCmsNode(db, user.tenantId, resource, id)
-    if (r.ok) return NextResponse.json({ id: r.id }, { status: 201 })
+    if (r.ok) {
+      await recordPageRevision(db, user, resource === 'sections' ? { sectionId: r.id } : { itemId: r.id })
+      return NextResponse.json({ id: r.id }, { status: 201 })
+    }
     if ('notFound' in r) return NextResponse.json({ error: resource === 'sections' ? 'Sección no encontrada' : 'Ítem no encontrado' }, { status: 404 })
     return NextResponse.json({ error: r.error }, { status: 500 })
   } catch (e) {

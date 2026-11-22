@@ -1939,6 +1939,23 @@ const adminEn: Record<string, string> = {
   "Permite que el cliente recoja su pedido sin costo de envío en las ubicaciones marcadas como punto de retiro (Inventario → Ubicaciones). Solo se ofrecen las sedes con disponibilidad de todo el carrito.": "Lets customers pick up their order at no shipping cost at locations marked as pickup points (Inventory → Locations). Only locations with stock for the whole cart are offered.",
   "Ofrecer retiro en tienda en el pago": "Offer store pickup at checkout",
   "Dirección": "Address",
+  // HU-127 · historial de versiones
+  "Historial de versiones": "Version history",
+  "Cada cambio guardado en una página deja una versión. Restaura cualquiera sin perder el historial.": "Every saved change to a page creates a version. Restore any of them without losing history.",
+  "No se pudo restaurar": "Could not restore",
+  "Versión restaurada. La versión anterior quedó guardada en el historial.": "Version restored. The previous version was kept in the history.",
+  "Volver al Constructor": "Back to the builder",
+  "Aún no hay versiones de esta página. Se registran automáticamente al guardar cambios.": "This page has no versions yet. They are recorded automatically when you save changes.",
+  "Cambios": "Changes",
+  "Actual": "Current",
+  "Edición": "Edit",
+  "Restauración": "Restore",
+  "Antes de restaurar": "Before restore",
+  "Importación": "Import",
+  "¿Restaurar esta versión?": "Restore this version?",
+  "Restaurando…": "Restoring…",
+  "Sí, restaurar": "Yes, restore",
+  "Restaurar": "Restore",
 }
 
 export default adminEn

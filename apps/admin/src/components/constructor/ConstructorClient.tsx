@@ -593,6 +593,8 @@ export default function ConstructorClient({
                 <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-xl border border-slate-200 bg-white shadow-lg p-1.5" role="menu">
                   <a href={`/api/admin/cms/page-export?page_key=${encodeURIComponent(pageKey)}`} onClick={() => setAdvOpen(false)}
                     className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Exportar página</T></a>
+                  <a href={`/historial?page=${encodeURIComponent(pageKey)}`} onClick={() => setAdvOpen(false)}
+                    className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Historial de versiones</T></a>
                   {/* "Exportar como preset" es funcionalidad del OPERADOR (console),
                       no del comerciante → no se expone en el admin del tenant. */}
                   <a href="/api/admin/site-export" onClick={() => setAdvOpen(false)}

@@ -15,12 +15,21 @@ import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { validateSectionPayload, validateItemByItemType } from '@/lib/section-validation'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS, FEATURES, featureDeniedMessage } from '@/lib/entitlements'
+import { recordPageRevision, resolveRevisionPage, type RevisionTarget } from '@/lib/page-revisions'
 import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, updateCmsRow, deleteCmsRow } from '@merkiai/database'
 
 /** HU-359 · tipos de bloque cuya creación depende de una capacidad del plan. */
 const SECTION_FEATURE: Record<string, string> = {
   partial_ref: FEATURES.GLOBAL_PARTIALS,
   collection_list: FEATURES.DYNAMIC_LIST,
+}
+
+/** HU-127 · página afectada por una fila del CMS (para el historial). */
+function revisionTarget(resource: string, row: Record<string, unknown> | null | undefined, pk: unknown): RevisionTarget {
+  if (resource === 'pages') return { pageKey: String((row?.key as string | undefined) ?? pk ?? '') || null }
+  if (resource === 'sections') return row?.page_key ? { pageKey: row.page_key as string } : { sectionId: Number(pk) || null }
+  if (resource === 'items') return row?.section_id ? { sectionId: Number(row.section_id) } : { itemId: Number(pk) || null }
+  return {}
 }
 
 // ── Tipo de tabla CMS reconocida ─────────────────────────────────────────────
@@ -169,6 +178,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   const { data, error } = await insertCmsRow(supabase, config.table, { ...body, tenant_id: adminUser!.tenantId, created_at: now, updated_at: now })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await recordPageRevision(supabase, adminUser!, revisionTarget(resource, data as Record<string, unknown>, null))
   return NextResponse.json(data, { status: 201 })
 }
 
@@ -226,6 +236,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const { data, error } = await updateCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk }, { ...fields, updated_at: now })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await recordPageRevision(supabase, adminUser!, revisionTarget(resource, data as Record<string, unknown>, resolvedPk))
   return NextResponse.json(data)
 }
 
@@ -248,8 +259,11 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   const resolvedPk = config.pkNumeric ? Number(pkValue) : pkValue
   const supabase = getAdminDb(adminUser!.tenantId)
+  // HU-127: la página se resuelve ANTES de borrar (después ya no existe la fila).
+  const revisionPage = resource === 'pages' ? null : await resolveRevisionPage(supabase, revisionTarget(resource, null, resolvedPk))
   const { error } = await deleteCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (revisionPage) await recordPageRevision(supabase, adminUser!, { pageKey: revisionPage })
   return NextResponse.json({ ok: true })
 }

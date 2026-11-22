@@ -13,6 +13,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { recordPageRevision } from '@/lib/page-revisions'
 import { userCanAccess } from '@/lib/roles'
 import { saveSectionDraft, publishSectionDraft, discardSectionDraft, saveItemDraft, publishItemDraft, discardItemDraft, getCmsNodeType } from '@merkiai/database'
 import { validateSectionPayload, validateItemByItemType } from '@/lib/section-validation'
@@ -62,6 +63,8 @@ export async function POST(req: NextRequest) {
       } else if (action === 'publish') await publishItemDraft(id, db)
       else await discardItemDraft(id, db)
     }
+    // HU-127: guardar/publicar/descartar borrador también cambia la foto de la página.
+    await recordPageRevision(db, adminUser, resource === 'sections' ? { sectionId: id } : { itemId: id }, action === 'publish' ? 'publish' : 'edit')
     return NextResponse.json({ ok: true })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
