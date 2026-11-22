@@ -31,7 +31,7 @@
 | E16 · IA | 🔲 | Cimientos (HU-135…137) y funciones (HU-118/119/138…145); requiere decidir proveedor |
 | E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364), dominios de correo (HU-175) |
 | E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |
-| E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295), campañas recurrentes (HU-296) |
+| E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295); campañas recurrentes HU-296 ✅ v309 |
 | E20–E23 · Vertical servicios / portal | 🔲 | Todo (HU-310…343) |
 | E24 · Operaciones e inventario | ✅ | — |
 | E25 · Punto de venta | 🔲 | Todo (HU-420…427) |

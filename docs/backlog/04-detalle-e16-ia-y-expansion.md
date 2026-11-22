@@ -1522,7 +1522,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** programación (cron/scheduler) + plantillas de campaña reutilizables
-**Estado:** 🔲 Pendiente (roadmap · E19 avanzado) — requiere infra de scheduling
+**Estado:** ✅ Hecho (v309) — migración `e17/88_vip_recurring_templates.sql`; capa `queries/vip-recurrence.ts`. AC-1: una campaña puede repetirse cada semana/mes/año (opcionalmente hasta una fecha); las ocurrencias se materializan como campañas reales de la serie (mismo segmento, oferta, cupo y alcance) hasta ~13 meses / 12 por delante y se rellenan al abrir Ventas VIP (sin cron); acceso anticipado, avisos y reportes funcionan por ocurrencia; «Detener serie» cancela las futuras. AC-2: «Guardar como plantilla» (segmento, oferta, cupo, duración, alcance, recurrencia) y «Crear desde plantilla» eligiendo solo el inicio.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

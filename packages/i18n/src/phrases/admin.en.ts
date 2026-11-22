@@ -1980,6 +1980,26 @@ const adminEn: Record<string, string> = {
   "Ninguna sede tenía todo el pedido": "No location had the whole order",
   "Departamento": "State / department",
   "Asignar igual (la sede quedará con stock negativo)": "Assign anyway (the location will go negative)",
+  // HU-296 · campañas VIP recurrentes y plantillas
+  "No se pudo crear la campaña": "Could not create the campaign",
+  "Campaña creada con {n} ocurrencia(s) programada(s).": "Campaign created with {n} scheduled occurrence(s).",
+  "Campaña creada.": "Campaign created.",
+  "Plantilla guardada: {name}": "Template saved: {name}",
+  "No se pudo guardar la plantilla": "Could not save the template",
+  "¿Detener la serie? Se cancelan las ocurrencias que aún no empiezan.": "Stop the series? Occurrences that haven't started will be cancelled.",
+  "Repetir": "Repeat",
+  "Repetir hasta (opcional)": "Repeat until (optional)",
+  "Las próximas ocurrencias se programan solas (hasta un año por delante) con el mismo segmento, oferta, cupo y alcance.": "Upcoming occurrences are scheduled automatically (up to a year ahead) with the same segment, offer, quota and scope.",
+  "Crear desde plantilla": "Create from template",
+  "Aún no tienes plantillas. Guarda una campaña como plantilla desde la lista para reutilizarla.": "You have no templates yet. Save a campaign as a template from the list to reuse it.",
+  "— Elige una plantilla —": "— Choose a template —",
+  "Eliminar plantilla": "Delete template",
+  "Guardar como plantilla": "Save as template",
+  "Detener serie": "Stop series",
+  "No se repite": "Does not repeat",
+  "Cada semana": "Every week",
+  "Cada mes": "Every month",
+  "Cada año": "Every year",
 }
 
 export default adminEn
