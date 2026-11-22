@@ -38,7 +38,7 @@
 | E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga; HU-446 firmar tokens con JWT Signing Keys). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
 | E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
 | E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
-| Seguridad transversal | 🟡 | rotación de llaves (HU-184), logging seguro (HU-185 🟡 retención), PCI SAQ A + integridad de scripts (HU-186/187) |
+| Seguridad transversal | 🟡 | logging seguro (HU-185 🟡 retención), PCI SAQ A + integridad de scripts (HU-186/187) |
 | Servicios / arquitectura | 🔲 | Bounded contexts, eventos/outbox, observabilidad distribuida (HU-195…199) |
 
 Los estados de cada HU se verificaron contra el código en v291 (marca **"verificado v291"** en la línea de estado de las HU que cambiaron).

@@ -149,7 +149,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** cifrado/secrets manager para los secretos de `payment_config`, rotación, mínimo privilegio
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ (v302) — AC-1: `integration_instances.credentials` cifrado AES-256-GCM en la capa de datos (`secret-box`, llavero con `kid`; lectura transparente de datos previos en claro; `CREDENTIALS_ENCRYPTION_REQUIRED` fail-closed). AC-2: rotación sin downtime (llavero múltiple + `scripts/reseal-credentials.mjs`, runbook en `docs/SEGURIDAD-CUMPLIMIENTO.md` §5; el resumen del script es la evidencia). AC-3/AC-4 ya cubiertos (RLS solo `is_admin`, enmascarado en el admin). Pendiente menor: columnas legadas de `payment_config` (antes de ADR-004) siguen en claro — se retiran al terminar la migración a instancias.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
