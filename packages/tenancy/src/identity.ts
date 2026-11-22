@@ -14,6 +14,8 @@ export interface IdentityUser {
   id: string
   email: string | null
   displayName: string | null
+  /** HU-117 · el usuario tiene un segundo factor (TOTP) activo en el proveedor. */
+  mfaEnrolled?: boolean
 }
 
 export interface IdentityProvider {

@@ -48,7 +48,7 @@
 |---|---|---|---|---|
 | **Aislamiento multi-tenant** | RLS por `tenant_id` en todas las tablas de tienda (`e17/*`), JWT de tenant firmado en servidor (`getAdminDb`/`getMachineDb`), sin service-role en flujos de usuario (HU-158/227) | CC6.1, CC6.6 | A.8.3, A.8.22 | PW.1 |
 | **Control de acceso y mínimo privilegio** | Roles del panel + matriz por plan (HU-281), integraciones solo admin (H-09), consola con permiso `platform:operate`, IAM de KMS con 4 acciones sobre 1 llave (ADR-007) | CC6.1–CC6.3 | A.5.15, A.5.18, A.8.2 | PO.5 |
-| **Autenticación** | Stack Auth por app (proyectos separados), registro deshabilitado en admin/console, cookies host-scoped | CC6.1 | A.8.5 | — |
+| **Autenticación** | Stack Auth por app (proyectos separados), registro deshabilitado en admin/console, cookies host-scoped, **2FA (TOTP) exigible** en panel y consola (`ADMIN_REQUIRE_2FA`/`CONSOLE_REQUIRE_2FA`, HU-117) | CC6.1 | A.8.5 | — |
 | **Gestión de secretos** | Vault con **AWS KMS** (cifrado de sobre AES-256-GCM, DEK por secreto), secretos por tenant y de pasarelas gestionadas fuera de env, guard `env:check` en CI, nada de secretos en el repo | CC6.1, CC6.7 | A.8.24, A.5.17 | PS.1 |
 | **Cifrado en reposo de credenciales de integraciones** (HU-184) | `integration_instances.credentials` cifrado AES-256-GCM a nivel de aplicación (`secret-box`, llavero `CREDENTIALS_ENCRYPTION_KEYS` con `kid`), además de la RLS; `CREDENTIALS_ENCRYPTION_REQUIRED` impide guardar en claro; rotación sin downtime con `scripts/reseal-credentials.mjs` (runbook §5) | CC6.1, CC6.7 | A.8.24 | PS.1 |
 | **Cifrado en tránsito** | HTTPS obligatorio con HSTS `preload` en las tres apps | CC6.7 | A.8.24 | — |

@@ -73,3 +73,34 @@ describe('getAdminUser', () => {
     expect((await getAdminUser())?.needsWorkspaceSelection).toBe(true)
   })
 })
+
+describe('getAdminUser · HU-117 2FA', () => {
+  afterEach(() => { delete process.env.ADMIN_REQUIRE_2FA })
+
+  it('política activa y sin 2FA → null para APIs/páginas; el layout lo ve como pendiente', async () => {
+    process.env.ADMIN_REQUIRE_2FA = 'true'
+    profiles([{ role: 'vendedor', full_name: 'A', tenant_id: T2 }])
+    expect(await getAdminUser()).toBeNull()
+    expect(await getAdminUser({ allowMfaPending: true })).toMatchObject({ mfaPending: true, tenantId: T2 })
+  })
+
+  it('con 2FA activo pasa normal', async () => {
+    process.env.ADMIN_REQUIRE_2FA = 'true'
+    mockGetUser.mockResolvedValue({ id: 'u1', primaryEmail: 'a@x.com', displayName: 'A', isMultiFactorRequired: true })
+    profiles([{ role: 'admin', full_name: 'A', tenant_id: T2 }])
+    expect(await getAdminUser()).toMatchObject({ mfaPending: false, role: 'admin' })
+  })
+
+  it('política "admins": un vendedor sin 2FA entra; un admin sin 2FA no', async () => {
+    process.env.ADMIN_REQUIRE_2FA = 'admins'
+    profiles([{ role: 'vendedor', full_name: 'A', tenant_id: T2 }])
+    expect(await getAdminUser()).toMatchObject({ mfaPending: false })
+    profiles([{ role: 'admin', full_name: 'A', tenant_id: T2 }])
+    expect(await getAdminUser()).toBeNull()
+  })
+
+  it('sin política no se exige', async () => {
+    profiles([{ role: 'super_admin', full_name: 'A', tenant_id: T2 }])
+    expect(await getAdminUser()).toMatchObject({ mfaPending: false })
+  })
+})

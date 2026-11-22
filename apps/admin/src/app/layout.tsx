@@ -93,9 +93,13 @@ export default async function AdminRootLayout({ children }: { children: React.Re
   // Solo en rutas protegidas (no handler/* ni /no-autorizado)
   let adminUser = null
   if (!isPublicPath(pathname)) {
-    adminUser = await getAdminUser()
+    adminUser = await getAdminUser({ allowMfaPending: true })
     if (!adminUser) {
       redirect('/no-autorizado')
+    }
+    // HU-117 · la política exige 2FA y aún no está activo → página de activación.
+    if (adminUser.mfaPending && pathname !== '/seguridad-2fa') {
+      redirect('/seguridad-2fa')
     }
     // HU-158: correo con perfil admin en >1 tienda y ninguna activa → elegir.
     if (adminUser.needsWorkspaceSelection && pathname !== '/seleccionar-tienda') {

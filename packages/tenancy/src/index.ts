@@ -27,6 +27,9 @@ export type { TenantResolver } from './context'
 export { createTenantClient, createPlatformClient } from './client'
 export type { TenantClientOptions, PlatformClientOptions } from './client'
 
+export { parseMfaPolicy, mfaPending } from './mfa'
+export type { MfaPolicy } from './mfa'
+
 export { withTenant, buildJwtClaims } from './with-tenant'
 export type { SqlClient, DbRole, TenantContextOptions } from './with-tenant'
 

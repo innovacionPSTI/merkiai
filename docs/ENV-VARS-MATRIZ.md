@@ -41,6 +41,8 @@
 | `TENANT_RESOLUTION_STRICT` | Multi-tenant real fail-closed | `true` | `true` | `true` |
 | `CREDENTIALS_ENCRYPTION_KEYS` (web, admin) | HU-184 · llavero `kid:base64(32 bytes)` para cifrar credenciales de integraciones. **Igual en web y admin**; la primera cifra | propio | propio | propio |
 | `CREDENTIALS_ENCRYPTION_REQUIRED` (web, admin) | `true` = no se guardan credenciales sin cifrar | `true` | `true` | vacío |
+| `ADMIN_REQUIRE_2FA` (admin) | HU-117 · 2FA del panel: `true` (todos) · `admins` · vacío (no se exige) | `true` | `admins` | vacío |
+| `CONSOLE_REQUIRE_2FA` (console) | HU-117 · 2FA obligatorio para operadores de plataforma | `true` | `true` | vacío |
 | `API_CORS_ALLOWED_ORIGINS` (web, admin · opcional) | HU-202 · orígenes externos que pueden llamar `/api` (coma, sin comodines). Vacío = deny cross-origin | vacío | vacío | vacío |
 | `NEXT_PUBLIC_HEXCLAVE_PROJECT_ID` | Proyecto Stack **web/compradores** | propio | propio | propio |
 | `NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY` | Client key de ese Stack web | propio | propio | propio |

@@ -334,7 +334,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** Stack Auth (2FA), middleware admin
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ (v303) — TOTP gestionado por el proveedor de identidad (Stack Auth/Hexclave: pestaña *Email & Auth* de la cuenta). Política `parseMfaPolicy`/`mfaPending` en `@merkiai/tenancy`: `ADMIN_REQUIRE_2FA` (`true` todos · `admins` solo super_admin/admin) y `CONSOLE_REQUIRE_2FA`. AC-1/AC-3: `getAdminUser` devuelve `null` sin 2FA (APIs y páginas lo rechazan) y el layout redirige a `/seguridad-2fa`; en la consola `requirePlatformOperator` redirige igual. AC-2: recuperación por el administrador de la plataforma (desactivar el factor del usuario en el dashboard del proveedor), indicada en la página.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
