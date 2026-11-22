@@ -32,6 +32,9 @@ export interface CreateOrderInput {
   payment_status?: 'pending' | 'approved' | 'rejected' | 'refunded'
   /** E28 · HU-465 · idioma en que se hizo el pedido (correos por idioma). */
   locale?: string | null
+  /** HU-110/181 · retiro en tienda y su ubicación (fulfillment). */
+  fulfillment_method?: 'shipping' | 'pickup'
+  pickup_location_id?: number | null
 }
 
 export async function createOrder(input: CreateOrderInput, db: Db): Promise<Order> {

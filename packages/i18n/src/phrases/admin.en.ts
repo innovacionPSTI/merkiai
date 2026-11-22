@@ -1930,6 +1930,15 @@ const adminEn: Record<string, string> = {
   "Enviar recordatorio de carrito abandonado": "Send abandoned cart reminder",
   "Horas de espera": "Hours to wait",
   "Tiempo sin actividad antes de enviar el recordatorio (1 a 72 horas).": "Inactivity time before sending the reminder (1 to 72 hours).",
+  "Punto de retiro": "Pickup point",
+  "Retiro en tienda": "Store pickup",
+  "Datos de retiro": "Pickup details",
+  "Horario": "Opening hours",
+  "Lun a sáb · 9:00–18:00": "Mon–Sat · 9:00–18:00",
+  "Indicaciones": "Instructions",
+  "Permite que el cliente recoja su pedido sin costo de envío en las ubicaciones marcadas como punto de retiro (Inventario → Ubicaciones). Solo se ofrecen las sedes con disponibilidad de todo el carrito.": "Lets customers pick up their order at no shipping cost at locations marked as pickup points (Inventory → Locations). Only locations with stock for the whole cart are offered.",
+  "Ofrecer retiro en tienda en el pago": "Offer store pickup at checkout",
+  "Dirección": "Address",
 }
 
 export default adminEn

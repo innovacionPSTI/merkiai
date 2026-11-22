@@ -105,6 +105,30 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   const [manualPayment, setManualPayment] = useState(false)
   const [loading, setLoading]   = useState(false)
 
+  // HU-110/181 · retiro en tienda: puntos de retiro con disponibilidad del carrito.
+  const [pickupPoints, setPickupPoints] = useState<Array<{ id: number; name: string; address: string | null; city: string | null; instructions: string | null; hours: string | null; available: boolean }>>([])
+  const [fulfillment, setFulfillment] = useState<'shipping' | 'pickup'>('shipping')
+  const [pickupId, setPickupId] = useState<number | null>(null)
+  const isPickup = fulfillment === 'pickup'
+  useEffect(() => {
+    if (items.length === 0) return
+    let alive = true
+    fetch('/api/checkout/pickup-points', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: items.filter((i) => !i.bundleId).map((i) => ({ variant_id: i.variantId, qty: i.qty })) }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive) return
+        const pts = d?.enabled && Array.isArray(d.points) ? d.points : []
+        setPickupPoints(pts)
+        if (!pts.length) { setFulfillment('shipping'); setPickupId(null) }
+        else setPickupId((cur) => (cur && pts.some((p: { id: number; available: boolean }) => p.id === cur && p.available) ? cur : null))
+      })
+      .catch(() => { /* sin retiro */ })
+    return () => { alive = false }
+  }, [items])
+
   // HU-109 · si viene del enlace de recuperación, prellenar el correo guardado en la sesión.
   useEffect(() => {
     if (contact.email) return
@@ -365,7 +389,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
 
   const selectedRate = availableRates.find((r) => r.id === selectedRateId)
   const carrierQuotes = shippingCfg.provider === 'skydropx' && shipping.country === 'CO'
-  const shippingCost = isFreeShipping
+  const shippingCost = isFreeShipping || isPickup
     ? 0
     : carrierQuotes && selectedRate
       ? selectedRate.total_price
@@ -418,7 +442,9 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
           idempotency_key: idempotencyKeyRef.current,
           // HU-465 · idioma del pedido (correos y comunicaciones).
           locale,
-          shipping_rate: selectedRate
+          // HU-110/181 · retiro en tienda.
+          fulfillment: isPickup && pickupId ? { method: 'pickup', location_id: pickupId } : { method: 'shipping' },
+          shipping_rate: !isPickup && selectedRate
             ? {
                 id: selectedRate.id,
                 carrier_name: selectedRate.carrier_name,
@@ -584,8 +610,36 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
             {/* Paso 2: Envío */}
             {step === 2 && (
               <div className="bg-white rounded-2xl p-6 shadow-sm">
-                <h2 className="font-brand font-semibold text-brand-primary text-xl mb-5">{t('step_shipping')}</h2>
+                <h2 className="font-brand font-semibold text-brand-primary text-xl mb-5">{isPickup ? t('step_pickup') : t('step_shipping')}</h2>
                 <div className="space-y-4">
+                  {/* HU-110 · envío a domicilio o retiro en tienda */}
+                  {pickupPoints.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('delivery_method')}>
+                      {(['shipping', 'pickup'] as const).map((m) => (
+                        <button key={m} type="button" role="radio" aria-checked={fulfillment === m} onClick={() => setFulfillment(m)}
+                          className={`rounded-xl border-2 px-3 py-2.5 font-brand text-sm font-medium transition-colors ${fulfillment === m ? 'border-brand-primary bg-brand-cream/40 text-brand-primary' : 'border-brand-primary/10 text-brand-primary/70 hover:border-brand-primary/30'}`}>
+                          {m === 'shipping' ? t('method_shipping') : t('method_pickup')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {isPickup && (
+                    <div className="space-y-2">
+                      <p className="font-brand text-sm font-semibold text-brand-primary">{t('choose_pickup')}</p>
+                      {pickupPoints.map((p) => (
+                        <label key={p.id} className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-colors ${!p.available ? 'opacity-50 cursor-not-allowed border-brand-primary/10' : pickupId === p.id ? 'border-brand-primary bg-brand-cream/40 cursor-pointer' : 'border-brand-primary/10 hover:border-brand-primary/30 cursor-pointer'}`}>
+                          <input type="radio" name="pickup_point" value={p.id} disabled={!p.available} checked={pickupId === p.id} onChange={() => setPickupId(p.id)} className="accent-brand-primary mt-1" />
+                          <div>
+                            <p className="font-brand text-sm font-semibold text-brand-primary">{p.name}</p>
+                            {(p.address || p.city) && <p className="font-brand text-xs text-brand-primary/60">{[p.address, p.city].filter(Boolean).join(', ')}</p>}
+                            {p.hours && <p className="font-brand text-xs text-brand-primary/50">{p.hours}</p>}
+                            {!p.available && <p className="font-brand text-xs text-amber-700">{t('pickup_unavailable')}</p>}
+                          </div>
+                        </label>
+                      ))}
+                      <p className="font-brand text-xs text-brand-primary/50">{t('pickup_free')}</p>
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     {[{ key: 'name', label: t('first_name'), placeholder: '' }, { key: 'lastname', label: t('last_name'), placeholder: '' }].map((f) => (
                       <div key={f.key}>
@@ -595,6 +649,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                       </div>
                     ))}
                   </div>
+                  {!isPickup && (<>
                   {/* HU-468 · País (solo si la tienda vende a más de uno) */}
                   {countries.length > 1 && (
                     <div>
@@ -680,6 +735,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     )}
                   </div>
                   </>)}
+                  </>)}
 
                   {/* Teléfono */}
                   <div>
@@ -691,7 +747,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   </div>
 
                   {/* Selector de transportadora (Skydropx) */}
-                  {carrierQuotes && !isFreeShipping && ratesLoading && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && ratesLoading && (
                     <div className="flex items-center gap-3 py-3 px-4 bg-brand-cream/50 rounded-xl">
                       <svg className="animate-spin w-4 h-4 text-brand-primary/50" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -702,19 +758,19 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   )}
 
                   {/* Error específico de cotización (total muy bajo, dirección inválida, etc.) */}
-                  {carrierQuotes && !isFreeShipping && ratesFetched && ratesError && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && ratesFetched && ratesError && (
                     <p className="font-brand text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
                       {ratesError}
                     </p>
                   )}
 
-                  {carrierQuotes && !isFreeShipping && ratesFetched && !ratesError && availableRates.length === 0 && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && ratesFetched && !ratesError && availableRates.length === 0 && (
                     <p className="font-brand text-sm text-amber-600 bg-amber-50 rounded-xl px-4 py-3">
                       {t('rates_none')}
                     </p>
                   )}
 
-                  {carrierQuotes && !isFreeShipping && availableRates.length > 0 && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && availableRates.length > 0 && (
                     <div>
                       <p className="font-brand text-sm font-semibold text-brand-primary mb-2">{t('choose_carrier')}</p>
                       <div className="space-y-2">
@@ -738,8 +794,10 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     const { name, lastname, address, city, department, phone } = shipping
                     // HU-468 · fuera de Colombia se aplican las reglas del país (CP, región, colonia, teléfono).
                     const regionalErrors = shipping.country === 'CO' ? {} : validateAddress({ ...shipping })
-                    const formReady = !!(name && lastname && address && city && department && phone) && Object.keys(regionalErrors).length === 0
-                    const needsRates = carrierQuotes && !isFreeShipping
+                    const formReady = isPickup
+                      ? !!(name && lastname && phone && pickupId)
+                      : !!(name && lastname && address && city && department && phone) && Object.keys(regionalErrors).length === 0
+                    const needsRates = !isPickup && carrierQuotes && !isFreeShipping
                     // Show "calculate" button when form is filled but rates not yet fetched
                     const showCalculate = needsRates && formReady && !ratesFetched && !ratesLoading
                     // Can proceed if: not skydropx, or free shipping, or rates fetched (even if empty — we fallback)
@@ -971,7 +1029,10 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                           : fmt(shippingCost)}
                   </span>
                 </div>
-                {selectedRate && !isFreeShipping && (
+                {isPickup && pickupId != null && (
+                  <p className="text-xs text-brand-primary/40">{t('method_pickup')} · {pickupPoints.find((p) => p.id === pickupId)?.name}</p>
+                )}
+                {!isPickup && selectedRate && !isFreeShipping && (
                   <p className="text-xs text-brand-primary/40">{selectedRate.carrier_name} · {selectedRate.service_name}</p>
                 )}
                 {creditApplied > 0 && (

@@ -49,3 +49,22 @@ export function sanitizeCheckoutAddress(raw: unknown, phone: unknown, allowedCou
   }
   return { ok: true, address: { ...base, neighborhood, phone_e164: phoneE164 }, phoneE164 }
 }
+
+/**
+ * HU-110 · Dirección del pedido para RETIRO EN TIENDA: la del punto de retiro
+ * (no la del comprador). Queda marcada para que nada intente despacharla. PURO.
+ */
+export function pickupShippingAddress(
+  point: { name: string; address: string | null; city: string | null; department: string | null },
+  phone: string,
+  country: string,
+): ShippingSnapshot {
+  const phoneE164 = normalizePhone(phone.trim(), country)
+  return {
+    address: `Retiro en tienda: ${point.name}${point.address ? ` — ${point.address}` : ''}`,
+    city: point.city ?? '',
+    department: point.department ?? '',
+    country,
+    ...(phoneE164 ? { phone_e164: phoneE164 } : {}),
+  }
+}

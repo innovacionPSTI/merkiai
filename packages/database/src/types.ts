@@ -213,6 +213,8 @@ export type Database = {
       }
       orders: {
         Row: {
+          fulfillment_method: string
+          pickup_location_id: number | null
           id: number
           tenant_id: string
           order_number: string
@@ -259,6 +261,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          fulfillment_method?: string
+          pickup_location_id?: number | null
           id?: number
           tenant_id?: string
           order_number: string
@@ -305,6 +309,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          fulfillment_method?: string
+          pickup_location_id?: number | null
           id?: number
           tenant_id?: string
           order_number?: string
@@ -1195,6 +1201,9 @@ export type Database = {
       }
       locations: {
         Row: {
+          allows_pickup: boolean
+          pickup_instructions: string | null
+          pickup_hours: string | null
           id: number
           tenant_id: string
           code: string
@@ -1209,6 +1218,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          allows_pickup?: boolean
+          pickup_instructions?: string | null
+          pickup_hours?: string | null
           id?: number
           tenant_id?: string
           code: string
@@ -1223,6 +1235,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          allows_pickup?: boolean
+          pickup_instructions?: string | null
+          pickup_hours?: string | null
           code?: string
           name?: string
           kind?: 'warehouse' | 'store' | 'pickup'
@@ -1927,6 +1942,7 @@ export type Database = {
       }
       store_config: {
         Row: {
+          pickup_enabled: boolean
           id: number
           tenant_id: string
           template: string
@@ -1964,6 +1980,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          pickup_enabled?: boolean
           id?: number
           tenant_id?: string
           whatsapp_number?: string | null
@@ -2000,6 +2017,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          pickup_enabled?: boolean
           id?: number
           whatsapp_number?: string | null
           store_name?: string

@@ -97,7 +97,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** PDP/checkout muestran disponibilidad por ubicación de retiro
-**Estado:** 🔲 Pendiente (roadmap) — extiende HU-110 con HU-177
+**Estado:** ✅ (v305) — AC-1: el checkout muestra los puntos de retiro y deshabilita los que no tienen disponible (ledger por ubicación) para todo el carrito (`pickupAvailability`); el servidor lo revalida. AC-2/AC-3: la salida de inventario del pedido se registra en la ubicación de retiro (`pickup_location_id` = fulfillment) y su reverso también. Variantes sin enlace al inventario no restringen la sede.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

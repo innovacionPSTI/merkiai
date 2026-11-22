@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale } from '@merkiai/i18n'
-import { sanitizeCheckoutAddress } from '@/lib/shipping-address'
+import { sanitizeCheckoutAddress, pickupShippingAddress } from '@/lib/shipping-address'
 import { stackServerApp } from '@/stack'
 import { baseUrlFromRequest } from '@/lib/base-url'
 import { resolveTenant } from '@/lib/tenant-context';
@@ -111,6 +111,8 @@ export async function POST(req: NextRequest) {
       idempotency_key,
       // E28 · HU-465 · idioma del pedido (validado contra los idiomas publicados).
       locale: rawLocale,
+      // HU-110/181 · { method: 'shipping' | 'pickup', location_id? }
+      fulfillment,
     } = body
     const redeemKey: string | null =
       typeof idempotency_key === 'string' && idempotency_key.length > 0 && idempotency_key.length <= 100
@@ -121,7 +123,8 @@ export async function POST(req: NextRequest) {
     let skydropx_rate_id: string | null = shipping_rate?.id ?? null
     let carrier_name: string | null = shipping_rate?.carrier_name ?? null
 
-    if (!email || !name || !address || !items?.length) {
+    const isPickup = fulfillment?.method === 'pickup'
+    if (!email || !name || (!address && !isPickup) || !items?.length) {
       return NextResponse.json({ error: 'Datos incompletos' }, { status: 400 })
     }
 
@@ -140,9 +143,25 @@ export async function POST(req: NextRequest) {
     // los mercados de la tienda y reglas del país (CP, región, colonia, teléfono).
     // Colombia sin cambios de validación (AC-5).
     const allowedCountries = await storeCountries(tenantId)
-    const addrCheck = sanitizeCheckoutAddress(address, phone, allowedCountries)
+    // ── HU-110/181 · retiro en tienda: sin dirección del comprador; el pedido lleva
+    // la del punto de retiro (validado: tienda con retiro activo + ubicación habilitada).
+    let pickupPoint: Awaited<ReturnType<typeof listPickupPoints>>[number] | null = null
+    if (isPickup) {
+      const pdb = getMachineDb(tenantId)
+      const cfg = await getStoreConfig(pdb, tenantId).catch(() => null)
+      const locationId = Number(fulfillment?.location_id)
+      pickupPoint = cfg?.pickup_enabled ? (await listPickupPoints(pdb)).find((p) => p.id === locationId) ?? null : null
+      if (!pickupPoint) return NextResponse.json({ error: 'El punto de retiro no está disponible.' }, { status: 400 })
+      if (!phone || String(phone).replace(/\D/g, '').length < 7) return NextResponse.json({ error: 'Ingresa un teléfono de contacto.' }, { status: 400 })
+    }
+    const addrCheck = isPickup
+      ? { ok: true as const, address: pickupShippingAddress(pickupPoint!, String(phone ?? ''), allowedCountries[0] ?? 'CO'), phoneE164: null }
+      : sanitizeCheckoutAddress(address, phone, allowedCountries)
     if (!addrCheck.ok) return NextResponse.json({ error: addrCheck.error }, { status: 400 })
     const shippingAddr = addrCheck.address
+    const fulfillmentFields = isPickup
+      ? { fulfillment_method: 'pickup' as const, pickup_location_id: pickupPoint!.id }
+      : {}
     const requestedLocale = normalizeLocale(typeof rawLocale === 'string' ? rawLocale : null)
     const orderLocale = requestedLocale && (await getLocaleConfig().catch(() => null))?.locales.includes(requestedLocale) ? requestedLocale : null
     // ── E28 · HU-467 · moneda del pedido = la del mercado de la visita (dominio o
@@ -219,6 +238,8 @@ export async function POST(req: NextRequest) {
       else if (shippingAddr.country !== 'CO') { serverShipping = Math.max(0, Math.round(sc.fixed_rate)); skydropx_rate_id = null; carrier_name = null }
       // 'skydropx'/transportadora: se mantiene la tarifa seleccionada (server-issued).
     } catch { /* fail-safe: conserva el valor recibido */ }
+    // HU-110 · retiro en tienda: sin costo de envío ni transportadora.
+    if (isPickup) { serverShipping = 0; skydropx_rate_id = null; carrier_name = null }
 
     // ── Validación de stock (Épica 9) sobre los ítems ya expandidos: rechazar si
     // falta stock y el producto no permite backorder. El servidor es la autoridad.
@@ -243,6 +264,15 @@ export async function POST(req: NextRequest) {
         },
         { status: 409 },
       )
+    }
+
+    // ── HU-181 · la sede de retiro debe tener disponible todo el carrito.
+    if (isPickup && pickupPoint) {
+      const avail = await pickupAvailability(getMachineDb(tenantId), orderItems
+        .filter((i) => !!i.variant_id).map((i) => ({ variant_id: i.variant_id as number, qty: i.qty }))).catch(() => [])
+      if (!avail.find((p) => p.id === pickupPoint!.id)?.available) {
+        return NextResponse.json({ error: 'El punto de retiro elegido no tiene disponibles todos los productos. Elige otro o el envío a domicilio.' }, { status: 409 })
+      }
     }
 
     // ── Gating VIP (HU-290 AC-4): revalidar acceso anticipado en el servidor.
@@ -453,6 +483,7 @@ export async function POST(req: NextRequest) {
     // y, HU-109, marca recuperado su carrito abandonado (no se le recordará).
     const autoSaveAddress = async (orderNumber?: string) => {
       if (orderNumber) await markCartRecovered(getMachineDb(tenantId), tenantId, email, orderNumber).catch(() => { /* mejor esfuerzo */ })
+      if (isPickup) return // la dirección del pedido es la del punto de retiro
       try {
         const sessionUser = await stackServerApp.getUser()
         if (sessionUser?.id && sessionUser?.primaryEmail) {
@@ -482,7 +513,7 @@ export async function POST(req: NextRequest) {
         customer_name: name,
         customer_email: email,
         customer_phone: phone ?? null,
-        shipping_addr: shippingAddr, locale: orderLocale,
+        shipping_addr: shippingAddr, locale: orderLocale, ...fulfillmentFields,
         items: orderItems,
         subtotal: serverSubtotal,
         shipping_cost: serverShipping,
@@ -510,7 +541,7 @@ export async function POST(req: NextRequest) {
         customer_name: name,
         customer_email: email,
         customer_phone: phone ?? null,
-        shipping_addr: shippingAddr, locale: orderLocale,
+        shipping_addr: shippingAddr, locale: orderLocale, ...fulfillmentFields,
         items: orderItems,
         subtotal: serverSubtotal,
         shipping_cost: serverShipping,
@@ -556,7 +587,7 @@ export async function POST(req: NextRequest) {
         tenant_id: tenantId,
         customer_id: customerId,
         customer_name: name, customer_email: email, customer_phone: phone ?? null,
-        shipping_addr: shippingAddr, locale: orderLocale, items: orderItems, subtotal: serverSubtotal, shipping_cost: serverShipping, discount: effectiveDiscount, total: effectiveTotal,
+        shipping_addr: shippingAddr, locale: orderLocale, ...fulfillmentFields, items: orderItems, subtotal: serverSubtotal, shipping_cost: serverShipping, discount: effectiveDiscount, total: effectiveTotal,
         payment_method: 'tucompra', skydropx_rate_id, carrier_name, ...creditOrderFields, ...currencyOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
@@ -679,7 +710,7 @@ export async function POST(req: NextRequest) {
       customer_name: name,
       customer_email: email,
       customer_phone: phone ?? null,
-      shipping_addr: shippingAddr, locale: orderLocale,
+      shipping_addr: shippingAddr, locale: orderLocale, ...fulfillmentFields,
       items: orderItems,
       subtotal: serverSubtotal,
       shipping_cost: serverShipping,

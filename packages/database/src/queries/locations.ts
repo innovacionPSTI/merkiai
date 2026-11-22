@@ -26,6 +26,10 @@ export interface Location {
   department: string | null
   is_default: boolean
   active: boolean
+  /** HU-110 · punto de retiro en el checkout. */
+  allows_pickup?: boolean
+  pickup_instructions?: string | null
+  pickup_hours?: string | null
 }
 
 /** Id de la ubicación por defecto (o la primera activa, o null). Puro. */
@@ -68,7 +72,7 @@ export async function createLocation(
 export async function updateLocation(
   db: Db,
   id: number,
-  patch: Partial<{ name: string; kind: LocationKind; address: string | null; city: string | null; department: string | null; active: boolean }>,
+  patch: Partial<{ name: string; kind: LocationKind; address: string | null; city: string | null; department: string | null; active: boolean; allows_pickup: boolean; pickup_instructions: string | null; pickup_hours: string | null }>,
 ): Promise<Location> {
   const { data, error } = await db
     .from('locations')

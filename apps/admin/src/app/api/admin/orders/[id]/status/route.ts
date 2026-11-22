@@ -44,7 +44,12 @@ export async function PATCH(
         const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
         // HU-160 · usa la plantilla editable del tenant por estado (respeta el
         // toggle de activación). HU-162 · registra el resultado en email_log.
-        const type = `order.${status}` // order.shipped | order.delivered | order.cancelled | ...
+        // HU-110 · en retiro en tienda, "enviado" = listo para retiro y "entregado" = retirado.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const isPickupOrder = (order as any).fulfillment_method === 'pickup'
+        const type = isPickupOrder && status === 'shipped' ? 'order.ready_for_pickup'
+          : isPickupOrder && status === 'delivered' ? 'order.picked_up'
+          : `order.${status}` // order.shipped | order.delivered | order.cancelled | ...
         try {
           const r = await sendTemplatedEmail(supabase, {
             tenantId: adminUser.tenantId,
@@ -59,6 +64,8 @@ export async function PATCH(
               tracking_url: (order as any).label_url ?? '',
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               carrier_name: (order as any).carrier_name ?? '',
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              pickup_place: String((order as any).shipping_addr?.address ?? '').replace(/^Retiro en tienda:\s*/, ''),
               status,
             },
           }, emailConfig)

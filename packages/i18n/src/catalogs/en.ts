@@ -80,7 +80,7 @@ const en = {
     checkout: {
       empty: 'Your cart is empty', back_to_shop: 'Back to the shop',
       step_contact: '1. Contact information', email: 'Email', email_placeholder: 'you@email.com',
-      to_shipping: 'Continue to shipping →', step_shipping: '2. Shipping address', first_name: 'First name', last_name: 'Last name',
+      step_pickup: '2. Store pickup', delivery_method: 'Delivery method', method_shipping: 'Home delivery', method_pickup: 'Store pickup', choose_pickup: 'Choose where to pick up your order', pickup_unavailable: 'Not all products are available at this location', pickup_free: 'No shipping cost. We will let you know when your order is ready for pickup.', to_shipping: 'Continue to shipping →', step_shipping: '2. Shipping address', first_name: 'First name', last_name: 'Last name',
       address: 'Address', address_placeholder: '123 Main St, Apt 4', department: 'Department',
       choose_department: 'Choose a department', city: 'City / Municipality', choose_city: 'Choose a city',
       department_first: 'Choose a department first', postal_code: 'Postal code', optional: '(optional)', six_digits: '6 digits',

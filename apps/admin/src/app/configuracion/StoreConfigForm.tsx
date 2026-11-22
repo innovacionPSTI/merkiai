@@ -57,6 +57,9 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
   // HU-109 · recordatorio de carrito abandonado (solo si la migración e17/83 ya corrió).
   const cartReminderAvailable = Boolean(initialConfig && 'abandoned_cart_enabled' in initialConfig && initialConfig.abandoned_cart_enabled !== undefined)
   const [cartReminder, setCartReminder] = useState<boolean>(initialConfig?.abandoned_cart_enabled ?? false)
+  // HU-110 · retiro en tienda (solo si la migración e17/84 ya corrió).
+  const pickupAvailable = Boolean(initialConfig && 'pickup_enabled' in initialConfig && initialConfig.pickup_enabled !== undefined)
+  const [pickupEnabled, setPickupEnabled] = useState<boolean>(initialConfig?.pickup_enabled ?? false)
   const [cartDelayHours, setCartDelayHours] = useState<number>(initialConfig?.abandoned_cart_delay_hours ?? 4)
 
   // Badges de confianza
@@ -107,6 +110,7 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           pdp_share_enabled:      pdpShareEnabled,
           low_stock_threshold:    lowStockThreshold,
           ...(cartReminderAvailable ? { abandoned_cart_enabled: cartReminder, abandoned_cart_delay_hours: cartDelayHours } : {}),
+          ...(pickupAvailable ? { pickup_enabled: pickupEnabled } : {}),
           trust_badges:       badges,
           // HU-371 · editorial: solo se envía si NO está en el Constructor (evita sobrescribir)
           ...(editorialInConstructor ? {} : {
@@ -577,6 +581,22 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           </div>
         </div>
       </div>
+
+      {/* Retiro en tienda (HU-110) */}
+      {pickupAvailable && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm space-y-3">
+          <div>
+            <h2 className="font-display text-brand-primary text-lg mb-0.5"><T>Retiro en tienda</T></h2>
+            <p className="font-brand text-xs text-brand-primary/40">
+              <T>Permite que el cliente recoja su pedido sin costo de envío en las ubicaciones marcadas como punto de retiro (Inventario → Ubicaciones). Solo se ofrecen las sedes con disponibilidad de todo el carrito.</T>
+            </p>
+          </div>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} className="h-4 w-4" />
+            <span className="font-brand text-sm font-semibold text-brand-primary"><T>Ofrecer retiro en tienda en el pago</T></span>
+          </label>
+        </div>
+      )}
 
       {/* Carrito abandonado (HU-109) */}
       {cartReminderAvailable && (

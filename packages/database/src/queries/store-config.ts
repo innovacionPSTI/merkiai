@@ -56,6 +56,8 @@ export type StoreConfig = {
   /** HU-109 · recordatorio de carrito abandonado. */
   abandoned_cart_enabled: boolean
   abandoned_cart_delay_hours: number
+  /** HU-110 · retiro en tienda habilitado. */
+  pickup_enabled: boolean
   /** Estado del onboarding reanudable (HU-236 v2). null = sin empezar. */
   onboarding_state: OnboardingState | null
   updated_at: string
@@ -127,6 +129,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   low_stock_threshold: 5,
   abandoned_cart_enabled: false,
   abandoned_cart_delay_hours: 4,
+  pickup_enabled: false,
   onboarding_state: null,
   updated_at: new Date().toISOString(),
 }

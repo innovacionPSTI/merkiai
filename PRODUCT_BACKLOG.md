@@ -26,11 +26,11 @@
 
 | Épica | Estado | Qué falta |
 |---|---|---|
-| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), click & collect (HU-110/181), historial de versiones CMS (HU-127), a11y WCAG formal (HU-154), Core Web Vitals (HU-155), Sentry en admin/consola (HU-170b) |
+| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), historial de versiones CMS (HU-127), a11y WCAG formal (HU-154), Core Web Vitals (HU-155), Sentry en admin/consola (HU-170b) |
 | E2/E3 · Constructor v2 (Olas 1–4) | ✅ | — |
 | E16 · IA | 🔲 | Cimientos (HU-135…137) y funciones (HU-118/119/138…145); requiere decidir proveedor |
 | E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364), dominios de correo (HU-175) |
-| E18 · Multi-ubicación | 🟡 | Reservas por ubicación (HU-177), ruteo de despacho (HU-179), click & collect (HU-181) |
+| E18 · Multi-ubicación | 🟡 | Reservas por ubicación (HU-177), ruteo de despacho (HU-179) |
 | E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295), campañas recurrentes (HU-296) |
 | E20–E23 · Vertical servicios / portal | 🔲 | Todo (HU-310…343) |
 | E24 · Operaciones e inventario | ✅ | — |

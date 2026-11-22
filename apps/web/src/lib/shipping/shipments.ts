@@ -40,6 +40,9 @@ export async function createShipmentForOrder(
       return null
     }
 
+    // HU-110 · retiro en tienda: no se genera guía de transportadora.
+    if ((order as { fulfillment_method?: string }).fulfillment_method === 'pickup') return null
+
     // Skip if shipment already exists
     if (order.skydropx_shipment_id) {
       console.info('[shipments] Shipment ya existe para:', orderNumber)

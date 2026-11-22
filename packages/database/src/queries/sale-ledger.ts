@@ -97,13 +97,17 @@ export async function resolveVariantConsumptions(db: Db, variantIds: number[]): 
   return out
 }
 
-async function loadOrder(db: Db, orderNumber: string): Promise<{ tenant_id: string; items: SaleLine[] } | null> {
-  const { data } = await db.from('orders').select('tenant_id, items').eq('order_number', orderNumber).maybeSingle()
+async function loadOrder(db: Db, orderNumber: string): Promise<{ tenant_id: string; items: SaleLine[]; pickup_location_id: number | null } | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let { data } = await (db as any).from('orders').select('tenant_id, items, pickup_location_id').eq('order_number', orderNumber).maybeSingle()
+  // Compatibilidad: si la columna de HU-181 aún no existe (migración pendiente).
+  if (!data) ({ data } = await db.from('orders').select('tenant_id, items').eq('order_number', orderNumber).maybeSingle())
   if (!data) return null
   const items = ((data as { items?: unknown }).items ?? []) as Array<{ variant_id?: number; qty?: number }>
   return {
     tenant_id: (data as { tenant_id: string }).tenant_id,
     items: items.filter((it) => it.variant_id && it.qty).map((it) => ({ variant_id: it.variant_id as number, qty: it.qty as number })),
+    pickup_location_id: ((data as { pickup_location_id?: number | null }).pickup_location_id) ?? null,
   }
 }
 
@@ -119,7 +123,8 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
   const plan = planSaleMovements(order.items, consumptions)
   // E18·HU-177: fija la ubicación de fulfillment (la predeterminada del tenant;
   // null si no hay ninguna definida → libro sin ubicación, como hasta hoy).
-  const locationId = pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+  // HU-181: un pedido de retiro en tienda sale de SU ubicación de retiro.
+  const locationId = order.pickup_location_id ?? pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
   let applied = 0
   for (const m of plan) {
     const res = await recordMovement(db, {
@@ -149,7 +154,7 @@ export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Pr
   if (!order) return 0
   const consumptions = await resolveVariantConsumptions(db, order.items.map((i) => i.variant_id))
   const plan = planSaleMovements(order.items, consumptions)
-  const locationId = pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+  const locationId = order.pickup_location_id ?? pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
   let applied = 0
   for (const m of plan) {
     const res = await recordMovement(db, {

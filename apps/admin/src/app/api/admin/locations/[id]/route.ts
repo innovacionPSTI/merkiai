@@ -35,6 +35,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if ('city' in body) patch.city = body.city ?? null
     if ('department' in body) patch.department = body.department ?? null
     if (typeof body?.active === 'boolean') patch.active = body.active
+    // HU-110 · punto de retiro en el checkout.
+    if (typeof body?.allows_pickup === 'boolean') patch.allows_pickup = body.allows_pickup
+    if ('pickup_hours' in body) patch.pickup_hours = typeof body.pickup_hours === 'string' ? body.pickup_hours.slice(0, 120) : null
+    if ('pickup_instructions' in body) patch.pickup_instructions = typeof body.pickup_instructions === 'string' ? body.pickup_instructions.slice(0, 300) : null
     if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'Nada que actualizar' }, { status: 400 })
     const location = await updateLocation(db, id, patch)
     return NextResponse.json(location)

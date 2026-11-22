@@ -190,7 +190,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** checkout (paso Envío), `shipping_config` (puntos de retiro), admin
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ (v305) — migración `e17/84_click_and_collect.sql`. AC-1: con `store_config.pickup_enabled` y ubicaciones marcadas `allows_pickup` (Inventario → Ubicaciones, con dirección/horario/indicaciones), el paso 2 del checkout ofrece «Envío a domicilio / Retiro en tienda» sin costo. AC-2: el cliente elige el punto; el pedido guarda `fulfillment_method='pickup'` y `pickup_location_id` (el servidor valida tienda, sede y disponibilidad, y no genera guía de transportadora). AC-3: en el admin «Enviado/Entregado» se muestran como «Listo para retiro/Retirado» y se envían las plantillas editables `order.ready_for_pickup` / `order.picked_up`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

@@ -84,7 +84,7 @@ const es = {
     checkout: {
       empty: 'Tu carrito está vacío', back_to_shop: 'Volver a la tienda',
       step_contact: '1. Información de contacto', email: 'Correo electrónico', email_placeholder: 'tu@correo.com',
-      to_shipping: 'Continuar al envío →', step_shipping: '2. Dirección de envío', first_name: 'Nombre', last_name: 'Apellido',
+      step_pickup: '2. Retiro en tienda', delivery_method: 'Método de entrega', method_shipping: 'Envío a domicilio', method_pickup: 'Retiro en tienda', choose_pickup: 'Elige dónde recoger tu pedido', pickup_unavailable: 'Sin disponibilidad de todos los productos en esta sede', pickup_free: 'Sin costo de envío. Te avisaremos cuando tu pedido esté listo para recoger.', to_shipping: 'Continuar al envío →', step_shipping: '2. Dirección de envío', first_name: 'Nombre', last_name: 'Apellido',
       address: 'Dirección', address_placeholder: 'Calle 123 #45-67, Apto 8', department: 'Departamento',
       choose_department: 'Selecciona departamento', city: 'Ciudad / Municipio', choose_city: 'Selecciona ciudad',
       department_first: 'Primero elige departamento', postal_code: 'Código postal', optional: '(opcional)', six_digits: '6 dígitos',
