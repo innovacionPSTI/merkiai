@@ -13,6 +13,7 @@ import { getShippingConfig, resolveShippingCreds, findOrderByNumber, patchOrderB
 import { getMachineDb } from '@/lib/machine-db'
 import { SkydropxProvider } from './providers/skydropx'
 import { calculateParcel } from './types'
+import { mergeShipOrigin } from './origin'
 import type { ShippingAddress } from './types'
 import type { OrderItem, ShippingAddress as DBShippingAddress } from '@merkiai/database'
 
@@ -69,15 +70,10 @@ export async function createShipmentForOrder(
     // HU-179: el origen es la sede asignada al pedido (ruteo); lo que la sede no
     // tenga (código postal, teléfono, correo) lo completa la config de envíos.
     const site = await getShipOriginForOrder(supabase, orderNumber).catch(() => null)
-    const useSite = !!(site?.street && site.city && site.department)
-    const origin_name = config.origin_name
-    const origin_street = useSite ? site!.street : config.origin_street
-    const origin_neighborhood = useSite ? '' : config.origin_neighborhood
-    const origin_city = useSite ? site!.city : config.origin_city
-    const origin_department = useSite ? site!.department : config.origin_department
-    const origin_postal_code = (useSite && site!.postalCode) || config.origin_postal_code
-    const origin_phone = (useSite && site!.phone) || config.origin_phone
-    const origin_email = config.origin_email
+    const {
+      origin_name, origin_street, origin_neighborhood, origin_city,
+      origin_department, origin_postal_code, origin_phone, origin_email,
+    } = mergeShipOrigin(config, site)
     const skydropx_client_id = creds.clientId
     const skydropx_client_secret = creds.clientSecret
     const skydropx_base_url = creds.baseUrl ?? null

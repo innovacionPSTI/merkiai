@@ -10,6 +10,8 @@ import { useFormat } from '@/components/i18n/I18nProvider'
  * Activable por tienda (`store_config.pdp_shipping_estimator`). Tokens de tema.
  */
 interface EstimatorItem {
+  /** HU-179 · para cotizar desde la sede que despacharía. */
+  variant_id?: number | null
   price: number
   qty: number
   weight_kg?: number | null

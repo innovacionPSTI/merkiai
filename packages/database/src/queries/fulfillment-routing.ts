@@ -181,12 +181,30 @@ export async function ensureFulfillmentLocation(db: Db, orderNumber: string): Pr
 export async function getShipOriginForOrder(db: Db, orderNumber: string): Promise<ShipOrigin | null> {
   const decision = await ensureFulfillmentLocation(db, orderNumber)
   if (!decision?.locationId) return null
-  const { data, error } = await t(db).from('locations').select('id, name, address, city, department, postal_code, phone').eq('id', decision.locationId).maybeSingle()
+  return loadShipOrigin(db, decision.locationId)
+}
+
+async function loadShipOrigin(db: Db, locationId: number): Promise<ShipOrigin | null> {
+  const { data, error } = await t(db).from('locations').select('id, name, address, city, department, postal_code, phone').eq('id', locationId).maybeSingle()
   if (error || !data) return null
   return {
     locationId: data.id, name: data.name, street: data.address ?? null, city: data.city ?? null,
     department: data.department ?? null, postalCode: data.postal_code ?? null, phone: data.phone ?? null,
   }
+}
+
+/**
+ * HU-179 AC-3 · Origen con el que se COTIZA el envío de un carrito: la sede que
+ * despacharía el pedido con las mismas reglas que se aplicarán al pagarlo
+ * (modo default/auto, disponibilidad y cercanía). `null` si no hay sedes o la
+ * migración e17/86 no corrió (se cotiza con el origen de la config de envíos).
+ */
+export async function decideShipOriginForCart(
+  db: Db, lines: Array<{ variant_id: number; qty: number }>, dest: { city?: string | null; department?: string | null },
+): Promise<ShipOrigin | null> {
+  const valid = lines.filter((l) => Number.isFinite(l.variant_id) && l.qty > 0)
+  const decision = await decideFulfillmentLocation(db, { items: valid, fulfillment_method: 'shipping', pickup_location_id: null, shipping_addr: dest })
+  return decision.locationId ? loadShipOrigin(db, decision.locationId) : null
 }
 
 /**

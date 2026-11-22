@@ -21,13 +21,14 @@
  *   5. Update the admin configuración UI.
  */
 
-import { getShippingConfig, resolveShippingCreds } from '@merkiai/database'
+import { getShippingConfig, resolveShippingCreds, decideShipOriginForCart } from '@merkiai/database'
 import { getStoreContext } from '../store-context'
 import { getMachineDb } from '../machine-db'
 import { FixedRateProvider } from './providers/fixed-rate'
 import { SkydropxProvider } from './providers/skydropx'
 import { skydropxApiBase } from './providers/skydropx/auth'
 import type { ShippingProvider } from './types'
+import { mergeShipOrigin } from './origin'
 
 export type { ShippingProvider, ShippingRate, ShippingAddress, ShippingParcel, ParcelItem } from './types'
 export { calculateParcel } from './types'
@@ -54,10 +55,13 @@ export type { SkydropxConfig, SkydropxOriginAddress, SkydropxShipmentResult } fr
  * Factory — call once per request. Do NOT cache the returned provider
  * across requests since the admin can change the config at any time.
  */
-export async function getShippingProvider(): Promise<ShippingProvider> {
-  let config, creds
+export async function getShippingProvider(
+  cart?: { lines: Array<{ variant_id: number; qty: number }>; dest: { city?: string | null; department?: string | null } },
+): Promise<ShippingProvider> {
+  let config, creds, tenantId = ''
   try {
     const ctx = await getStoreContext()
+    tenantId = ctx.tenantId
     config = await getShippingConfig(ctx.db, ctx.tenantId)
     // ADR-004: las credenciales del carrier viven en integration_instances (RLS
     // admin_all). El storefront usa un cliente ANON que NO puede leerlas, así que
@@ -78,10 +82,15 @@ export async function getShippingProvider(): Promise<ShippingProvider> {
 
   const wantsCarrier = creds !== null
   if (wantsCarrier && creds?.clientId && creds?.clientSecret) {
+    // HU-179 AC-3: con el carrito, cotiza desde la sede que lo despacharía (mismas
+    // reglas que al pagar); sin carrito/sedes, desde Configuración → Envíos.
+    const site = cart?.lines.length
+      ? await decideShipOriginForCart(getMachineDb(tenantId), cart.lines, cart.dest).catch(() => null)
+      : null
     const {
       origin_name, origin_street, origin_neighborhood, origin_city,
       origin_department, origin_postal_code, origin_phone, origin_email,
-    } = config
+    } = mergeShipOrigin(config, site)
     // postal_code is optional — Skydropx accepts area_level1+area_level2 without it
     const hasOrigin = origin_name && origin_street && origin_city &&
                       origin_department && origin_phone && origin_email

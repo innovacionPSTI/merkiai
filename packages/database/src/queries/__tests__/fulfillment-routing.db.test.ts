@@ -2,7 +2,7 @@
  * HU-179 · asignación única de sede + movimiento del ledger al reasignar,
  * contra una BD en memoria mínima (chainable estilo PostgREST).
  */
-import { ensureFulfillmentLocation, reassignFulfillmentLocation } from '../fulfillment-routing'
+import { ensureFulfillmentLocation, reassignFulfillmentLocation, decideShipOriginForCart } from '../fulfillment-routing'
 
 type Row = Record<string, unknown>
 function fakeDb(tables: Record<string, Row[]>) {
@@ -95,6 +95,14 @@ describe('HU-179 · ruteo con BD', () => {
     expect(tables.stock_movements).toHaveLength(0)
     expect(tables.orders[0].fulfillment_location_id).toBe(2)
     expect(await reassignFulfillmentLocation(db, 'O1', 1, { force: true })).toEqual({ ok: true, moved: 1 })
+  })
+
+  it('AC-3 · cotización: el carrito se cotiza desde la sede que lo despacharía (sin asignar nada)', async () => {
+    const tables = base()
+    tables.locations[1] = { ...tables.locations[1], address: 'Cra 50 # 10-20', postal_code: null, phone: null } as never
+    const o = await decideShipOriginForCart(fakeDb(tables), [{ variant_id: 1, qty: 2 }], { city: 'Medellín', department: 'Antioquia' })
+    expect(o).toMatchObject({ locationId: 2, city: 'Medellín', street: 'Cra 50 # 10-20' })
+    expect(tables.orders[0].fulfillment_location_id).toBeNull()
   })
 
   it('con guía no se puede reasignar', async () => {

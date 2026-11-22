@@ -307,6 +307,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
             email: contact.email,
           },
           items: items.map((i) => ({
+            variant_id: i.bundleId ? undefined : i.variantId,
             weight:    i.weight,
             weight_kg: i.weight_kg ?? null,
             length_cm: i.length_cm ?? null,
