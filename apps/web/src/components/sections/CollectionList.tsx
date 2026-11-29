@@ -38,9 +38,11 @@ export default async function CollectionList({
   const { collection, items } = await resolveCollectionList(db, {
     collectionKey,
     limit: Number(f.limit) || 6,
-    orderBy: (f.order_by as 'recent' | 'oldest' | 'title' | 'manual') ?? 'recent',
+    orderBy: (f.order_by as 'recent' | 'oldest' | 'title' | 'manual' | 'date_asc' | 'date_desc') ?? 'recent',
     filterField: (f.filter_field as string) ?? null,
     filterValue: (f.filter_value as string) ?? null,
+    dateField: (f.date_field as string) ?? null,
+    onlyUpcoming: f.only_upcoming === true,
   }).catch(() => ({ collection: null, items: [] }))
 
   if (!collection || items.length === 0) return null

@@ -50,10 +50,15 @@ describe('buscador (HU-342)', () => {
       blog_posts: [{ title: 'Becas 2027', slug: 'becas-2027', excerpt: 'Convocatoria' }],
       collection_items: [{ collection_key: 'noticias', slug: 'nuevas-becas', title: 'Nuevas becas', data: { resumen: 'Abiertas' } }],
       products: [],
+      page_sections: [
+        { id: 1, page_key: 'becas', title: 'Requisitos', body: 'Las becas cubren el 50%', settings: {}, enabled: true },
+        { id: 2, page_key: 'becas', title: 'Solo miembros', body: 'becas internas', settings: { style_visibility: 'members' }, enabled: true },
+      ],
+      section_items: [],
     }
     const chain = (table: string) => {
       const c: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'or', 'ilike', 'limit']) c[m] = () => c
+      for (const m of ['select', 'eq', 'or', 'ilike', 'limit', 'in']) c[m] = () => c
       ;(c as { then: unknown }).then = (res: (v: unknown) => void) => res({ data: data[table] ?? [] })
       return c
     }
@@ -64,6 +69,9 @@ describe('buscador (HU-342)', () => {
     expect(urls).not.toContain('/intranet')
     expect(urls).not.toContain('/region_header')
     expect(await searchSite(db, 'a')).toEqual([])
+    // la coincidencia en bloques no duplica la página y nunca muestra texto de bloques solo-miembros
+    expect(urls.filter((u) => u === '/becas')).toHaveLength(1)
+    expect(r.map((x) => x.excerpt ?? '').join(' ')).not.toContain('internas')
   })
 })
 
@@ -75,5 +83,32 @@ describe('plantillas de portal (HU-340)', () => {
     }
     expect(getPortalTemplate('eventos')?.label_plural).toBe('Eventos')
     expect(getPortalTemplate('x')).toBeNull()
+  })
+})
+
+import { applyDateWindow } from '../collections'
+import { sectionVisibility, blockVisibleFor } from '../../blocks/section-style'
+
+describe('visibilidad por bloque (HU-376)', () => {
+  it('lee la visibilidad y decide por visitante', () => {
+    expect(sectionVisibility({})).toBe('all')
+    expect(sectionVisibility({ style_visibility: 'raro' })).toBe('all')
+    const guest = { signedIn: false, activeMember: false }, user = { signedIn: true, activeMember: false }, member = { signedIn: true, activeMember: true }
+    expect(blockVisibleFor('guests', guest)).toBe(true)
+    expect(blockVisibleFor('guests', user)).toBe(false)
+    expect(blockVisibleFor('authenticated', guest)).toBe(false)
+    expect(blockVisibleFor('members', user)).toBe(false)
+    expect(blockVisibleFor('members', member)).toBe(true)
+  })
+})
+
+describe('listado por fecha (HU-377)', () => {
+  const it_ = (slug: string, fecha?: string) => ({ id: 1, tenant_id: 't', collection_key: 'eventos', slug, title: slug, status: 'published', data: fecha ? { fecha } : {}, order_index: 0, published_at: null, created_at: '', updated_at: '' })
+  it('solo próximos y ordenados por fecha; sin fecha queda fuera', () => {
+    const items = [it_('pasado', '2026-01-10'), it_('lejano', '2027-05-01'), it_('cerca', '2026-12-05'), it_('sinfecha')]
+    const r = applyDateWindow(items, { dateField: 'fecha', onlyUpcoming: true, order: 'asc', now: new Date('2026-12-01T00:00:00Z') })
+    expect(r.map((x) => x.slug)).toEqual(['cerca', 'lejano'])
+    expect(applyDateWindow(items, { dateField: 'fecha', order: 'desc' })[0].slug).toBe('lejano')
+    expect(applyDateWindow(items, {})).toBe(items)
   })
 })

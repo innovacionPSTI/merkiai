@@ -245,7 +245,7 @@
 
 **Estado:** 🟡 Parcial (v322).
 
-> **Implementación (v322):** **buscador del sitio** `/buscar?q=` (`searchSite`): páginas públicas, entradas del blog, registros publicados de colecciones y productos activos; puntaje por título/cuerpo, extracto en texto plano, deduplicado; consulta saneada (sin comodines ni filtros inyectables); las páginas privadas (HU-343) y las regiones nunca aparecen. Agregadores y portada dinámica ya existen: bloque de listado dinámico de colecciones (HU-353/359) y Constructor con filas/columnas. **Pendiente:** índice de texto completo (Postgres `tsvector` con diccionario español) cuando el volumen lo exija, búsqueda dentro del cuerpo de páginas del Constructor y filtro «próximos» por campo fecha en el listado dinámico.
+> **Implementación (v322):** **buscador del sitio** `/buscar?q=` (`searchSite`): páginas públicas, entradas del blog, registros publicados de colecciones y productos activos; puntaje por título/cuerpo, extracto en texto plano, deduplicado; consulta saneada (sin comodines ni filtros inyectables); las páginas privadas (HU-343) y las regiones nunca aparecen. Agregadores y portada dinámica ya existen: bloque de listado dinámico de colecciones (HU-353/359) y Constructor con filas/columnas. **v323 (HU-377):** ya busca dentro de los bloques del Constructor y el listado dinámico tiene «Solo próximos» y orden por fecha. **Pendiente:** índice de texto completo (Postgres `tsvector` con diccionario español) cuando el volumen lo exija.
 
 ### HU-343 — Zonas autenticadas (intranet) + accesibilidad AA + multi-idioma · E23 *(horizonte)*
 

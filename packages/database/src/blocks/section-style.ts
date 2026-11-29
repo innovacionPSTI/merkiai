@@ -52,6 +52,17 @@ export const STYLE_FIELDS: Record<string, BlockField> = {
       { value: 'large',  label: 'Grande' },
     ],
   },
+  // HU-376 · visibilidad del bloque por tipo de visitante (default: todos → sin efecto).
+  style_visibility: {
+    label: 'Quién ve este bloque', type: 'select', storage: 'settings', default: 'all',
+    help: 'Personaliza la página según el visitante (p. ej. invitar a inscribirse solo a quien no tiene cuenta).',
+    options: [
+      { value: 'all',           label: 'Todos' },
+      { value: 'guests',        label: 'Solo visitantes sin sesión' },
+      { value: 'authenticated', label: 'Solo usuarios con sesión' },
+      { value: 'members',       label: 'Solo miembros con membresía activa' },
+    ],
+  },
   style_pad_bottom: {
     label: 'Espacio inferior', type: 'select', storage: 'settings', default: 'none',
     options: [
@@ -82,4 +93,22 @@ export function resolveSectionStyle(settings: unknown): SectionStyle {
   const bgClass = bgImage ? '' : (SECTION_BG_TOKENS[bgKey] ?? '')
   const hasStyle = !!bgClass || !!bgImage || !!padTop.top || !!padBottom.bottom
   return { bgClass, bgImage, padTopClass: padTop.top, padBottomClass: padBottom.bottom, hasStyle }
+}
+
+// ── HU-376 · visibilidad por bloque ─────────────────────────────────────────
+export type BlockVisibility = 'all' | 'guests' | 'authenticated' | 'members'
+const VIS: BlockVisibility[] = ['all', 'guests', 'authenticated', 'members']
+
+/** Visibilidad declarada en `settings.style_visibility` (desconocida → todos). PURO. */
+export function sectionVisibility(settings: unknown): BlockVisibility {
+  const v = settings && typeof settings === 'object' ? (settings as Record<string, unknown>).style_visibility : undefined
+  return VIS.includes(v as BlockVisibility) ? (v as BlockVisibility) : 'all'
+}
+
+/** ¿El visitante ve el bloque? `activeMember` solo se consulta si hace falta. PURO. */
+export function blockVisibleFor(v: BlockVisibility, viewer: { signedIn: boolean; activeMember: boolean }): boolean {
+  if (v === 'all') return true
+  if (v === 'guests') return !viewer.signedIn
+  if (v === 'authenticated') return viewer.signedIn
+  return viewer.signedIn && viewer.activeMember
 }

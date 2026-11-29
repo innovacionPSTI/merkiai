@@ -134,7 +134,7 @@ export default function SectionEditor({ section, onSaved, onChange }: SectionEdi
 
           {/* HU-253 · Estilo compartido (fondo / espaciado) */}
           <details className="rounded-lg border border-slate-200 bg-slate-50/50">
-            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-600 select-none"><T>Estilo de la sección</T></summary>
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-600 select-none"><T>Estilo y visibilidad</T></summary>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 pt-1">
               {STYLE_KEYS.map((key) => {
                 const field = STYLE_FIELDS[key]

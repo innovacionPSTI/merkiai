@@ -27,7 +27,7 @@
 | Épica | Estado | Qué falta |
 |---|---|---|
 | E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), cookies HU-152 ✅ v315, habeas data HU-151 ✅ v316, a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
-| E2/E3 · Constructor v2 (Olas 1–4) | ✅ | — |
+| E2/E3 · Constructor v2 (Olas 1–5) | ✅ | Ola 5: visibilidad por bloque + agregadores por fecha (HU-376/377 v323) |
 | E16 · IA | 🔲 | Cimientos (HU-135…137) y funciones (HU-118/119/138…145); requiere decidir proveedor |
 | E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364), dominios de correo (HU-175) |
 | E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |

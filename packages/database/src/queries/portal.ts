@@ -8,6 +8,7 @@
  */
 import type { Db } from '../client'
 import type { CollectionField } from './collections'
+import { sectionVisibility } from '../blocks/section-style'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const t = (db: Db) => db as any
@@ -100,6 +101,20 @@ export async function searchSite(db: Db, rawQ: string, opts: { limit?: number; i
     opts.includeProducts === false ? Promise.resolve({ data: [] }) : t(db).from('products').select('name, slug, description').eq('active', true).ilike('name', like).limit(20),
   ])
   const out: SearchResult[] = []
+  // HU-377 · coincidencias DENTRO de los bloques de las páginas (títulos, textos, ítems).
+  const blockHits = await searchBlocks(db, like)
+  const blockKeys = [...new Set(blockHits.map((h) => h.pageKey))]
+  const pagesByKey = new Map<string, Row>()
+  if (blockKeys.length) {
+    const { data } = await t(db).from('pages').select('*').eq('enabled', true).in('key', blockKeys).limit(50)
+    for (const p of (data ?? []) as Row[]) pagesByKey.set(p.key, p)
+  }
+  for (const h of blockHits) {
+    const p = pagesByKey.get(h.pageKey)
+    if (!p || p.page_type === 'region' || normalizePageAccess(p.access) !== 'public' || !p.slug) continue
+    const title = p.meta_title || p.label
+    out.push({ kind: 'page', title, url: p.slug === 'home' ? '/' : `/${p.slug}`, excerpt: makeExcerpt(h.text, q), score: scoreResult(h.title ?? '', h.text, q) })
+  }
   for (const p of (pages.data ?? []) as Row[]) {
     if (p.page_type === 'region' || normalizePageAccess(p.access) !== 'public' || !p.slug) continue
     const title = p.meta_title || p.label
@@ -116,6 +131,34 @@ export async function searchSite(db: Db, rawQ: string, opts: { limit?: number; i
     out.push({ kind: 'product', title: pr.name, url: `/shop/${pr.slug}`, excerpt: makeExcerpt(pr.description, q), score: scoreResult(pr.name, pr.description, q) })
   }
   return rankResults(out, opts.limit ?? 30)
+}
+
+/**
+ * Bloques publicados que contienen la consulta. Excluye bloques ocultos y los que
+ * solo ven ciertos visitantes (HU-376), para no filtrar contenido privado.
+ */
+async function searchBlocks(db: Db, like: string): Promise<Array<{ pageKey: string; title: string | null; text: string }>> {
+  const [secs, items] = await Promise.all([
+    t(db).from('page_sections').select('id, page_key, title, subtitle, body, settings, enabled').eq('enabled', true).or(`title.ilike.${like},subtitle.ilike.${like},body.ilike.${like}`).limit(40),
+    t(db).from('section_items').select('section_id, title, description').eq('enabled', true).or(`title.ilike.${like},description.ilike.${like}`).limit(40),
+  ])
+  const hits: Array<{ pageKey: string; title: string | null; text: string }> = []
+  for (const r of (secs.data ?? []) as Row[]) {
+    if (!r.page_key || sectionVisibility(r.settings) !== 'all') continue
+    hits.push({ pageKey: r.page_key, title: r.title ?? null, text: [r.title, r.subtitle, r.body].filter(Boolean).join(' ') })
+  }
+  const itemRows = (items.data ?? []) as Row[]
+  const secIds = [...new Set(itemRows.map((i) => i.section_id).filter(Boolean))]
+  if (secIds.length) {
+    const { data } = await t(db).from('page_sections').select('id, page_key, settings, enabled').in('id', secIds)
+    const byId = new Map<number, Row>(((data ?? []) as Row[]).map((r) => [Number(r.id), r]))
+    for (const i of itemRows) {
+      const sec = byId.get(Number(i.section_id))
+      if (!sec?.enabled || !sec.page_key || sectionVisibility(sec.settings) !== 'all') continue
+      hits.push({ pageKey: sec.page_key, title: i.title ?? null, text: [i.title, i.description].filter(Boolean).join(' ') })
+    }
+  }
+  return hits
 }
 
 // ── HU-340 · tipos de contenido de portal (plantillas de Colecciones) ─────────

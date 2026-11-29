@@ -291,8 +291,13 @@ export const blockSchemas: Record<string, BlockSchema> = {
           { value: 'oldest', label: 'Más antiguos' },
           { value: 'title',  label: 'Título (A-Z)' },
           { value: 'manual', label: 'Orden manual' },
+          { value: 'date_asc', label: 'Por fecha (más próxima primero)' },
+          { value: 'date_desc', label: 'Por fecha (más reciente primero)' },
         ],
       },
+      // HU-377 · agregadores por fecha (próximos eventos, últimas noticias).
+      date_field: { label: 'Campo fecha (clave)', type: 'text', storage: 'settings', help: 'Opcional. Ej: fecha. Se usa para ordenar por fecha y para «Solo próximos».' },
+      only_upcoming: { label: 'Solo próximos (fecha de hoy en adelante)', type: 'boolean', storage: 'settings', default: false },
       filter_field: { label: 'Filtrar por campo (clave)', type: 'text', storage: 'settings', help: 'Opcional. Clave de un campo del registro a filtrar.' },
       filter_value: { label: 'Valor del filtro', type: 'text', storage: 'settings', help: 'Opcional. Solo se muestran registros cuyo campo coincida.' },
       layout: {

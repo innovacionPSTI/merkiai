@@ -2229,6 +2229,16 @@ const adminEn: Record<string, string> = {
   "Facultades, áreas u oficinas con su información de contacto.": "Faculties, areas or offices with their contact information.",
   "Directorio de personas: cargo, dependencia y contacto.": "People directory: position, department and contact.",
   "Acuerdos, resoluciones, reglamentos y documentos descargables.": "Agreements, resolutions, regulations and downloadable documents.",
+  // HU-376/377
+  "Estilo y visibilidad": "Style and visibility",
+  "Quién ve este bloque": "Who sees this block",
+  "Solo visitantes sin sesión": "Signed-out visitors only",
+  "Personaliza la página según el visitante (p. ej. invitar a inscribirse solo a quien no tiene cuenta).": "Personalize the page per visitor (e.g. invite only people without an account to sign up).",
+  "Por fecha (más próxima primero)": "By date (soonest first)",
+  "Por fecha (más reciente primero)": "By date (latest first)",
+  "Campo fecha (clave)": "Date field (key)",
+  "Opcional. Ej: fecha. Se usa para ordenar por fecha y para «Solo próximos».": "Optional. E.g. fecha. Used to sort by date and for “Upcoming only”.",
+  "Solo próximos (fecha de hoy en adelante)": "Upcoming only (from today onward)",
 }
 
 export default adminEn
