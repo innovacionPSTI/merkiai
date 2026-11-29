@@ -2212,6 +2212,23 @@ const adminEn: Record<string, string> = {
   "Reactivada": "Reactivated",
   "Cancelar al vencer": "Cancel at period end",
   "Cancelar ya": "Cancel now",
+  // E23 · portal
+  "Plantillas de portal": "Portal templates",
+  "Quién puede verla": "Who can see it",
+  "Todo el público": "Everyone",
+  "Solo usuarios con sesión": "Signed-in users only",
+  "Solo miembros con membresía activa": "Members with an active membership only",
+  "Las páginas privadas no aparecen en buscadores ni en el buscador del sitio.": "Private pages don't appear in search engines or in the site search.",
+  "Noticias": "News",
+  "Eventos": "Events",
+  "Dependencias": "Departments",
+  "Directorio": "Directory",
+  "Normativa y documentos": "Regulations and documents",
+  "Noticias y comunicados con fecha, imagen y resumen.": "News and announcements with date, image and summary.",
+  "Agenda de eventos con fecha, lugar e inscripción.": "Event calendar with date, venue and registration.",
+  "Facultades, áreas u oficinas con su información de contacto.": "Faculties, areas or offices with their contact information.",
+  "Directorio de personas: cargo, dependencia y contacto.": "People directory: position, department and contact.",
+  "Acuerdos, resoluciones, reglamentos y documentos descargables.": "Agreements, resolutions, regulations and downloadable documents.",
 }
 
 export default adminEn

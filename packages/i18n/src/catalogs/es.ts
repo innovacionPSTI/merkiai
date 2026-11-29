@@ -74,6 +74,15 @@ const es = {
       valid: 'Certificado válido', revoked: 'Certificado revocado', invalid: 'Certificado no válido',
       holder: 'Titular', document: 'Documento', certificate: 'Certificado', issued: 'Expedido', issuer: 'Expedido por', code: 'Código', revoked_on: 'Revocado el',
     },
+    search: {
+      title: 'Buscar en el sitio', label: 'Qué quieres buscar', placeholder: 'Escribe al menos 2 letras…', submit: 'Buscar',
+      count: '{n} resultados para «{q}»', empty: 'No encontramos resultados para «{q}».',
+      kind_page: 'Página', kind_post: 'Blog', kind_record: 'Contenido', kind_product: 'Producto',
+    },
+    intranet: {
+      login_title: 'Contenido para usuarios registrados', login_hint: 'Inicia sesión para ver esta página.', login_cta: 'Iniciar sesión',
+      members_title: 'Contenido exclusivo para miembros', members_hint: 'Esta página está disponible para quienes tienen una membresía activa.', members_cta: 'Ver membresías',
+    },
     memberships: {
       index_title: 'Planes y membresías', index_intro: 'Elige tu plan e inscríbete en línea.', empty: 'Aún no hay planes disponibles.', view: 'Ver plan',
       trial: '{days} días de prueba gratis', installments: '{n} cuotas', indefinite: 'Hasta que canceles',

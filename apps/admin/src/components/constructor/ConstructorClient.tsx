@@ -21,7 +21,7 @@ import { getPreviewUrlAction } from '@/app/constructor/preview-action'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
-interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null }
+interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null; access?: string }
 
 // HU-350 AC-2 · etiquetas de tipo de página para el filtro de la lista.
 const PAGE_TYPE_LABELS: Record<string, string> = {
@@ -980,6 +980,19 @@ export default function ConstructorClient({
                           <label className="block text-xs font-semibold text-slate-500 mb-1"><T>Imagen al compartir (redes)</T></label>
                           <ImageUpload value={cur.og_image_url ?? ''} onChange={(url) => savePageMeta({ og_image_url: url || null })} bucket="content" label="" sizeClass="h-24" />
                           <p className="text-[11px] text-slate-400 mt-1"><T>Recomendado 1200×630 px. Vacío = imagen general de la tienda.</T></p>
+                        </div>
+                      )}
+                      {/* E23 · HU-343 · intranet: quién puede ver la página (solo si la migración e17/95 corrió). */}
+                      {cur && cur.access !== undefined && cur.page_type !== 'region' && (
+                        <div>
+                          <label htmlFor="page-access" className="block text-xs font-semibold text-slate-500 mb-1"><T>Quién puede verla</T></label>
+                          <select id="page-access" value={cur.access ?? 'public'} onChange={(e) => savePageMeta({ access: e.target.value })}
+                            className="w-full h-9 rounded-lg border border-slate-300 text-sm px-2">
+                            <option value="public">{tx('Todo el público')}</option>
+                            <option value="authenticated">{tx('Solo usuarios con sesión')}</option>
+                            <option value="members">{tx('Solo miembros con membresía activa')}</option>
+                          </select>
+                          <p className="text-[11px] text-slate-400 mt-1"><T>Las páginas privadas no aparecen en buscadores ni en el buscador del sitio.</T></p>
                         </div>
                       )}
                       <label className="flex items-center gap-2 text-sm text-slate-600">

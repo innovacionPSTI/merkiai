@@ -70,6 +70,15 @@ const en = {
       valid: 'Valid certificate', revoked: 'Revoked certificate', invalid: 'Invalid certificate',
       holder: 'Holder', document: 'Document', certificate: 'Certificate', issued: 'Issued', issuer: 'Issued by', code: 'Code', revoked_on: 'Revoked on',
     },
+    search: {
+      title: 'Search the site', label: 'What are you looking for', placeholder: 'Type at least 2 letters…', submit: 'Search',
+      count: '{n} results for “{q}”', empty: 'No results found for “{q}”.',
+      kind_page: 'Page', kind_post: 'Blog', kind_record: 'Content', kind_product: 'Product',
+    },
+    intranet: {
+      login_title: 'Content for registered users', login_hint: 'Sign in to see this page.', login_cta: 'Sign in',
+      members_title: 'Members-only content', members_hint: 'This page is available to people with an active membership.', members_cta: 'See memberships',
+    },
     memberships: {
       index_title: 'Plans and memberships', index_intro: 'Choose your plan and enroll online.', empty: 'No plans are available yet.', view: 'View plan',
       trial: '{days}-day free trial', installments: '{n} installments', indefinite: 'Until you cancel',

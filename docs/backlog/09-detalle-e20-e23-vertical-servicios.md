@@ -227,25 +227,33 @@
 
 > Noticias/eventos, dependencias/facultades, directorios de personas, normativa/documentos como tipos de contenido de primera clase, editables desde el panel.
 
-**Estado:** 🔲 Horizonte. **Nota:** se apoya en el motor CMS schema-driven; el reto es el **volumen de tipos** y sus relaciones.
+**Estado:** 🟡 Parcial (v322) — base lista. **Nota:** se apoya en el motor CMS schema-driven; el reto es el **volumen de tipos** y sus relaciones.
+
+> **Dimensionamiento (v322):** el motor existe — **Colecciones** (HU-353: tipos con campos tipados, relaciones, registros publicados en `/<colección>/<registro>`, plantilla por tipo HU-354, listado dinámico, límites por plan). **Hecho:** `PORTAL_COLLECTION_TEMPLATES` (Noticias, Eventos, Dependencias, Directorio de personas, Normativa y documentos) con sus campos y relaciones (noticia/persona → dependencia); en **Contenido → Colecciones** aparecen como «Plantillas de portal» de un clic. **Pendiente (al priorizar E23):** vistas de calendario de eventos, filtros facetados por campo (tipo de documento, dependencia), versionado/vigencia de normativa, importación masiva por CSV para directorios grandes.
 
 ### HU-341 — Multiportal / sub-portales + navegación jerárquica profunda · E23 *(horizonte)*
 
 > Varios sub-portales bajo un mismo dominio (p. ej. facultades), con navegación jerárquica de varios niveles y herencia de plantilla/tema.
 
-**Estado:** 🔲 Horizonte.
+**Estado:** 🔲 Horizonte — requiere ADR.
+
+> **Dimensionamiento (v322):** ya existen navegación jerárquica con profundidad por plan (`max_niveles_nav`, HU-367), estilo por página (HU-253) y multi-dominio por tienda (HU-279). **Falta** el concepto de *sub-portal*: un ámbito por prefijo de ruta (`/facultad-x/…`) con su propia navegación, región de encabezado/pie y tema heredado del portal raíz, y permisos de edición por sub-portal (editor de facultad). Toca el enrutamiento del storefront, el resolver de chrome (StoreShell), roles del panel y el sitemap → se decide en un ADR (prefijo de ruta vs. subdominio por sub-portal, herencia de tema, alcance de roles) antes de implementar. Estimación: L-XL.
 
 ### HU-342 — Buscador y agregadores de contenido + portada dinámica · E23 *(horizonte)*
 
 > Buscador del portal, listados/agregadores (últimas noticias, próximos eventos) y portada compuesta por módulos dinámicos.
 
-**Estado:** 🔲 Horizonte.
+**Estado:** 🟡 Parcial (v322).
+
+> **Implementación (v322):** **buscador del sitio** `/buscar?q=` (`searchSite`): páginas públicas, entradas del blog, registros publicados de colecciones y productos activos; puntaje por título/cuerpo, extracto en texto plano, deduplicado; consulta saneada (sin comodines ni filtros inyectables); las páginas privadas (HU-343) y las regiones nunca aparecen. Agregadores y portada dinámica ya existen: bloque de listado dinámico de colecciones (HU-353/359) y Constructor con filas/columnas. **Pendiente:** índice de texto completo (Postgres `tsvector` con diccionario español) cuando el volumen lo exija, búsqueda dentro del cuerpo de páginas del Constructor y filtro «próximos» por campo fecha en el listado dinámico.
 
 ### HU-343 — Zonas autenticadas (intranet) + accesibilidad AA + multi-idioma · E23 *(horizonte)*
 
 > Secciones privadas (intranet), **accesibilidad AA** (exigencia del sector público/educativo) y **multi-idioma** apoyándose en E2·i18n (HU-114).
 
-**Estado:** 🔲 Horizonte.
+**Estado:** 🟡 Parcial (v322) — intranet básica hecha; AA e idiomas ya cubiertos por E28/HU-154.
+
+> **Implementación (v322):** migración **e17/95** `pages.access` (`public` | `authenticated` | `members`). En el Constructor, «Quién puede verla» por página. El storefront exige sesión o **membresía activa/en prueba (E20)**, muestra un aviso con «Iniciar sesión» (vuelve a la página) o «Ver membresías», marca `noindex` y excluye esas páginas del buscador. **Accesibilidad AA**: HU-154/248 (axe en E2E + lint a11y). **Multi-idioma**: E28 (HU-460…468). **Pendiente:** grupos/roles de intranet más finos que «miembro» (p. ej. docentes vs. estudiantes) y archivos privados (hoy los adjuntos de una página privada siguen siendo URLs públicas del bucket).
 
 ---
 

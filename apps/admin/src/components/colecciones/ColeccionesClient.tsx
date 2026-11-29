@@ -19,7 +19,9 @@ const TYPE_LABELS: Record<CollectionFieldType, string> = {
   select: 'Selección', relation: 'Relación',
 }
 
-export default function ColeccionesClient({ initialCollections, templatesByType = true }: { initialCollections: Collection[]; /** HU-359 · plantilla por tipo según el plan. */ templatesByType?: boolean }) {
+type PortalTemplate = { key: string; label: string; label_plural: string; description: string; icon: string; fields: CollectionField[] }
+
+export default function ColeccionesClient({ initialCollections, templatesByType = true, portalTemplates = [] }: { initialCollections: Collection[]; /** HU-359 · plantilla por tipo según el plan. */ templatesByType?: boolean; /** E23 · HU-340 · tipos de contenido de portal listos para usar. */ portalTemplates?: PortalTemplate[] }) {
   const tx = useTx()
   const [collections, setCollections] = useState<Collection[]>(initialCollections)
   const [sel, setSel] = useState<string | null>(initialCollections[0]?.key ?? null)
@@ -38,6 +40,17 @@ export default function ColeccionesClient({ initialCollections, templatesByType 
     const data = await res.json()
     if (!res.ok) { setMsg(data.error || 'No se pudo crear'); return }
     setCollections((cs) => [...cs, data]); setSel(data.key); setTab('campos'); setMsg(tx("Colección creada ✓"))
+  }
+
+  // E23 · HU-340 · crear un tipo de contenido de portal (noticias, eventos, directorio…) con sus campos.
+  async function createFromTemplate(tpl: PortalTemplate) {
+    const res = await fetch('/api/admin/cms/collections', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: tpl.key, label: tpl.label_plural, label_plural: tpl.label_plural, description: tpl.description, icon: tpl.icon, fields: tpl.fields }),
+    })
+    const data = await res.json()
+    if (!res.ok) { setMsg(data.error || tx('No se pudo crear')); return }
+    setCollections((cs) => [...cs, data]); setSel(data.key); setTab('campos'); setMsg(tx('Colección creada ✓'))
   }
 
   async function saveFields(fields: CollectionField[]) {
@@ -86,6 +99,20 @@ export default function ColeccionesClient({ initialCollections, templatesByType 
           ))}
           {collections.length === 0 && <p className="text-xs text-slate-400 py-6 text-center"><T>Sin colecciones aún.</T></p>}
         </div>
+        {portalTemplates.some((tpl) => !collections.some((c) => c.key === tpl.key)) && (
+          <div className="mt-6">
+            <p className="font-brand text-xs font-semibold text-brand-primary/50 uppercase tracking-wide mb-2"><T>Plantillas de portal</T></p>
+            <div className="space-y-1">
+              {portalTemplates.filter((tpl) => !collections.some((c) => c.key === tpl.key)).map((tpl) => (
+                <button key={tpl.key} type="button" onClick={() => void createFromTemplate(tpl)} title={tpl.description}
+                  className="w-full text-left px-3 py-2 rounded-xl text-sm border border-dashed border-slate-300 text-brand-primary/70 hover:bg-white">
+                  + {tx(tpl.label_plural)}
+                  <span className="block text-[11px] opacity-60">{tx(tpl.description)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </aside>
 
       <main className="flex-1 overflow-y-auto p-6">
