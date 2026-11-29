@@ -69,6 +69,15 @@ const es = {
   },
   web: {
     nav: { cart: 'Carrito', menu: 'Menú', logo: 'Logo' },
+    privacy: {
+      title: 'Tus datos personales',
+      intro: 'Puedes descargar una copia de toda tu información o pedirnos que la eliminemos (Ley 1581 de 2012).',
+      download: 'Descargar mis datos', download_hint: 'Archivo JSON con tu perfil, direcciones, pedidos, favoritos y reseñas.',
+      delete: 'Eliminar mi cuenta y mis datos',
+      delete_warning: 'Se borrarán tus direcciones, favoritos, carrito, avisos y suscripciones, y se anonimizará tu perfil. Tus pedidos se conservan con sus datos de facturación, porque la ley nos obliga a guardarlos. Esta acción no se puede deshacer y cerrará tu sesión.',
+      confirm_label: 'Escribe ELIMINAR para confirmar', delete_confirm: 'Eliminar definitivamente', deleting: 'Eliminando…', cancel: 'Cancelar',
+      error: 'No se pudo completar la solicitud. Inténtalo de nuevo.',
+    },
     consent: {
       title: 'Cookies y privacidad',
       body: 'Usamos cookies esenciales para que la tienda funcione (sesión, carrito, idioma). Con tu permiso también medimos el uso y la velocidad del sitio para mejorarlo. Puedes cambiar tu decisión cuando quieras.',

@@ -1194,7 +1194,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** `/account` (solicitud), proceso server-side, anonimización de histórico
-**Estado:** 🔲 Pendiente (roadmap v17) — requerido si se captura comportamiento (HU-136)
+**Estado:** ✅ Hecho (v316) — `queries/customer-privacy.ts`: AC-1 `exportCustomerData` (perfil, direcciones, pedidos, favoritos, carrito, reseñas, avisos de stock, boletín, carritos de recuperación, saldo) → «Descargar mis datos» en Mi cuenta → Configuración (`GET /api/account/privacy`, JSON); AC-2 `eraseCustomerData`: borra direcciones/favoritos/carrito/segmentos/avisos/boletín/carritos abandonados, anonimiza cliente (`borrado+<id>@anonimo.invalid`) y nombre en reseñas, **conserva pedidos y saldo a favor** (obligación legal), y elimina el usuario de acceso (Hexclave); confirmación escrita «ELIMINAR»; el comercio también atiende solicitudes desde Clientes → ficha → «Datos personales (habeas data)»; AC-3 auditoría `privacy.export` / `privacy.erase` (sin correo del titular en la supresión). Política y derechos enlazados desde Privacidad.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

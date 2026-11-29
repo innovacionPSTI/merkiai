@@ -65,6 +65,15 @@ const en = {
   },
   web: {
     nav: { cart: 'Cart', menu: 'Menu', logo: 'Logo' },
+    privacy: {
+      title: 'Your personal data',
+      intro: 'You can download a copy of all your information or ask us to delete it.',
+      download: 'Download my data', download_hint: 'JSON file with your profile, addresses, orders, favorites and reviews.',
+      delete: 'Delete my account and data',
+      delete_warning: 'Your addresses, favorites, cart, alerts and subscriptions will be deleted and your profile anonymized. Your orders are kept with their invoicing details, because the law requires us to keep them. This cannot be undone and will sign you out.',
+      confirm_label: 'Type ELIMINAR to confirm', delete_confirm: 'Delete permanently', deleting: 'Deleting…', cancel: 'Cancel',
+      error: 'The request could not be completed. Please try again.',
+    },
     consent: {
       title: 'Cookies and privacy',
       body: 'We use essential cookies so the store works (session, cart, language). With your permission we also measure site usage and speed to improve it. You can change your choice at any time.',

@@ -2015,6 +2015,15 @@ const adminEn: Record<string, string> = {
   "Lento": "Slow",
   "Pocos datos": "Not enough data",
   "Presupuesto (umbral «Bueno»): LCP ≤ {lcp}, INP ≤ {inp}, CLS ≤ {cls}. Se clasifica con al menos 5 visitas. {total} mediciones en el período.": "Budget (\"Good\" threshold): LCP ≤ {lcp}, INP ≤ {inp}, CLS ≤ {cls}. Rated with at least 5 visits. {total} measurements in the period.",
+  // HU-151 · habeas data
+  "Datos personales (habeas data)": "Personal data (data subject rights)",
+  "Atiende solicitudes del cliente: entrega una copia de sus datos o suprímelos. Los pedidos y el saldo a favor se conservan por obligación legal.": "Handle the customer's requests: hand over a copy of their data or erase it. Orders and store credit are kept as required by law.",
+  "Descargar sus datos": "Download their data",
+  "Suprimir sus datos": "Erase their data",
+  "Escribe ELIMINAR para confirmar": "Type ELIMINAR to confirm",
+  "Eliminando…": "Deleting…",
+  "Suprimir definitivamente": "Erase permanently",
+  "No se pudo completar": "Could not complete",
 }
 
 export default adminEn
