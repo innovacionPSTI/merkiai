@@ -2024,6 +2024,25 @@ const adminEn: Record<string, string> = {
   "Eliminando…": "Deleting…",
   "Suprimir definitivamente": "Erase permanently",
   "No se pudo completar": "Could not complete",
+  // HU-320/321/324 · formularios y landings
+  "Formularios": "Forms",
+  "Envíos de los formularios de tu sitio (contacto, cotizaciones, inscripciones). Agrega un formulario desde el Constructor con el bloque «Formulario».": "Submissions from your site forms (contact, quotes, sign-ups). Add a form from the Builder with the “Form” block.",
+  "Los formularios se activan al aplicar la migración de base de datos de formularios.": "Forms are enabled once the forms database migration is applied.",
+  "Bandeja": "Inbox",
+  "Nuevos": "New",
+  "Archivados": "Archived",
+  "Formulario": "Form",
+  "Todos los formularios": "All forms",
+  "No hay envíos en esta vista.": "No submissions in this view.",
+  "Nuevo": "New",
+  "Leído": "Read",
+  "Archivado": "Archived",
+  "Responder por correo": "Reply by email",
+  "Archivar": "Archive",
+  "Marcar como nuevo": "Mark as new",
+  "Mostrando {n} de {total}. Usa la exportación CSV para ver todos.": "Showing {n} of {total}. Use the CSV export to see all.",
+  "Imagen al compartir (redes)": "Share image (social)",
+  "Recomendado 1200×630 px. Vacío = imagen general de la tienda.": "Recommended 1200×630 px. Empty = the store's general image.",
 }
 
 export default adminEn

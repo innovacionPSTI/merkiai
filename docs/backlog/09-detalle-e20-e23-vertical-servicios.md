@@ -99,7 +99,7 @@
 
 > Como comerciante, quiero construir formularios configurables (campos, validación, obligatoriedad) como un bloque más del Constructor, para capturar información sin pedir desarrollo.
 
-**Estimación:** L (8 puntos) · **Módulo:** tipo de bloque "formulario" schema-driven (sobre `page_sections`/`section_items`) + definición de campos + render en storefront + envío server-side · **Estado:** 🔲 Pendiente.
+**Estimación:** L (8 puntos) · **Módulo:** tipo de bloque "formulario" schema-driven (sobre `page_sections`/`section_items`) + definición de campos + render en storefront + envío server-side · **Estado:** ✅ Hecho (v317) — bloque `form` en `blocks/schema.ts` (campos = ítems `form_field`: texto, correo, teléfono, texto largo, número, lista, casilla, fecha; obligatorio, ayuda, ejemplo, opciones); nace con Nombre/Correo/Teléfono/Mensaje; viaja en plantillas/presets/paquetes como cualquier bloque (AC-1/2). Envío `POST /api/forms`: validación en servidor contra la definición publicada (`validateSubmission`), autorización de datos obligatoria, honeypot + tiempo mínimo + rate-limit por IP (AC-3); `form_submissions` con RLS por tenant (AC-4). Archivo adjunto: pendiente (requiere storage público con antivirus). 
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -112,7 +112,7 @@
 
 > Como equipo de marketing/admisiones, quiero ver y exportar los envíos de formularios (leads) y recibir notificación, para gestionarlos.
 
-**Estimación:** M (5 puntos) · **Módulo:** tabla `leads` + bandeja en admin (listado/filtros/export CSV) + notificación (correo) · **Estado:** 🔲 Pendiente — se apoya en HU-320.
+**Estimación:** M (5 puntos) · **Módulo:** tabla `leads` + bandeja en admin (listado/filtros/export CSV) + notificación (correo) · **Estado:** ✅ Hecho (v317) — `form_submissions` (origen página/bloque + UTM), admin **Ventas → Formularios**: bandeja nuevos/archivados/todos, filtro por formulario, detalle, marcar leído/archivar, responder por correo, export CSV seguro (auditado); aviso por correo al `notify_email` del bloque o al correo de la tienda (best-effort). 
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -149,7 +149,7 @@
 
 > Como marketing, quiero landing pages duplicables con formulario de captura y Open Graph, para campañas de lead magnet.
 
-**Estimación:** S (3 puntos) · **Módulo:** tipo de página "landing" en el Constructor + bloque de formulario (HU-320) + OG configurable; duplicable vía paquete de página (HU-255) · **Estado:** 🔲 Pendiente.
+**Estimación:** S (3 puntos) · **Módulo:** tipo de página "landing" en el Constructor + bloque de formulario (HU-320) + OG configurable; duplicable vía paquete de página (HU-255) · **Estado:** ✅ Hecho (v317) — la página tipo «Landing» nace con hero + tarjetas + **formulario**; duplicable (HU-255); imagen Open Graph por página (`pages.og_image_url`, en el panel de la página del Constructor) + `twitter:card`; atribución UTM en cada envío. 
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

@@ -38,10 +38,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // HU-463/462 · título y descripción traducidos + canónica/hreflang por idioma.
   const page = (await localizeOne(db, 'page', raw)) ?? raw
 
+  const og = (raw as { og_image_url?: string | null }).og_image_url
   return {
     title: page.meta_title ?? page.label,
     description: page.meta_description ?? undefined,
     alternates: await alternatesFor(`/${slug}`).catch(() => undefined),
+    // HU-324 · Open Graph por página (landing/campañas).
+    openGraph: {
+      title: page.meta_title ?? page.label,
+      description: page.meta_description ?? undefined,
+      ...(og ? { images: [{ url: og, width: 1200, height: 630 }] } : {}),
+    },
+    ...(og ? { twitter: { card: 'summary_large_image' as const, images: [og] } } : {}),
   }
 }
 

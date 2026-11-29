@@ -65,6 +65,11 @@ const en = {
   },
   web: {
     nav: { cart: 'Cart', menu: 'Menu', logo: 'Logo' },
+    forms: {
+      submit: 'Send', sending: 'Sending…', choose: 'Choose an option',
+      success: 'Thank you! We received your message.', error: 'We could not send the form. Check your details and try again.',
+      consent: 'I authorize the processing of my personal data under the', privacy: 'Privacy policy',
+    },
     privacy: {
       title: 'Your personal data',
       intro: 'You can download a copy of all your information or ask us to delete it.',

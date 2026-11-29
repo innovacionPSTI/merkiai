@@ -69,6 +69,11 @@ const es = {
   },
   web: {
     nav: { cart: 'Carrito', menu: 'Menú', logo: 'Logo' },
+    forms: {
+      submit: 'Enviar', sending: 'Enviando…', choose: 'Elige una opción',
+      success: '¡Gracias! Recibimos tu mensaje.', error: 'No pudimos enviar el formulario. Revisa los datos e inténtalo de nuevo.',
+      consent: 'Autorizo el tratamiento de mis datos personales según la', privacy: 'Política de privacidad',
+    },
     privacy: {
       title: 'Tus datos personales',
       intro: 'Puedes descargar una copia de toda tu información o pedirnos que la eliminemos (Ley 1581 de 2012).',

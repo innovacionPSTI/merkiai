@@ -79,7 +79,8 @@ export async function listNavItems(db: Db): Promise<T<'nav_items'>[]> {
 
 /** Páginas del sitio (columnas del Constructor) por orden. */
 export async function listPagesForBuilder(db: Db): Promise<Row[]> {
-  const { data } = await db.from('pages').select('key, label, slug, style, page_type, enabled, meta_title, meta_description, show_in_footer').order('order_index')
+  // HU-324 · `*` incluye `og_image_url` cuando la migración e17/90 corrió (sin romper antes).
+  const { data } = await db.from('pages').select('*').order('order_index')
   return (data ?? []) as Row[]
 }
 

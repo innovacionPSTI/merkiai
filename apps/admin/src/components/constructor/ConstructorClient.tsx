@@ -11,6 +11,7 @@
  */
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getBlockSchema, listTemplates, getTemplateHomeLayout } from '@merkiai/database/blocks'
+import ImageUpload from '@/components/ImageUpload'
 import { Icon, ConfirmDialog, PromptModal, WizardModal } from '@merkiai/ui'
 import SectionEditor from './SectionEditor'
 import AddBlockCatalog from './AddBlockCatalog'
@@ -20,7 +21,7 @@ import { getPreviewUrlAction } from '@/app/constructor/preview-action'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
-interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean }
+interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null }
 
 // HU-350 AC-2 · etiquetas de tipo de página para el filtro de la lista.
 const PAGE_TYPE_LABELS: Record<string, string> = {
@@ -38,7 +39,7 @@ const PAGE_TYPE_DISPLAY: Record<string, string> = {
 // HU-374 · estructura de arranque por tipo de página (bloques típicos). 'custom'
 // y lo no listado nacen en blanco. Reusa los section_type del catálogo de bloques.
 const PAGE_TYPE_SEED: Record<string, string[]> = {
-  landing:  ['hero', 'cards', 'cta'],
+  landing:  ['hero', 'cards', 'form'],
   services: ['hero', 'cards', 'cta'],
   about:    ['hero', 'text'],
   faq:      ['hero', 'faq'],
@@ -973,6 +974,14 @@ export default function ConstructorClient({
                         <textarea defaultValue={cur?.meta_description ?? ''} rows={2} onBlur={(e) => e.target.value !== (cur?.meta_description ?? '') && savePageMeta({ meta_description: e.target.value || null })}
                           className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm resize-none" placeholder={tx("Descripción para buscadores")} />
                       </div>
+                      {/* HU-324 · imagen al compartir (Open Graph); solo si la migración e17/90 corrió. */}
+                      {cur && cur.og_image_url !== undefined && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-500 mb-1"><T>Imagen al compartir (redes)</T></label>
+                          <ImageUpload value={cur.og_image_url ?? ''} onChange={(url) => savePageMeta({ og_image_url: url || null })} bucket="content" label="" sizeClass="h-24" />
+                          <p className="text-[11px] text-slate-400 mt-1"><T>Recomendado 1200×630 px. Vacío = imagen general de la tienda.</T></p>
+                        </div>
+                      )}
                       <label className="flex items-center gap-2 text-sm text-slate-600">
                         <input type="checkbox" checked={cur?.show_in_footer === true} onChange={(e) => savePageMeta({ show_in_footer: e.target.checked })} />
                         <T>Mostrar en el footer</T>
