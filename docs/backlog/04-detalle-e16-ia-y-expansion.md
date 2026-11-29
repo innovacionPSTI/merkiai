@@ -1210,7 +1210,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** banner/preferencias de consentimiento, gating de telemetría (HU-136)
-**Estado:** 🔲 Pendiente (roadmap v17) — **desbloquea legalmente HU-136**
+**Estado:** ✅ Hecho (v315) — `apps/web/src/lib/consent.ts` (cookie `mk_consent` v1, 180 días, opt-in), `ConsentProvider`/`ConsentGate`/`ConsentBanner`: AC-1 banner en la primera visita con «Aceptar todo» / «Solo esenciales» / «Personalizar» (esenciales siempre activas, analítica y publicidad por separado); AC-2 Vercel Analytics y los Core Web Vitals (HU-155) se montan solo con «Analítica» (base para HU-136); AC-3 decisión en cookie leída en el servidor (sin parpadeo), revocable desde «Preferencias de cookies» en el pie y en Privacidad. E2E `consent.store.spec.ts`. — **desbloquea legalmente HU-136**
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

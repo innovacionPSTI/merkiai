@@ -65,7 +65,19 @@ const en = {
   },
   web: {
     nav: { cart: 'Cart', menu: 'Menu', logo: 'Logo' },
+    consent: {
+      title: 'Cookies and privacy',
+      body: 'We use essential cookies so the store works (session, cart, language). With your permission we also measure site usage and speed to improve it. You can change your choice at any time.',
+      privacy_link: 'Privacy policy', accept_all: 'Accept all', reject: 'Essential only', preferences: 'Customize', save: 'Save preferences', close: 'Close',
+      always_on: 'Always on', essential: 'Essential', essential_desc: 'Session, cart, language and favorites. Required to shop.',
+      analytics: 'Analytics and performance', analytics_desc: 'Page visits and speed, without personal data.',
+      marketing: 'Advertising', marketing_desc: 'Campaign measurement and personalized ads.',
+      settings_link: 'Cookie preferences', rights_title: 'Your personal data',
+      rights_body: 'You can download a copy of your data or ask us to delete your account from My account → Settings. We only keep what the law requires (for example, invoicing of your orders).',
+      rights_link: 'Manage my data',
+    },
     footer: {
+      cookies: 'Cookies',
       rights: 'All rights reserved.', shop: 'Shop', all_products: 'All products', new: 'New arrivals',
       blog: 'Blog', all_posts: 'All articles', services: 'Services', about: 'About us', story: 'Our story',
       contact: 'Contact', legal: 'Legal', terms: 'Terms', privacy: 'Privacy',

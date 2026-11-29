@@ -7,12 +7,14 @@ import CartSyncOnLogin from '@/components/auth/CartSyncOnLogin'
 import WishlistSyncOnLogin from '@/components/auth/WishlistSyncOnLogin'
 import { buildThemeCSS } from '@/lib/theme-css'
 import { getStoreContext } from '@/lib/store-context'
-import { headers } from 'next/headers'
+import { headers, cookies } from 'next/headers'
 import { getPageLang } from '@/lib/request-locale'
 import { getRequestCurrency } from '@/lib/request-pricing'
 import CartCurrencySync from '@/components/cart/CartCurrencySync'
 import { I18nProvider } from '@/components/i18n/I18nProvider'
 import WebVitalsReporter from '@/components/perf/WebVitalsReporter'
+import { ConsentProvider, ConsentGate } from '@/components/consent/ConsentProvider'
+import { CONSENT_COOKIE, parseConsent } from '@/lib/consent'
 import './globals.css'
 
 // ── Fuentes ───────────────────────────────────────────────────────────────────
@@ -106,6 +108,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const lang = await getPageLang().catch(() => 'es-CO')
   // HU-467 · moneda de los precios de la página (la del mercado de la visita).
   const currency = await getRequestCurrency().catch(() => 'COP')
+  // HU-152 · consentimiento: la decisión llega en la cookie (sin parpadeo del banner).
+  const consent = parseConsent((await cookies()).get(CONSENT_COOKIE)?.value)
+  const vitalsOn = Number(process.env.NEXT_PUBLIC_VITALS_SAMPLE_RATE ?? 1) > 0
+  const needsConsent = analyticsEnabled || vitalsOn
 
   return (
     <html lang={lang}>
@@ -126,12 +132,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <StackTheme nonce={nonce}>
             <Suspense fallback={null}><CartSyncOnLogin /></Suspense>
             <Suspense fallback={null}><WishlistSyncOnLogin /></Suspense>
-            <I18nProvider locale={lang} currency={currency}><CartCurrencySync />{children}</I18nProvider>
+            <I18nProvider locale={lang} currency={currency}>
+              <ConsentProvider initial={consent} needsConsent={needsConsent}>
+                <CartCurrencySync />{children}
+                {/* HU-152 · medición solo con consentimiento de "Analítica". */}
+                <ConsentGate category="analytics">
+                  {analyticsEnabled && <Analytics />}
+                  {/* HU-155 · Core Web Vitals reales por página (sin datos personales). */}
+                  <WebVitalsReporter />
+                </ConsentGate>
+              </ConsentProvider>
+            </I18nProvider>
           </StackTheme>
         </StackProvider>
-        {analyticsEnabled && <Analytics />}
-        {/* HU-155 · Core Web Vitals reales por página (sin datos personales). */}
-        <WebVitalsReporter />
       </body>
     </html>
   )
