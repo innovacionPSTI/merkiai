@@ -65,6 +65,20 @@ const en = {
   },
   web: {
     nav: { cart: 'Cart', menu: 'Menu', logo: 'Logo' },
+    certificates: {
+      title: 'Certificate verification', not_found: 'We could not find a certificate with that code. Check that it is typed correctly.',
+      valid: 'Valid certificate', revoked: 'Revoked certificate', invalid: 'Invalid certificate',
+      holder: 'Holder', document: 'Document', certificate: 'Certificate', issued: 'Issued', issuer: 'Issued by', code: 'Code', revoked_on: 'Revoked on',
+    },
+    requests: {
+      download_certificate: 'Download certificate', verify_certificate: 'Verify certificate',
+      submit: 'Submit request', error: 'We could not submit the request. Check your details and try again.',
+      sent_title: 'Request received!', sent_number: 'Your request number is {number}.',
+      sent_hint: 'We sent you an email with a link to track its status.', track: 'View status',
+      file_hint: 'PDF, JPG, PNG, WEBP or DOCX · up to 4 MB in total.',
+      track_title: 'Your request status', number: 'Request number', code: 'Tracking code',
+      code_hint: 'It is in the link of the email we sent you.', check: 'Check', not_found: 'We could not find a request with those details.',
+    },
     forms: {
       submit: 'Send', sending: 'Sending…', choose: 'Choose an option',
       success: 'Thank you! We received your message.', error: 'We could not send the form. Check your details and try again.',

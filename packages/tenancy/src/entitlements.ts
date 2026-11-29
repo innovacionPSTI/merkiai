@@ -154,6 +154,15 @@ export const FEATURES = {
   MARKETS: 'markets',
   /** HU-467 · vender cada mercado en su moneda (precios locales, IVA por país). */
   MULTI_CURRENCY: 'multi_currency',
+  // ── E20–E22 · Vertical servicios/educación ─────────────────────────────────
+  /** HU-322 · trámites/solicitudes con estados, adjuntos y seguimiento. */
+  REQUESTS: 'tramites',
+  /** HU-323 · certificados PDF con verificación pública. */
+  CERTIFICATES: 'certificados',
+  /** HU-311…314 · membresías/matrículas con cobro recurrente. */
+  MEMBERSHIPS: 'membresias',
+  /** HU-330…332 · píxeles, atribución y email-marketing. */
+  MARKETING: 'marketing',
 } as const
 
 /** Claves de límite (cuantitativas; null = ilimitado). */
@@ -184,6 +193,10 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: FEATURES.INVENTORY,      kind: 'feature', label: 'Operaciones e inventario',   description: 'Ítems de inventario, libro de movimientos, compras, recetas y producción.', default: false },
   { key: FEATURES.PRICE_LISTS,    kind: 'feature', label: 'Listas de precio',          description: 'Precios por canal (en línea/mostrador), sede o segmento de cliente, por encima del precio único.', default: false },
   { key: FEATURES.RECEIVABLES,    kind: 'feature', label: 'Cartera',                    description: 'Ventas a crédito, encargos con anticipo y apartados: saldos, abonos, cuotas y estado de cuenta.', default: false },
+  { key: FEATURES.REQUESTS,       kind: 'feature', label: 'Trámites',                   description: 'Solicitudes con estados, adjuntos, revisión y seguimiento por el solicitante.', default: false },
+  { key: FEATURES.CERTIFICATES,   kind: 'feature', label: 'Certificados',               description: 'Certificados PDF con código de verificación pública.', default: false },
+  { key: FEATURES.MEMBERSHIPS,    kind: 'feature', label: 'Membresías y matrículas',    description: 'Planes con cobro recurrente, estado de membresía y portal del cliente.', default: false },
+  { key: FEATURES.MARKETING,      kind: 'feature', label: 'Marketing',                  description: 'Píxeles de medición, atribución de campañas y email-marketing.', default: false },
   { key: FEATURES.CONSIGNMENT,    kind: 'feature', label: 'Consignación',               description: 'Dejar mercancía a aliados que la venden y pagan de a poco, con devolución de lo no vendido (requiere multiubicación).', default: false },
   { key: FEATURES.QUOTES,         kind: 'feature', label: 'Cotizaciones y apartado',    description: 'Pedidos en borrador (cotización) convertibles a orden y apartado con abonos parciales.', default: false },
   { key: FEATURES.VIP_EARLY_ACCESS, kind: 'feature', label: 'Club VIP / acceso anticipado', description: 'Segmentos de clientes y campañas de venta exclusiva por tiempo limitado.', default: false },

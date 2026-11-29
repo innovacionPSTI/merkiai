@@ -69,6 +69,20 @@ const es = {
   },
   web: {
     nav: { cart: 'Carrito', menu: 'Menú', logo: 'Logo' },
+    certificates: {
+      title: 'Verificación de certificado', not_found: 'No encontramos un certificado con ese código. Revisa que esté bien escrito.',
+      valid: 'Certificado válido', revoked: 'Certificado revocado', invalid: 'Certificado no válido',
+      holder: 'Titular', document: 'Documento', certificate: 'Certificado', issued: 'Expedido', issuer: 'Expedido por', code: 'Código', revoked_on: 'Revocado el',
+    },
+    requests: {
+      download_certificate: 'Descargar certificado', verify_certificate: 'Verificar certificado',
+      submit: 'Enviar solicitud', error: 'No pudimos radicar la solicitud. Revisa los datos e inténtalo de nuevo.',
+      sent_title: '¡Solicitud recibida!', sent_number: 'Tu número de solicitud es {number}.',
+      sent_hint: 'Te enviamos un correo con el enlace para seguir su estado.', track: 'Ver el estado',
+      file_hint: 'PDF, JPG, PNG, WEBP o DOCX · máximo 4 MB en total.',
+      track_title: 'Estado de tu solicitud', number: 'Número de solicitud', code: 'Código de seguimiento',
+      code_hint: 'Está en el enlace del correo que te enviamos.', check: 'Consultar', not_found: 'No encontramos una solicitud con esos datos.',
+    },
     forms: {
       submit: 'Enviar', sending: 'Enviando…', choose: 'Elige una opción',
       success: '¡Gracias! Recibimos tu mensaje.', error: 'No pudimos enviar el formulario. Revisa los datos e inténtalo de nuevo.',

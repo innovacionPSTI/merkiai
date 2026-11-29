@@ -124,7 +124,7 @@
 
 > Como operador, quiero un motor genérico de solicitudes con estados, adjuntos, revisión y notificaciones, para resolver certificación por experiencia y cualquier otro trámite sin construir cada flujo a medida.
 
-**Estimación:** XL (13 puntos) · **Módulo:** `request_types` (definición de flujo + estados) + `requests` (instancias, adjuntos en storage, historial de estado) + panel de revisión + notificaciones por estado + auditoría. **Refactor:** la devolución (HU-107a) pasa a ser una instancia de este motor · **Estado:** 🔲 Pendiente.
+**Estimación:** XL (13 puntos) · **Módulo:** `request_types` (definición de flujo + estados) + `requests` (instancias, adjuntos en storage, historial de estado) + panel de revisión + notificaciones por estado + auditoría. **Refactor:** la devolución (HU-107a) pasa a ser una instancia de este motor · **Estado:** ✅ Hecho (v319) — migración `e17/91`: `request_types` (estados con final/aviso, transiciones, campos del formulario incl. archivo, estado de certificado), `requests` (número público + token de seguimiento), `request_events` (historial visible/interno), `request_attachments` (adjuntos privados en BD, PDF/JPG/PNG/WEBP/DOCX, 4 MB por envío — límite de Vercel). Capa `queries/requests.ts` (normalización y transiciones puras, plantillas *Certificación por experiencia* y *Solicitud general/PQRS*). AC-1 estados/transiciones editables en el panel; AC-2 formulario público `/solicitudes/<clave>` con adjuntos, autorización de datos y anti-spam + seguimiento sin cuenta `/solicitudes/seguimiento`; AC-3 panel **Ventas → Trámites** (bandeja, detalle, soportes, cambio de estado con comentario visible/interno, aviso por correo, auditoría). AC-4 (RMA como tipo de trámite): **no migrado** — las devoluciones (HU-107a) siguen en su flujo propio; generalizarlas queda como refactor aparte para no tocar pedidos/stock. 
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -137,7 +137,7 @@
 
 > Como operador, quiero emitir certificados en PDF con datos dinámicos y una URL pública de verificación, para entregar y autenticar constancias.
 
-**Estimación:** L (8 puntos) · **Módulo:** plantilla de certificado + generación PDF server-side con datos del solicitante/membresía + `certificates` (id público, hash) + página de verificación · **Estado:** 🔲 Pendiente — se apoya en HU-322 (y opcionalmente HU-311).
+**Estimación:** L (8 puntos) · **Módulo:** plantilla de certificado + generación PDF server-side con datos del solicitante/membresía + `certificates` (id público, hash) + página de verificación · **Estado:** ✅ Hecho (v319) — migración `e17/92` (`certificates` con código público + huella SHA-256 del contenido + revocación; `request_types.certificate_template`). AC-1 se emite solo al llegar el trámite a su estado de certificado (título/texto con `{nombre}`, `{documento}`, `{tramite}`, `{fecha}` y firmante) o a mano; PDF A4 generado en el servidor sin dependencias (`lib/certificate-pdf.ts`); el titular lo descarga desde su seguimiento. AC-2 verificación pública `/verificar/<código>` (válido/revocado/alterado, documento enmascarado, sin indexar). AC-3 listado en Trámites → Certificados con PDF y revocación con motivo (auditado). 
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
