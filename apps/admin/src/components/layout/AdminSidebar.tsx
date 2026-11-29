@@ -96,6 +96,7 @@ const NAV: NavNode[] = [
     children: [
       { kind: 'leaf', href: '/pedidos',  icon: <Icon name="order" />,    label: 'Pedidos',  section: 'pedidos' },
       { kind: 'leaf', href: '/reportes', icon: <Icon name="chart" />,    label: 'Reportes', section: 'pedidos' },
+      { kind: 'leaf', href: '/marketing', icon: <Icon name="chart" />,   label: 'Campañas', section: 'pedidos' },
       { kind: 'leaf', href: '/clientes', icon: <Icon name="customer" />, label: 'Clientes', section: 'clientes' },
       { kind: 'leaf', href: '/formularios', icon: <Icon name="list" />,   label: 'Formularios', section: 'clientes' },
       { kind: 'leaf', href: '/tramites',    icon: <Icon name="audit" />,  label: 'Trámites',    section: 'clientes' },
@@ -165,6 +166,7 @@ const NAV: NavNode[] = [
       { href: '/configuracion/envios',  label: 'Envíos',  icon: <Icon name="truck" />, fullAccessOnly: true },
       { href: '/configuracion/pagos',   label: 'Pagos',   icon: <Icon name="money" />, fullAccessOnly: true },
       { href: '/configuracion/emails',  label: 'Emails',  icon: <Icon name="bell" />, fullAccessOnly: true },
+      { href: '/configuracion/marketing', label: 'Marketing', icon: <Icon name="chart" />, fullAccessOnly: true },
       { href: '/configuracion/plantillas-correo', label: 'Plantillas de correo', icon: <Icon name="newsletter" /> },
       { href: '/redirects',             label: 'Redirecciones', icon: <Icon name="external" /> },
       { href: '/configuracion/legal',   label: 'Legal', icon: <Icon name="lock" /> },

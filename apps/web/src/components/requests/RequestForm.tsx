@@ -8,8 +8,9 @@ import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { RequestFieldDef } from '@merkiai/database'
 import { useT } from '@/components/i18n/I18nProvider'
+import { track } from '@/lib/track'
 
-export default function RequestForm({ typeKey, fields }: { typeKey: string; fields: RequestFieldDef[] }) {
+export default function RequestForm({ typeKey, fields, typeName = null, marketingOptIn = false }: { typeKey: string; fields: RequestFieldDef[]; typeName?: string | null; marketingOptIn?: boolean }) {
   const t = useT('web.requests')
   const tf = useT('web.forms')
   const uid = useId()
@@ -19,18 +20,21 @@ export default function RequestForm({ typeKey, fields }: { typeKey: string; fiel
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<{ number: string | null; trackUrl?: string } | null>(null)
   const [consent, setConsent] = useState(false)
+  const [optIn, setOptIn] = useState(false)
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setBusy(true); setMsg(''); setErrors({})
     const fd = new FormData(e.currentTarget)
     fd.set('consent', consent ? 'true' : 'false')
+    if (marketingOptIn && optIn) fd.set('marketing_opt_in', 'true')
     fd.set('started_at', String(started.current))
     for (const [k, v] of new URLSearchParams(window.location.search).entries()) if (k.startsWith('utm_')) fd.set(k, v)
     try {
       const res = await fetch(`/api/requests/${encodeURIComponent(typeKey)}`, { method: 'POST', body: fd })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) { setErrors(d.fieldErrors ?? {}); setMsg(d.error ?? t('error')); return }
+      track('Lead', { source: typeName ?? typeKey }) // E22 · HU-330
       setDone({ number: d.number, trackUrl: d.trackUrl })
     } catch { setMsg(t('error')) } finally { setBusy(false) }
   }
@@ -89,6 +93,12 @@ export default function RequestForm({ typeKey, fields }: { typeKey: string; fiel
         <input id={`${uid}-consent`} type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4" />
         <span>{tf('consent')} <Link href="/privacy" className="underline">{tf('privacy')}</Link></span>
       </label>
+      {marketingOptIn && (
+        <label htmlFor={`${uid}-optin`} className="flex items-start gap-3 font-brand text-xs text-brand-primary/70">
+          <input id={`${uid}-optin`} type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-0.5 h-4 w-4" />
+          <span>{tf('marketing_opt_in')}</span>
+        </label>
+      )}
       {errors._files && <p className="font-brand text-sm text-red-600">{errors._files}</p>}
       {msg && <p role="alert" className="font-brand text-sm text-red-600">{msg}</p>}
       <button type="submit" disabled={busy || !consent} className="w-full rounded-full bg-brand-primary px-6 py-3 font-brand text-sm font-semibold text-brand-cream hover:bg-brand-dark disabled:opacity-50">

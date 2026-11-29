@@ -13,7 +13,7 @@ import { maskInstance } from '@/lib/mask-instance'
 
 const isFullAccess = (role: string) => role === 'super_admin' || role === 'admin'
 
-type Kind = 'payment' | 'shipping' | 'email'
+type Kind = 'payment' | 'shipping' | 'email' | 'marketing'
 
 function cleanCreds(creds?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}

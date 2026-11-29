@@ -5,9 +5,11 @@
  * al solicitante (número + enlace de seguimiento) y a la tienda.
  */
 import { NextRequest, NextResponse } from 'next/server'
+import { UTM_COOKIE } from '@merkiai/database/attribution'
 import {
   checkRateLimit, getRequestType, validateRequestValues, validateRequestFiles, createRequest, pickUtm,
   getStoreConfig, resolveEmailConfig, sendRawEmail, reportError, safeLog,
+  resolveAttribution, parseUtmCookie, syncMarketingContact,
 } from '@merkiai/database'
 import { escapeHtml } from '@merkiai/tenancy'
 import { resolveTenant } from '@/lib/tenant-context'
@@ -49,11 +51,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ key
       return NextResponse.json({ error: 'Revisa los campos marcados.', fieldErrors: { ...('errors' in v ? v.errors : {}), ...fileErrors } }, { status: 422 })
     }
     const name = v.entries.find((e) => /nombre/i.test(e.label))?.value ?? null
-    const utm = pickUtm(Object.fromEntries([...form.entries()].filter(([k]) => k.startsWith('utm_')).map(([k, val]) => [k, String(val)])))
+    const utm = resolveAttribution(
+      pickUtm(Object.fromEntries([...form.entries()].filter(([k]) => k.startsWith('utm_')).map(([k, val]) => [k, String(val)]))),
+      parseUtmCookie(req.cookies.get(UTM_COOKIE)?.value),
+    )
     const created = await createRequest(db, tenantId, type, {
       entries: v.entries, email: v.email, name, utm,
       files: await Promise.all(files.map(async (x) => ({ fieldId: x.fieldId, fieldLabel: x.fieldLabel, name: x.name, type: x.type, bytes: new Uint8Array(await x.file.arrayBuffer()) }))),
     })
+    // E22 · HU-332 · contacto al email-marketing solo con autorización explícita.
+    if (form.get('marketing_opt_in') === 'true' && v.email) {
+      await syncMarketingContact(db, tenantId, 'request', { email: v.email, name, attributes: { MERKIAI_SOURCE: type.name } })
+    }
     const trackUrl = `${baseUrlFromRequest(req)}/solicitudes/seguimiento?n=${encodeURIComponent(created.number)}&t=${encodeURIComponent(created.token)}`
 
     try {

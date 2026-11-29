@@ -10,7 +10,7 @@ import type { Db } from '../client'
 import type { Database } from '../types'
 import { sealCredentials, openCredentials } from '../lib/secret-box'
 
-export type IntegrationKind = 'payment' | 'shipping' | 'email'
+export type IntegrationKind = 'payment' | 'shipping' | 'email' | 'marketing'
 export type IntegrationEnv = 'test' | 'production'
 
 type Row = Database['public']['Tables']['integration_instances']['Row']

@@ -22,7 +22,7 @@ export interface ProviderField {
 }
 
 export interface ProviderDef {
-  kind: 'payment' | 'shipping' | 'email'
+  kind: 'payment' | 'shipping' | 'email' | 'marketing'
   provider: string
   label: string
   description: string
@@ -166,10 +166,29 @@ export const EMAIL_PROVIDERS: ProviderDef[] = [
   },
 ]
 
+/** E22 · HU-332 · email-marketing (contactos + listas que disparan secuencias). */
+export const MARKETING_PROVIDERS: ProviderDef[] = [
+  {
+    kind: 'marketing',
+    provider: 'brevo',
+    label: 'Brevo',
+    description: 'Contactos y secuencias de email-marketing: cada lead, solicitud o suscriptor que lo autorice se agrega a la lista que elijas y Brevo dispara la automatización.',
+    fields: [
+      { key: 'api_key',        label: 'API Key (xkeysib-…)', type: 'secret', placeholder: 'xkeysib-…', hint: 'Brevo → SMTP & API → API Keys.', required: true },
+      { key: 'list_leads',     label: 'ID de lista para leads de formularios', type: 'text', placeholder: '3', hint: 'Contacts → Lists → ID (número).' },
+      { key: 'list_requests',  label: 'ID de lista para solicitudes (trámites)', type: 'text', placeholder: '4' },
+      { key: 'list_customers', label: 'ID de lista para suscriptores del newsletter', type: 'text', placeholder: '5' },
+    ],
+    detectEnv: () => 'production',
+    requiredKeys: ['api_key'],
+  },
+]
+
 const ALL_PROVIDERS: Record<ProviderDef['kind'], ProviderDef[]> = {
   payment: PAYMENT_PROVIDERS,
   shipping: SHIPPING_PROVIDERS,
   email: EMAIL_PROVIDERS,
+  marketing: MARKETING_PROVIDERS,
 }
 
 export function providersFor(kind: ProviderDef['kind']): ProviderDef[] {

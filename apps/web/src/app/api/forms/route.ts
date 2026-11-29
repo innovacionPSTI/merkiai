@@ -5,9 +5,11 @@
  * rate-limit por IP, patrón HU-300), guarda el lead y avisa por correo (best-effort).
  */
 import { NextRequest, NextResponse } from 'next/server'
+import { UTM_COOKIE } from '@merkiai/database/attribution'
 import {
   checkRateLimit, getPublishedForm, validateSubmission, pickUtm, saveFormSubmission,
   getStoreConfig, resolveEmailConfig, sendRawEmail, reportError, safeLog,
+  resolveAttribution, parseUtmCookie, syncMarketingContact,
 } from '@merkiai/database'
 import { escapeHtml } from '@merkiai/tenancy'
 import { resolveTenant } from '@/lib/tenant-context'
@@ -20,7 +22,7 @@ export async function POST(req: NextRequest) {
   let tenantId = ''
   try {
     const body = await req.json().catch(() => ({})) as {
-      section_id?: unknown; values?: Record<string, unknown>; consent?: unknown; website?: unknown; started_at?: unknown; utm?: Record<string, unknown>
+      section_id?: unknown; values?: Record<string, unknown>; consent?: unknown; marketing_opt_in?: unknown; website?: unknown; started_at?: unknown; utm?: Record<string, unknown>
     }
     const sectionId = Number(body.section_id)
     if (!Number.isInteger(sectionId) || sectionId <= 0) return NextResponse.json({ error: 'Formulario no válido.' }, { status: 400 })
@@ -48,8 +50,16 @@ export async function POST(req: NextRequest) {
     const settings = (form.section.settings ?? {}) as Record<string, unknown>
     const formName = String(settings.form_name ?? form.section.title ?? 'Formulario').slice(0, 120)
     await saveFormSubmission(db, tenantId, {
-      sectionId, pageKey: form.section.page_key ?? null, formName, entries: v.entries, email: v.email, utm: pickUtm(body.utm),
+      sectionId, pageKey: form.section.page_key ?? null, formName, entries: v.entries, email: v.email,
+      // E22 · HU-331 · UTM de la URL o, si no, la campaña de primer toque.
+      utm: resolveAttribution(pickUtm(body.utm), parseUtmCookie(req.cookies.get(UTM_COOKIE)?.value)),
     })
+
+    // E22 · HU-332 · solo con autorización de marketing explícita (casilla opcional).
+    if (body.marketing_opt_in === true && v.email && settings.marketing_opt_in) {
+      const name = v.entries.find((e) => /nombre|name/i.test(e.label))?.value ?? null
+      await syncMarketingContact(db, tenantId, 'lead', { email: v.email, name, attributes: { MERKIAI_SOURCE: formName } })
+    }
 
     // Aviso al equipo (no bloquea el envío).
     try {

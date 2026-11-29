@@ -21,6 +21,8 @@ export default function FormSection({ section, items }: { section: PageSection; 
           submitLabel={section.cta_label || null}
           consentText={typeof settings.consent_text === 'string' && settings.consent_text.trim() ? settings.consent_text : null}
           successMessage={typeof settings.success_message === 'string' && settings.success_message.trim() ? settings.success_message : null}
+          formName={typeof settings.form_name === 'string' ? settings.form_name : null}
+          marketingOptIn={settings.marketing_opt_in === true}
         />
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { getRequestLocale } from '@/lib/request-locale'
 import { NextRequest, NextResponse } from 'next/server'
-import { resolveEmailConfig, subscribeNewsletter } from '@merkiai/database'
+import { resolveEmailConfig, subscribeNewsletter, syncMarketingContact } from '@merkiai/database'
 import { getMachineDb } from '@/lib/machine-db'
 import { sendNewsletterConfirmation, buildEmailConfig } from '@/lib/email'
 import { resolveTenant } from '@/lib/tenant-context'
@@ -18,6 +18,9 @@ export async function POST(req: NextRequest) {
 
     // Check if already subscribed to avoid duplicate confirmation emails (por tenant)
     const { wasAlreadyActive } = await subscribeNewsletter(tenantId, email, supabase)
+
+    // E22 · HU-332 · suscribirse es autorización de marketing → email-marketing (best-effort).
+    if (!wasAlreadyActive) await syncMarketingContact(supabase, tenantId, 'customer', { email: String(email).trim().toLowerCase() })
 
     // Send confirmation email only on first subscription
     if (!wasAlreadyActive) {

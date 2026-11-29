@@ -15,6 +15,9 @@ import { I18nProvider } from '@/components/i18n/I18nProvider'
 import WebVitalsReporter from '@/components/perf/WebVitalsReporter'
 import { ConsentProvider, ConsentGate } from '@/components/consent/ConsentProvider'
 import { CONSENT_COOKIE, parseConsent } from '@/lib/consent'
+import { sanitizeTracking } from '@merkiai/database'
+import TrackingScripts from '@/components/marketing/TrackingScripts'
+import AttributionCapture from '@/components/marketing/AttributionCapture'
 import './globals.css'
 
 // ── Fuentes ───────────────────────────────────────────────────────────────────
@@ -111,7 +114,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // HU-152 · consentimiento: la decisión llega en la cookie (sin parpadeo del banner).
   const consent = parseConsent((await cookies()).get(CONSENT_COOKIE)?.value)
   const vitalsOn = Number(process.env.NEXT_PUBLIC_VITALS_SAMPLE_RATE ?? 1) > 0
-  const needsConsent = analyticsEnabled || vitalsOn
+  // E22 · HU-330 · píxeles de la tienda (IDs validados por formato).
+  const trackingRaw = (config as { tracking?: unknown } | null)?.tracking
+  const trackingParsed = trackingRaw && typeof trackingRaw === 'object' ? sanitizeTracking(trackingRaw as Record<string, unknown>) : null
+  const tracking = trackingParsed && 'value' in trackingParsed ? trackingParsed.value : {}
+  const hasPixels = Object.keys(tracking).length > 0
+  const needsConsent = analyticsEnabled || vitalsOn || hasPixels
 
   return (
     <html lang={lang}>
@@ -141,6 +149,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {/* HU-155 · Core Web Vitals reales por página (sin datos personales). */}
                   <WebVitalsReporter />
                 </ConsentGate>
+                {/* E22 · HU-330/331 · píxeles y atribución, cada uno según su categoría. */}
+                {hasPixels && <TrackingScripts ids={tracking} />}
+                <AttributionCapture />
               </ConsentProvider>
             </I18nProvider>
           </StackTheme>

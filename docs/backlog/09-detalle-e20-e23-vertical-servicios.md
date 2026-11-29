@@ -167,7 +167,9 @@
 
 > Como marketing, quiero configurar píxeles y analítica (GA4, Meta Pixel, Microsoft Clarity, LinkedIn) desde el panel, respetando el consentimiento, para medir sin pedir desarrollo.
 
-**Estimación:** M (5 puntos) · **Módulo:** config por tenant (`store_config`/instancias) de IDs de tracking + inyección condicionada a **consentimiento** (HU-152) + eventos estándar (PageView, Lead, InitiateCheckout, Purchase) · **Estado:** 🔲 Pendiente.
+**Estimación:** M (5 puntos) · **Módulo:** config por tenant (`store_config`/instancias) de IDs de tracking + inyección condicionada a **consentimiento** (HU-152) + eventos estándar (PageView, Lead, InitiateCheckout, Purchase) · **Estado:** ✅ Hecha (v320).
+
+> **Implementación (v320):** `store_config.tracking` (e17/93) validado por formato con `sanitizeTracking` (evita inyección en el script). Admin **Configuración → Marketing** (`TrackingForm`, `PATCH /api/admin/marketing/tracking`, auditado). Storefront `TrackingScripts`: GA4 y Clarity con permiso de *Analítica*, Meta Pixel y LinkedIn Insight con permiso de *Marketing* (HU-152); al revocar se desactiva GA4 y se anulan `fbq`/`lintrk`. Scripts creados por el bundle con nonce → permitidos por `strict-dynamic`; CSP `connect-src`/`img-src` con los destinos de los píxeles (ninguno de pasarela: guardarraíl SAQ A intacto). `lib/track.ts`: **Lead** (bloque de formulario y trámites), **InitiateCheckout** (confirmar checkout) y **Purchase** (confirmación, una sola vez cuando el pago queda aprobado; el monto viaja en la sesión del navegador, no por API pública). Sin datos personales en los eventos.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -179,7 +181,9 @@
 
 > Como marketing, quiero saber de qué campaña vino cada lead/inscripción, para medir ROI.
 
-**Estimación:** M (5 puntos) · **Módulo:** captura de UTM/origen (cookie/sesión) + persistencia en `lead`/`membership`/`order` + reporte · **Estado:** 🔲 Pendiente — enlaza E20/E21.
+**Estimación:** M (5 puntos) · **Módulo:** captura de UTM/origen (cookie/sesión) + persistencia en `lead`/`membership`/`order` + reporte · **Estado:** ✅ Hecha (v320) — la inscripción (HU-311) reutilizará la misma cookie.
+
+> **Implementación (v320):** módulo puro `@merkiai/database/attribution` (`utmFromSearch` con gclid/fbclid, `parseUtmCookie`, `resolveAttribution`). `AttributionCapture` guarda el **primer toque** en la cookie `mk_utm` (90 días) solo con permiso de *Analítica* (si el permiso llega después, usa la URL de aterrizaje recordada). El servidor lo copia a `orders.utm` (e17/93, best-effort tras crear el pedido), `form_submissions.utm` y `requests.utm` (UTM explícita de la URL tiene prioridad). Reporte **Ventas → Campañas** (`/marketing`, gated `marketing`): pedidos pagados, ingresos en moneda base (no mezcla monedas), leads y solicitudes por fuente/medio/campaña, periodos 7/30/90/365 y CSV con neutralización de fórmulas.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -191,7 +195,9 @@
 
 > Como marketing, quiero conectar un proveedor de email-marketing (Brevo y similares) y disparar secuencias por evento de lead, para nutrir prospectos.
 
-**Estimación:** M (5 puntos) · **Módulo:** **generaliza `NewsletterProvider` (HU-163)** a un `MarketingProvider` swappable (crear contacto, tags por comportamiento, disparar secuencia); config por tenant · **Estado:** 🔲 Pendiente — reutiliza HU-163.
+**Estimación:** M (5 puntos) · **Módulo:** **generaliza `NewsletterProvider` (HU-163)** a un `MarketingProvider` swappable (crear contacto, tags por comportamiento, disparar secuencia); config por tenant · **Estado:** ✅ Hecha (v320) — AC-2: la secuencia se dispara en Brevo por lista/automatización.
+
+> **Implementación (v320):** kind `marketing` en `integration_instances` (e17/93) + registry (`MARKETING_PROVIDERS`: Brevo con API key cifrada y listas por evento). Interfaz `MarketingProvider.upsertContact` + `BrevoProvider` (POST /v3/contacts, `updateEnabled`, listas). `syncMarketingContact` best-effort, **solo con autorización explícita**: casilla opcional «Quiero recibir novedades» del bloque de formulario (ajuste `marketing_opt_in`) → lista de leads; casilla en trámites (si hay proveedor activo) → lista de solicitudes; suscripción al newsletter → lista de suscriptores. Atributo `MERKIAI_EVENT`/`MERKIAI_SOURCE` para segmentar automatizaciones. Instancias en **Configuración → Marketing** (mismo patrón que correo). Otros proveedores (Mailchimp, ConvertKit) = una clase nueva.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

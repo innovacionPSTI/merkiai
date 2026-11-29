@@ -9,6 +9,7 @@ import { DEPARTMENTS, getCitiesForDepartment } from '@merkiai/ui'
 import { getRegion, validateAddress, countryName } from '@merkiai/i18n'
 import RegionalAddressFields from '@/components/address/RegionalAddressFields'
 import { useT, useFormat, useLocale } from '@/components/i18n/I18nProvider'
+import { track, rememberPurchase } from '@/lib/track'
 
 type Step = 1 | 2 | 3
 
@@ -424,6 +425,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   async function handleConfirm() {
     setLoading(true)
     setSubmitError('')
+    track('InitiateCheckout', { value: displayTotal, currency: cartCurrency, items: items.length }) // E22 · HU-330
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
@@ -486,6 +488,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
       // Guarda el pedido para recuperarlo al volver de la pasarela cuando la URL de
       // Retorno no trae el parámetro.
       try { sessionStorage.setItem('lastOrder', order_number) } catch { /* ignore */ }
+      rememberPurchase({ transactionId: order_number, value: displayTotal, currency: cartCurrency, items: items.length })
 
       // Flujos de Tu Compra que se resuelven en la propia página.
       const flow = data?.tucompra?.flow as string | undefined

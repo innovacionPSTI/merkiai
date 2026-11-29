@@ -3,7 +3,7 @@
  */
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
-import { getRequestType } from '@merkiai/database'
+import { getRequestType, hasActiveMarketing } from '@merkiai/database'
 import { getStoreContext } from '@/lib/store-context'
 import { getMachineDb } from '@/lib/machine-db'
 import RequestForm from '@/components/requests/RequestForm'
@@ -25,12 +25,14 @@ export async function generateMetadata({ params }: { params: Promise<{ key: stri
 export default async function RequestPage({ params }: { params: Promise<{ key: string }> }) {
   const type = await load((await params).key)
   if (!type) notFound()
+  const ctx = await getStoreContext().catch(() => null)
+  const optIn = ctx ? await hasActiveMarketing(getMachineDb(ctx.tenantId), ctx.tenantId) : false
   return (
     <div className="bg-brand-cream min-h-screen pt-24 pb-16">
       <div className="max-w-2xl mx-auto px-4 sm:px-6">
         <h1 className="font-display text-brand-primary text-3xl lg:text-4xl mb-2">{type.name}</h1>
         {type.description && <p className="font-brand text-brand-primary/70 mb-8">{type.description}</p>}
-        <RequestForm typeKey={type.key} fields={type.fields} />
+        <RequestForm typeKey={type.key} fields={type.fields} typeName={type.name} marketingOptIn={optIn} />
       </div>
     </div>
   )

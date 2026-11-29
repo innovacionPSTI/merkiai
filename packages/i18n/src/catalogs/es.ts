@@ -87,6 +87,7 @@ const es = {
       submit: 'Enviar', sending: 'Enviando…', choose: 'Elige una opción',
       success: '¡Gracias! Recibimos tu mensaje.', error: 'No pudimos enviar el formulario. Revisa los datos e inténtalo de nuevo.',
       consent: 'Autorizo el tratamiento de mis datos personales según la', privacy: 'Política de privacidad',
+      marketing_opt_in: 'Quiero recibir novedades y promociones por correo (opcional).',
     },
     privacy: {
       title: 'Tus datos personales',

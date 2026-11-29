@@ -9,15 +9,18 @@ import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { FormFieldDef } from '@merkiai/database'
 import { useT } from '@/components/i18n/I18nProvider'
+import { track } from '@/lib/track'
 
-export default function FormBlock({ sectionId, fields, submitLabel, consentText, successMessage }: {
+export default function FormBlock({ sectionId, fields, submitLabel, consentText, successMessage, formName = null, marketingOptIn = false }: {
   sectionId: number; fields: FormFieldDef[]; submitLabel: string | null; consentText: string | null; successMessage: string | null
+  formName?: string | null; marketingOptIn?: boolean
 }) {
   const t = useT('web.forms')
   const uid = useId()
   const startedAt = useRef(Date.now())
   const [values, setValues] = useState<Record<string, string | boolean>>({})
   const [consent, setConsent] = useState(false)
+  const [optIn, setOptIn] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle')
   const [message, setMessage] = useState('')
@@ -30,13 +33,14 @@ export default function FormBlock({ sectionId, fields, submitLabel, consentText,
     try {
       const res = await fetch('/api/forms', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ section_id: sectionId, values, consent, website, started_at: startedAt.current, utm }),
+        body: JSON.stringify({ section_id: sectionId, values, consent, marketing_opt_in: marketingOptIn && optIn, website, started_at: startedAt.current, utm }),
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) {
         setErrors(d.fieldErrors ?? {}); setMessage(d.error ?? t('error')); setStatus('idle')
         return
       }
+      track('Lead', { source: formName ?? undefined }) // E22 · HU-330
       setStatus('done'); setMessage(d.message ?? successMessage ?? t('success'))
     } catch {
       setMessage(t('error')); setStatus('idle')
@@ -99,6 +103,13 @@ export default function FormBlock({ sectionId, fields, submitLabel, consentText,
           aria-invalid={errors.consent ? true : undefined} className="mt-0.5 h-4 w-4" />
         <span>{consentText ?? t('consent')} <Link href="/privacy" className="underline">{t('privacy')}</Link></span>
       </label>
+
+      {marketingOptIn && (
+        <label htmlFor={`${uid}-optin`} className="flex items-start gap-3 font-brand text-xs text-brand-primary/70">
+          <input id={`${uid}-optin`} type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-0.5 h-4 w-4" />
+          <span>{t('marketing_opt_in')}</span>
+        </label>
+      )}
 
       {message && <p role="alert" className="font-brand text-sm text-red-600">{message}</p>}
 

@@ -429,6 +429,8 @@ export const blockSchemas: Record<string, BlockSchema> = {
       success_message: { label: 'Mensaje al enviar', type: 'textarea', storage: 'settings', default: '¡Gracias! Recibimos tu mensaje y te contactaremos pronto.' },
       notify_email: { label: 'Avisar a este correo', type: 'text', storage: 'settings', translatable: false, help: 'Vacío = correo de la tienda.' },
       consent_text: { label: 'Texto de autorización de datos', type: 'textarea', storage: 'settings', default: 'Autorizo el tratamiento de mis datos personales según la Política de privacidad.' },
+      // E22 · HU-332 · casilla opcional de novedades → contacto al email-marketing (Brevo).
+      marketing_opt_in: { label: 'Ofrecer suscripción a novedades', type: 'boolean', storage: 'settings', default: false, help: 'Muestra una casilla opcional; quien la marque se envía a tu email-marketing (Configuración → Marketing).' },
     },
     items: FORM_FIELD_ITEM,
   },
