@@ -75,7 +75,7 @@ export default function ShippingProfileForm({ initial }: Props) {
         {label}
       </label>
       {editing ? (
-        <input
+        <input aria-label={label}
           type={type}
           value={data[key]}
           onChange={(e) => set(key, e.target.value)}

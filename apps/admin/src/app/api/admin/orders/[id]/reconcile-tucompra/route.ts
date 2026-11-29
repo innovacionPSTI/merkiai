@@ -5,7 +5,7 @@
  * NO tiene webhook: se consulta el estado real a su API REST vía el núcleo compartido
  * `reconcileTuCompraOrder` de @merkiai/database (sin saltos HTTP entre apps).
  */
-import { reconcileTuCompraOrder } from '@merkiai/database'
+import { reconcileTuCompraOrder, findOrderById, getStoreEmailSettings } from '@merkiai/database'
 import { getAdminDb } from '@/lib/admin-db'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
@@ -36,11 +36,7 @@ export async function POST(
   }
 
   const supabase = getAdminDb(user!.tenantId)
-  const { data: order } = await supabase
-    .from('orders')
-    .select('order_number, payment_method, customer_email, customer_name, locale')
-    .eq('id', orderId)
-    .single()
+  const { data: order } = await findOrderById(orderId, supabase, { columns: 'order_number, payment_method, customer_email, customer_name, locale', required: true })
 
   if (!order) return NextResponse.json({ error: 'Pedido no encontrado' }, { status: 404 })
   if (order.payment_method !== 'tucompra') {
@@ -53,10 +49,7 @@ export async function POST(
     if (result.status === 'approved') {
       void (async () => {
         try {
-          const { data: cfg } = await supabase
-            .from('store_config')
-            .select('resend_api_key, resend_from_email, store_name')
-            .single()
+          const cfg = await getStoreEmailSettings(supabase)
           if (cfg?.resend_api_key && cfg?.resend_from_email) {
             await sendPaymentConfirmed(
               // eslint-disable-next-line @typescript-eslint/no-explicit-any

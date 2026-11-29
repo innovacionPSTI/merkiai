@@ -6,14 +6,12 @@
  *   2. Recalcula estados (marca VENCIDOS los documentos con fecha/cuota pasada).
  *   3. Envía RECORDATORIOS de pago antes/después del vencimiento (si la tienda los activó).
  *
- * Descubre los tenants con documentos abiertos (única lectura cross-tenant,
- * solo `tenant_id`) y opera cada uno con su cliente RLS (`getAdminDb`).
+ * Descubre los tenants con documentos abiertos en la BD compartida (única lectura
+ * cross-tenant, solo `tenant_id`) y suma los tenants DEDICADOS que envía la consola
+ * (`dedicatedTenantIds`, HU-438). Opera cada uno con `getAdminDb` (fábrica → su base).
  */
 import { NextResponse } from '@/lib/api-response'
-import {
-  createServerClient, expireLayaways, refreshDocumentStatus, getReceivablesSettings, listDueForReminder,
-  markReminderSent, resolveEmailConfig, sendRawEmail, MODALITY_LABEL, type EmailConfig,
-} from '@merkiai/database'
+import { createServerClient, expireLayaways, refreshDocumentStatus, getReceivablesSettings, listDueForReminder, markReminderSent, resolveEmailConfig, sendRawEmail, MODALITY_LABEL, type EmailConfig, listTenantsWithOpenReceivables, listPastDueOpenDocumentIds, getCustomerContact } from '@merkiai/database'
 import { withInternalAuth } from '@/lib/internal-route'
 import { getAdminDb } from '@/lib/admin-db'
 import { formatMoney } from '@merkiai/i18n'
@@ -23,12 +21,17 @@ export const dynamic = 'force-dynamic'
 const money = (n: number) => formatMoney(n)
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
-export const POST = withInternalAuth(async () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (createServerClient() as any).from('receivable_documents')
-    .select('tenant_id').in('payment_status', ['open', 'partial', 'overdue']).limit(10000)
-  if (error) return NextResponse.json({ error: 'list_failed', detail: error.message }, { status: 502 })
-  const tenants = [...new Set(((data ?? []) as Array<{ tenant_id: string }>).map((r) => r.tenant_id))]
+export const POST = withInternalAuth(async (req: Request) => {
+  const body = (await req.json().catch(() => ({}))) as { dedicatedTenantIds?: unknown }
+  const dedicated = Array.isArray(body.dedicatedTenantIds)
+    ? body.dedicatedTenantIds.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
+    : []
+  let tenants: string[]
+  try {
+    tenants = [...new Set([...(await listTenantsWithOpenReceivables(createServerClient())), ...dedicated])]
+  } catch (e) {
+    return NextResponse.json({ error: 'list_failed', detail: e instanceof Error ? e.message : String(e) }, { status: 502 })
+  }
 
   const summary = { tenants: tenants.length, layawaysExpired: 0, refreshed: 0, reminders: 0, errors: 0 }
   const today = new Date().toISOString().slice(0, 10)
@@ -39,10 +42,7 @@ export const POST = withInternalAuth(async () => {
       summary.layawaysExpired += await expireLayaways(db, tenantId)
 
       // Vencimientos: recalcula los que tienen fecha pasada y siguen abiertos.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: due } = await (db as any).from('receivable_documents').select('id')
-        .in('payment_status', ['open', 'partial']).lt('due_date', today)
-      for (const d of (due ?? []) as Array<{ id: number }>) { await refreshDocumentStatus(db, d.id); summary.refreshed++ }
+      for (const id of await listPastDueOpenDocumentIds(db, today)) { await refreshDocumentStatus(db, id); summary.refreshed++ }
 
       const settings = await getReceivablesSettings(db, tenantId)
       if (!settings.reminders_enabled) continue
@@ -50,8 +50,7 @@ export const POST = withInternalAuth(async () => {
       if (!ec) continue
       const cfg: EmailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider ?? 'resend' }
       for (const { doc, kind } of await listDueForReminder(db, settings)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: party } = await (db as any).from('customers').select('email, name').eq('id', doc.party_id).maybeSingle()
+        const party = await getCustomerContact(doc.party_id, db)
         if (!party?.email) continue
         const subject = kind === 'before' ? `Recordatorio: tu pago ${doc.number} vence el ${doc.due_date}` : `Tu pago ${doc.number} está vencido`
         const html = `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;color:#1f2937">

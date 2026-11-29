@@ -32,8 +32,12 @@ feature/* ──PR──▶ test ──PR──▶ develop ──PR──▶ mai
 
 - **`.github/workflows/ci.yml`** — en push/PR a `test`/`develop`/`main`: **guard de variables
   de entorno** (`scripts/check-env-docs.mjs`, HU-364: falla si el código usa una variable no
-  documentada en `.env.example`), `type-check`, `lint`, `test` (unitarias/integración, vía Turbo).
+  documentada en `.env.example`), **guard de conexiones por tenant** (`scripts/check-db-clients.mjs`,
+  HU-438: ningún cliente de datos fuera de la fábrica única), **guard de consultas**
+  (`scripts/check-db-queries.mjs`, HU-439: trinquete por archivo en `scripts/db-queries-baseline.json`;
+  falla si aparece una consulta `.from(`/`.rpc(` nueva en las apps), `type-check`, `lint`, `test` (unitarias/integración, vía Turbo).
   Gate rápido, sin red externa.
+- **`ci.yml` · job `RLS · Postgres real`** (HU-444) — levanta `postgres:16-alpine` como servicio y corre `with-tenant.pg.test.ts`: verifica que `withTenant` + las políticas RLS reales aíslan por tenant con un driver directo (sin PostgREST).
 - **`ci.yml` · job `E2E · Type-check`** — compila la suite `apps/e2e` (sin navegadores) para que una spec rota no llegue al entorno.
 - **`.github/workflows/smoke.yml`** — **post-despliegue a producción** (cuando Vercel reporta un deploy exitoso a *Production*, o a mano): corre solo las pruebas `@smoke` del storefront contra `vars.PROD_WEB_URL`, **de solo lectura** (sin seed, sin sesión, sin pedidos). Environment `production`.
 - **`.github/workflows/e2e.yml`** — en push a `test` (Environment `test`), push a `develop` (Environment `staging`, mismos nombres de secretos) y PR hacia `develop` (o manual):
@@ -57,6 +61,21 @@ feature/* ──PR──▶ test ──PR──▶ develop ──PR──▶ mai
 > reejecutable sin duplicar. En local: `DATABASE_URL=… E2E_ADMIN_EMAIL=… pnpm e2e:provision`.
 
 ---
+
+## 2.1 Migraciones (HU-363 · F1)
+
+Un solo runner, `scripts/migrate.mjs`, para la base de **plataforma** (`platform/*.sql`) y la de **tienda** (`01_schema.sql` → `upgrade.sql` → `e17/*.sql`):
+
+- Registra lo aplicado en `public.schema_migrations` de cada base (plano, archivo, checksum, fecha) y **solo corre lo pendiente**, cada archivo en su propia transacción y bajo un bloqueo (dos ejecuciones no chocan).
+- Si un archivo ya aplicado **cambió**, aborta (no se editan migraciones aplicadas); `--reapply-changed` lo re-aplica a propósito (son idempotentes).
+- En una base que ya estaba al día (migrada a mano), la primera ejecución repasa todo sin efecto y desde ahí solo corre lo nuevo.
+
+| Ambiente | Cómo se migra |
+|---|---|
+| test / staging | **Automático**: el job E2E (`scripts/e2e-provision.sh` → `db-apply*.sh` → runner) en cada push a `test`/`develop`. |
+| producción | **Workflow "Migraciones"** (`migrate.yml`, manual): elegir `production`, primero `plan` y luego `apply`. El Environment `production` exige aprobación. **Antes** de mergear a `main`. |
+
+Secretos del Environment `production`: `STORE_DATABASE_URL` y `PLATFORM_DATABASE_URL` (URI Postgres con permiso de DDL; si es single-DB, el mismo valor). En local: `DATABASE_URL=… node scripts/migrate.mjs --plane all` (plan) o `--apply`.
 
 ## 3. Despliegue (Vercel, por rama)
 

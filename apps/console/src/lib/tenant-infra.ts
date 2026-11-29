@@ -5,6 +5,8 @@
  */
 import { platformDb } from './platform-db'
 import type { InfraConfigStatus } from '@merkiai/tenancy'
+import { listInfraConfigRows, getInfraSecretRefRow, patchInfraConfig, upsertInfraConfig, deleteInfraConfig } from '@merkiai/database/platform/tenant-infra'
+import { listTenantNames } from '@merkiai/database/platform/tenants'
 
 export const INFRA_STATUSES: InfraConfigStatus[] = ['draft', 'active', 'rotating', 'disabled']
 
@@ -96,12 +98,7 @@ interface InfraCfgRaw {
 /** Lista las configs de infra con el nombre del tenant (join en memoria). */
 export async function listTenantInfra(): Promise<TenantInfraRow[]> {
   const db = platformDb()
-  const [{ data: cfgs }, { data: tenants }] = await Promise.all([
-    db.from('tenant_infra_config')
-      .select('tenant_id, db_ref, db_url, base_url, sentry_dsn, region, status, updated_at, secret_ref_anon_key, secret_ref_service_key, secret_ref_jwt_secret')
-      .order('updated_at', { ascending: false }),
-    db.from('tenants').select('id, name'),
-  ])
+  const [cfgs, tenants] = await Promise.all([listInfraConfigRows(db), listTenantNames(db)])
   const nameById = new Map((tenants ?? []).map((t: { id: string; name: string | null }) => [t.id, t.name]))
   return ((cfgs ?? []) as InfraCfgRaw[]).map((c) => ({
     tenant_id: c.tenant_id, db_ref: c.db_ref, db_url: c.db_url, base_url: c.base_url,
@@ -117,11 +114,7 @@ export async function listTenantInfra(): Promise<TenantInfraRow[]> {
 export async function getInfraSecretRefs(tenantId: string): Promise<{
   anon: string | null; service: string | null; jwt: string | null
 }> {
-  const { data } = await platformDb()
-    .from('tenant_infra_config')
-    .select('secret_ref_anon_key, secret_ref_service_key, secret_ref_jwt_secret')
-    .eq('tenant_id', tenantId)
-    .maybeSingle()
+  const data = await getInfraSecretRefRow(platformDb(), tenantId)
   return {
     anon: data?.secret_ref_anon_key ?? null,
     service: data?.secret_ref_service_key ?? null,
@@ -139,23 +132,16 @@ export async function setInfraSecretRefs(
   if (refs.service) patch.secret_ref_service_key = refs.service
   if (refs.jwt) patch.secret_ref_jwt_secret = refs.jwt
   if (Object.keys(patch).length === 0) return {}
-  const { error } = await platformDb()
-    .from('tenant_infra_config')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('tenant_id', tenantId)
-  return { error: error?.message }
+  return patchInfraConfig(platformDb(), tenantId, patch)
 }
 
 /** Crea o actualiza la config de un tenant (upsert por `tenant_id`). */
 export async function upsertTenantInfra(value: TenantInfraInput): Promise<{ error?: string }> {
-  const { error } = await platformDb()
-    .from('tenant_infra_config')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .upsert({ ...value, updated_at: new Date().toISOString() } as any, { onConflict: 'tenant_id' })
-  return { error: error?.message }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return upsertInfraConfig(platformDb(), value as any)
 }
 
 /** Elimina la config de infra de un tenant. */
 export async function deleteTenantInfra(tenantId: string): Promise<void> {
-  await platformDb().from('tenant_infra_config').delete().eq('tenant_id', tenantId)
+  await deleteInfraConfig(platformDb(), tenantId)
 }

@@ -17,9 +17,14 @@ const STATUSES = [
 interface Props {
   orderId: number
   currentStatus: string
+  /** HU-110 · en retiro en tienda, "enviado/entregado" se muestran como "listo para retiro/retirado". */
+  pickup?: boolean
 }
 
-export default function OrderStatusUpdater({ orderId, currentStatus }: Props) {
+const PICKUP_LABELS: Record<string, string> = { shipped: 'Listo para retiro', delivered: 'Retirado' }
+
+export default function OrderStatusUpdater({ orderId, currentStatus, pickup = false }: Props) {
+  const statuses = pickup ? STATUSES.map((s) => ({ ...s, label: PICKUP_LABELS[s.value] ?? s.label })) : STATUSES
   const tx = useTx()
   const router = useRouter()
   const [status, setStatus]   = useState(currentStatus)
@@ -59,7 +64,7 @@ export default function OrderStatusUpdater({ orderId, currentStatus }: Props) {
         onChange={(e) => { setStatus(e.target.value); setSaved(null) }}
         className="font-brand text-sm border border-gray-200 rounded-full px-4 py-2 focus:outline-none focus:border-brand-primary"
       >
-        {STATUSES.map((s) => (
+        {statuses.map((s) => (
           <option key={s.value} value={s.value}>{s.label}</option>
         ))}
       </select>

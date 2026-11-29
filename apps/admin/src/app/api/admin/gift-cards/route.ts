@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { listGiftCards, issueGiftCard, logAudit } from '@merkiai/database'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
     })
     return NextResponse.json({ giftCard })
   } catch (e) {
+    reportAdminError(e, 'giftcard.issue', g.adminUser)
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Error' }, { status: 400 })
   }
 }

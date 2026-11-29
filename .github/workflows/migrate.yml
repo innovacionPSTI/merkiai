@@ -1,0 +1,61 @@
+name: Migraciones
+
+# Aplica las migraciones pendientes de la base de PLATAFORMA y de la de TIENDA
+# del ambiente elegido (HU-363 · F1). Solo corre lo que falta y lo registra en
+# `public.schema_migrations` de cada base.
+#
+# - Se dispara A MANO (Actions → Migraciones → Run workflow).
+# - `production` exige aprobación (Environment con required reviewers) y NUNCA
+#   corre seeds. Hazlo ANTES de mergear a `main` (primero esquema, luego código).
+# - Modo `plan` muestra lo pendiente sin tocar la base; `apply` lo aplica.
+#
+# Secretos por Environment: `STORE_DATABASE_URL` (o `TEST_DATABASE_URL` en test/
+# staging) y `PLATFORM_DATABASE_URL` (si es single-DB, el mismo valor).
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        required: true
+        type: choice
+        options: [test, staging, production]
+      plane:
+        description: Base a migrar
+        required: true
+        default: all
+        type: choice
+        options: [all, platform, store]
+      mode:
+        description: plan = solo mostrar · apply = aplicar
+        required: true
+        default: plan
+        type: choice
+        options: [plan, apply]
+
+concurrency:
+  group: migrate-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: ${{ inputs.mode }} · ${{ inputs.environment }} · ${{ inputs.plane }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+
+      - name: Instalar psql
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+
+      - name: Migrar
+        env:
+          DATABASE_URL: ${{ secrets.STORE_DATABASE_URL || secrets.TEST_DATABASE_URL }}
+          PLATFORM_DATABASE_URL: ${{ secrets.PLATFORM_DATABASE_URL }}
+          MIGRATE_ENV: ${{ inputs.environment }}
+        run: |
+          FLAGS="--plane ${{ inputs.plane }}"
+          [[ "${{ inputs.mode }}" == "apply" ]] && FLAGS="$FLAGS --apply"
+          node scripts/migrate.mjs $FLAGS

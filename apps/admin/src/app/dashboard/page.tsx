@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PageHeader, IconTile, Icon, type IconName } from '@merkiai/ui'
-import { getStoreConfig } from '@merkiai/database'
+import { getStoreConfig, getAdminDashboardData, getSellerDashboardData, getContentDashboardData } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { requireAdminDb } from '@/lib/admin-context'
 import type { AdminRole } from '@/lib/roles'
@@ -49,32 +49,9 @@ async function getAdminData() {
   const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay()); startOfWeek.setHours(0, 0, 0, 0)
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
 
-  const [
-    todayOrders,
-    weekOrders,
-    monthOrders,
-    pendingCount,
-    newCustomers,
-    lowStock,
-    recentOrders,
-    topItems,
-  ] = await Promise.all([
-    db.from('orders').select('total, currency').gte('created_at', startOfDay.toISOString()),
-    db.from('orders').select('total, currency').gte('created_at', startOfWeek.toISOString()),
-    db.from('orders').select('total, currency').gte('created_at', startOfMonth.toISOString()),
-    db.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-    db.from('customers').select('*', { count: 'exact', head: true }).gte('created_at', startOfWeek.toISOString()),
-    db.from('product_variants')
-      .select('label, stock, product:products(name)')
-      .lte('stock', lowStockThreshold)
-      .order('stock', { ascending: true })
-      .limit(5),
-    db.from('orders')
-      .select('order_number, customer_name, total, currency, status, created_at')
-      .order('created_at', { ascending: false })
-      .limit(6),
-    db.from('order_items').select('product_id, product_name, qty'),
-  ])
+  const {
+    todayOrders, weekOrders, monthOrders, pendingCount, newCustomers, lowStock, recentOrders, topItems,
+  } = await getAdminDashboardData(db, { lowStockThreshold, startOfDay, startOfWeek, startOfMonth })
 
   // Top productos
   const productMap = new Map<number, { name: string; total: number }>()
@@ -109,24 +86,7 @@ async function getVendedorData() {
   const now = new Date()
   const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0)
 
-  const [pending, processing, shipped, deliveredToday, lowStock, urgentOrders] = await Promise.all([
-    db.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-    db.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'processing'),
-    db.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'shipped'),
-    db.from('orders').select('*', { count: 'exact', head: true })
-      .eq('status', 'delivered')
-      .gte('created_at', startOfDay.toISOString()),
-    db.from('product_variants')
-      .select('label, stock, product:products(name, slug)')
-      .lte('stock', lowStockThreshold)
-      .order('stock', { ascending: true })
-      .limit(8),
-    db.from('orders')
-      .select('order_number, customer_name, customer_email, total, currency, status, created_at')
-      .in('status', ['pending', 'processing'])
-      .order('created_at', { ascending: true }) // los más antiguos primero = más urgentes
-      .limit(8),
-  ])
+  const { pending, processing, shipped, deliveredToday, lowStock, urgentOrders } = await getSellerDashboardData(db, { lowStockThreshold, startOfDay })
 
   return {
     pendingCount:    pending.count ?? 0,
@@ -142,42 +102,7 @@ async function getGestorData() {
   const { db } = await requireAdminDb()
   const in7days = new Date(); in7days.setDate(in7days.getDate() + 7)
 
-  const [sections, blogPublished, blogDraft, heroItems, expiringCoupons] = await Promise.all([
-    // page_sections for the home page (replaces section_settings)
-    db.from('page_sections')
-      .select('id, section_type, title, enabled')
-      .eq('page_key', 'home')
-      .order('order_index'),
-    db.from('blog_posts').select('*', { count: 'exact', head: true }).eq('published', true),
-    db.from('blog_posts').select('*', { count: 'exact', head: true }).eq('published', false),
-    // Count enabled hero slides (replaces banners count)
-    (async () => {
-      try {
-        const { data: heroSection } = await db.from('page_sections')
-          .select('id')
-          .eq('page_key', 'home')
-          .eq('section_type', 'hero')
-          .limit(1)
-          .single()
-        if (!heroSection) return { count: 0 }
-        const res = await db
-          .from('section_items')
-          .select('*', { count: 'exact', head: true })
-          .eq('section_id', heroSection.id)
-          .eq('enabled', true)
-        return { count: res.count ?? 0 }
-      } catch {
-        return { count: 0 }
-      }
-    })(),
-    db.from('coupons')
-      .select('code, expires_at, discount_type, discount_value, current_uses, max_uses')
-      .eq('active', true)
-      .not('expires_at', 'is', null)
-      .lte('expires_at', in7days.toISOString())
-      .order('expires_at', { ascending: true })
-      .limit(5),
-  ])
+  const { sections, blogPublished, blogDraft, heroItems, expiringCoupons } = await getContentDashboardData(db, { in7days })
 
   return {
     sections: sections.data ?? [],

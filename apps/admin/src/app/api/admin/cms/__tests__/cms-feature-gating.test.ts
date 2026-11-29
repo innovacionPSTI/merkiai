@@ -7,7 +7,7 @@
 jest.mock('@/lib/auth', () => ({ getAdminUser: jest.fn(async () => ({ id: 'u1', email: 'a@b.co', role: 'super_admin', tenantId: 't1' })) }))
 const insert = jest.fn(() => ({ select: () => ({ single: async () => ({ data: { id: 9 }, error: null }) }) }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({ from: () => ({ insert }) }) }))
-jest.mock('@merkiai/database', () => ({ createServerClient: jest.fn(), getBlockSchema: jest.fn(() => undefined) }))
+jest.mock('@merkiai/database', () => ({ ...require('@merkiai/database/testing').realDataFns(), createServerClient: jest.fn(), getBlockSchema: jest.fn(() => undefined) }))
 const denied = jest.fn()
 jest.mock('@/lib/entitlements', () => ({
   ...jest.requireActual('@merkiai/tenancy'),

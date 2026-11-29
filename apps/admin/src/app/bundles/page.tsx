@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
-import { listBundles } from '@merkiai/database'
+import { listBundles, listActiveVariantOptions } from '@merkiai/database'
 import { requireAdminDb } from '@/lib/admin-context'
 import { userCanAccess } from '@/lib/roles'
 import BundlesManager from './BundlesManager'
@@ -20,14 +20,10 @@ export default async function BundlesPage() {
   const { adminUser, db } = await requireAdminDb()
   if (!userCanAccess(adminUser, 'productos')) redirect('/no-autorizado')
 
-  const [bundles, variantsRes] = await Promise.all([
+  const [bundles, variants] = await Promise.all([
     listBundles(db),
-    db.from('product_variants').select('id, label, products!inner(name)').eq('active', true).limit(500),
+    listActiveVariantOptions(db, 500),
   ])
-  const variants = (variantsRes.data ?? []).map((v: any) => {
-    const p = Array.isArray(v.products) ? v.products[0] : v.products
-    return { id: v.id as number, label: `${p?.name ?? 'Producto'}${v.label ? ` · ${v.label}` : ''}` }
-  })
 
   return (
     <div className="space-y-6">

@@ -23,7 +23,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <div className="md:grid md:grid-cols-4 md:gap-8">
             <AccountSidebar displayName={displayName} email={email} />
-            <main className="md:col-span-3 min-w-0">
+            <main id="contenido" tabIndex={-1} className="md:col-span-3 min-w-0 focus:outline-none">
               {children}
             </main>
           </div>

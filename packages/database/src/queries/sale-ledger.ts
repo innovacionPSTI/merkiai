@@ -13,8 +13,10 @@
  * reintentos de webhook. Esta capa NO decide cuándo se llama (eso lo hará el
  * cableado del checkout, Fase 2, detrás de flag).
  */
+import { ensureFulfillmentLocation } from './fulfillment-routing'
 import type { Db } from '../client'
-import { recordMovement } from './stock-movements'
+import { appendMovement } from './stock-movements'
+import { safeLog } from '../lib/redact'
 import { getBomByOutput } from './bom'
 import { listUoms } from './stock-items'
 import { listLocations, pickDefaultLocationId } from './locations'
@@ -97,14 +99,25 @@ export async function resolveVariantConsumptions(db: Db, variantIds: number[]): 
   return out
 }
 
-async function loadOrder(db: Db, orderNumber: string): Promise<{ tenant_id: string; items: SaleLine[] } | null> {
-  const { data } = await db.from('orders').select('tenant_id, items').eq('order_number', orderNumber).maybeSingle()
+async function loadOrder(db: Db, orderNumber: string): Promise<{ tenant_id: string; items: SaleLine[]; pickup_location_id: number | null } | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let { data } = await (db as any).from('orders').select('tenant_id, items, pickup_location_id').eq('order_number', orderNumber).maybeSingle()
+  // Compatibilidad: si la columna de HU-181 aún no existe (migración pendiente).
+  if (!data) ({ data } = await db.from('orders').select('tenant_id, items').eq('order_number', orderNumber).maybeSingle())
   if (!data) return null
   const items = ((data as { items?: unknown }).items ?? []) as Array<{ variant_id?: number; qty?: number }>
   return {
     tenant_id: (data as { tenant_id: string }).tenant_id,
     items: items.filter((it) => it.variant_id && it.qty).map((it) => ({ variant_id: it.variant_id as number, qty: it.qty as number })),
+    pickup_location_id: ((data as { pickup_location_id?: number | null }).pickup_location_id) ?? null,
   }
+}
+
+/** Sede de fulfillment (HU-179); compatibilidad si la migración e17/86 no corrió. */
+async function fulfillmentLocationFor(db: Db, orderNumber: string, pickupLocationId: number | null): Promise<number | null> {
+  const routed = await ensureFulfillmentLocation(db, orderNumber).catch(() => null)
+  if (routed?.locationId) return routed.locationId
+  return pickupLocationId ?? pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
 }
 
 /**
@@ -117,12 +130,16 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
   if (!order) return 0
   const consumptions = await resolveVariantConsumptions(db, order.items.map((i) => i.variant_id))
   const plan = planSaleMovements(order.items, consumptions)
-  // E18·HU-177: fija la ubicación de fulfillment (la predeterminada del tenant;
-  // null si no hay ninguna definida → libro sin ubicación, como hasta hoy).
-  const locationId = pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+  // E18·HU-177/179: sale de la sede de fulfillment del pedido (ruteo HU-179: la
+  // asignada o la que se decide ahora y queda fija). HU-181: un retiro sale de
+  // SU punto de retiro. Sin sedes → libro sin ubicación, como hasta hoy.
+  const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
-    const res = await recordMovement(db, {
+    // HU-177 AC-2/AC-4: anexado atómico por (ítem, sede). Un pedido pagado SIEMPRE
+    // deja su salida (el checkout ya validó stock); si la sede queda en negativo
+    // se registra un aviso para el operador.
+    const res = await appendMovement(db, {
       tenant_id: order.tenant_id,
       stock_item_id: m.stock_item_id,
       location_id: locationId,
@@ -133,8 +150,11 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
       ref_type: 'order',
       ref_id: orderNumber,
       op_key: `sale:${orderNumber}:${m.stock_item_id}`,
-    })
-    if (!res.deduped) applied += 1
+    }, { allowNegative: true })
+    if (res.status === 'applied') applied += 1
+    if (res.status === 'applied' && res.availableAfter != null && res.availableAfter < 0) {
+      safeLog('warn', 'ledger.sale', `stock negativo en la sede tras la venta ${orderNumber}`, { stock_item_id: m.stock_item_id, location_id: locationId, available: res.availableAfter })
+    }
   }
   return applied
 }
@@ -149,10 +169,10 @@ export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Pr
   if (!order) return 0
   const consumptions = await resolveVariantConsumptions(db, order.items.map((i) => i.variant_id))
   const plan = planSaleMovements(order.items, consumptions)
-  const locationId = pickDefaultLocationId(await listLocations(db, { activeOnly: true }))
+  const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
-    const res = await recordMovement(db, {
+    const res = await appendMovement(db, {
       tenant_id: order.tenant_id,
       stock_item_id: m.stock_item_id,
       location_id: locationId,
@@ -164,7 +184,7 @@ export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Pr
       ref_id: orderNumber,
       op_key: `sale-reverse:${orderNumber}:${m.stock_item_id}`,
     })
-    if (!res.deduped) applied += 1
+    if (res.status === 'applied') applied += 1
   }
   return applied
 }

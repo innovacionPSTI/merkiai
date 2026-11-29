@@ -19,6 +19,8 @@ jest.mock('@/stack', () => ({ stackServerApp: { getUser: () => mockGetUser() } }
 
 const mockFrom = jest.fn()
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: () => ({ from: mockFrom }),
   // HU-156: provisioning idempotente → siempre devuelve el customer.
   ensureCustomer: jest.fn(async () => ({ id: 'cust-1' })),

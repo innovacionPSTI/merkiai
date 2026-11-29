@@ -13,9 +13,11 @@
   },
   "dependencies": {
     "@aws-sdk/client-kms": "^3.670.0",
+    "@merkiai/database": "workspace:*",
     "@merkiai/i18n": "workspace:*",
     "@merkiai/tenancy": "workspace:*",
     "@merkiai/ui": "workspace:*",
+    "@sentry/nextjs": "^11.9.0",
     "@stackframe/stack": "^2.7.4",
     "@supabase/supabase-js": "^2.43.0",
     "next": "16.4.3",

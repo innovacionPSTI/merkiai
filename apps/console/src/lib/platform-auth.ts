@@ -5,6 +5,7 @@
  */
 import { redirect } from 'next/navigation'
 import { stackIdentity } from '@/lib/identity'
+import { mfaPending, parseMfaPolicy } from '@merkiai/tenancy'
 
 export const PLATFORM_PERMISSION = 'platform:operate'
 
@@ -14,5 +15,7 @@ export async function requirePlatformOperator() {
   const user = await identity.getCurrentUser()
   if (!user) redirect('/login')
   if (!(await identity.hasPlatformPermission(PLATFORM_PERMISSION))) redirect('/no-autorizado')
+  // HU-117 · operadores de plataforma: 2FA obligatorio si CONSOLE_REQUIRE_2FA lo exige.
+  if (mfaPending({ enrolled: Boolean(user.mfaEnrolled), policy: parseMfaPolicy(process.env.CONSOLE_REQUIRE_2FA) })) redirect('/seguridad-2fa')
   return user
 }

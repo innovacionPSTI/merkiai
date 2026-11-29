@@ -37,6 +37,18 @@ jobs:
       - name: Guard de traducciones (HU-460)
         run: node scripts/check-i18n.mjs
 
+      - name: Guard de conexiones por tenant (HU-438)
+        run: node scripts/check-db-clients.mjs
+
+      - name: Guard de consultas solo en packages/database (HU-439)
+        run: node scripts/check-db-queries.mjs
+
+      - name: Accesibilidad del storefront (HU-154)
+        run: node scripts/check-a11y.mjs
+
+      - name: Pruebas de scripts (runner de migraciones)
+        run: node --test scripts/__tests__/*.test.mjs
+
       - name: Type-check
         run: pnpm turbo run type-check
 
@@ -61,3 +73,31 @@ jobs:
         run: |
           pnpm install --no-frozen-lockfile
           pnpm run type-check
+
+  rls-postgres:
+    # HU-444 AC-4 · `withTenant` + políticas RLS reales contra un Postgres de verdad
+    # (contenedor de servicio), no solo con mocks.
+    name: RLS · Postgres real
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RLS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: withTenant contra Postgres
+        working-directory: packages/tenancy
+        run: npx jest src/__tests__/with-tenant.pg.test.ts src/__tests__/ledger-append.pg.test.ts --ci

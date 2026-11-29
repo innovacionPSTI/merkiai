@@ -3,6 +3,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
+import { listNavItemsResult, insertNavItem, patchNavItem, removeNavItem } from '@merkiai/database'
 
 /**
  * HU-367 AC-3 / HU-369 · niveles de navegación por plan (`max_niveles_nav`):
@@ -21,10 +22,7 @@ export async function GET() {
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     const supabase = getAdminDb(adminUser.tenantId)
-    const { data, error } = await supabase
-      .from('nav_items')
-      .select('*')
-      .order('order_index')
+    const { data, error } = await listNavItemsResult(supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data)
   } catch {
@@ -43,18 +41,14 @@ export async function POST(req: NextRequest) {
     if (depthDenied) return NextResponse.json({ error: depthDenied, code: 'limit', key: LIMITS.MAX_NAV_DEPTH }, { status: 403 })
 
     const supabase = getAdminDb(adminUser.tenantId)
-    const { data, error } = await supabase
-      .from('nav_items')
-      .insert({
+    const { data, error } = await insertNavItem({
         tenant_id: adminUser.tenantId,
         label,
         href: href || null,
         enabled: enabled ?? true,
         order_index: order_index ?? 0,
         parent_id: parent_id ?? null,
-      })
-      .select()
-      .single()
+      }, supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data, { status: 201 })
   } catch {
@@ -73,12 +67,7 @@ export async function PATCH(req: NextRequest) {
     if (depthDenied) return NextResponse.json({ error: depthDenied, code: 'limit', key: LIMITS.MAX_NAV_DEPTH }, { status: 403 })
 
     const supabase = getAdminDb(adminUser.tenantId)
-    const { data, error } = await supabase
-      .from('nav_items')
-      .update({ ...fields, updated_at: new Date().toISOString() })
-      .eq('id', id)
-      .select()
-      .single()
+    const { data, error } = await patchNavItem(id, { ...fields, updated_at: new Date().toISOString() }, supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data)
   } catch {
@@ -95,7 +84,7 @@ export async function DELETE(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'id requerido' }, { status: 400 })
 
     const supabase = getAdminDb(adminUser.tenantId)
-    const { error } = await supabase.from('nav_items').delete().eq('id', Number(id))
+    const { error } = await removeNavItem(Number(id), supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ ok: true })
   } catch {

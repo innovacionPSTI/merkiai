@@ -77,7 +77,7 @@ function addressToShipping(addr: SavedAddress, countries: string[]): ShippingInf
 }
 
 export default function CheckoutClient({ initialEmail = '', defaultAddress = null, countries = ['CO'] }: Props) {
-  const { items, subtotal, clearCart } = useCartStore()
+  const { items, subtotal, clearCart, currency: cartCurrency } = useCartStore()
   // E28 · HU-465 · textos y formatos en el idioma de la petición.
   const t = useT('web.checkout')
   const tr = useT()
@@ -104,6 +104,65 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   const [gateways, setGateways]           = useState<GatewayOption[]>(FALLBACK_GATEWAYS)
   const [manualPayment, setManualPayment] = useState(false)
   const [loading, setLoading]   = useState(false)
+
+  // HU-110/181 · retiro en tienda: puntos de retiro con disponibilidad del carrito.
+  const [pickupPoints, setPickupPoints] = useState<Array<{ id: number; name: string; address: string | null; city: string | null; instructions: string | null; hours: string | null; available: boolean }>>([])
+  const [fulfillment, setFulfillment] = useState<'shipping' | 'pickup'>('shipping')
+  const [pickupId, setPickupId] = useState<number | null>(null)
+  const isPickup = fulfillment === 'pickup'
+  useEffect(() => {
+    if (items.length === 0) return
+    let alive = true
+    fetch('/api/checkout/pickup-points', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: items.filter((i) => !i.bundleId).map((i) => ({ variant_id: i.variantId, qty: i.qty })) }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive) return
+        const pts = d?.enabled && Array.isArray(d.points) ? d.points : []
+        setPickupPoints(pts)
+        if (!pts.length) { setFulfillment('shipping'); setPickupId(null) }
+        else setPickupId((cur) => (cur && pts.some((p: { id: number; available: boolean }) => p.id === cur && p.available) ? cur : null))
+      })
+      .catch(() => { /* sin retiro */ })
+    return () => { alive = false }
+  }, [items])
+
+  // HU-109 · si viene del enlace de recuperación, prellenar el correo guardado en la sesión.
+  useEffect(() => {
+    if (contact.email) return
+    try {
+      const saved = sessionStorage.getItem('merkiai.checkout.email')
+      if (saved) { setContact({ email: saved }); sessionStorage.removeItem('merkiai.checkout.email') }
+    } catch { /* sin storage */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // HU-109 · foto del carrito para el recordatorio de carrito abandonado: con el
+  // correo ya escrito, se envía (con espera) al cambiar correo, nombre o carrito.
+  // Mejor esfuerzo: nunca bloquea ni muestra errores.
+  useEffect(() => {
+    const email = contact.email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || items.length === 0) return
+    const timer = setTimeout(() => {
+      fetch('/api/cart/snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          email,
+          name: [shipping.name, shipping.lastname].filter(Boolean).join(' ') || undefined,
+          currency: cartCurrency,
+          items: items.map((i) => ({
+            variantId: i.variantId, productId: i.productId, bundleId: i.bundleId, productSlug: i.productSlug,
+            productName: i.productName, variantLabel: i.variantLabel, price: i.price, qty: i.qty, imageUrl: i.imageUrl,
+          })),
+        }),
+      }).catch(() => { /* mejor esfuerzo */ })
+    }, 1500)
+    return () => clearTimeout(timer)
+  }, [contact.email, shipping.name, shipping.lastname, items, cartCurrency])
 
   // Tu Compra (modalidad integrador): medios habilitados + selección del cliente
   const [tcMethods, setTcMethods] = useState<string[]>([])
@@ -248,6 +307,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
             email: contact.email,
           },
           items: items.map((i) => ({
+            variant_id: i.bundleId ? undefined : i.variantId,
             weight:    i.weight,
             weight_kg: i.weight_kg ?? null,
             length_cm: i.length_cm ?? null,
@@ -330,7 +390,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
 
   const selectedRate = availableRates.find((r) => r.id === selectedRateId)
   const carrierQuotes = shippingCfg.provider === 'skydropx' && shipping.country === 'CO'
-  const shippingCost = isFreeShipping
+  const shippingCost = isFreeShipping || isPickup
     ? 0
     : carrierQuotes && selectedRate
       ? selectedRate.total_price
@@ -383,7 +443,9 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
           idempotency_key: idempotencyKeyRef.current,
           // HU-465 · idioma del pedido (correos y comunicaciones).
           locale,
-          shipping_rate: selectedRate
+          // HU-110/181 · retiro en tienda.
+          fulfillment: isPickup && pickupId ? { method: 'pickup', location_id: pickupId } : { method: 'shipping' },
+          shipping_rate: !isPickup && selectedRate
             ? {
                 id: selectedRate.id,
                 carrier_name: selectedRate.carrier_name,
@@ -480,7 +542,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
               <p className="font-brand text-brand-primary/60 mb-5">
                 Ingresa el <strong>código OTP</strong> que Daviplata te envió para confirmar el pago del pedido <strong>{tcFlow.order}</strong>.
               </p>
-              <input
+              <input aria-label="Código OTP"
                 type="text" inputMode="numeric" value={tcOtp}
                 onChange={(e) => setTcOtp(e.target.value)} placeholder="Código OTP"
                 className="w-full border border-brand-primary/20 rounded-xl px-4 py-3 font-brand text-center text-lg tracking-widest mb-3 focus:outline-none focus:border-brand-primary"
@@ -535,7 +597,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                 <div className="space-y-4">
                   <div>
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{t('email')} *</label>
-                    <input type="email" value={contact.email} onChange={(e) => setContact({ email: e.target.value })} placeholder={t('email_placeholder')} required
+                    <input aria-label={t('email')} type="email" value={contact.email} onChange={(e) => setContact({ email: e.target.value })} placeholder={t('email_placeholder')} required
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                   </div>
                   <button onClick={() => contact.email && setStep(2)} disabled={!contact.email}
@@ -549,22 +611,51 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
             {/* Paso 2: Envío */}
             {step === 2 && (
               <div className="bg-white rounded-2xl p-6 shadow-sm">
-                <h2 className="font-brand font-semibold text-brand-primary text-xl mb-5">{t('step_shipping')}</h2>
+                <h2 className="font-brand font-semibold text-brand-primary text-xl mb-5">{isPickup ? t('step_pickup') : t('step_shipping')}</h2>
                 <div className="space-y-4">
+                  {/* HU-110 · envío a domicilio o retiro en tienda */}
+                  {pickupPoints.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('delivery_method')}>
+                      {(['shipping', 'pickup'] as const).map((m) => (
+                        <button key={m} type="button" role="radio" aria-checked={fulfillment === m} onClick={() => setFulfillment(m)}
+                          className={`rounded-xl border-2 px-3 py-2.5 font-brand text-sm font-medium transition-colors ${fulfillment === m ? 'border-brand-primary bg-brand-cream/40 text-brand-primary' : 'border-brand-primary/10 text-brand-primary/70 hover:border-brand-primary/30'}`}>
+                          {m === 'shipping' ? t('method_shipping') : t('method_pickup')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {isPickup && (
+                    <div className="space-y-2">
+                      <p className="font-brand text-sm font-semibold text-brand-primary">{t('choose_pickup')}</p>
+                      {pickupPoints.map((p) => (
+                        <label key={p.id} className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-colors ${!p.available ? 'opacity-50 cursor-not-allowed border-brand-primary/10' : pickupId === p.id ? 'border-brand-primary bg-brand-cream/40 cursor-pointer' : 'border-brand-primary/10 hover:border-brand-primary/30 cursor-pointer'}`}>
+                          <input type="radio" name="pickup_point" value={p.id} disabled={!p.available} checked={pickupId === p.id} onChange={() => setPickupId(p.id)} className="accent-brand-primary mt-1" />
+                          <div>
+                            <p className="font-brand text-sm font-semibold text-brand-primary">{p.name}</p>
+                            {(p.address || p.city) && <p className="font-brand text-xs text-brand-primary/60">{[p.address, p.city].filter(Boolean).join(', ')}</p>}
+                            {p.hours && <p className="font-brand text-xs text-brand-primary/50">{p.hours}</p>}
+                            {!p.available && <p className="font-brand text-xs text-amber-700">{t('pickup_unavailable')}</p>}
+                          </div>
+                        </label>
+                      ))}
+                      <p className="font-brand text-xs text-brand-primary/50">{t('pickup_free')}</p>
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     {[{ key: 'name', label: t('first_name'), placeholder: '' }, { key: 'lastname', label: t('last_name'), placeholder: '' }].map((f) => (
                       <div key={f.key}>
                         <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{f.label} *</label>
-                        <input type="text" value={shipping[f.key as keyof ShippingInfo]} onChange={(e) => setShipping({ ...shipping, [f.key]: e.target.value })} placeholder={f.placeholder}
+                        <input aria-label={f.label} type="text" value={shipping[f.key as keyof ShippingInfo]} onChange={(e) => setShipping({ ...shipping, [f.key]: e.target.value })} placeholder={f.placeholder}
                           className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                       </div>
                     ))}
                   </div>
+                  {!isPickup && (<>
                   {/* HU-468 · País (solo si la tienda vende a más de uno) */}
                   {countries.length > 1 && (
                     <div>
                       <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{tr('address.country')} *</label>
-                      <select value={shipping.country}
+                      <select aria-label={tr('address.country')} value={shipping.country}
                         onChange={(e) => {
                           setShipping({ ...shipping, country: e.target.value, department: '', city: '', neighborhood: '', postal_code: '' })
                           setRatesFetched(false); setAvailableRates([]); setSelectedRateId(null)
@@ -578,7 +669,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   {/* Dirección */}
                   <div>
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{t('address')} *</label>
-                    <input type="text" value={shipping.address}
+                    <input aria-label={t('address')} type="text" value={shipping.address}
                       onChange={(e) => setShipping({ ...shipping, address: e.target.value })}
                       placeholder={t('address_placeholder')}
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
@@ -626,7 +717,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">
                       {t('postal_code')} <span className="font-normal text-brand-primary/40">{t('optional')}</span>
                     </label>
-                    <input type="text" value={shipping.postal_code}
+                    <input aria-label={t('six_digits')} type="text" value={shipping.postal_code}
                       onChange={(e) => {
                         const v = e.target.value.replace(/\D/g, '').slice(0, 6)
                         setShipping({ ...shipping, postal_code: v })
@@ -645,18 +736,19 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     )}
                   </div>
                   </>)}
+                  </>)}
 
                   {/* Teléfono */}
                   <div>
                     <label className="font-brand text-sm font-semibold text-brand-primary block mb-1">{t('phone')} *</label>
-                    <input type="tel" value={shipping.phone}
+                    <input aria-label={t('phone')} type="tel" value={shipping.phone}
                       onChange={(e) => setShipping({ ...shipping, phone: e.target.value })}
                       placeholder={`+${getRegion(shipping.country).callingCode} ${getRegion(shipping.country).phoneExample}`}
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                   </div>
 
                   {/* Selector de transportadora (Skydropx) */}
-                  {carrierQuotes && !isFreeShipping && ratesLoading && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && ratesLoading && (
                     <div className="flex items-center gap-3 py-3 px-4 bg-brand-cream/50 rounded-xl">
                       <svg className="animate-spin w-4 h-4 text-brand-primary/50" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -667,19 +759,19 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   )}
 
                   {/* Error específico de cotización (total muy bajo, dirección inválida, etc.) */}
-                  {carrierQuotes && !isFreeShipping && ratesFetched && ratesError && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && ratesFetched && ratesError && (
                     <p className="font-brand text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
                       {ratesError}
                     </p>
                   )}
 
-                  {carrierQuotes && !isFreeShipping && ratesFetched && !ratesError && availableRates.length === 0 && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && ratesFetched && !ratesError && availableRates.length === 0 && (
                     <p className="font-brand text-sm text-amber-600 bg-amber-50 rounded-xl px-4 py-3">
                       {t('rates_none')}
                     </p>
                   )}
 
-                  {carrierQuotes && !isFreeShipping && availableRates.length > 0 && (
+                  {!isPickup && carrierQuotes && !isFreeShipping && availableRates.length > 0 && (
                     <div>
                       <p className="font-brand text-sm font-semibold text-brand-primary mb-2">{t('choose_carrier')}</p>
                       <div className="space-y-2">
@@ -703,8 +795,10 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     const { name, lastname, address, city, department, phone } = shipping
                     // HU-468 · fuera de Colombia se aplican las reglas del país (CP, región, colonia, teléfono).
                     const regionalErrors = shipping.country === 'CO' ? {} : validateAddress({ ...shipping })
-                    const formReady = !!(name && lastname && address && city && department && phone) && Object.keys(regionalErrors).length === 0
-                    const needsRates = carrierQuotes && !isFreeShipping
+                    const formReady = isPickup
+                      ? !!(name && lastname && phone && pickupId)
+                      : !!(name && lastname && address && city && department && phone) && Object.keys(regionalErrors).length === 0
+                    const needsRates = !isPickup && carrierQuotes && !isFreeShipping
                     // Show "calculate" button when form is filled but rates not yet fetched
                     const showCalculate = needsRates && formReady && !ratesFetched && !ratesLoading
                     // Can proceed if: not skydropx, or free shipping, or rates fetched (even if empty — we fallback)
@@ -775,7 +869,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                         </div>
                         {tc.method === 'pse' && (
                           <div className="space-y-2">
-                            <select value={tc.bankCode} onChange={(e) => setTc((p) => ({ ...p, bankCode: e.target.value }))} className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
+                            <select aria-label="Banco" value={tc.bankCode} onChange={(e) => setTc((p) => ({ ...p, bankCode: e.target.value }))} className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
                               <option value="">Selecciona tu banco…</option>
                               {tcBanks.map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
                             </select>
@@ -790,18 +884,18 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                         )}
                         {tc.method && (
                           <div className="flex gap-2">
-                            <select value={tc.docType} onChange={(e) => setTc((p) => ({ ...p, docType: e.target.value }))} className="shrink-0 border border-brand-primary/20 rounded-xl px-3 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
+                            <select aria-label="Tipo de documento" value={tc.docType} onChange={(e) => setTc((p) => ({ ...p, docType: e.target.value }))} className="shrink-0 border border-brand-primary/20 rounded-xl px-3 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary">
                               <option value="1">CC</option>
                               <option value="3">CE</option>
                               <option value="4">TI</option>
                               <option value="2">NIT</option>
                               <option value="5">Pasaporte</option>
                             </select>
-                            <input type="text" inputMode="numeric" value={tc.document} onChange={(e) => setTc((p) => ({ ...p, document: e.target.value }))} placeholder="Número de documento" className="flex-1 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
+                            <input aria-label="Número de documento" type="text" inputMode="numeric" value={tc.document} onChange={(e) => setTc((p) => ({ ...p, document: e.target.value }))} placeholder="Número de documento" className="flex-1 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                           </div>
                         )}
                         {(tc.method === 'nequi' || tc.method === 'daviplata') && (
-                          <input type="tel" value={tc.phone} onChange={(e) => setTc((p) => ({ ...p, phone: e.target.value }))} placeholder="Celular (ej. 3001234567)" className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
+                          <input aria-label="Celular" type="tel" value={tc.phone} onChange={(e) => setTc((p) => ({ ...p, phone: e.target.value }))} placeholder="Celular (ej. 3001234567)" className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
                         )}
                         <p className="font-brand text-[11px] text-brand-primary/40">Al confirmar te llevaremos a Tu Compra para completar el pago de forma segura.</p>
                       </div>
@@ -866,7 +960,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   <div className="space-y-1.5">
                     <p className="font-brand text-xs font-semibold text-brand-primary">{t('have_coupon')}</p>
                     <div className="flex gap-2">
-                      <input
+                      <input aria-label={t('coupon_placeholder')}
                         type="text"
                         value={couponCode}
                         onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCouponError('') }}
@@ -890,7 +984,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
               {/* HU-148 · Gift card + saldo a favor */}
               <div className="space-y-2">
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label={t('gift_card_placeholder')}
                     type="text" value={giftCardCode}
                     onChange={(e) => { setGiftCardCode(e.target.value); setGiftCardBalance(0); setGiftCardError('') }}
                     onKeyDown={(e) => e.key === 'Enter' && applyGiftCard()}
@@ -936,7 +1030,10 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                           : fmt(shippingCost)}
                   </span>
                 </div>
-                {selectedRate && !isFreeShipping && (
+                {isPickup && pickupId != null && (
+                  <p className="text-xs text-brand-primary/40">{t('method_pickup')} · {pickupPoints.find((p) => p.id === pickupId)?.name}</p>
+                )}
+                {!isPickup && selectedRate && !isFreeShipping && (
                   <p className="text-xs text-brand-primary/40">{selectedRate.carrier_name} · {selectedRate.service_name}</p>
                 )}
                 {creditApplied > 0 && (

@@ -1,6 +1,6 @@
 import { getRequestLocale } from '@/lib/request-locale'
 import { NextRequest, NextResponse } from 'next/server'
-import { resolveEmailConfig } from '@merkiai/database'
+import { resolveEmailConfig, subscribeNewsletter } from '@merkiai/database'
 import { getMachineDb } from '@/lib/machine-db'
 import { sendNewsletterConfirmation, buildEmailConfig } from '@/lib/email'
 import { resolveTenant } from '@/lib/tenant-context'
@@ -17,20 +17,7 @@ export async function POST(req: NextRequest) {
     const supabase = getMachineDb(tenantId) // HU-227: RLS por tenant (antes service-role)
 
     // Check if already subscribed to avoid duplicate confirmation emails (por tenant)
-    const { data: existing } = await supabase
-      .from('newsletter_subscribers')
-      .select('active')
-      .eq('email', email)
-      .eq('tenant_id', tenantId)
-      .maybeSingle()
-
-    const wasAlreadyActive = existing?.active === true
-
-    const { error } = await supabase
-      .from('newsletter_subscribers')
-      .upsert({ email, active: true, tenant_id: tenantId }, { onConflict: 'tenant_id,email' })
-
-    if (error) throw error
+    const { wasAlreadyActive } = await subscribeNewsletter(tenantId, email, supabase)
 
     // Send confirmation email only on first subscription
     if (!wasAlreadyActive) {

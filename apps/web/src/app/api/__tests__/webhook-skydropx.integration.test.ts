@@ -18,6 +18,8 @@ import { NextRequest } from 'next/server'
 import { createHmac } from 'crypto'
 
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: jest.fn(),
   resolveEmailConfig: jest.fn().mockResolvedValue(null),
   resolveShippingCreds: jest.fn().mockResolvedValue(null),
@@ -37,7 +39,12 @@ jest.mock('@/lib/machine-db', () => ({
   getMachineDb: jest.fn(() => (jest.requireMock('@merkiai/database') as { createServerClient: () => unknown }).createServerClient()),
 }))
 
+// HU-438: por defecto el host no resuelve tienda (URL global, compatibilidad).
+jest.mock('@/lib/tenant-context', () => ({ tryResolveTenantByHost: jest.fn().mockResolvedValue(null) }))
+
 import { createServerClient, resolveShippingCreds, markWebhookEventProcessed } from '@merkiai/database'
+import { getMachineDb } from '@/lib/machine-db'
+import { tryResolveTenantByHost } from '@/lib/tenant-context'
 import { POST } from '../webhooks/skydropx/route'
 
 const mockCreateServerClient = createServerClient as jest.MockedFunction<typeof createServerClient>
@@ -254,5 +261,29 @@ describe('webhook skydropx · ids seguros (HU-227)', () => {
     const res = await POST(makeRequest(packagePayload({ shipmentId: 'x),id.gt.0,(y', status: 'delivered' })))
     expect(res.status).toBe(200)
     expect(mockSupabase.from).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/webhooks/skydropx — tienda por host (HU-438)', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  it('con host de tienda busca el pedido con el cliente del tenant (no service-role)', async () => {
+    ;(tryResolveTenantByHost as jest.Mock).mockResolvedValueOnce({ tenantId: 't-host', subdomain: 'tienda', primaryDomain: null })
+    const { mockSupabase } = buildSupabaseMock({ id: 1, tenant_id: 't-host', tracking_number: null })
+    mockCreateServerClient.mockReturnValue(mockSupabase as never)
+    mockResolveShippingCreds.mockResolvedValue(null as never)
+    const res = await POST(makeRequest(packagePayload({ shipmentId: 'SHP-9', status: 'delivered' })))
+    expect(res.status).toBe(200)
+    expect(getMachineDb).toHaveBeenCalledWith('t-host')
+    // El lookup inicial no usa el cliente service-role directo (solo vía getMachineDb).
+    expect((getMachineDb as jest.Mock).mock.calls[0][0]).toBe('t-host')
+  })
+
+  it('con host de tienda y pedido de otro tenant → order_not_found', async () => {
+    ;(tryResolveTenantByHost as jest.Mock).mockResolvedValueOnce({ tenantId: 't-host', subdomain: 'tienda', primaryDomain: null })
+    const { mockSupabase } = buildSupabaseMock(null, null)
+    mockCreateServerClient.mockReturnValue(mockSupabase as never)
+    const res = await POST(makeRequest(packagePayload({ shipmentId: 'SHP-X', status: 'delivered' })))
+    expect(await res.json()).toMatchObject({ warning: 'order_not_found' })
   })
 })

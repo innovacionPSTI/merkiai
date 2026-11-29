@@ -25,6 +25,8 @@ const mockQuery = jest.fn()
 jest.mock('@/lib/machine-db', () => ({ getMachineDb: jest.fn(() => ({ from: mockFrom })) }))
 
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   getPaymentConfig: jest.fn(),
   resolveActivePayment: jest.fn(),
   resolveEmailConfig: jest.fn(),

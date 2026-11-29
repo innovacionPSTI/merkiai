@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { requireAdminDb } from '@/lib/admin-context'
 import BlogPostForm from '../BlogPostForm'
 import { T } from '@merkiai/ui'
+import { getAdminBlogPost } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Editar artículo — Blog' }
 export const dynamic = 'force-dynamic'
@@ -16,11 +17,7 @@ export default async function BlogEditPage({
   const { id: rawId } = await params
   const id = parseInt(rawId, 10)
   const { db: supabase } = await requireAdminDb()
-  const { data: post } = await supabase
-    .from('blog_posts')
-    .select('*')
-    .eq('id', id)
-    .single()
+  const post = await getAdminBlogPost(id, supabase)
 
   if (!post) notFound()
 

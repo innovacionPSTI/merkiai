@@ -2,15 +2,13 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { listAllCategories, insertCategory } from '@merkiai/database'
 
 export async function GET() {
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   const supabase = getAdminDb(adminUser.tenantId)
-  const { data, error } = await supabase
-    .from('categories')
-    .select('*')
-    .order('order_index')
+  const { data, error } = await listAllCategories(supabase)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
 }
@@ -26,17 +24,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Nombre y slug son requeridos' }, { status: 400 })
 
   const supabase = getAdminDb(adminUser.tenantId)
-  const { data, error } = await supabase
-    .from('categories')
-    .insert({
+  const { data, error } = await insertCategory({
       name: name.trim(), slug: slug.trim(), description: description ?? null, active,
       parent_id: parent_id != null && parent_id !== '' ? Number(parent_id) : null,
       meta_title: meta_title?.trim() || null,
       meta_description: meta_description?.trim() || null,
       tenant_id: adminUser.tenantId,
-    })
-    .select()
-    .single()
+    }, supabase)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data, { status: 201 })

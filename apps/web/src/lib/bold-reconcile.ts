@@ -8,7 +8,7 @@
  * `bold` en estado `pending`.
  */
 
-import { resolveActivePayment, resolveEmailConfig, BoldGateway, applyStockForOrder } from '@merkiai/database'
+import { resolveActivePayment, resolveEmailConfig, BoldGateway, applyStockForOrder, findOrderByNumber, updateOrderByNumber } from '@merkiai/database'
 import { getMachineDb } from '@/lib/machine-db'
 import type { Order, Database } from '@merkiai/database'
 import { sendOrderConfirmation, buildEmailConfig, deliverStorefrontEmail } from '@/lib/email'
@@ -28,12 +28,7 @@ export async function reconcileBoldOrder(orderNumber: string, tenantId: string):
   // HU-227: cliente de máquina acotado por RLS al tenant (antes service-role).
   const supabase = getMachineDb(tenantId)
 
-  const { data: order } = await supabase
-    .from('orders')
-    .select('payment_method, payment_status, tenant_id')
-    .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
-    .single()
+  const { data: order } = await findOrderByNumber(orderNumber, supabase, { columns: 'payment_method, payment_status, tenant_id', tenantId, required: true })
 
   if (!order) return { ok: false, reason: 'not_found' }
   if (order.payment_method !== 'bold') return { ok: false, reason: 'not_bold' }
@@ -66,13 +61,7 @@ export async function reconcileBoldOrder(orderNumber: string, tenantId: string):
     ...(paymentStatus === 'approved' ? { status: 'processing' as const } : {}),
   }
 
-  const { data: updatedOrder, error } = await supabase
-    .from('orders')
-    .update(updatePayload)
-    .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
-    .select()
-    .single()
+  const { data: updatedOrder, error } = await updateOrderByNumber(orderNumber, updatePayload, supabase, { tenantId, required: true })
 
   if (error || !updatedOrder) return { ok: true, status: paymentStatus }
 
@@ -89,12 +78,7 @@ export async function reconcileBoldOrder(orderNumber: string, tenantId: string):
 
     const shipment = await createShipmentForOrder(orderNumber, tenantId)
     if (shipment && emailConfig) {
-      const { data: shippedOrder } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
-        .single()
+      const { data: shippedOrder } = await findOrderByNumber(orderNumber, supabase, { tenantId, required: true })
       if (shippedOrder?.tracking_number) {
         const { sendShippingNotification } = await import('@/lib/email')
         await deliverStorefrontEmail(supabase, { tenantId: order.tenant_id, type: 'order.shipped', to: updatedOrder.customer_email, entity: orderNumber, provider: ec?.provider }, () => sendShippingNotification(shippedOrder as unknown as Order, emailConfig))

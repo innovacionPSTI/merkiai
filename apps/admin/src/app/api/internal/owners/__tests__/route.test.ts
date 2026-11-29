@@ -5,7 +5,7 @@
  */
 import { NextRequest } from 'next/server'
 
-jest.mock('@merkiai/database', () => ({ createServerClient: jest.fn() }))
+jest.mock('@merkiai/database', () => ({ ...require('@merkiai/database/testing').realDataFns(), createServerClient: jest.fn() }))
 import { createServerClient } from '@merkiai/database'
 import { POST } from '../route'
 import { __resetRateLimit } from '@/lib/rate-limit'

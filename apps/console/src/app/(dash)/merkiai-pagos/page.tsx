@@ -7,6 +7,7 @@ import { PlanFeeForm, AccountForm } from './forms'
 import { formatNumber } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { getConsoleTx } from '@/lib/ui-locale'
+import { listPlanRows, listTenantNames } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,9 +28,9 @@ const pct = (n: number) => `${formatNumber(n, { maximumFractionDigits: 3 })} %`
 export default async function MerkiaiPagosPage() {
   const tx = await getConsoleTx()
   const db = platformDb()
-  const [{ data: plans }, { data: tenants }, terms, accounts, invoices] = await Promise.all([
-    db.from('plans').select('key, name').eq('active', true).order('price_cents', { ascending: true }),
-    db.from('tenants').select('id, name').order('name', { ascending: true }),
+  const [plans, tenants, terms, accounts, invoices] = await Promise.all([
+    listPlanRows(db, { columns: 'key, name', activeOnly: true }),
+    listTenantNames(db),
     listPlanFeeTerms(db),
     listAccountsOverview(db),
     listRecentFeeInvoices(db).catch(() => []),

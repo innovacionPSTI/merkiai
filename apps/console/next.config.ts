@@ -15,7 +15,7 @@ const SECURITY_HEADERS = [
 ]
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@merkiai/tenancy', '@merkiai/ui', '@merkiai/i18n'],
+  transpilePackages: ['@merkiai/tenancy', '@merkiai/ui', '@merkiai/i18n', '@merkiai/database'],
   poweredByHeader: false,
   async headers() {
     return [{ source: '/(.*)', headers: SECURITY_HEADERS }]

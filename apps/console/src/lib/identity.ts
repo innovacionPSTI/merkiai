@@ -29,7 +29,7 @@ export function stackIdentity(app: StackApp = stackServerApp, opts: StackIdentit
   return {
     async getCurrentUser() {
       const u = await app.getUser()
-      return u ? { id: u.id, email: u.primaryEmail ?? null, displayName: u.displayName ?? null } : null
+      return u ? { id: u.id, email: u.primaryEmail ?? null, displayName: u.displayName ?? null, mfaEnrolled: Boolean(u.isMultiFactorRequired) } : null
     },
 
     async hasPlatformPermission(permissionId) {

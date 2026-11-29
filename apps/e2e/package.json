@@ -15,6 +15,7 @@
     "smoke": "playwright test --project=storefront --grep @smoke"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
     "@playwright/test": "^1.49.0",
     "dotenv": "^16.4.5",
     "@types/node": "^20.11.0",

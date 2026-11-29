@@ -16,7 +16,7 @@
 
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { getShippingConfig, resolveShippingCreds } from '@merkiai/database'
+import { getShippingConfig, resolveShippingCreds, safeLog } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { skydropxFetch } from '@/lib/shipping/providers/skydropx/auth'
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     const data = await res.json()
 
     if (!res.ok) {
-      console.error('[admin/pickups POST] Skydropx error:', data)
+      safeLog('error', 'admin.pickups', 'Skydropx error', data)
       return NextResponse.json(
         { error: 'Error creando recolección en Skydropx', details: data },
         { status: res.status }

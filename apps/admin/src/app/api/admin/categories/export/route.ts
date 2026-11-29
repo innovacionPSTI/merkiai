@@ -1,4 +1,4 @@
-import { objectsToCsv } from '@merkiai/database'
+import { objectsToCsv, listAllCategories } from '@merkiai/database'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
@@ -12,10 +12,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   const db = getAdminDb(user.tenantId)
-  const { data, error } = await db
-    .from('categories')
-    .select('id, slug, name, description, parent_id, meta_title, meta_description, image_url, active, order_index')
-    .order('order_index')
+  const { data, error } = await listAllCategories(db, 'id, slug, name, description, parent_id, meta_title, meta_description, image_url, active, order_index')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const slugById = new Map<number, string>((data ?? []).map((c: any) => [c.id, c.slug]))

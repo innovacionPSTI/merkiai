@@ -15,11 +15,21 @@ import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { validateSectionPayload, validateItemByItemType } from '@/lib/section-validation'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS, FEATURES, featureDeniedMessage } from '@/lib/entitlements'
+import { recordPageRevision, resolveRevisionPage, type RevisionTarget } from '@/lib/page-revisions'
+import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, updateCmsRow, deleteCmsRow } from '@merkiai/database'
 
 /** HU-359 · tipos de bloque cuya creación depende de una capacidad del plan. */
 const SECTION_FEATURE: Record<string, string> = {
   partial_ref: FEATURES.GLOBAL_PARTIALS,
   collection_list: FEATURES.DYNAMIC_LIST,
+}
+
+/** HU-127 · página afectada por una fila del CMS (para el historial). */
+function revisionTarget(resource: string, row: Record<string, unknown> | null | undefined, pk: unknown): RevisionTarget {
+  if (resource === 'pages') return { pageKey: String((row?.key as string | undefined) ?? pk ?? '') || null }
+  if (resource === 'sections') return row?.page_key ? { pageKey: row.page_key as string } : { sectionId: Number(pk) || null }
+  if (resource === 'items') return row?.section_id ? { sectionId: Number(row.section_id) } : { itemId: Number(pk) || null }
+  return {}
 }
 
 // ── Tipo de tabla CMS reconocida ─────────────────────────────────────────────
@@ -90,20 +100,18 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 
   const supabase = getAdminDb(adminUser!.tenantId)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let query = (supabase.from(config.table) as any).select('*').order('order_index')
-
+  let filter: { field: string; value: string | number } | undefined
   if (config.filterParam && config.filterField) {
     const filterValue = new URL(req.url).searchParams.get(config.filterParam)
     if (filterValue) {
       const value = config.pkNumeric && config.filterParam === 'section_id'
         ? Number(filterValue)
         : filterValue
-      query = query.eq(config.filterField, value)
+      filter = { field: config.filterField, value }
     }
   }
 
-  const { data, error } = await query
+  const { data, error } = await listCmsRows(supabase, config.table, filter)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data ?? [])
 }
@@ -155,12 +163,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   if (resource === 'pages') {
     const { entitlements } = await getTenantEntitlements(adminUser!.tenantId)
     if (entitlements) {
-      const { count } = await supabase
-        .from('pages')
-        .select('key', { count: 'exact', head: true })
-        .eq('tenant_id', adminUser!.tenantId)
+      const count = await countTenantPages(supabase, adminUser!.tenantId)
       try {
-        enforceLimit(entitlements, LIMITS.MAX_PAGES, count ?? 0)
+        enforceLimit(entitlements, LIMITS.MAX_PAGES, count)
       } catch (e) {
         if (e instanceof EntitlementError) {
           return NextResponse.json({ error: e.message, code: e.code, key: e.key }, { status: 403 })
@@ -170,13 +175,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.from(config.table) as any)
-    .insert({ ...body, tenant_id: adminUser!.tenantId, created_at: now, updated_at: now })
-    .select()
-    .single()
+  const { data, error } = await insertCmsRow(supabase, config.table, { ...body, tenant_id: adminUser!.tenantId, created_at: now, updated_at: now })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await recordPageRevision(supabase, adminUser!, revisionTarget(resource, data as Record<string, unknown>, null))
   return NextResponse.json(data, { status: 201 })
 }
 
@@ -214,8 +216,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (resource === 'sections') {
     const type = typeof fields.section_type === 'string'
       ? (fields.section_type as string)
-      : (await (supabase.from('page_sections') as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-          .select('section_type').eq('id', resolvedPk).maybeSingle()).data?.section_type
+      : await getCmsNodeType(supabase, 'sections', Number(resolvedPk))
     if (typeof type === 'string') {
       const v = validateSectionPayload(type, fields)
       if (!v.ok) return NextResponse.json({ error: 'Datos inválidos', details: v.errors }, { status: 422 })
@@ -225,22 +226,17 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (resource === 'items') {
     const itemType = typeof fields.item_type === 'string'
       ? (fields.item_type as string)
-      : (await (supabase.from('section_items') as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-          .select('item_type').eq('id', resolvedPk).maybeSingle()).data?.item_type
+      : await getCmsNodeType(supabase, 'items', Number(resolvedPk))
     if (typeof itemType === 'string') {
       const v = validateItemByItemType(itemType, fields)
       if (!v.ok) return NextResponse.json({ error: 'Datos inválidos', details: v.errors }, { status: 422 })
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.from(config.table) as any)
-    .update({ ...fields, updated_at: now })
-    .eq(config.pk, resolvedPk)
-    .select()
-    .single()
+  const { data, error } = await updateCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk }, { ...fields, updated_at: now })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await recordPageRevision(supabase, adminUser!, revisionTarget(resource, data as Record<string, unknown>, resolvedPk))
   return NextResponse.json(data)
 }
 
@@ -263,11 +259,11 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   const resolvedPk = config.pkNumeric ? Number(pkValue) : pkValue
   const supabase = getAdminDb(adminUser!.tenantId)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase.from(config.table) as any)
-    .delete()
-    .eq(config.pk, resolvedPk)
+  // HU-127: la página se resuelve ANTES de borrar (después ya no existe la fila).
+  const revisionPage = resource === 'pages' ? null : await resolveRevisionPage(supabase, revisionTarget(resource, null, resolvedPk))
+  const { error } = await deleteCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (revisionPage) await recordPageRevision(supabase, adminUser!, { pageKey: revisionPage })
   return NextResponse.json({ ok: true })
 }

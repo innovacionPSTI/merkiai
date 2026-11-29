@@ -5,6 +5,10 @@
  */
 const es = {
   common: {
+    skip_to_content: 'Saltar al contenido',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    go_to_slide: 'Ir a la diapositiva {n}',
     loading: 'Cargando…',
     save: 'Guardar',
     cancel: 'Cancelar',
@@ -84,7 +88,7 @@ const es = {
     checkout: {
       empty: 'Tu carrito está vacío', back_to_shop: 'Volver a la tienda',
       step_contact: '1. Información de contacto', email: 'Correo electrónico', email_placeholder: 'tu@correo.com',
-      to_shipping: 'Continuar al envío →', step_shipping: '2. Dirección de envío', first_name: 'Nombre', last_name: 'Apellido',
+      step_pickup: '2. Retiro en tienda', delivery_method: 'Método de entrega', method_shipping: 'Envío a domicilio', method_pickup: 'Retiro en tienda', choose_pickup: 'Elige dónde recoger tu pedido', pickup_unavailable: 'Sin disponibilidad de todos los productos en esta sede', pickup_free: 'Sin costo de envío. Te avisaremos cuando tu pedido esté listo para recoger.', to_shipping: 'Continuar al envío →', step_shipping: '2. Dirección de envío', first_name: 'Nombre', last_name: 'Apellido',
       address: 'Dirección', address_placeholder: 'Calle 123 #45-67, Apto 8', department: 'Departamento',
       choose_department: 'Selecciona departamento', city: 'Ciudad / Municipio', choose_city: 'Selecciona ciudad',
       department_first: 'Primero elige departamento', postal_code: 'Código postal', optional: '(opcional)', six_digits: '6 dígitos',
@@ -105,6 +109,7 @@ const es = {
       gift_card_error: 'Error validando la gift card.', submit_error: 'No pudimos procesar tu pedido. Intenta de nuevo.',
     },
     shop: {
+      sort_by: 'Ordenar por',
       filters: 'Filtros', clear: 'Limpiar', category: 'Categoría', all: 'Todas', price: 'Precio', min_price: 'Precio mínimo',
       max_price: 'Precio máximo', apply: 'Aplicar', catalog: 'Catálogo', count: '{count, plural, one {# producto} other {# productos}}',
       filtered: 'filtrados', no_results: 'No hay productos con estos filtros.', clear_filters: 'Limpiar filtros', close_filters: 'Cerrar filtros',
@@ -158,6 +163,13 @@ const es = {
     blog: {
       title: 'Blog', all: 'Todos', empty: 'No hay artículos publicados aún.', featured: 'Artículo destacado', read_more: 'Leer más →',
       draft: 'Modo borrador — Este artículo no está publicado. Solo tú puedes verlo.', share: 'Compartir:', related: 'Artículos relacionados',
+    },
+    cart_recovery: {
+      restoring: 'Recuperando tu carrito…', invalid_title: 'Enlace no válido',
+      invalid_body: 'Este enlace ya no está disponible. Puedes seguir comprando en la tienda.',
+      done_title: 'Este carrito ya no está disponible', done_body: 'Ya completaste esta compra o el carrito expiró.',
+      optout_title: 'Listo, no te enviaremos más recordatorios', optout_body: 'Puedes seguir comprando cuando quieras.',
+      back_to_shop: 'Ir a la tienda',
     },
     confirmation: { title: '¡Gracias por tu compra!' },
   },

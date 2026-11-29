@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail } from '@merkiai/database'
+import { restoreStockForOrder, resolveEmailConfig, logAudit, recordEmail, sendTemplatedEmail, updateOrderById } from '@merkiai/database'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 
@@ -10,19 +11,16 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let actor: { tenantId: string; role: string } | null = null
   try {
     const { id } = await params
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    actor = adminUser
     const { status } = await req.json()
     const supabase = getAdminDb(adminUser.tenantId)
 
-    const { data: order, error } = await supabase
-      .from('orders')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', Number(id))
-      .select()
-      .single()
+    const { data: order, error } = await updateOrderById(Number(id), { status, updated_at: new Date().toISOString() }, supabase)
 
     if (error) throw error
 
@@ -35,7 +33,7 @@ export async function PATCH(
 
     // Inventario: al cancelar un pedido se repone el stock descontado (idempotente)
     if (status === 'cancelled' && order) {
-      await restoreStockForOrder(order.order_number).catch((e) => console.error('[status] stock restore:', e))
+      await restoreStockForOrder(order.order_number).catch((e) => { console.error('[status] stock restore:', e); reportAdminError(e, 'order.status.restock', adminUser, { order: order.order_number }) })
     }
 
     // ── Email al cliente ────────────────────────────────────────────────────
@@ -49,7 +47,12 @@ export async function PATCH(
         const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
         // HU-160 · usa la plantilla editable del tenant por estado (respeta el
         // toggle de activación). HU-162 · registra el resultado en email_log.
-        const type = `order.${status}` // order.shipped | order.delivered | order.cancelled | ...
+        // HU-110 · en retiro en tienda, "enviado" = listo para retiro y "entregado" = retirado.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const isPickupOrder = (order as any).fulfillment_method === 'pickup'
+        const type = isPickupOrder && status === 'shipped' ? 'order.ready_for_pickup'
+          : isPickupOrder && status === 'delivered' ? 'order.picked_up'
+          : `order.${status}` // order.shipped | order.delivered | order.cancelled | ...
         try {
           const r = await sendTemplatedEmail(supabase, {
             tenantId: adminUser.tenantId,
@@ -64,6 +67,8 @@ export async function PATCH(
               tracking_url: (order as any).label_url ?? '',
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               carrier_name: (order as any).carrier_name ?? '',
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              pickup_place: String((order as any).shipping_addr?.address ?? '').replace(/^Retiro en tienda:\s*/, ''),
               status,
             },
           }, emailConfig)
@@ -78,6 +83,7 @@ export async function PATCH(
 
     return NextResponse.json(order)
   } catch (err) {
+    reportAdminError(err, 'order.status', actor)
     return NextResponse.json({ error: 'Error actualizando estado' }, { status: 500 })
   }
 }

@@ -46,7 +46,11 @@ export async function POST(req: NextRequest) {
     parcel.declaredAmount = Math.max(rawDeclared, SKYDROPX_MIN_DECLARED)
 
     // Factory reads provider + credentials from shipping_config in the DB
-    const provider = await getShippingProvider()
+    // HU-179 AC-3: las líneas con variante permiten cotizar desde la sede que despacharía.
+    const lines = (Array.isArray(items) ? items : [])
+      .map((i: { variant_id?: unknown; qty?: unknown }) => ({ variant_id: Number(i.variant_id), qty: Number(i.qty) }))
+      .filter((l: { variant_id: number; qty: number }) => Number.isFinite(l.variant_id) && l.variant_id > 0 && l.qty > 0)
+    const provider = await getShippingProvider(lines.length ? { lines, dest: { city: address.city, department: address.department } } : undefined)
     let rates = await provider.getRates(shippingAddress, parcel)
 
     // Cargo adicional (fijo + %) solo sobre tarifas de transportadora (HU-280).

@@ -18,6 +18,8 @@ import { NextRequest } from 'next/server'
 
 // Mock DB layer — debe ir antes de los imports
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createOrder: jest.fn(),
   getPaymentConfig: jest.fn(),
   getActiveProvider: jest.fn(),

@@ -254,7 +254,7 @@ export function FilterBar({
           <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ui-muted)', pointerEvents: 'none', display: 'inline-flex' }}>
             <Icon name="search" size={16} />
           </span>
-          <input
+          <input aria-label={searchPlaceholder}
             value={search ?? ''} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder}
             className="mk-input" style={{ width: '100%', paddingLeft: 32 }}
           />

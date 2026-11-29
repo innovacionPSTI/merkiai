@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
-import { listPromotions } from '@merkiai/database'
+import { listPromotions, listCategoryOptions } from '@merkiai/database'
 import { requireAdminDb } from '@/lib/admin-context'
 import { userCanAccess } from '@/lib/roles'
 import PromotionsManager from './PromotionsManager'
@@ -22,7 +22,7 @@ export default async function PromocionesPage() {
 
   const [promotions, categories] = await Promise.all([
     listPromotions(db),
-    db.from('categories').select('id, name').order('name'),
+    listCategoryOptions(db),
   ])
 
   return (
@@ -31,7 +31,7 @@ export default async function PromocionesPage() {
         title={tx("Promociones")}
         description="Descuentos automáticos: por monto de carrito, por categoría o BOGO. Se aplican en el checkout."
       />
-      <PromotionsManager initial={promotions} categories={categories.data ?? []} />
+      <PromotionsManager initial={promotions} categories={categories} />
     </div>
   )
 }

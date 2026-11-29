@@ -39,6 +39,11 @@
 | `INTERNAL_API_SECRET` | **Secreto server-to-server**. Igual en las 3 apps del ambiente. Sin él (o sin `CONSOLE_URL`) Merkiai Pagos no cobra (fail-closed) | compartido-prod | compartido-dev | compartido-test |
 | `NEXT_PUBLIC_ROOT_DOMAIN` | Dominio raíz para subdominios por host | dominio prod | dominio dev | dominio test |
 | `TENANT_RESOLUTION_STRICT` | Multi-tenant real fail-closed | `true` | `true` | `true` |
+| `CREDENTIALS_ENCRYPTION_KEYS` (web, admin) | HU-184 · llavero `kid:base64(32 bytes)` para cifrar credenciales de integraciones. **Igual en web y admin**; la primera cifra | propio | propio | propio |
+| `CREDENTIALS_ENCRYPTION_REQUIRED` (web, admin) | `true` = no se guardan credenciales sin cifrar | `true` | `true` | vacío |
+| `ADMIN_REQUIRE_2FA` (admin) | HU-117 · 2FA del panel: `true` (todos) · `admins` · vacío (no se exige) | `true` | `admins` | vacío |
+| `CONSOLE_REQUIRE_2FA` (console) | HU-117 · 2FA obligatorio para operadores de plataforma | `true` | `true` | vacío |
+| `API_CORS_ALLOWED_ORIGINS` (web, admin · opcional) | HU-202 · orígenes externos que pueden llamar `/api` (coma, sin comodines). Vacío = deny cross-origin | vacío | vacío | vacío |
 | `NEXT_PUBLIC_HEXCLAVE_PROJECT_ID` | Proyecto Stack **web/compradores** | propio | propio | propio |
 | `NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY` | Client key de ese Stack web | propio | propio | propio |
 | `HEXCLAVE_SECRET_SERVER_KEY` | **Server key** del Stack web | propio | propio | propio |
@@ -47,6 +52,7 @@
 | `ADMIN_PREVIEW_ORIGIN` | Origin del admin autorizado a incrustar el iframe de preview | admin prod | admin dev | admin test |
 | `STORAGE_PUBLIC_BASE_URL` *(solo con R2/S3)* | Dominio público del bucket: habilita las imágenes en `next/image` y la CSP (HU-432). = admin | media prod | media dev | omitir |
 | `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` *(opcional, HU-434)* | Rate limit en **Redis** (Upstash REST) para cupones, gift cards y pago de saldo. Sin ellas se usa la RPC de Postgres (y memoria como último recurso) | recomendado | opcional | omitir |
+| `NEXT_PUBLIC_VITALS_SAMPLE_RATE` *(opcional, HU-155)* | Fracción de visitas que envían Core Web Vitals (0–1). Default 1 | `1` (o `0.3` con mucho tráfico) | `1` | `0` |
 | `MAINTENANCE_MODE` | Cierra la tienda si `true` | `false` | `false` | `false` |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | Observabilidad opcional (guarded) | opcional | omitir | omitir |
 | ~~`DRAFT_SECRET`~~ | **Muerta** (reemplazada por preview por-tenant HU-128) | borrar | borrar | borrar |
@@ -79,6 +85,8 @@
 | `STORAGE_S3_ENDPOINT` · `STORAGE_S3_BUCKET` · `STORAGE_S3_REGION` *(solo r2/s3)* | Endpoint S3 (R2: `https://<cuenta>.r2.cloudflarestorage.com`), bucket y región (R2: `auto`) | bucket prod | bucket dev | — |
 | `STORAGE_S3_ACCESS_KEY_ID` · `STORAGE_S3_SECRET_ACCESS_KEY` *(solo r2/s3)* | **Llaves** del bucket (permiso de escritura solo sobre ese bucket). Con celdas (HU-430) pasan a kms-vault por celda | propio | propio | — |
 | `STORAGE_PUBLIC_BASE_URL` *(solo r2/s3)* | Dominio público del bucket (URL de los archivos). Mismo valor en web | media prod | media dev | — |
+| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+| `RETENTION_AUDIT_DAYS` · `RETENTION_EMAIL_DAYS` *(opcionales, HU-185)* | Días que se conservan la auditoría (mín. 365, default 400) y el registro de correos (mín. 30, default 180) | vacío | vacío | vacío |
 
 ## merkiai-console (control plane / plataforma)
 
@@ -112,6 +120,7 @@
 | `HOSTING_PROJECT_ID` · `HOSTING_TEAM_ID` | Proyecto/Team Vercel del ambiente. **→ config por celda / retiro con HU-431 (Cloudflare)** | web prod | web dev | web test |
 | `HOSTING_A_RECORD` · `HOSTING_CNAME_TARGET` | Destinos DNS mostrados al comerciante. Con `cloudflare`, `HOSTING_CNAME_TARGET` = CNAME al que apuntan los comerciantes (p. ej. `customers.merkiai.com`); `HOSTING_A_RECORD` no aplica | defaults | igual | igual |
 | ~~`DOMAIN_A_RECORD` / `DOMAIN_CNAME_TARGET`~~ | **Muertas** (sustituidas por `HOSTING_*`) | borrar | borrar | borrar |
+| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
 
 ## Destino de cada variable (env · Vault · retiro)
 

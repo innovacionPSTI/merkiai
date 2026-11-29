@@ -6,11 +6,12 @@
  */
 
 import { stackServerApp } from '@/stack'
-import { createServerClient } from '@merkiai/database'
+import { createServerClient, listProfilesByEmail } from '@merkiai/database'
 import type { AdminRole, AdminSection } from './roles'
 import { isAdminRole, effectiveSections } from './roles'
 import { getActiveTenantId } from './active-tenant'
 import { getTenantEntitlements } from './entitlements'
+import { mfaPending, parseMfaPolicy } from '@merkiai/tenancy'
 
 export interface AdminUser {
   /** Email verificado en Stack Auth */
@@ -25,6 +26,8 @@ export interface AdminUser {
   needsWorkspaceSelection: boolean
   /** HU-281 · Secciones efectivas (rol + matriz del plan). Fuente para los guards. */
   allowedSections: AdminSection[]
+  /** HU-117 · la política exige 2FA y el usuario aún no lo activó. */
+  mfaPending: boolean
 }
 
 /** Secciones efectivas del rol según la matriz del plan del tenant (HU-281). */
@@ -47,15 +50,20 @@ async function resolveAllowedSections(role: AdminRole, tenantId: string): Promis
  * Ya NO traga el error de la consulta (antes: un email con perfiles en varios
  * tenants rompía `maybeSingle` en silencio → "Sin acceso" sin logs).
  */
-export async function getAdminUser(): Promise<AdminUser | null> {
+export async function getAdminUser(opts: { allowMfaPending?: boolean } = {}): Promise<AdminUser | null> {
+  const u = await resolveAdminUser()
+  // HU-117 · sin 2FA (cuando la política lo exige) no hay acceso: solo el layout
+  // lo pide con `allowMfaPending` para redirigir a la página de activación.
+  if (u?.mfaPending && !opts.allowMfaPending) return null
+  return u
+}
+
+async function resolveAdminUser(): Promise<AdminUser | null> {
   const user = await stackServerApp.getUser()
   if (!user?.primaryEmail) return null
 
   const supabase = createServerClient()
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('role, full_name, tenant_id')
-    .eq('email', user.primaryEmail)
+  const { data, error } = await listProfilesByEmail(user.primaryEmail, supabase)
 
   if (error) {
     console.error('[auth] getAdminUser: error consultando profiles:', error.message)
@@ -79,6 +87,7 @@ export async function getAdminUser(): Promise<AdminUser | null> {
       tenantId: first.tenant_id,
       needsWorkspaceSelection: true,
       allowedSections: effectiveSections(first.role as AdminRole, null), // se recalcula al elegir workspace
+      mfaPending: mfaPending({ enrolled: Boolean(user.isMultiFactorRequired), role: first.role, policy: parseMfaPolicy(process.env.ADMIN_REQUIRE_2FA) }),
     }
   }
 
@@ -89,5 +98,6 @@ export async function getAdminUser(): Promise<AdminUser | null> {
     tenantId: chosen.tenant_id,
     needsWorkspaceSelection: false,
     allowedSections: await resolveAllowedSections(chosen.role as AdminRole, chosen.tenant_id),
+    mfaPending: mfaPending({ enrolled: Boolean(user.isMultiFactorRequired), role: chosen.role, policy: parseMfaPolicy(process.env.ADMIN_REQUIRE_2FA) }),
   }
 }

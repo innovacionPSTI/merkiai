@@ -13,6 +13,8 @@ jest.mock('@/lib/admin-db', () => ({ getAdminDb: jest.fn(() => ({})) }))
 
 const mockUpdateAdminConfig = jest.fn()
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   updateAdminConfig: (...args: unknown[]) => mockUpdateAdminConfig(...args),
 }))
 

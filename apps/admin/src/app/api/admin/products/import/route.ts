@@ -1,5 +1,5 @@
 import type { Database } from '@merkiai/database'
-import { parseProductsCsv, PRODUCT_IMPORT_TEMPLATE } from '@merkiai/database'
+import { parseProductsCsv, PRODUCT_IMPORT_TEMPLATE, listProductsForImport, listCategoryNames, insertProduct, insertVariants, deleteProduct, patchProduct, updateVariant } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
@@ -47,9 +47,7 @@ export async function POST(req: NextRequest) {
   const mode: 'create' | 'upsert' = body?.mode === 'upsert' ? 'upsert' : 'create'
 
   // Productos existentes del tenant con sus variantes (para omitir o actualizar).
-  const { data: existing } = await supabase
-    .from('products')
-    .select('id, slug, variants:product_variants(id, sku, attributes)')
+  const existing = await listProductsForImport(supabase)
   const existingBySlug = new Map((existing ?? []).map((p: any) => [p.slug, p]))
   const currentCount = existing?.length ?? 0
 
@@ -60,7 +58,7 @@ export async function POST(req: NextRequest) {
   const remaining = max === null ? Infinity : Math.max(0, max - currentCount)
 
   // Categorías del tenant: nombre (minúsculas) → id.
-  const { data: cats } = await supabase.from('categories').select('id, name')
+  const cats = await listCategoryNames(supabase)
   const catByName = new Map((cats ?? []).map((c) => [c.name.trim().toLowerCase(), c.id]))
 
   // Clasifica qué se crearía, actualizaría u omitiría — antes de escribir.
@@ -117,9 +115,7 @@ export async function POST(req: NextRequest) {
   for (const p of toCreate) {
     const category_id = p.category ? (catByName.get(p.category.toLowerCase()) ?? null) : null
 
-    const { data: product, error: productError } = await supabase
-      .from('products')
-      .insert({
+    const { data: product, error: productError } = await insertProduct({
         name: p.name,
         slug: p.slug,
         description: p.description,
@@ -131,21 +127,17 @@ export async function POST(req: NextRequest) {
         images: p.images.map((url, i) => ({ url, alt: p.name, order: i })),
         variant_options: p.variant_options.length > 0 ? p.variant_options : null,
         tenant_id: tenantId,
-      })
-      .select()
-      .single()
+      }, supabase)
 
     if (productError || !product) {
       summary.createErrors.push({ slug: p.slug, message: productError?.message ?? 'Error al crear el producto' })
       continue
     }
 
-    const { error: variantError } = await supabase
-      .from('product_variants')
-      .insert(p.variants.map((v) => toVariantRow(v, product.id)))
+    const { error: variantError } = await insertVariants(p.variants.map((v) => toVariantRow(v, product.id)), supabase)
     if (variantError) {
       // El producto quedó sin variantes útiles: lo revertimos para no dejar basura.
-      await supabase.from('products').delete().eq('id', product.id)
+      await deleteProduct(product.id, supabase)
       summary.createErrors.push({ slug: p.slug, message: variantError.message })
       continue
     }
@@ -158,9 +150,7 @@ export async function POST(req: NextRequest) {
     const current = existingBySlug.get(p.slug)
     const category_id = p.category ? (catByName.get(p.category.toLowerCase()) ?? null) : null
 
-    const { error: updErr } = await supabase
-      .from('products')
-      .update({
+    const { error: updErr } = await patchProduct(current.id, {
         name: p.name,
         description: p.description,
         category_id,
@@ -170,8 +160,7 @@ export async function POST(req: NextRequest) {
         seo_desc: p.seo_desc,
         images: p.images.map((url, i) => ({ url, alt: p.name, order: i })),
         variant_options: p.variant_options.length > 0 ? p.variant_options : null,
-      })
-      .eq('id', current.id)
+      }, supabase)
 
     if (updErr) { summary.updateErrors.push({ slug: p.slug, message: updErr.message }); continue }
 
@@ -189,8 +178,7 @@ export async function POST(req: NextRequest) {
       if (mi === -1) mi = pool.findIndex((e) => attrKey(e.attributes) === attrKey(v.attributes))
       if (mi >= 0) {
         const match = pool.splice(mi, 1)[0]
-        const { error } = await supabase.from('product_variants')
-          .update(toVariantRow(v, current.id)).eq('id', match.id)
+        const { error } = await updateVariant(match.id, toVariantRow(v, current.id), supabase)
         if (error) { vErr = error.message; break }
       } else {
         toInsert.push(toVariantRow(v, current.id))
@@ -198,7 +186,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!vErr && toInsert.length > 0) {
-      const { error } = await supabase.from('product_variants').insert(toInsert)
+      const { error } = await insertVariants(toInsert, supabase)
       if (error) vErr = error.message
     }
 

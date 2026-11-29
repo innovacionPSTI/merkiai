@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { requireAdminDb } from '@/lib/admin-context'
 import NavClient from './NavClient'
 import { T } from '@merkiai/ui'
+import { listNavItems } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,10 +15,7 @@ export default async function NavPage() {
   }
 
   const { db: supabase } = await requireAdminDb()
-  const { data: navItems } = await supabase
-    .from('nav_items')
-    .select('*')
-    .order('order_index')
+  const navItems = await listNavItems(supabase)
 
   return (
     <div className="max-w-3xl mx-auto py-8 px-4">

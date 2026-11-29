@@ -3,6 +3,7 @@
  */
 import { platformDb } from './platform-db'
 import type { DataIsolation } from './plan-validation'
+import { listPlanRows } from '@merkiai/database/platform/tenants'
 
 export interface PlanRow {
   key: string
@@ -18,9 +19,5 @@ export interface PlanRow {
 }
 
 export async function getPlans(): Promise<PlanRow[]> {
-  const { data } = await platformDb()
-    .from('plans')
-    .select('key, name, price_cents, currency, features, limits, role_access, data_isolation, active')
-    .order('price_cents', { ascending: true })
-  return (data ?? []) as PlanRow[]
+  return (await listPlanRows(platformDb(), { columns: 'key, name, price_cents, currency, features, limits, role_access, data_isolation, active' })) as PlanRow[]
 }

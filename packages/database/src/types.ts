@@ -213,6 +213,10 @@ export type Database = {
       }
       orders: {
         Row: {
+          fulfillment_method: string
+          pickup_location_id: number | null
+          fulfillment_location_id: number | null
+          fulfillment_routing: string | null
           id: number
           tenant_id: string
           order_number: string
@@ -259,6 +263,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          fulfillment_method?: string
+          pickup_location_id?: number | null
+          fulfillment_location_id?: number | null
+          fulfillment_routing?: string | null
           id?: number
           tenant_id?: string
           order_number: string
@@ -305,6 +313,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          fulfillment_method?: string
+          pickup_location_id?: number | null
+          fulfillment_location_id?: number | null
+          fulfillment_routing?: string | null
           id?: number
           tenant_id?: string
           order_number?: string
@@ -1195,6 +1207,12 @@ export type Database = {
       }
       locations: {
         Row: {
+          allows_pickup: boolean
+          ships_orders: boolean
+          postal_code: string | null
+          phone: string | null
+          pickup_instructions: string | null
+          pickup_hours: string | null
           id: number
           tenant_id: string
           code: string
@@ -1209,6 +1227,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          allows_pickup?: boolean
+          ships_orders?: boolean
+          postal_code?: string | null
+          phone?: string | null
+          pickup_instructions?: string | null
+          pickup_hours?: string | null
           id?: number
           tenant_id?: string
           code: string
@@ -1223,6 +1247,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          allows_pickup?: boolean
+          ships_orders?: boolean
+          postal_code?: string | null
+          phone?: string | null
+          pickup_instructions?: string | null
+          pickup_hours?: string | null
           code?: string
           name?: string
           kind?: 'warehouse' | 'store' | 'pickup'
@@ -1673,6 +1703,63 @@ export type Database = {
         }
         Relationships: []
       }
+      abandoned_carts: {
+        Row: {
+          id: string
+          tenant_id: string
+          email: string
+          customer_name: string | null
+          items: Json
+          subtotal: number
+          currency: string
+          locale: string | null
+          token: string
+          status: string
+          last_activity_at: string
+          reminded_at: string | null
+          recovered_at: string | null
+          recovered_order: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          email: string
+          customer_name?: string | null
+          items?: Json
+          subtotal?: number
+          currency?: string
+          locale?: string | null
+          token: string
+          status?: string
+          last_activity_at?: string
+          reminded_at?: string | null
+          recovered_at?: string | null
+          recovered_order?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          email?: string
+          customer_name?: string | null
+          items?: Json
+          subtotal?: number
+          currency?: string
+          locale?: string | null
+          token?: string
+          status?: string
+          last_activity_at?: string
+          reminded_at?: string | null
+          recovered_at?: string | null
+          recovered_order?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       integration_instances: {
         Row: {
           id: string
@@ -1870,6 +1957,8 @@ export type Database = {
       }
       store_config: {
         Row: {
+          pickup_enabled: boolean
+          fulfillment_routing_mode: string
           id: number
           tenant_id: string
           template: string
@@ -1902,9 +1991,13 @@ export type Database = {
           pdp_recommendations: boolean
           pdp_share_enabled: boolean
           low_stock_threshold: number
+          abandoned_cart_enabled: boolean
+          abandoned_cart_delay_hours: number
           updated_at: string
         }
         Insert: {
+          pickup_enabled?: boolean
+          fulfillment_routing_mode?: string
           id?: number
           tenant_id?: string
           whatsapp_number?: string | null
@@ -1936,9 +2029,13 @@ export type Database = {
           pdp_recommendations?: boolean
           pdp_share_enabled?: boolean
           low_stock_threshold?: number
+          abandoned_cart_enabled?: boolean
+          abandoned_cart_delay_hours?: number
           updated_at?: string
         }
         Update: {
+          pickup_enabled?: boolean
+          fulfillment_routing_mode?: string
           id?: number
           whatsapp_number?: string | null
           store_name?: string
@@ -1969,6 +2066,8 @@ export type Database = {
           pdp_recommendations?: boolean
           pdp_share_enabled?: boolean
           low_stock_threshold?: number
+          abandoned_cart_enabled?: boolean
+          abandoned_cart_delay_hours?: number
           updated_at?: string
         }
         Relationships: []

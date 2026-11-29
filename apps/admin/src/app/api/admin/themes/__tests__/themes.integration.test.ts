@@ -20,6 +20,8 @@ jest.mock('@/lib/auth', () => ({
 const mockFrom = jest.fn()
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({ from: mockFrom }) }))
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: () => ({ from: mockFrom }),
 }))
 

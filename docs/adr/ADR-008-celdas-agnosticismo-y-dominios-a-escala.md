@@ -160,3 +160,12 @@ ADR-007 y HU-363 AC-7).
 4. `StoragePort` + **R2/S3** + medición de storage.
 5. **Adaptador Neon/Postgres** (datos) cuando el primer cliente/caso lo pida.
 6. Cómputo de producción en contenedor (si se mueve fuera de Vercel).
+
+
+## Costuras de datos (decisión nov-2026, antes del go-live)
+
+- **Se mantiene Supabase** para la celda compartida y la base de plataforma. Migrar hoy a RDS/Aurora obligaría a reemplazar la API REST (PostgREST) que usan ~720 consultas, sin beneficio con el volumen actual.
+- **Se reducen las dependencias antes de producción** (sin clientes aún): fábrica única de conexiones por tenant (**HU-438**, también cierra el enrutamiento de dedicados en admin y webhooks), consultas solo en `packages/database` con guard en CI (**HU-439**), contexto de RLS por transacción para drivers directos (**HU-444**) y prueba de carga para fijar la capacidad de la celda (**HU-445**).
+- **No se adopta un ORM masivo.** Si una celda usa Neon, RDS o Aurora, esa implementación alternativa se hace con **Kysely** (o Drizzle solo como *query builder*) detrás de las mismas funciones de `packages/database`; **no Prisma** (peso en serverless, RLS por sesión, motor y migraciones propias). Las migraciones siguen siendo SQL plano con el runner de HU-363.
+- **Política:** no se agregan dependencias exclusivas de Supabase (Realtime, Edge Functions, Auth de Supabase). Storage ya es intercambiable (HU-432) y la identidad es Hexclave.
+- **Proveedor por celda:** Supabase por defecto; Neon para dedicados pequeños/medianos (pago por uso, HU-433); RDS/Aurora solo para clientes Enterprise con requisitos de AWS/VPC/cumplimiento o a escala donde las instancias reservadas compensen (preferiblemente con PostgREST propio delante para no reescribir consultas).

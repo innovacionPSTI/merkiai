@@ -94,3 +94,86 @@ async function claimGuestOrders(db: Db, tenantId: string, email: string, custome
     /* non-critical */
   }
 }
+
+// ── HU-439 · búsquedas del cliente sin provisioning ──────────────────────────
+
+/** Id del cliente vinculado a un usuario de Stack Auth (o `null`). */
+export async function findCustomerIdByStackId(stackId: string, db: Db, tenantId?: string): Promise<string | null> {
+  let q = db.from('customers').select('id').eq('stack_id', stackId)
+  if (tenantId) q = q.eq('tenant_id', tenantId)
+  const { data } = await q.maybeSingle()
+  return (data?.id as string | undefined) ?? null
+}
+
+/** Id del cliente por email (o `null`). */
+export async function findCustomerIdByEmail(email: string, db: Db, tenantId?: string): Promise<string | null> {
+  let q = db.from('customers').select('id').eq('email', email)
+  if (tenantId) q = q.eq('tenant_id', tenantId)
+  const { data } = await q.maybeSingle()
+  return (data?.id as string | undefined) ?? null
+}
+
+/** Por `stack_id` y, si no hay, por email (invitado que luego se registró). */
+export async function findCustomerIdForUser(
+  user: { stackId: string; email?: string | null },
+  db: Db,
+  tenantId?: string,
+): Promise<string | null> {
+  const byStack = await findCustomerIdByStackId(user.stackId, db, tenantId)
+  if (byStack || !user.email) return byStack
+  return findCustomerIdByEmail(user.email, db, tenantId)
+}
+
+export interface CustomerProfile { name: string | null; phone: string | null; email: string | null }
+
+/** Nombre, teléfono y email del cliente (o `null`). */
+export async function getCustomerProfile(customerId: string, db: Db): Promise<CustomerProfile | null> {
+  const { data } = await db.from('customers').select('name, phone, email').eq('id', customerId).maybeSingle()
+  return data ? { name: data.name ?? null, phone: data.phone ?? null, email: data.email ?? null } : null
+}
+
+/** Perfil del cliente del usuario (por stack_id y, si no, por email). */
+export async function findCustomerProfileForUser(user: { stackId: string; email?: string | null }, db: Db): Promise<CustomerProfile | null> {
+  const id = await findCustomerIdForUser(user, db)
+  return id ? getCustomerProfile(id, db) : null
+}
+
+export async function updateCustomerProfile(
+  customerId: string,
+  patch: { name?: string; phone?: string },
+  db: Db,
+): Promise<{ error: { message: string } | null }> {
+  const { error } = await db.from('customers').update({
+    name: patch.name ?? undefined,
+    phone: patch.phone ?? undefined,
+    updated_at: new Date().toISOString(),
+  }).eq('id', customerId)
+  return { error }
+}
+
+/** Crea o actualiza el cliente por (tenant, email). Devuelve su id (o `null`). */
+export async function upsertCustomerByEmail(
+  tenantId: string,
+  email: string,
+  name: string | null,
+  db: Db,
+): Promise<{ id: string } | null> {
+  const { data } = await db
+    .from('customers')
+    .upsert({ email, name, tenant_id: tenantId } as never, { onConflict: 'tenant_id,email' })
+    .select('id')
+    .single()
+  return (data as { id: string } | null) ?? null
+}
+
+/** Cliente por email normalizado (id, nombre, email) o `null`. */
+export async function findCustomerByEmail(email: string, db: Db): Promise<{ id: string; name: string | null; email: string } | null> {
+  const { data } = await db.from('customers').select('id, name, email').eq('email', email.trim().toLowerCase()).maybeSingle()
+  return (data as { id: string; name: string | null; email: string } | null) ?? null
+}
+
+/** Email y nombre de un cliente por id (o `null`). */
+export async function getCustomerContact(id: string, db: Db): Promise<{ email: string | null; name: string | null } | null> {
+  const { data } = await db.from('customers').select('email, name').eq('id', id).maybeSingle()
+  return (data as { email: string | null; name: string | null } | null) ?? null
+}

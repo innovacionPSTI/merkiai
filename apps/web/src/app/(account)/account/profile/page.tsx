@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import ProfileForm from '@/components/account/ProfileForm'
 import AddressesForm from '@/components/account/AddressesForm'
 import { getRequestUserDb } from '@/lib/tenant-db'
+import { findCustomerProfileForUser } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Mi perfil' }
 export const dynamic = 'force-dynamic'
@@ -15,11 +16,7 @@ export default async function PerfilPage() {
   // Cliente RLS `authenticated` (tenant + dueño); NO service-role (evita fuga
   // cross-tenant de `customers`).
   const supabase = await getRequestUserDb(user.id)
-  const { data: customer } = await supabase
-    .from('customers')
-    .select('name, phone')
-    .or(`stack_id.eq.${user.id},email.eq.${user.primaryEmail ?? ''}`)
-    .maybeSingle()
+  const customer = await findCustomerProfileForUser({ stackId: user.id, email: user.primaryEmail }, supabase)
 
   return (
     <div className="space-y-8">

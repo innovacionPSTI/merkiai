@@ -1,5 +1,6 @@
+import type { PostgrestError } from '@supabase/supabase-js'
 import type { Db } from '../client'
-import type { Order, OrderItem, ShippingAddress } from '../types'
+import type { Database, Order, OrderItem, ShippingAddress } from '../types'
 
 export interface CreateOrderInput {
   /** HU-467 · moneda fija del pedido, impuesto, tasa usada y mercado. */
@@ -31,6 +32,9 @@ export interface CreateOrderInput {
   payment_status?: 'pending' | 'approved' | 'rejected' | 'refunded'
   /** E28 · HU-465 · idioma en que se hizo el pedido (correos por idioma). */
   locale?: string | null
+  /** HU-110/181 · retiro en tienda y su ubicación (fulfillment). */
+  fulfillment_method?: 'shipping' | 'pickup'
+  pickup_location_id?: number | null
 }
 
 export async function createOrder(input: CreateOrderInput, db: Db): Promise<Order> {
@@ -170,4 +174,171 @@ export async function updateOrderStatus(
 
   if (error) throw error
   return data as unknown as Order
+}
+
+// ── HU-439 · pagos/pedidos: lectura y actualización por número de pedido ──────
+// Las usan webhooks de pasarelas, conciliaciones y el estado del checkout. El
+// cliente `db` ya viene acotado por RLS al tenant; `tenantId` añade el filtro
+// explícito donde el llamador lo exigía (defensa en profundidad).
+
+type OrderRow = Database['public']['Tables']['orders']['Row']
+type OrderPatch = Database['public']['Tables']['orders']['Update']
+
+export interface OrderByNumberOptions {
+  /** Filtro explícito por tenant (además de la RLS). */
+  tenantId?: string
+  /**
+   * `true` = exactamente una fila (`.single()`: sin fila → `error`).
+   * `false` (default) = cero o una (`.maybeSingle()`: sin fila → `data` null).
+   */
+  required?: boolean
+}
+
+export interface OrderResult {
+  data: OrderRow | null
+  error: PostgrestError | null
+}
+
+/** Lee un pedido por `order_number` con las columnas pedidas (default `*`). */
+export async function findOrderByNumber(
+  orderNumber: string,
+  db: Db,
+  opts: OrderByNumberOptions & { columns?: string } = {},
+): Promise<OrderResult> {
+  let q = db.from('orders').select(opts.columns ?? '*').eq('order_number', orderNumber)
+  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  const res = opts.required ? await q.single() : await q.maybeSingle()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Actualiza un pedido por `order_number` y devuelve la fila resultante. */
+export async function updateOrderByNumber(
+  orderNumber: string,
+  patch: OrderPatch,
+  db: Db,
+  opts: OrderByNumberOptions = {},
+): Promise<OrderResult> {
+  let q = db.from('orders').update(patch).eq('order_number', orderNumber)
+  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  const sel = q.select()
+  const res = opts.required ? await sel.single() : await sel.maybeSingle()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Actualiza un pedido por id (sin devolver la fila). */
+export async function patchOrderById(id: number, patch: OrderPatch, db: Db): Promise<{ error: PostgrestError | null }> {
+  const { error } = await db.from('orders').update(patch).eq('id', id)
+  return { error }
+}
+
+/** Actualiza un pedido por `order_number` (sin devolver la fila). */
+export async function patchOrderByNumber(
+  orderNumber: string,
+  patch: OrderPatch,
+  db: Db,
+  opts: { tenantId?: string } = {},
+): Promise<{ error: PostgrestError | null }> {
+  let q = db.from('orders').update(patch).eq('order_number', orderNumber)
+  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  const { error } = await q
+  return { error }
+}
+
+// ── HU-439 · pedidos por guía de envío (webhook de transportadora) ───────────
+
+export interface ShipmentRef { shipmentId?: string | null; trackingNumber?: string | null }
+
+const SAFE_SHIPMENT_ID = /^[A-Za-z0-9_-]{1,100}$/
+
+/** `true` si el id/guía es seguro para el filtro (evita inyectar condiciones). */
+export function isSafeShipmentRef(ref: ShipmentRef): boolean {
+  if (ref.shipmentId) return SAFE_SHIPMENT_ID.test(String(ref.shipmentId))
+  return !ref.trackingNumber || SAFE_SHIPMENT_ID.test(String(ref.trackingNumber))
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function matchShipment(q: any, ref: ShipmentRef) {
+  if (!isSafeShipmentRef(ref)) throw new Error('[orders] referencia de envío inválida')
+  // Columna genérica con fallback a la legacy para órdenes previas; si no hay id, por guía.
+  return ref.shipmentId
+    ? q.or(`shipment_external_id.eq.${ref.shipmentId},skydropx_shipment_id.eq.${ref.shipmentId}`)
+    : q.eq('tracking_number', ref.trackingNumber)
+}
+
+/** Tenant del pedido asociado a un envío (lectura de arranque del webhook). */
+export async function findOrderTenantByShipment(ref: ShipmentRef, db: Db): Promise<string | null> {
+  const { data } = await matchShipment(db.from('orders').select('tenant_id'), ref).maybeSingle()
+  return (data?.tenant_id as string | undefined) ?? null
+}
+
+/** Cambia el estado del pedido asociado a un envío y devuelve la fila. */
+export async function updateOrderStatusByShipment(ref: ShipmentRef, status: OrderPatch['status'], db: Db): Promise<OrderResult> {
+  const res = await matchShipment(db.from('orders').update({ status, updated_at: new Date().toISOString() }), ref).select().single()
+  return { data: (res.data as OrderRow | null) ?? null, error: res.error }
+}
+
+// ── HU-439 · pedidos en el panel admin ───────────────────────────────────────
+
+/** Lee un pedido por id (default `*`; `required` → `.single()`). */
+export async function findOrderById(
+  id: number,
+  db: Db,
+  opts: { columns?: string; required?: boolean } = {},
+): Promise<OrderResult> {
+  const q = db.from('orders').select(opts.columns ?? '*').eq('id', id)
+  const res = opts.required ? await q.single() : await q.maybeSingle()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Actualiza un pedido por id y devuelve las columnas pedidas (default `*`). */
+export async function updateOrderById(
+  id: number,
+  patch: OrderPatch,
+  db: Db,
+  opts: { columns?: string } = {},
+): Promise<OrderResult> {
+  const res = await db.from('orders').update(patch).eq('id', id).select(opts.columns ?? '*').single()
+  return { data: (res.data as unknown as OrderRow | null) ?? null, error: res.error }
+}
+
+/** Quita caracteres que alterarían un filtro `or(...)` de PostgREST. */
+export function sanitizeSearchTerm(q: string): string {
+  return q.replace(/[,()*%\\]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+export interface AdminOrderListItem {
+  id: number; order_number: string; customer_name: string; customer_email: string
+  total: number; currency: string | null; status: string; tracking_number: string | null; created_at: string
+}
+
+/** Listado paginado del panel (filtro por estado y búsqueda por número/cliente). */
+export async function listAdminOrders(
+  db: Db,
+  opts: { status?: string; q?: string; offset: number; limit: number; uncovered?: boolean },
+): Promise<{ orders: AdminOrderListItem[]; count: number }> {
+  let query = db
+    .from('orders')
+    .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(opts.offset, opts.offset + opts.limit - 1)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (opts.status) query = query.eq('status', opts.status as any)
+  // HU-179 · pedidos sin sede con stock suficiente (requieren elegir sede).
+  if (opts.uncovered) query = query.eq('fulfillment_routing', 'uncovered')
+  const term = sanitizeSearchTerm(opts.q ?? '')
+  if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%,customer_email.ilike.%${term}%`)
+  const { data, count } = await query
+  return { orders: (data ?? []) as unknown as AdminOrderListItem[], count: count ?? 0 }
+}
+
+/** Pedidos enviados con guía de transportadora (para programar recolección). */
+export async function listShippedOrdersWithShipment(db: Db, limit = 100) {
+  const { data } = await db
+    .from('orders')
+    .select('id, order_number, customer_name, skydropx_shipment_id, tracking_number')
+    .eq('status', 'shipped')
+    .not('skydropx_shipment_id', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  return data ?? []
 }

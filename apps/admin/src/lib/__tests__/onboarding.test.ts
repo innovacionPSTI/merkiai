@@ -4,6 +4,8 @@
  * Onboarding (HU-236): resolución de opciones + aplicación del preset con gating.
  */
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   applyPresetToStore: jest.fn(),
   getOnboardingState: jest.fn().mockResolvedValue(null),
   setOnboardingState: jest.fn().mockResolvedValue(undefined),

@@ -64,7 +64,7 @@ medición de uso por celda/tenant; tope por plan. **Estado:** 🟡 en código (v
 > para elegir el proveedor de datos por costo/caso sin reescribir la app.
 
 **Módulo:** `DbTarget.kind` (`supabase` | `postgres`); adaptador Postgres directo con **RLS por
-GUC `app.tenant_id`** + rol dedicado (ADR-001); migraciones aplicables a ambos destinos. **Estado:** 🔲
+GUC `app.tenant_id`** + rol dedicado (ADR-001); migraciones aplicables a ambos destinos. **Estado:** 🔲 — depende de **HU-438** (fábrica única) y **HU-444** (`withTenant`); la implementación alternativa se hará con **Kysely** detrás de las funciones de `packages/database` (ver ola "costuras de datos").
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|
@@ -134,3 +134,199 @@ celda base del modelo de precios. **Estado:** 🔲
 | AC-2 | Umbrales | Alertas al acercarse a `capacity_limit` → disparar HU-436 (nueva celda) |
 | AC-3 | Estados | Celda `active/filling/full/draining`; la colocación respeta el estado |
 | AC-4 | Costos | Costo por celda alimenta el modelo de precios/márgenes (go-to-market) |
+
+---
+
+# Ola "costuras de datos" — antes de salir a producción (decisión nov-2026)
+
+> **Decisión (v294):** se **mantiene Supabase** como proveedor de la celda compartida y de la
+> base de plataforma, pero se reducen las dependencias **antes del go-live** (aún no hay
+> clientes, así que el costo de hacerlo es mínimo). No se adopta un ORM de forma masiva: las
+> costuras dejan el cambio de proveedor reducido a reimplementar `packages/database` y la
+> fábrica de conexiones. Si más adelante una celda usa Neon/RDS/Aurora, esa implementación
+> alternativa se hace con un *query builder* liviano (**Kysely**, o Drizzle solo para consultas),
+> nunca Prisma. Ver ADR-008 §"Costuras de datos".
+>
+> **Diagnóstico de partida:** ~720 consultas usan la API REST de Supabase (`.from(...)`); ~380
+> ya viven en `packages/database` y **~340 están en las apps** (admin ~180 · console ~90 · web
+> ~70, en 112 archivos). Además, el enrutamiento a tenants **dedicados** solo existe en las
+> páginas del storefront: el admin (`getAdminDb`) y el cliente de máquina de web
+> (`getMachineDb`: webhooks, crons, APIs) siempre usan la base compartida.
+>
+> **Orden sugerido:** HU-438 → HU-439 → HU-444 → HU-445 (HU-446 cuando se active su disparador). HU-438 es **bloqueante** para el
+> primer tenant dedicado.
+
+## HU-438 — Fábrica única de conexiones por tenant (compartida o dedicada) · E26
+
+> Como plataforma, quiero que **toda** conexión a datos de un tenant (storefront, admin,
+> webhooks, crons) se cree en un solo lugar que resuelva su destino, para que un tenant
+> dedicado nunca quede con datos partidos entre dos bases y para poder cambiar de proveedor
+> tocando un solo módulo.
+
+**Talla:** M · **Módulo:** `@merkiai/tenancy` (sobre `resolveDbTarget` y el `DbTarget` que ya
+entrega `resolve-tenant` del console) + reemplazo de `getAdminDb`, `getMachineDb`,
+`getRequestCatalogDb`, `getRequestUserDb` por llamadas a la fábrica. Caché de la resolución por
+tenant (memoria por instancia; Redis con HU-434). **Bloqueante para el primer tenant dedicado.**
+**Estado:** ✅ (v301) — AC-1…AC-6 cumplidos; queda solo el modo de compatibilidad documentado abajo.
+
+**Implementación (v295):**
+- `createRoutedTenantClient` (`@merkiai/tenancy`): el cliente se crea **síncrono** (las 511 llamadas
+  no cambian) y se enruta en el primer request — un `fetch` propio reescribe origen y `apikey` al
+  destino dedicado y el `accessToken` firma con su `jwtSecret`. Fallo de resolución o dedicado sin
+  `jwtSecret` → el request falla (nunca cae al compartido).
+- `createControlPlaneTargetResolver`: consulta `GET /api/internal/tenants/{id}/db-target` (console,
+  `x-internal-secret`, sin caché HTTP) con caché por instancia (TTL 60 s, incluye "compartido") y
+  deduplicación en vuelo; los errores no se cachean. Sin `CONSOLE_URL`/`INTERNAL_API_SECRET`
+  (desarrollo single-tenant) → compartido.
+- `getAdminDb`, `getMachineDb`, `getTenantDb`, `getUserTenantDb` y `getRequest*Db` pasan por la
+  fábrica (por host se reusa el `dedicatedTarget` ya resuelto, sin segunda llamada).
+- La service key del dedicado **ya no sale** del control plane (`resolve-tenant` y `db-target`
+  devuelven solo url, anonKey y jwtSecret). Lógica compartida en `apps/console/src/lib/dedicated-target.ts`.
+- Guard en CI `scripts/check-db-clients.mjs` (`pnpm db:clients:check`): prohíbe crear clientes
+  fuera de la fábrica y `createServerClient` (service-role) salvo una lista de excepciones
+  justificadas (falla también si una excepción queda obsoleta).
+
+**Cierre AC-4 (v301):**
+- **Webhook de Skydropx:** resuelve la tienda por el HOST (la URL que muestra el admin es la del
+  dominio de la tienda) y busca el pedido con el cliente del tenant (su base). La URL global sin
+  tienda queda solo como compatibilidad (service-role, BD compartida, con aviso en logs).
+- **Cron de cartera:** la consola envía los `dedicatedTenantIds` (tenants activos con `db_ref` propio)
+  y el admin los suma a los descubiertos en la BD compartida; cada uno se opera con `getAdminDb`.
+- **Seed/purga de tenants:** `getProvisioningDb` — compartido → service-role (como antes);
+  dedicado → cliente de la fábrica hacia SU base (RLS admin). Fail-closed si el destino no resuelve.
+- Subida a storage en modo legado (sin RLS) sigue en la compartida: se retira al activar
+  `STORAGE_RLS_ENFORCED=true` (requerido en todos los ambientes) y con HU-432.
+Limitación conocida: Realtime (websocket) no se enruta (no se usa en servidor).
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Un solo punto | Ningún archivo de las apps crea un cliente de Supabase directamente; todos usan la fábrica (guard en CI) |
+| AC-2 | Tenant compartido | Comportamiento idéntico al actual (mismas variables, misma RLS) — cero regresión |
+| AC-3 | Tenant dedicado en el admin | El panel lee y escribe en la base dedicada del tenant (no en la compartida) |
+| AC-4 | Tenant dedicado en webhooks/crons | Confirmación de pago, inventario y cartera del tenant dedicado ocurren en su base |
+| AC-5 | Fail-closed | Si el destino dedicado no se puede resolver, la operación falla con error (nunca cae a la compartida) |
+| AC-6 | Caché | La resolución por tenant se reutiliza durante un TTL corto; un cambio de `db_ref` se refleja sin redeploy |
+
+## HU-439 — Consultas solo en `packages/database` + guard en CI · E26
+
+> Como equipo, quiero que las apps no armen consultas a la base y llamen funciones con nombre
+> de negocio, para que cambiar el acceso a datos (proveedor, celda, *query builder*) se haga en
+> un solo paquete.
+
+**Talla:** L (por módulos) · **Módulo:** mover las ~340 consultas de `apps/admin`, `apps/console`
+y `apps/web` a funciones de `packages/database` (que reciben `db` por parámetro), con sus
+pruebas; script de CI que falla si aparece `.from(`/`.rpc(` fuera de `packages/database` (lista
+de excepciones temporal que se vacía por módulo). Orden: pagos/pedidos → inventario/cartera →
+catálogo → contenido → consola. **Estado:** ✅ (v299) — 0 consultas fuera de `packages/database`; línea base del guard vacía (AC-3).
+
+**Avance (v296):** guard `scripts/check-db-queries.mjs` en CI con trinquete por archivo
+(`scripts/db-queries-baseline.json`; `pnpm db:queries:update` tras migrar un módulo). Línea base
+inicial: 350 consultas en 117 archivos. Migrado el módulo **pagos/pedidos del storefront** (webhooks
+de las 5 pasarelas, conciliaciones Bold/TuCompra, checkout, estado del pago, guía de envío, abonos
+de cartera, "pagar saldo", saldo a favor, direcciones del comprador, repreciado del carrito) a
+funciones de `packages/database` (`findOrderByNumber`, `updateOrderByNumber`, `patchOrderByNumber`,
+`patchOrderById`, `findCustomerIdForUser`, `saveCheckoutAddressIfNew`, `customer-addresses.ts`,
+`variant-prices.ts`, `findReceivableDocumentForPayment`, `clearRedemptionIdempotency`) con pruebas.
+**v297:** storefront (`apps/web`) **completo — 0 consultas**: cuenta/perfil, bienvenida, newsletter,
+VIP, slugs por idioma/sitemap y webhook de Skydropx (`findOrderTenantByShipment`,
+`updateOrderStatusByShipment`, con la validación anti-inyección dentro del paquete).
+
+**v298:** panel admin (`apps/admin`) **completo — 0 consultas**: pedidos/pagos/cartera, tablero,
+productos (CRUD, importación, lote, export), categorías, blog, newsletter, equipo y clientes, CMS
+(CRUD genérico con lista blanca de tablas, duplicar, borradores), navegación, medios, plantillas,
+snapshot del sitio y respaldos. Módulos nuevos: `dashboard`, `admin-products`, `admin-categories`,
+`admin-content`, `admin-users`, `admin-lookups`, `admin-cms`, `admin-site-snapshot`. La búsqueda de
+pedidos del panel ahora sanea el término (`sanitizeSearchTerm`) antes del filtro `or(...)`. Pruebas:
+`@merkiai/database/testing` → `realDataFns()` para que los mocks de las apps ejecuten las funciones
+reales.
+
+**v299 · consola (plano de plataforma):** nuevo submódulo `@merkiai/database/platform/*`, separado
+del plano de tienda: `tenants` (tenants, resolución host→tenant con validación de charset antes
+del filtro `or`, planes y presets), `tenant-infra`, `billing`, `fee-invoices`, `custom-domains`,
+`domain-service`, `domain-verification`, `platform-settings`, `merkiai-pagos` y `secret-store`.
+Los repos con lógica de negocio (cobranza, cobro de comisiones) conservan su lógica en la consola y
+delegan solo el acceso a datos; los módulos puramente de datos se movieron y la consola los
+re-exporta (`apps/console/src/lib/*.ts`) para no tocar imports. La consola ahora depende de
+`@merkiai/database` (workspace). **Resultado: 0 consultas en `apps/*`.**
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Guard | CI falla si se agrega una consulta nueva fuera de `packages/database` |
+| AC-2 | Migración por módulos | Cada módulo movido conserva su comportamiento (tests verdes, E2E verdes) |
+| AC-3 | Cero excepciones | Al cerrar la HU, la lista de excepciones del guard queda vacía |
+| AC-4 | Política | No se agregan dependencias exclusivas de Supabase (Realtime, Edge Functions, Auth de Supabase); documentado en ADR-008 |
+
+## HU-444 — Contexto de tenant para RLS sin PostgREST (`withTenant`) · E26
+
+> Como plataforma, quiero un helper que fije el contexto de tenant/rol en Postgres por
+> transacción, para que la misma RLS funcione si una celda se consulta con un driver directo
+> (Neon/RDS/Aurora) en lugar de la API REST de Supabase.
+
+**Talla:** S · **Módulo:** `withTenant(conn, { tenantId, role, claims }, fn)` en
+`@merkiai/tenancy`: `begin` → `set local role authenticated|service_role` →
+`set_config('request.jwt.claims', …, true)` → `fn` → `commit`; pruebas contra un Postgres real
+en CI (contenedor de servicio) que verifican que las políticas existentes aíslan igual que vía
+PostgREST. Base de HU-433. **Estado:** 🟡 (v300) — implementado; falta la primera corrida verde del job `rls-postgres` en CI.
+
+**Implementación (v300):** `withTenant(conn, { role, tenantId, userId, claims, allowServiceRole }, fn)`
+en `@merkiai/tenancy` (driver-agnóstico: cualquier cliente con `query(text, params)`, p. ej. `pg`).
+Abre transacción, fija `request.jwt.claims` / `request.jwt.claim.sub|role` con `set_config(…, true)`
+y `set local role` (rol de lista blanca), ejecuta `fn`, `commit` o `rollback`. Fail-closed:
+`anon`/`authenticated` exigen `tenantId`; `service_role` exige `allowServiceRole`; `role`/`tenant_id`/`sub`
+no se pueden sobreescribir con `claims`. Pruebas: unitarias con conexión falsa + `with-tenant.pg.test.ts`
+contra Postgres real (emula roles y `auth.jwt()` de Supabase y aplica las políticas REALES de
+`products` leídas de `e17/02` y `e17/09`): aislamiento por tenant, `with check` entre tenants, rol
+sin `is_admin` sin escritura, `service_role` explícito, y que una conexión reutilizada (también tras
+un error) no conserva rol ni claims. Job de CI `rls-postgres` (servicio `postgres:16-alpine`).
+Requiere `pg` como devDependency de `@merkiai/tenancy`.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Aislamiento | Con `withTenant(A)` una consulta directa solo ve filas del tenant A (mismas políticas actuales) |
+| AC-2 | Sin fugas entre transacciones | El contexto es local a la transacción (`set local` / `is_local=true`); una conexión reutilizada no hereda el tenant anterior |
+| AC-3 | Roles | `authenticated` respeta RLS; `service_role` solo donde hoy se usa (islas sin sesión) |
+| AC-4 | CI | La suite corre contra Postgres en el pipeline (no solo con mocks) |
+
+## HU-445 — Prueba de carga y capacidad de la celda compartida · E26
+
+> Como operador, quiero conocer cuántos tenants soporta una celda compartida con tráfico
+> realista, para fijar `capacity_limit`, las alertas y el momento de subir cómputo o abrir otra
+> celda.
+
+**Talla:** M · **Módulo:** escenario de carga (k6/Artillery) en **staging**: N tenants sembrados
+con catálogo y pedidos típicos, mezcla de navegación/checkout/admin; métricas de CPU, RAM,
+latencia p95 y consultas/s por tamaño de cómputo; revisión de índices por `tenant_id` en tablas
+grandes (pedidos, productos, movimientos). Alimenta HU-437 y el modelo de costos. **Estado:** 🔲
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Medición | Tabla "tenants soportados" por tamaño de cómputo (Micro/Small/Medium) con p95 < 500 ms |
+| AC-2 | Índices | Las consultas más frecuentes usan índices que empiezan por `tenant_id` (plan de ejecución revisado) |
+| AC-3 | Umbrales | Alertas definidas (CPU/disco > 70 %, p95) y documentadas en el runbook |
+| AC-4 | Costos | El `N` medido actualiza `MODELO-COSTOS` (costo por tenant en celda compartida) |
+
+## HU-446 — Firmar los tokens de tenant con JWT Signing Keys (salir del Legacy JWT secret) · E26
+
+> Como plataforma, quiero firmar los JWT con `tenant_id` usando una llave asimétrica registrada en
+> las **JWT Signing Keys** de Supabase, para no depender del *Legacy JWT secret* (HS256) que
+> Supabase marca como legado y podría retirar, y para poder rotar llaves sin cortar el servicio.
+
+**Contexto:** hoy `mintTenantJwt` firma HS256 con `SUPABASE_JWT_SECRET` (el *Legacy JWT secret*).
+En los proyectos nuevos ese secreto aparece como "migrated… still used / only verify": Supabase aún
+acepta los tokens, pero el camino soportado son las llaves asimétricas. Supabase permite **importar
+una llave privada propia** (ES256/RS256) como llave de firma; con ella la app sigue acuñando sus
+tokens y Supabase los verifica por `kid`.
+
+**Talla:** M · **Módulo:** `@merkiai/tenancy` (`mintTenantJwt` con `alg` ES256 + `kid`, llave privada
+JWK desde el vault/env; HS256 queda como modo de compatibilidad), `DbTarget` dedicado con
+`jwtKey` en lugar de `jwtSecret`, runbook de rotación por ambiente. **Estado:** 🔲 · **Disparador:**
+antes de que Supabase anuncie fecha de retiro del legacy secret, o al abrir la primera celda dedicada.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Firma asimétrica | Con `SUPABASE_JWT_PRIVATE_KEY` (JWK) + `SUPABASE_JWT_KID`, los tokens se firman ES256 con `kid` y Supabase/PostgREST los acepta; la RLS por `tenant_id` funciona igual |
+| AC-2 | Compatibilidad | Sin la llave privada, se sigue firmando HS256 con el legacy secret (sin regresión); nunca se mezclan ambos en un mismo token |
+| AC-3 | Rotación sin corte | Runbook: importar la llave como *standby* → rotar a *in use* → esperar el TTL de los tokens (1 h) → revocar el legacy secret; verificado en test y staging antes de producción |
+| AC-4 | Dedicados | El destino de un tenant dedicado entrega su propia llave (`jwtKey`) desde el vault; fail-closed si falta |
+| AC-5 | Secretos | La llave privada vive solo en el vault/variables de servidor; nunca en el repo ni en el cliente; la pública se puede publicar (JWKS) |
+| AC-6 | Pruebas | Unitarias de firma/verificación ES256 y prueba contra Postgres/PostgREST (job de CI) de que el token asimétrico pasa la RLS |

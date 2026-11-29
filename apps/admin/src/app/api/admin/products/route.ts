@@ -4,6 +4,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS } from '@/lib/entitlements'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { countTenantProducts, insertProduct, insertVariants } from '@merkiai/database'
 
 type VariantInsert = Database['public']['Tables']['product_variants']['Insert']
 
@@ -28,12 +29,9 @@ export async function POST(req: NextRequest) {
   // no está configurado (sin entitlements), no bloquea.
   const { entitlements } = await getTenantEntitlements(tenantId)
   if (entitlements) {
-    const { count } = await supabase
-      .from('products')
-      .select('id', { count: 'exact', head: true })
-      .eq('tenant_id', tenantId)
+    const count = await countTenantProducts(supabase, tenantId)
     try {
-      enforceLimit(entitlements, LIMITS.PRODUCTS, count ?? 0)
+      enforceLimit(entitlements, LIMITS.PRODUCTS, count)
     } catch (e) {
       if (e instanceof EntitlementError) {
         return NextResponse.json({ error: e.message, code: e.code, key: e.key }, { status: 403 })
@@ -43,9 +41,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Crear producto
-  const { data: product, error: productError } = await supabase
-    .from('products')
-    .insert({
+  const { data: product, error: productError } = await insertProduct({
       name: name.trim(),
       slug: slug.trim(),
       description: description || null,
@@ -58,11 +54,9 @@ export async function POST(req: NextRequest) {
       images: Array.isArray(images) ? images : [],
       variant_options: Array.isArray(variant_options) && variant_options.length > 0 ? variant_options : null,
       tenant_id: tenantId,
-    })
-    .select()
-    .single()
+    }, supabase)
 
-  if (productError) return NextResponse.json({ error: productError.message }, { status: 500 })
+  if (productError || !product) return NextResponse.json({ error: productError?.message ?? 'No se pudo crear el producto' }, { status: 500 })
 
   // Crear variantes
   const variantRows: VariantInsert[] = variants.map((v: any) => ({
@@ -82,7 +76,7 @@ export async function POST(req: NextRequest) {
     attributes: v.attributes && Object.keys(v.attributes).length > 0 ? v.attributes : null,
   }))
 
-  const { error: variantError } = await supabase.from('product_variants').insert(variantRows)
+  const { error: variantError } = await insertVariants(variantRows, supabase)
   if (variantError) return NextResponse.json({ error: variantError.message }, { status: 500 })
 
   return NextResponse.json(product, { status: 201 })

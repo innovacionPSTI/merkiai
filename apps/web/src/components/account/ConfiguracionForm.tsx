@@ -114,7 +114,7 @@ export default function ConfiguracionForm({ initialName, initialEmail }: Props) 
             <div className="flex-1">
               {editSection === 'name' ? (
                 <div className="space-y-3">
-                  <input
+                  <input aria-label="Tu nombre completo"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -194,7 +194,7 @@ export default function ConfiguracionForm({ initialName, initialEmail }: Props) 
                 <label className="font-brand text-xs text-brand-primary/50 block mb-1.5 uppercase tracking-wide">
                   Contraseña actual
                 </label>
-                <input
+                <input aria-label="Contraseña actual"
                   type="password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
@@ -208,7 +208,7 @@ export default function ConfiguracionForm({ initialName, initialEmail }: Props) 
                 <label className="font-brand text-xs text-brand-primary/50 block mb-1.5 uppercase tracking-wide">
                   Nueva contraseña
                 </label>
-                <input
+                <input aria-label="Nueva contraseña"
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -221,7 +221,7 @@ export default function ConfiguracionForm({ initialName, initialEmail }: Props) 
                 <label className="font-brand text-xs text-brand-primary/50 block mb-1.5 uppercase tracking-wide">
                   Confirmar nueva contraseña
                 </label>
-                <input
+                <input aria-label="Confirmar nueva contraseña"
                   type="password"
                   value={confirmNew}
                   onChange={(e) => setConfirmNew(e.target.value)}

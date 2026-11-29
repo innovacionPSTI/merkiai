@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
+import { findOrderByNumber } from '@merkiai/database'
 
 /**
  * GET /api/checkout/status?order=ORD-XXXX
@@ -45,12 +46,7 @@ export async function GET(req: NextRequest) {
     // explícito (que además mantenemos como defensa en profundidad).
     const { tenantId } = await resolveTenant()
     const supabase = getMachineDb(tenantId)
-    const { data } = await supabase
-      .from('orders')
-      .select('order_number, payment_status, payment_method')
-      .eq('order_number', order)
-      .eq('tenant_id', tenantId)
-      .maybeSingle()
+    const { data } = await findOrderByNumber(order, supabase, { columns: 'order_number, payment_status, payment_method', tenantId })
 
     if (!data) return NextResponse.json({ error: 'Pedido no encontrado' }, { status: 404 })
     return NextResponse.json({

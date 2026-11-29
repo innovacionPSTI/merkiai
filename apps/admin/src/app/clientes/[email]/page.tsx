@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { formatMoney, formatDate } from '@merkiai/i18n'
-import { sumByCurrency } from '@merkiai/database'
+import { sumByCurrency, getCustomerDetailByEmail, listOrdersByCustomerEmail } from '@merkiai/database'
 import { formatTotals, moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 
@@ -37,18 +37,10 @@ export default async function ClienteDetailPage({
   const { db: supabase } = await requireAdminDb()
 
   // Perfil registrado (puede no existir si compró como invitado)
-  const { data: customer } = await supabase
-    .from('customers')
-    .select('id, name, email, phone, created_at')
-    .eq('email', email)
-    .maybeSingle()
+  const customer = await getCustomerDetailByEmail(email, supabase)
 
   // Todos los pedidos del cliente
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('id, order_number, created_at, status, total, payment_status, items, currency')
-    .eq('customer_email', email)
-    .order('created_at', { ascending: false })
+  const orders = await listOrdersByCustomerEmail(email, supabase)
 
   // Si no existe en customers ni tiene pedidos → 404
   if (!customer && (!orders || orders.length === 0)) notFound()

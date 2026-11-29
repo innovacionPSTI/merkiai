@@ -9,6 +9,7 @@ import { formatDate } from '@merkiai/i18n'
 import { moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
+import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Pedidos' }
 export const dynamic = 'force-dynamic'
@@ -39,34 +40,15 @@ export default async function PedidosAdminPage({
 
   const { db: supabase } = await requireAdminDb()
 
-  // ── Consulta principal ────────────────────────────────────────────────────
-  let query = supabase
-    .from('orders')
-    .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range(offset, offset + PAGE_SIZE - 1)
-
-  if (status) query = query.eq('status', status)
-
-  // Búsqueda: order_number, customer_name o customer_email
-  if (q) {
-    query = query.or(
-      `order_number.ilike.%${q}%,customer_name.ilike.%${q}%,customer_email.ilike.%${q}%`
-    )
-  }
-
-  const { data: orders, count } = await query
-  const totalPages = Math.ceil((count ?? 0) / PAGE_SIZE)
+  // ── Consulta principal (búsqueda: número de pedido, nombre o email) ─────
+  const uncovered = sp.sin_sede === '1'
+  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered })
+  // HU-179 · aviso de pedidos que ninguna sede cubría completo.
+  const uncoveredCount = await countUncoveredOrders(supabase)
+  const totalPages = Math.ceil(count / PAGE_SIZE)
 
   // Pickup modal: pedidos enviados con guía Skydropx
-  const { data: shippedOrders } = await supabase
-    .from('orders')
-    .select('id, order_number, customer_name, skydropx_shipment_id, tracking_number')
-    .eq('status', 'shipped')
-    .not('skydropx_shipment_id', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(100)
-
+  const shippedOrders = await listShippedOrdersWithShipment(supabase, 100)
 
   // Construye URL para los filtros conservando los demás params
   function filterHref(params: Record<string, string | undefined>) {
@@ -87,6 +69,13 @@ export default async function PedidosAdminPage({
           action={<PickupModal shippedOrders={(shippedOrders ?? []) as unknown as Parameters<typeof PickupModal>[0]['shippedOrders']} />}
         />
       </div>
+
+      {uncoveredCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 font-brand text-sm text-amber-800">
+          <span>{tx('{n} pedido(s) sin una sede con todo el stock: elige desde qué sede se despachan.', { n: uncoveredCount })}</span>
+          <Link href={uncovered ? '/pedidos' : '/pedidos?sin_sede=1'} className="font-semibold underline">{uncovered ? tx('Ver todos') : tx('Ver pedidos')}</Link>
+        </div>
+      )}
 
       {/* Búsqueda */}
       <PedidosSearch defaultQ={q} />

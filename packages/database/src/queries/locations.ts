@@ -26,6 +26,14 @@ export interface Location {
   department: string | null
   is_default: boolean
   active: boolean
+  /** HU-110 · punto de retiro en el checkout. */
+  allows_pickup?: boolean
+  pickup_instructions?: string | null
+  pickup_hours?: string | null
+  /** HU-179 · despacha pedidos a domicilio; datos de origen de la guía. */
+  ships_orders?: boolean
+  postal_code?: string | null
+  phone?: string | null
 }
 
 /** Id de la ubicación por defecto (o la primera activa, o null). Puro. */
@@ -68,7 +76,7 @@ export async function createLocation(
 export async function updateLocation(
   db: Db,
   id: number,
-  patch: Partial<{ name: string; kind: LocationKind; address: string | null; city: string | null; department: string | null; active: boolean }>,
+  patch: Partial<{ name: string; kind: LocationKind; address: string | null; city: string | null; department: string | null; active: boolean; allows_pickup: boolean; pickup_instructions: string | null; pickup_hours: string | null; ships_orders: boolean; postal_code: string | null; phone: string | null }>,
 ): Promise<Location> {
   const { data, error } = await db
     .from('locations')
@@ -96,4 +104,10 @@ async function clearDefault(db: Db, tenantId?: string): Promise<void> {
     .eq('is_default', true)
   if (tenantId) q = q.eq('tenant_id', tenantId)
   await q
+}
+
+/** HU-439 · Vincula una ubicación (consignación) a su contraparte. */
+export async function linkLocationToParty(db: Db, locationId: number, partyId: string): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (db as any).from('locations').update({ party_id: partyId }).eq('id', locationId)
 }

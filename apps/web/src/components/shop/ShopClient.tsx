@@ -265,7 +265,7 @@ export default function ShopClient({ products, total, pageSize, facets, state, g
               </button>
             )}
 
-            <select value={state.orden} onChange={(e) => nav({ orden: e.target.value })}
+            <select aria-label={t('sort_by')} value={state.orden} onChange={(e) => nav({ orden: e.target.value })}
               className="font-brand text-sm border border-brand-primary/20 rounded-full px-4 py-2 bg-white text-brand-primary focus:outline-none focus:border-brand-primary">
               {SORTS.map((s) => <option key={s.value} value={s.value}>{t(s.label)}</option>)}
             </select>
@@ -308,7 +308,7 @@ export default function ShopClient({ products, total, pageSize, facets, state, g
 
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMobileFiltersOpen(false)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMobileFiltersOpen(false)} aria-hidden="true" />
           <div className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <h2 className="font-brand font-semibold text-brand-primary">{t('filters')}</h2>

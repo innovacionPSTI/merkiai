@@ -173,7 +173,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** captura de carrito (`abandoned_carts`), tarea programada, plantilla de email (E8)
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ (v304) — migración `e17/83_abandoned_carts.sql` (tabla + RLS admin + `store_config.abandoned_cart_enabled/delay_hours`). AC-1: el checkout envía la foto del carrito con el correo (`/api/cart/snapshot`, rate limit, solo si la tienda lo activó). AC-2: barrido horario (cron de la consola → `/api/internal/carts/remind` del admin, incluye tenants dedicados) envía UN correo con la plantilla editable `cart.abandoned` y enlace `/carrito/recuperar?t=…` que repone el carrito (precios recalculados en servidor) y baja `&baja=1`. AC-3: al crear el pedido se marca recuperado. AC-4: activación y horas (1–72) en Configuración. El correo no viaja en la URL; carritos inactivos > 30 días expiran.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -190,7 +190,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** checkout (paso Envío), `shipping_config` (puntos de retiro), admin
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ (v305) — migración `e17/84_click_and_collect.sql`. AC-1: con `store_config.pickup_enabled` y ubicaciones marcadas `allows_pickup` (Inventario → Ubicaciones, con dirección/horario/indicaciones), el paso 2 del checkout ofrece «Envío a domicilio / Retiro en tienda» sin costo. AC-2: el cliente elige el punto; el pedido guarda `fulfillment_method='pickup'` y `pickup_location_id` (el servidor valida tienda, sede y disponibilidad, y no genera guía de transportadora). AC-3: en el admin «Enviado/Entregado» se muestran como «Listo para retiro/Retirado» y se envían las plantillas editables `order.ready_for_pickup` / `order.picked_up`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -334,7 +334,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** Stack Auth (2FA), middleware admin
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ (v303) — TOTP gestionado por el proveedor de identidad (Stack Auth/Hexclave: pestaña *Email & Auth* de la cuenta). Política `parseMfaPolicy`/`mfaPending` en `@merkiai/tenancy`: `ADMIN_REQUIRE_2FA` (`true` todos · `admins` solo super_admin/admin) y `CONSOLE_REQUIRE_2FA`. AC-1/AC-3: `getAdminUser` devuelve `null` sin 2FA (APIs y páginas lo rechazan) y el layout redirige a `/seguridad-2fa`; en la consola `requirePlatformOperator` redirige igual. AC-2: recuperación por el administrador de la plataforma (desactivar el factor del usuario en el dashboard del proveedor), indicada en la página.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -562,7 +562,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (`content_revisions`), admin (editor de páginas)
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ Hecho (v306) — migración `e17/85_content_revisions.sql`; capa `queries/content-revisions.ts` (foto página+secciones+ítems, agrupación de ediciones del mismo autor en 2 min, poda a 50 por página, diff legible); registro best-effort tras cada cambio del CMS (`[resource]`, borradores, duplicar, importar página, estructura de sitio); admin `/historial` (Constructor → ··· → Historial de versiones) y `GET/POST /api/admin/cms/revisions` con auditoría `cms.page.restore`. Restaurar guarda antes la foto actual (`before_restore`) y luego la restauración (`restore`).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1242,7 +1242,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `apps/web` + `packages/ui` (semántica, foco, contraste, teclado, ARIA)
-**Estado:** 🔲 Pendiente (roadmap v17) — transversal a todo el sitio público
+**Estado:** ✅ Hecho (v313) — AC-1: enlace «Saltar al contenido» (primer foco, i18n) + `<main id="contenido">` en público/carrito/checkout/cuenta, foco visible global (HU-248); AC-2: guard `scripts/check-a11y.mjs` en CI (AST de TS sobre `apps/web` y `packages/ui`: img-alt, button-name, control-label, click-anchor/div, tabindex) y corrección de 57 hallazgos (49 campos sin etiqueta → aria-label con el texto de su rótulo, botones de icono del carrito/carrusel con nombre, telones `aria-hidden`, selects de orden/banco); AC-3/AC-4: E2E `a11y.store.spec.ts` con axe (WCAG 2.1 A/AA) en home, catálogo, ficha, carrito, checkout y consulta de pedido — falla con violaciones serious/critical (incluye contraste AA de cada tema) y adjunta el resto; pruebas de teclado (skip link y foco visible). Tamaños táctiles: los cubre axe `target-size` cuando aplique.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1259,7 +1259,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** captura de Web Vitals, reporte, presupuesto en CI
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ Hecho (v312) — migración `e17/89_web_vitals.sql`; `queries/web-vitals.ts`. AC-1: `WebVitalsReporter` (layout de la tienda, `next/web-vitals`) envía LCP/INP/CLS/FCP/TTFB con `sendBeacon` a `POST /api/vitals` (siempre 204; valida, normaliza la ruta sin slugs/ids ni datos personales, máx. 10 por envío; muestreo `NEXT_PUBLIC_VITALS_SAMPLE_RATE`; retención 30 días con poda ocasional). AC-2: presupuesto = umbrales de Google (`VITAL_BUDGET`, p75, mínimo 5 visitas) con aviso de páginas fuera del presupuesto (`budgetBreaches`). AC-3: admin Sistema → Rendimiento: p75 por página (LCP/INP/CLS/TTFB), filtros 1/7/28 días y móvil/escritorio, peores primero.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1522,7 +1522,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** programación (cron/scheduler) + plantillas de campaña reutilizables
-**Estado:** 🔲 Pendiente (roadmap · E19 avanzado) — requiere infra de scheduling
+**Estado:** ✅ Hecho (v309) — migración `e17/88_vip_recurring_templates.sql`; capa `queries/vip-recurrence.ts`. AC-1: una campaña puede repetirse cada semana/mes/año (opcionalmente hasta una fecha); las ocurrencias se materializan como campañas reales de la serie (mismo segmento, oferta, cupo y alcance) hasta ~13 meses / 12 por delante y se rellenan al abrir Ventas VIP (sin cron); acceso anticipado, avisos y reportes funcionan por ocurrencia; «Detener serie» cancela las futuras. AC-2: «Guardar como plantilla» (segmento, oferta, cupo, duración, alcance, recurrencia) y «Crear desde plantilla» eligiendo solo el inicio.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

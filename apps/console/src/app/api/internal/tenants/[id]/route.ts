@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { getHostingProvider, type ProvisionResult } from '@/lib/hosting'
+import { getTenant, getPlanRow, updateTenantReturning } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,18 +20,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
   const db = platformDb()
 
-  const { data: tenant } = await db
-    .from('tenants')
-    .select('id, name, subdomain, primary_domain, plan, data_isolation, db_ref, status')
-    .eq('id', id)
-    .maybeSingle()
+  const { data: tenant } = await getTenant(db, id, 'id, name, subdomain, primary_domain, plan, data_isolation, db_ref, status')
   if (!tenant) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
-  const { data: plan } = await db
-    .from('plans')
-    .select('features, limits, role_access')
-    .eq('key', tenant.plan)
-    .maybeSingle()
+  const plan = await getPlanRow(db, tenant.plan)
 
   return NextResponse.json({
     tenant,
@@ -62,8 +55,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // `primary_domain` en BD para restaurarlo sin re-verificar.
     const st = String(body.status)
     if (st === 'suspended' || st === 'canceled' || st === 'active') {
-      const { data: cur } = await platformDb()
-        .from('tenants').select('primary_domain').eq('id', id).maybeSingle()
+      const { data: cur } = await getTenant(platformDb(), id, 'primary_domain')
       const dom = cur?.primary_domain as string | undefined
       if (dom) vercelAction = { kind: st === 'active' ? 'add' : 'remove', domain: dom }
     }
@@ -79,8 +71,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.primaryDomain !== undefined) {
     if (body.primaryDomain === null) {
       // Capturamos el dominio actual para quitarlo también de Vercel.
-      const { data: cur } = await platformDb()
-        .from('tenants').select('primary_domain, domain_requested').eq('id', id).maybeSingle()
+      const { data: cur } = await getTenant(platformDb(), id, 'primary_domain, domain_requested')
       // Pizarra limpia: también se borra el dominio solicitado y el token de TXT.
       patch.primary_domain = null
       patch.domain_status = 'none'
@@ -91,8 +82,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     } else {
       // HU-174: gating anti-hijack — solo se activa un dominio propio ya VERIFICADO.
       const domain = String(body.primaryDomain).trim().toLowerCase()
-      const { data: t } = await platformDb()
-        .from('tenants').select('domain_status, domain_requested').eq('id', id).maybeSingle()
+      const { data: t } = await getTenant(platformDb(), id, 'domain_status, domain_requested')
       const verified = t?.domain_status === 'verified' || t?.domain_status === 'active'
       if (!verified || t?.domain_requested !== domain) {
         return NextResponse.json({ error: 'domain_not_verified', detail: 'El dominio debe verificarse (TXT) antes de activarse.' }, { status: 409 })
@@ -106,12 +96,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'nada que actualizar' }, { status: 400 })
   }
 
-  const { data, error } = await platformDb()
-    .from('tenants')
-    .update(patch)
-    .eq('id', id)
-    .select('id, name, subdomain, primary_domain, plan, data_isolation, db_ref, status')
-    .maybeSingle()
+  const { data, error } = await updateTenantReturning(platformDb(), id, patch, 'id, name, subdomain, primary_domain, plan, data_isolation, db_ref, status')
 
   if (error) {
     if ((error as { code?: string }).code === '23505') {

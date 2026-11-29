@@ -33,6 +33,8 @@ const mockFrom = jest.fn(() => ({ update: mockUpdate, select: mockReadSelect }))
 // HU-227: los webhooks usan getMachineDb (RLS) en vez de createServerClient.
 jest.mock('@/lib/machine-db', () => ({ getMachineDb: jest.fn(() => ({ from: mockFrom })) }))
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: jest.fn(() => ({ from: mockFrom })),
   getPaymentConfig: jest.fn(),
   resolveActivePayment: jest.fn(),

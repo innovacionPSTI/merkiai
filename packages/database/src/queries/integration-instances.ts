@@ -8,6 +8,7 @@
  */
 import type { Db } from '../client'
 import type { Database } from '../types'
+import { sealCredentials, openCredentials } from '../lib/secret-box'
 
 export type IntegrationKind = 'payment' | 'shipping' | 'email'
 export type IntegrationEnv = 'test' | 'production'
@@ -58,7 +59,8 @@ function toModel(r: Row): IntegrationInstance {
     provider: r.provider,
     label: r.label,
     environment: r.environment,
-    credentials: r.credentials ?? {},
+    // HU-184: descifra (los registros previos en claro se leen igual).
+    credentials: openCredentials(r.credentials ?? {}),
     settings: r.settings ?? {},
     enabled: r.enabled,
     isActive: r.is_active,
@@ -101,7 +103,7 @@ export async function createInstance(db: Db, input: CreateInstanceInput): Promis
       provider: input.provider,
       label: input.label ?? null,
       environment: input.environment ?? 'test',
-      credentials: input.credentials ?? {},
+      credentials: sealCredentials(input.credentials ?? {}) as never,
       settings: input.settings ?? {},
       enabled: input.enabled ?? true,
     })
@@ -119,7 +121,7 @@ export async function updateInstance(db: Db, tenantId: string, id: string, patch
     .eq('tenant_id', tenantId)
     .eq('id', id)
     .maybeSingle()
-  const curCreds = (current.data?.credentials as Record<string, unknown> | undefined) ?? {}
+  const curCreds = openCredentials(current.data?.credentials ?? {})
   const curSettings = (current.data?.settings as Record<string, unknown> | undefined) ?? {}
 
   const payload: Database['public']['Tables']['integration_instances']['Update'] = {}
@@ -127,7 +129,7 @@ export async function updateInstance(db: Db, tenantId: string, id: string, patch
   if (patch.label !== undefined) payload.label = patch.label
   if (patch.environment !== undefined) payload.environment = patch.environment
   if (patch.enabled !== undefined) payload.enabled = patch.enabled
-  if (patch.credentials !== undefined) payload.credentials = { ...curCreds, ...patch.credentials }
+  if (patch.credentials !== undefined) payload.credentials = sealCredentials({ ...curCreds, ...patch.credentials }) as never
   if (patch.settings !== undefined) payload.settings = { ...curSettings, ...patch.settings }
 
   const { data, error } = await db

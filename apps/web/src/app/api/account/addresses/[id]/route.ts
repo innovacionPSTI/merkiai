@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from '@/stack'
-import { ensureCustomer } from '@merkiai/database'
+import { ensureCustomer, customerOwnsAddress, clearDefaultAddress, updateCustomerAddress, deleteCustomerAddress } from '@merkiai/database'
 import { getRequestUserDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context';
 import { getMachineDb } from '@/lib/machine-db'
@@ -41,10 +41,7 @@ export async function PATCH(
     const { customerId, db, tenantId } = await buyer({ id: user.id, primaryEmail: user.primaryEmail, displayName: user.displayName })
 
     // La dirección debe pertenecer al cliente
-    const { data: existing } = await db
-      .from('customer_addresses').select('id')
-      .eq('id', id).eq('customer_id', customerId).maybeSingle()
-    if (!existing)
+    if (!(await customerOwnsAddress(id, customerId, db)))
       return NextResponse.json({ error: 'Dirección no encontrada' }, { status: 404 })
 
     // HU-468 · al editar la dirección completa se aplican las reglas del país.
@@ -56,14 +53,10 @@ export async function PATCH(
     }
 
     if (body.is_default) {
-      await db.from('customer_addresses')
-        .update({ is_default: false })
-        .eq('customer_id', customerId).eq('is_default', true)
+      await clearDefaultAddress(customerId, db)
     }
 
-    const { data: updated, error } = await db
-      .from('customer_addresses')
-      .update({
+    const { data: updated, error } = await updateCustomerAddress(id, {
         ...(body.label !== undefined       ? { label: body.label || null }           : {}),
         ...(body.full_name                 ? { full_name: body.full_name }            : {}),
         ...(body.phone !== undefined       ? { phone: body.phone || null }            : {}),
@@ -73,10 +66,7 @@ export async function PATCH(
         ...(body.postal_code !== undefined ? { postal_code: body.postal_code || null }: {}),
         ...(body.is_default !== undefined  ? { is_default: body.is_default }          : {}),
         ...regional,
-      })
-      .eq('id', id)
-      .select()
-      .single()
+      }, db)
 
     if (error) throw error
     return NextResponse.json({ address: updated })
@@ -99,9 +89,7 @@ export async function DELETE(
 
     const { customerId, db } = await buyer({ id: user.id, primaryEmail: user.primaryEmail, displayName: user.displayName })
 
-    const { error } = await db
-      .from('customer_addresses').delete()
-      .eq('id', id).eq('customer_id', customerId)
+    const { error } = await deleteCustomerAddress(id, customerId, db)
 
     if (error) throw error
     return NextResponse.json({ ok: true })

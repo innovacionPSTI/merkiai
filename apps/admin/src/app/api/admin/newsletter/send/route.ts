@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { getStoreEmailSettings, listActiveSubscriberEmails } from '@merkiai/database'
 
 const RESEND_API_URL = 'https://api.resend.com/emails'
 
@@ -88,10 +89,7 @@ export async function POST(req: NextRequest) {
 
   // Fetch store config for API key, fromEmail and store name
   const supabase = getAdminDb(user!.tenantId)
-  const { data: config } = await supabase
-    .from('store_config')
-    .select('resend_api_key, resend_from_email, store_name')
-    .single()
+  const config = await getStoreEmailSettings(supabase)
 
   if (!config?.resend_api_key || !config?.resend_from_email) {
     return NextResponse.json(
@@ -101,10 +99,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Fetch active subscribers
-  const { data: subscribers, error: dbError } = await supabase
-    .from('newsletter_subscribers')
-    .select('email')
-    .eq('active', true)
+  const { data: subscribers, error: dbError } = await listActiveSubscriberEmails(supabase)
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   if (!subscribers?.length) {

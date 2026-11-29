@@ -37,6 +37,8 @@ const mockFrom = jest.fn((table: string) => {
 })
 
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: jest.fn(() => ({ from: mockFrom })),
 }))
 

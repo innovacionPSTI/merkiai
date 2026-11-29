@@ -25,6 +25,10 @@ export interface VipCampaign {
   created_at: string
   updated_at: string
   scope?: VipScopeItem[]
+  /** HU-296 · serie recurrente (ausentes sin la migración e17/88). */
+  series_id?: number | null
+  recurrence?: 'none' | 'weekly' | 'monthly' | 'yearly'
+  occurrence_index?: number
 }
 
 /**
@@ -51,6 +55,9 @@ export function isCampaignLive(c: Pick<VipCampaign, 'status' | 'starts_at' | 'en
 const CAMPAIGN_COLS = 'id, name, segment_id, starts_at, ends_at, status, offer_percent, quota, created_at, updated_at'
 
 export async function listCampaigns(db: Db): Promise<VipCampaign[]> {
+  // HU-296: con la migración e17/88 incluye la serie; sin ella, columnas base.
+  const ext = await db.from('vip_campaigns').select(`${CAMPAIGN_COLS}, series_id, recurrence, occurrence_index`).order('starts_at', { ascending: false })
+  if (!ext.error) return (ext.data ?? []) as unknown as VipCampaign[]
   const { data } = await db.from('vip_campaigns').select(CAMPAIGN_COLS).order('starts_at', { ascending: false })
   return (data ?? []) as VipCampaign[]
 }

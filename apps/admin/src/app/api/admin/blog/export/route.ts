@@ -1,4 +1,4 @@
-import { objectsToCsv } from '@merkiai/database'
+import { objectsToCsv, listAdminBlogPosts } from '@merkiai/database'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
@@ -10,10 +10,7 @@ export async function GET() {
   if (!user || !userCanAccess(user, 'blog')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   const db = getAdminDb(user.tenantId)
-  const { data, error } = await db
-    .from('blog_posts')
-    .select('slug, title, excerpt, content, cover_image, category, published, published_at, seo_title, seo_desc')
-    .order('created_at', { ascending: true })
+  const { data, error } = await listAdminBlogPosts(db, { columns: 'slug, title, excerpt, content, cover_image, category, published, published_at, seo_title, seo_desc', order: 'oldest' })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const headers = ['slug', 'title', 'excerpt', 'content', 'cover_image', 'category', 'published', 'published_at', 'seo_title', 'seo_desc']

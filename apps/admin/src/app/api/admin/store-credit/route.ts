@@ -1,14 +1,14 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { getStoreCreditBalance, addStoreCredit, logAudit } from '@merkiai/database'
+import { getStoreCreditBalance, addStoreCredit, logAudit, findCustomerByEmail } from '@merkiai/database'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
 
 // HU-148 · saldo a favor por cliente (buscar por email). Gated por "cupones".
 async function resolve(email: string, db: ReturnType<typeof getAdminDb>) {
-  const { data } = await db.from('customers').select('id, name, email').eq('email', email.trim().toLowerCase()).maybeSingle()
-  return data as { id: string; name: string | null; email: string } | null
+  return findCustomerByEmail(email, db)
 }
 
 export async function GET(req: NextRequest) {
@@ -39,7 +39,12 @@ export async function POST(req: NextRequest) {
   if (!customer) return NextResponse.json({ error: 'No hay un cliente con ese email.' }, { status: 404 })
   const current = await getStoreCreditBalance(customer.id, db)
   if (current + delta < 0) return NextResponse.json({ error: `El saldo no puede quedar negativo (actual: ${current}).` }, { status: 400 })
-  await addStoreCredit({ customerId: customer.id, delta, reason: b.reason || 'manual' }, db, adminUser.tenantId)
+  try {
+    await addStoreCredit({ customerId: customer.id, delta, reason: b.reason || 'manual' }, db, adminUser.tenantId)
+  } catch (e) {
+    reportAdminError(e, 'storecredit.adjust', adminUser)
+    return NextResponse.json({ error: 'No se pudo ajustar el saldo' }, { status: 500 })
+  }
   // HU-300 · auditoría de ajuste manual de saldo a favor.
   await logAudit(db, {
     tenantId: adminUser.tenantId, actorEmail: adminUser.email, actorRole: adminUser.role,

@@ -10,11 +10,15 @@
  * se olvide un `.eq('tenant_id')`, el motor bloquea el cruce (fail-safe).
  *
  * El JWT se firma **solo en el servidor** y nunca se expone al cliente.
+ * HU-438 · Pasa por la fábrica única de conexiones: un tenant **dedicado** se
+ * enruta a su BD en el primer request (resuelto por tenantId vía control plane).
+ *
  * Fail-closed: exige `SUPABASE_JWT_SECRET`; si falta, lanza (no degrada a
  * service-role).
  */
-import { createTenantClient, mintTenantJwt } from '@merkiai/tenancy'
+import { createRoutedTenantClient } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database/types'
+import { getDbTargetResolver, sharedTarget } from './db-target'
 
 export function getMachineDb(tenantId: string, machineId = 'web-machine') {
   const secret = process.env.SUPABASE_JWT_SECRET
@@ -24,16 +28,12 @@ export function getMachineDb(tenantId: string, machineId = 'web-machine') {
   if (!tenantId) {
     throw new Error('[web] getMachineDb requiere tenantId (de order.tenant_id o del host).')
   }
-  return createTenantClient<Database>({
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    accessToken: () =>
-      mintTenantJwt({
-        userId: machineId,
-        tenantId,
-        secret,
-        role: 'authenticated',
-        claims: { is_admin: true },
-      }),
+  return createRoutedTenantClient<Database>({
+    shared: sharedTarget(secret),
+    tenantId,
+    userId: machineId,
+    role: 'authenticated',
+    claims: { is_admin: true },
+    resolveTarget: getDbTargetResolver(),
   })
 }

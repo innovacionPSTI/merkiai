@@ -48,8 +48,9 @@
 |---|---|---|---|---|
 | **Aislamiento multi-tenant** | RLS por `tenant_id` en todas las tablas de tienda (`e17/*`), JWT de tenant firmado en servidor (`getAdminDb`/`getMachineDb`), sin service-role en flujos de usuario (HU-158/227) | CC6.1, CC6.6 | A.8.3, A.8.22 | PW.1 |
 | **Control de acceso y mínimo privilegio** | Roles del panel + matriz por plan (HU-281), integraciones solo admin (H-09), consola con permiso `platform:operate`, IAM de KMS con 4 acciones sobre 1 llave (ADR-007) | CC6.1–CC6.3 | A.5.15, A.5.18, A.8.2 | PO.5 |
-| **Autenticación** | Stack Auth por app (proyectos separados), registro deshabilitado en admin/console, cookies host-scoped | CC6.1 | A.8.5 | — |
+| **Autenticación** | Stack Auth por app (proyectos separados), registro deshabilitado en admin/console, cookies host-scoped, **2FA (TOTP) exigible** en panel y consola (`ADMIN_REQUIRE_2FA`/`CONSOLE_REQUIRE_2FA`, HU-117) | CC6.1 | A.8.5 | — |
 | **Gestión de secretos** | Vault con **AWS KMS** (cifrado de sobre AES-256-GCM, DEK por secreto), secretos por tenant y de pasarelas gestionadas fuera de env, guard `env:check` en CI, nada de secretos en el repo | CC6.1, CC6.7 | A.8.24, A.5.17 | PS.1 |
+| **Cifrado en reposo de credenciales de integraciones** (HU-184) | `integration_instances.credentials` cifrado AES-256-GCM a nivel de aplicación (`secret-box`, llavero `CREDENTIALS_ENCRYPTION_KEYS` con `kid`), además de la RLS; `CREDENTIALS_ENCRYPTION_REQUIRED` impide guardar en claro; rotación sin downtime con `scripts/reseal-credentials.mjs` (runbook §5) | CC6.1, CC6.7 | A.8.24 | PS.1 |
 | **Cifrado en tránsito** | HTTPS obligatorio con HSTS `preload` en las tres apps | CC6.7 | A.8.24 | — |
 | **Seguridad de aplicaciones web** | CSP por app, `frame-ancestors`, `nosniff`, Referrer/Permissions-Policy, CSRF por Origin, escape de salida, open-redirect bloqueado, uploads verificados | CC6.6, CC6.8 | A.8.26, A.8.28 | PW.5, PW.6 |
 | **Integridad de pagos** | Webhooks con firma verificada en tiempo constante antes de tocar estado (Wompi, Bold, PayZen), re-consulta autoritativa (MP, Tu Compra), idempotencia por evento, guarda anti-subpago, rate limit | CC7.1, PI1.x | A.8.26 | PW.5 |
@@ -62,7 +63,7 @@
 | **Divulgación de vulnerabilidades** | `SECURITY.md` con canal, plazos y puerto seguro | CC2.3 | A.5.24, A.6.8 | RV.1 |
 | **Separación de ambientes** | prod/dev/test en cuentas separadas, llaves de pago de prueba fuera de prod, KMS por ambiente (`docs/CICD.md` §7, `ENV-VARS-MATRIZ.md`) | CC6.1, CC8.1 | A.8.31 | PO.5 |
 | **Disponibilidad y continuidad** | Despliegues inmutables con *rollback* (Vercel), migraciones aditivas e idempotentes, *fail-closed* en dependencias críticas | A1.2 | A.5.30, A.8.14 | — |
-| **Privacidad** | Datos de tarjeta nunca tocan la plataforma (tokens en pasarela/vault), mínimo de datos en correos y logs | P-series / C1.1 | A.5.34 | — |
+| **Privacidad** | Datos de tarjeta nunca tocan la plataforma (tokens en pasarela/vault), mínimo de datos en correos y logs; logs redactados (`safeLog`/`redactForLog`, HU-185) y CORS deny por defecto en `/api` (HU-202) | P-series / C1.1 | A.5.34 | — |
 
 ---
 
@@ -94,3 +95,36 @@ Estas no se resuelven con código; son necesarias para SOC 2 Tipo I/II o ISO 270
 3. **Cada release**: runbook `GO-LIVE-SAAS.md` + SBOM del build guardado como evidencia.
 4. **Código nuevo** que muestre datos de usuario: escapar (`escapeHtml`) o usar JSX; nunca `dangerouslySetInnerHTML` con contenido sin sanear; JSON en `<script>` solo con `safeJsonForScript`.
 5. **Rutas nuevas**: autenticación + autorización por rol/feature + `tenant_id` del contexto (nunca del cliente); mutaciones de dinero con `logAudit` e idempotencia.
+
+---
+
+## 5. Runbook · rotación de la llave de credenciales de integraciones (HU-184)
+
+Aplica por ambiente (test, staging, producción). Sin downtime: las llaves anteriores siguen descifrando.
+
+1. **Generar** una llave nueva: `echo "k$(date +%Y%m):$(openssl rand -base64 32)"`.
+2. **Desplegar** con la nueva **al inicio** de `CREDENTIALS_ENCRYPTION_KEYS` en web y admin del ambiente
+   (p. ej. `k202612:…,k202606:…`). Desde ese momento lo nuevo se cifra con `k202612` y lo anterior se sigue leyendo.
+3. **Re-cifrar** lo existente (desde `merkiai/`, con la URI de la base de tienda del ambiente):
+   `DATABASE_URL="postgres://…" CREDENTIALS_ENCRYPTION_KEYS="<mismo valor>" node scripts/reseal-credentials.mjs --dry-run`
+   y luego sin `--dry-run`. Guardar la salida (resumen sin secretos) como evidencia de la rotación.
+4. **Retirar** la llave anterior de `CREDENTIALS_ENCRYPTION_KEYS` y redesplegar.
+5. Si una llave se filtró: hacer los pasos 1–4 de inmediato **y** rotar en cada proveedor las credenciales que protegía.
+
+Primera activación (datos en claro previos a HU-184): paso 1, poner la llave en el ambiente, paso 3 y luego
+`CREDENTIALS_ENCRYPTION_REQUIRED=true`.
+
+## Retención de datos operativos (HU-185 AC-3)
+
+Barrido **diario** (cron de la consola `/api/internal/retention/sweep`, 08:30 UTC → admin `/api/internal/retention/sweep`):
+
+| Tabla | Se conserva | Notas |
+|---|---|---|
+| `audit_log` | 400 días (`RETENTION_AUDIT_DAYS`, **mínimo 365**) | PCI DSS 10.7. Append-only para el panel (sin DELETE por RLS); solo la purga el barrido con el cliente de servicio en la base compartida |
+| `email_log` | 180 días (`RETENTION_EMAIL_DAYS`, mínimo 30) | Contiene correos de clientes |
+| `abandoned_carts` | 90 días tras cerrarse (recuperado / baja / vencido) | Los abiertos vencen a los 30 días sin actividad (HU-109) |
+| `stock_notifications` | 180 días tras avisar | Las pendientes no se tocan |
+| `web_vitals` | 30 días | Sin datos personales |
+| `rate_limit_counters` | 2 días sin uso | |
+
+Acceso: todas con RLS por tenant (`is_admin`); la auditoría solo se lee desde Sistema → Auditoría. Los logs de infraestructura (Vercel/Supabase/Sentry) siguen la retención de cada proveedor (configúrala en su panel; Sentry: 90 días por defecto).

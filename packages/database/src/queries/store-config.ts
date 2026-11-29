@@ -53,6 +53,13 @@ export type StoreConfig = {
   pdp_share_enabled: boolean
   /** HU-106: umbral de stock bajo (alertas de inventario). */
   low_stock_threshold: number
+  /** HU-109 · recordatorio de carrito abandonado. */
+  abandoned_cart_enabled: boolean
+  abandoned_cart_delay_hours: number
+  /** HU-110 · retiro en tienda habilitado. */
+  pickup_enabled: boolean
+  /** HU-179 · ruteo de despacho (ausente si la migración e17/86 no corrió). */
+  fulfillment_routing_mode?: 'default' | 'auto'
   /** Estado del onboarding reanudable (HU-236 v2). null = sin empezar. */
   onboarding_state: OnboardingState | null
   updated_at: string
@@ -122,6 +129,9 @@ const DEFAULT_CONFIG: StoreConfig = {
   pdp_recommendations: true,
   pdp_share_enabled: true,
   low_stock_threshold: 5,
+  abandoned_cart_enabled: false,
+  abandoned_cart_delay_hours: 4,
+  pickup_enabled: false,
   onboarding_state: null,
   updated_at: new Date().toISOString(),
 }
@@ -198,4 +208,10 @@ export async function setOnboardingState(
     .upsert({ tenant_id: tenantId, onboarding_state: next as any, updated_at: new Date().toISOString() } as any, { onConflict: 'tenant_id' })
   if (error) throw error
   return next
+}
+
+/** HU-439 · Credenciales de correo legado de `store_config` (o `null`). */
+export async function getStoreEmailSettings(db: Db): Promise<{ resend_api_key: string | null; resend_from_email: string | null; store_name: string | null } | null> {
+  const { data } = await db.from('store_config').select('resend_api_key, resend_from_email, store_name').single()
+  return (data as { resend_api_key: string | null; resend_from_email: string | null; store_name: string | null } | null) ?? null
 }

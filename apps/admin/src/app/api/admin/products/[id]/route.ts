@@ -1,7 +1,7 @@
 import type { Database } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { resolveEmailConfig, getStoreDefaultLocale, notifyBackInStock, suggestRedirectOnSlugChange } from '@merkiai/database'
+import { resolveEmailConfig, getStoreDefaultLocale, notifyBackInStock, suggestRedirectOnSlugChange, getProductWithRelations, getProductSlug, updateProduct, deleteVariant, getVariantStockMap, upsertVariants, deleteProductWithVariants } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 
@@ -13,11 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   const supabase = getAdminDb(adminUser.tenantId)
-  const { data, error } = await supabase
-    .from('products')
-    .select('*, category:categories(*), variants:product_variants(*)')
-    .eq('id', Number(id))
-    .single()
+  const { data, error } = await getProductWithRelations(Number(id), supabase)
   if (error) return NextResponse.json({ error: error.message }, { status: 404 })
   return NextResponse.json(data)
 }
@@ -53,18 +49,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // vieja a la nueva. Se lee el slug previo antes del update.
   let prevSlug: string | null = null
   if ('slug' in body) {
-    const { data: before } = await supabase.from('products').select('slug').eq('id', Number(id)).single()
-    prevSlug = (before?.slug as string) ?? null
+    prevSlug = await getProductSlug(Number(id), supabase)
   }
 
   // Actualizar datos del producto
-  const { data: product, error: productError } = await supabase
-    .from('products')
-    .update(productData)
-    .eq('id', Number(id))
-    .select()
-    .single()
-  if (productError) return NextResponse.json({ error: productError.message }, { status: 500 })
+  const { data: product, error: productError } = await updateProduct(Number(id), productData, supabase)
+  if (productError || !product) return NextResponse.json({ error: productError?.message ?? 'No se pudo actualizar el producto' }, { status: 500 })
 
   // HU-113: alta best-effort del redirect tras confirmar el cambio de slug.
   if (prevSlug && product?.slug && prevSlug !== product.slug) {
@@ -76,20 +66,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // Eliminar las que tienen _delete: true
     const toDelete = variants.filter((v: any) => v._delete && v.id)
     for (const v of toDelete) {
-      await supabase.from('product_variants').delete().eq('id', v.id)
+      await deleteVariant(Number(v.id), supabase)
     }
 
     // HU-105: stock ANTES del upsert, para detectar reposición (0 → >0) por
     // variante existente y avisar a los suscriptores de "avísame cuando vuelva".
     const existingIds = variants.filter((v: any) => !v._delete && v.id).map((v: any) => Number(v.id))
-    const prevStock = new Map<number, number>()
-    if (existingIds.length > 0) {
-      const { data: prev } = await supabase
-        .from('product_variants')
-        .select('id, stock')
-        .in('id', existingIds)
-      for (const r of prev ?? []) prevStock.set(r.id as number, Number(r.stock ?? 0))
-    }
+    const prevStock = await getVariantStockMap(existingIds, supabase)
 
     // Upsert el resto
     const toUpsert: VariantUpsert[] = variants
@@ -113,9 +96,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }))
 
     if (toUpsert.length > 0) {
-      const { error: variantError } = await supabase
-        .from('product_variants')
-        .upsert(toUpsert, { onConflict: 'id' })
+      const { error: variantError } = await upsertVariants(toUpsert, supabase)
       if (variantError) return NextResponse.json({ error: variantError.message }, { status: 500 })
     }
 
@@ -159,9 +140,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const supabase = getAdminDb(adminUser.tenantId)
 
   // Eliminar variantes primero (FK)
-  await supabase.from('product_variants').delete().eq('product_id', Number(id))
-
-  const { error } = await supabase.from('products').delete().eq('id', Number(id))
+  const { error } = await deleteProductWithVariants(Number(id), supabase)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }

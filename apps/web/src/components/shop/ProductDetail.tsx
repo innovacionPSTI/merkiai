@@ -543,6 +543,7 @@ export default function ProductDetail({ product, related, trustBadges = [], layo
             {showEstimator && (
               <ShippingEstimator
                 item={selectedVariant ? {
+                  variant_id: selectedVariant.id,
                   price: selectedVariant.price,
                   qty: 1,
                   weight_kg: selectedVariant.weight_kg ?? null,

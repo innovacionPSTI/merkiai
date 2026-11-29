@@ -7,7 +7,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
-import { completeProductionOrder, listUoms, listStockItems } from '@merkiai/database'
+import { completeProductionOrder, listUoms, listStockItems, getProductionOrderOutput } from '@merkiai/database'
 import { getTenantEntitlements, requireFeature, EntitlementError, FEATURES } from '@/lib/entitlements'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -25,8 +25,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const db = getAdminDb(adminUser.tenantId)
   try {
-    const [uoms, items, { data: order }] = await Promise.all([
-      listUoms(db), listStockItems(db), db.from('production_orders').select('output_stock_item_id').eq('id', orderId).maybeSingle(),
+    const [uoms, items, order] = await Promise.all([
+      listUoms(db), listStockItems(db), getProductionOrderOutput(db, orderId),
     ])
     if (!order) return NextResponse.json({ error: 'Orden no encontrada' }, { status: 404 })
     const factorOf = new Map(uoms.map((u) => [u.id, u.to_base_factor]))

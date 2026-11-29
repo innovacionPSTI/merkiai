@@ -6,6 +6,7 @@ import { requireAdminDb } from '@/lib/admin-context'
 import type { NewsletterSubscriber } from '@merkiai/database'
 import NewsletterClient from './NewsletterClient'
 import { getAdminTx } from '@/lib/ui-locale'
+import { listNewsletterSubscribers } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Newsletter' }
 export const dynamic = 'force-dynamic'
@@ -23,10 +24,7 @@ export default async function NewsletterPage() {
   }
 
   const { db: supabase } = await requireAdminDb()
-  const { data } = await supabase
-    .from('newsletter_subscribers')
-    .select('*')
-    .order('subscribed_at', { ascending: false })
+  const { data } = await listNewsletterSubscribers(supabase)
 
   const subscribers: NewsletterSubscriber[] = data ?? []
 

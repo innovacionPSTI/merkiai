@@ -13,6 +13,7 @@ interface CartDrawerProps {
 export default function CartDrawer({ open, onClose }: CartDrawerProps) {
   const { items, removeItem, updateQty, subtotal } = useCartStore()
   const t = useT('web.cart')
+  const tc = useT('common')
   const { money } = useFormat()
 
   // Cerrar con Escape
@@ -38,6 +39,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={onClose}
+        aria-hidden="true"
       />
 
       {/* Drawer */}
@@ -53,6 +55,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
           </h2>
           <button
             onClick={onClose}
+            aria-label={tc('close')}
             className="p-2 text-brand-primary/60 hover:text-brand-primary transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -122,6 +125,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                 {/* Eliminar */}
                 <button
                   onClick={() => removeItem(item.variantId)}
+                  aria-label={t('remove_item', { name: item.productName })}
                   className="self-start p-1 text-brand-primary/30 hover:text-red-500 transition-colors"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

@@ -1,5 +1,5 @@
 import { requireAdminDb } from '@/lib/admin-context'
-import { getReturnsForOrder } from '@merkiai/database'
+import { getReturnsForOrder, findOrderById, listShippingLocations } from '@merkiai/database'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -8,6 +8,7 @@ import OrderNotes from './OrderNotes'
 import ReconcileBoldButton from './ReconcileBoldButton'
 import PaymentStatusValidator from './PaymentStatusValidator'
 import ReturnsManager from './ReturnsManager'
+import FulfillmentLocation from './FulfillmentLocation'
 import { formatMoney, formatAddress, formatPhone } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 
@@ -24,13 +25,19 @@ const STATUS_ORDER = ['pending', 'processing', 'shipped', 'delivered']
 export default async function PedidoDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { db: supabase } = await requireAdminDb()
-  const { data: order } = await supabase
-    .from('orders')
-    .select('*')
-    .eq('id', Number(id))
-    .single()
+  const { data: order } = await findOrderById(Number(id), supabase, { required: true })
 
   if (!order) notFound()
+  // HU-110 · retiro en tienda: estados y encabezados adaptados.
+  const isPickupOrder = (order as { fulfillment_method?: string }).fulfillment_method === 'pickup'
+  const timelineSteps = isPickupOrder
+    ? TIMELINE_STEPS.map((s) => (s.status === 'shipped' ? { ...s, label: 'Listo para retiro' } : s.status === 'delivered' ? { ...s, label: 'Retirado' } : s))
+    : TIMELINE_STEPS
+
+  // HU-179 · sede que despacha (solo si la migración e17/86 corrió y hay sedes).
+  const routingSupported = 'fulfillment_location_id' in (order as object)
+  const shipLocations = routingSupported && !isPickupOrder ? await listShippingLocations(supabase).catch(() => []) : []
+  const o179 = order as { fulfillment_location_id?: number | null; fulfillment_routing?: string | null; skydropx_shipment_id?: string | null; tracking_number?: string | null }
 
   // HU-107a · devoluciones del pedido (historial + gestión).
   const returns = await getReturnsForOrder(supabase, order.id).catch(() => [])
@@ -60,9 +67,9 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
           <div className="bg-white rounded-2xl p-6 shadow-sm">
             <h2 className="font-brand font-semibold text-brand-primary mb-4"><T>Estado del pedido</T></h2>
             <div className="flex items-center gap-2">
-              {TIMELINE_STEPS.map((step, i) => {
+              {timelineSteps.map((step, i) => {
                 const done = i <= currentStep
-                const isLast = i === TIMELINE_STEPS.length - 1
+                const isLast = i === timelineSteps.length - 1
                 return (
                   <div key={step.status} className="flex items-center gap-2 flex-1">
                     <div className="flex flex-col items-center flex-1">
@@ -79,7 +86,7 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
               })}
             </div>
             <div className="mt-4">
-              <OrderStatusUpdater orderId={order.id} currentStatus={order.status} />
+              <OrderStatusUpdater orderId={order.id} currentStatus={order.status} pickup={isPickupOrder} />
             </div>
           </div>
 
@@ -142,7 +149,7 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
 
           {/* Dirección */}
           <div className="bg-white rounded-2xl p-5 shadow-sm">
-            <h3 className="font-brand font-semibold text-brand-primary mb-3"><T>Dirección de envío</T></h3>
+            <h3 className="font-brand font-semibold text-brand-primary mb-3">{isPickupOrder ? <T>Punto de retiro</T> : <T>Dirección de envío</T>}</h3>
             <div className="font-brand text-sm text-brand-primary/70 space-y-1">
               {(() => {
                 const addr = order.shipping_addr as any
@@ -183,6 +190,16 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
             )}
           </div>
 
+          {/* HU-179 · sede de despacho */}
+          {shipLocations.length > 0 && (
+            <FulfillmentLocation
+              orderId={order.id}
+              locations={shipLocations.map((l) => ({ id: l.id, name: l.name ?? String(l.id) }))}
+              currentId={o179.fulfillment_location_id ?? null}
+              routing={o179.fulfillment_routing ?? null}
+              locked={!!(o179.skydropx_shipment_id || o179.tracking_number)}
+            />
+          )}
           {/* Notas internas */}
           <OrderNotes orderId={order.id} initialNotes={(order as any).internal_notes ?? null} />
 

@@ -255,3 +255,9 @@ export async function addStoreCredit(
     .insert({ tenant_id: tenantId, customer_id: input.customerId, delta, reason: input.reason ?? 'manual', order_id: input.orderId ?? null } as any)
   if (error) throw error
 }
+
+/** HU-439 · Libera la clave de idempotencia de un canje que no llegó a pedido. */
+export async function clearRedemptionIdempotency(tenantId: string, idempotencyKey: string, db: Db): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (db as any).from('store_value_redemptions').delete().eq('tenant_id', tenantId).eq('idempotency_key', idempotencyKey)
+}

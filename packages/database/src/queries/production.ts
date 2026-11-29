@@ -157,3 +157,9 @@ export async function completeProductionOrder(
     cost_complete: costComplete,
   }
 }
+
+/** HU-439 · Ítem de salida de una orden de producción (o `null`). */
+export async function getProductionOrderOutput(db: Db, id: number): Promise<{ output_stock_item_id: number } | null> {
+  const { data } = await db.from('production_orders').select('output_stock_item_id').eq('id', id).maybeSingle()
+  return (data as { output_stock_item_id: number } | null) ?? null
+}

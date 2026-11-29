@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from './stack'
-import { isCrossSiteMutation, generateNonce } from '@merkiai/tenancy/security'
+import { isCrossSiteMutation, generateNonce, corsDecision, corsHeaders, parseAllowedOrigins } from '@merkiai/tenancy/security'
 import { contentSecurityPolicy } from './lib/csp'
 
 /**
@@ -25,10 +25,29 @@ function crossSiteBlocked(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl
   if (!pathname.startsWith('/api/')) return null
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
-  if (isCrossSiteMutation(request.method, request.headers.get('origin'), host)) {
+  const origin = request.headers.get('origin')
+  // HU-202 · CORS explícito: deny cross-origin por defecto; solo los orígenes de
+  // `API_CORS_ALLOWED_ORIGINS` (sin comodines ni credenciales).
+  const cors = corsDecision(origin, host, parseAllowedOrigins(process.env.API_CORS_ALLOWED_ORIGINS))
+  if (request.method === 'OPTIONS' && cors.kind !== 'same-origin') {
+    return cors.kind === 'allowed'
+      ? new NextResponse(null, { status: 204, headers: corsHeaders(cors.origin) })
+      : NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
+  }
+  if (cors.kind === 'allowed') return null
+  if (isCrossSiteMutation(request.method, origin, host)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }
   return null
+}
+
+/** HU-202 · agrega las cabeceras CORS a la respuesta de un origen permitido. */
+function withCors(request: NextRequest, res: NextResponse): NextResponse {
+  if (!request.nextUrl.pathname.startsWith('/api/')) return res
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const cors = corsDecision(request.headers.get('origin'), host, parseAllowedOrigins(process.env.API_CORS_ALLOWED_ORIGINS))
+  if (cors.kind === 'allowed') for (const [k, v] of Object.entries(corsHeaders(cors.origin))) res.headers.set(k, v)
+  return res
 }
 
 async function route(request: NextRequest, reqHeaders: Headers): Promise<NextResponse> {
@@ -88,7 +107,7 @@ export async function middleware(request: NextRequest) {
   const reqHeaders = new Headers(request.headers)
   reqHeaders.set('x-nonce', nonce)
   reqHeaders.set('Content-Security-Policy', csp)
-  const res = await route(request, reqHeaders)
+  const res = withCors(request, await route(request, reqHeaders))
   res.headers.set('Content-Security-Policy', csp)
   return res
 }

@@ -722,3 +722,44 @@ export function receivablesToCsv(docs: DocumentListItem[]): string {
   const head = ['numero', 'contraparte', 'modalidad', 'estado_pago', 'estado_entrega', 'total', 'cargado', 'saldo', 'vence', 'creado']
   return [head.join(','), ...docs.map((d) => [d.number, d.party_name, d.modality, d.payment_status, d.delivery_status, d.total, d.charged, d.balance, d.due_date ?? '', d.created_at.slice(0, 10)].map(esc).join(','))].join('\n')
 }
+
+// ── HU-439 · lecturas del flujo público "pagar saldo" y webhooks de abono ─────
+
+export interface PublicReceivableDoc {
+  id: number
+  number: string
+  modality: string
+  payment_status: string
+  party_id: string
+  customer: { name: string | null; email: string | null; phone: string | null } | null
+}
+
+/** Documento de cartera del tenant con su cliente (o `null`). */
+export async function findReceivableDocumentForPayment(db: Db, tenantId: string, documentId: number): Promise<PublicReceivableDoc | null> {
+  const { data } = await t(db)
+    .from('receivable_documents')
+    .select('id, number, modality, payment_status, party_id, customers(name, email, phone)')
+    .eq('id', documentId).eq('tenant_id', tenantId).maybeSingle()
+  if (!data) return null
+  const c = Array.isArray(data.customers) ? data.customers[0] : data.customers
+  return {
+    id: data.id, number: data.number, modality: data.modality, payment_status: data.payment_status,
+    party_id: data.party_id,
+    customer: c ? { name: c.name ?? null, email: c.email ?? null, phone: c.phone ?? null } : null,
+  }
+}
+
+/** Tenants con documentos de cartera abiertos (cron cross-tenant del compartido). */
+export async function listTenantsWithOpenReceivables(db: Db): Promise<string[]> {
+  const { data, error } = await t(db).from('receivable_documents')
+    .select('tenant_id').in('payment_status', ['open', 'partial', 'overdue']).limit(10000)
+  if (error) throw new Error(`list_failed: ${error.message}`)
+  return [...new Set(((data ?? []) as Array<{ tenant_id: string }>).map((r) => r.tenant_id))]
+}
+
+/** Ids de documentos abiertos con fecha límite anterior a `today` (YYYY-MM-DD). */
+export async function listPastDueOpenDocumentIds(db: Db, today: string): Promise<number[]> {
+  const { data } = await t(db).from('receivable_documents').select('id')
+    .in('payment_status', ['open', 'partial']).lt('due_date', today)
+  return ((data ?? []) as Array<{ id: number }>).map((d) => d.id)
+}

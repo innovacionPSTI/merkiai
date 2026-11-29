@@ -1,7 +1,4 @@
-import {
-  createServerClient, getStorageProvider, s3ConfigFromEnv, isStorageFolder,
-  getStorageUsage, recordStorageObject, removeStorageObject, checkStorageQuota,
-} from '@merkiai/database'
+import { createServerClient, getStorageProvider, s3ConfigFromEnv, isStorageFolder, getStorageUsage, recordStorageObject, removeStorageObject, checkStorageQuota, registerMediaAsset } from '@merkiai/database'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
 import { sniffImageType } from '@merkiai/tenancy/security'
 import { NextRequest } from 'next/server'
@@ -105,16 +102,15 @@ export async function POST(req: NextRequest) {
     const altText = (formData.get('alt_text') as string | null) ?? ''
     // HU-158: el registro de datos del tenant va por el cliente RLS-scoped del
     // admin (no service-role), para que la política admin_all acote por tenant.
-    await db.from('media_assets').insert({
+    await registerMediaAsset({
       key:        object.key,
       url:        object.url,
       bucket:     folder,
       mime_type:  file.type,
       size_bytes: file.size,
       alt_text:   altText || null,
-      used_in:    [],
       tenant_id:  adminUser.tenantId,
-    }).select().single()
+    }, db)
     // Si falla el registro, el upload sigue siendo válido.
   }
 

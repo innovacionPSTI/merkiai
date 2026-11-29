@@ -26,19 +26,19 @@
 
 | Épica | Estado | Qué falta |
 |---|---|---|
-| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), carrito abandonado (HU-109), click & collect (HU-110/181), 2FA (HU-117), historial de versiones CMS (HU-127), a11y WCAG formal (HU-154), Core Web Vitals (HU-155), Sentry en admin/consola (HU-170b) |
+| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
 | E2/E3 · Constructor v2 (Olas 1–4) | ✅ | — |
 | E16 · IA | 🔲 | Cimientos (HU-135…137) y funciones (HU-118/119/138…145); requiere decidir proveedor |
 | E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364), dominios de correo (HU-175) |
-| E18 · Multi-ubicación | 🟡 | Reservas por ubicación (HU-177), ruteo de despacho (HU-179), click & collect (HU-181) |
-| E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295), campañas recurrentes (HU-296) |
+| E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |
+| E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295); campañas recurrentes HU-296 ✅ v309 |
 | E20–E23 · Vertical servicios / portal | 🔲 | Todo (HU-310…343) |
 | E24 · Operaciones e inventario | ✅ | — |
 | E25 · Punto de venta | 🔲 | Todo (HU-420…427) |
-| E26 · Infra multi-celda | 🟡 | Hosting/Storage/caché en curso (HU-431/432/434); celdas, Neon, cómputo portable (HU-430/433/435…437) |
+| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga; HU-446 firmar tokens con JWT Signing Keys). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
 | E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
 | E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
-| Seguridad transversal | 🟡 | CORS de APIs públicas (HU-202), rotación de llaves (HU-184), logging seguro (HU-185), PCI SAQ A + integridad de scripts (HU-186/187) |
+| Seguridad transversal | 🟡 | logging seguro HU-185 ✅ v314, evidencia PCI SAQ A (HU-186); integridad de scripts HU-187 ✅ (no aplica en redirect, con guarda en CI) |
 | Servicios / arquitectura | 🔲 | Bounded contexts, eventos/outbox, observabilidad distribuida (HU-195…199) |
 
 Los estados de cada HU se verificaron contra el código en v291 (marca **"verificado v291"** en la línea de estado de las HU que cambiaron).

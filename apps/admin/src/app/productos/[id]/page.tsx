@@ -1,4 +1,4 @@
-import { getVariantTypes } from '@merkiai/database'
+import { getVariantTypes, getProductName, getProductForEdit, listCategoryOptions } from '@merkiai/database'
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import ProductForm from '../ProductForm'
@@ -12,8 +12,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const adminUser = await getAdminUser()
   if (!adminUser) return { title: 'Producto' }
   const supabase = getAdminDb(adminUser.tenantId)
-  const { data } = await supabase.from('products').select('name').eq('id', Number(id)).single()
-  return { title: data ? `Editar: ${data.name}` : 'Producto' }
+  const name = await getProductName(Number(id), supabase)
+  return { title: name ? `Editar: ${name}` : 'Producto' }
 }
 
 export default async function EditarProductoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,17 +23,9 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
   if (!adminUser) redirect('/no-autorizado')
   const supabase = getAdminDb(adminUser.tenantId)
 
-  const [{ data: product }, { data: categories }, variantTypes] = await Promise.all([
-    supabase
-      .from('products')
-      .select('*, variants:product_variants(*)')
-      .eq('id', Number(id))
-      .single(),
-    supabase
-      .from('categories')
-      .select('id, name')
-      .eq('active', true)
-      .order('name'),
+  const [product, categories, variantTypes] = await Promise.all([
+    getProductForEdit(Number(id), supabase),
+    listCategoryOptions(supabase, { activeOnly: true }),
     getVariantTypes(true, supabase),
   ])
 

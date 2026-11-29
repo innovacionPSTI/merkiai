@@ -128,6 +128,57 @@ export async function recordMovement(db: Db, input: MovementInput): Promise<{ id
   return { id: (data as { id: number }).id, deduped: false }
 }
 
+export type AppendStatus = 'applied' | 'deduped' | 'insufficient'
+
+/** ¿El error indica que la RPC `ledger_append` aún no existe (migración e17/87 pendiente)? PURO. */
+export function isMissingRpc(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false
+  return err.code === 'PGRST202' || err.code === '42883' || /ledger_append/.test(err.message ?? '')
+}
+
+/**
+ * E18 · HU-177 AC-2/AC-4 · Anexa un movimiento de forma **atómica por (ítem,
+ * ubicación)** vía la RPC `ledger_append`: candado transaccional, idempotencia por
+ * `op_key` y, si `allowNegative` es false, rechaza (`insufficient`) una salida que
+ * dejaría la ubicación en negativo. Sin la migración e17/87 cae al anexado simple
+ * (`recordMovement`, sin control de negativo) para no romper el flujo.
+ */
+export async function appendMovement(
+  db: Db, input: MovementInput, opts: { allowNegative?: boolean } = {},
+): Promise<{ id: number | null; status: AppendStatus; availableAfter: number | null }> {
+  const row = buildMovementRow(input)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (db as any).rpc('ledger_append', { p_row: row, p_allow_negative: opts.allowNegative ?? true })
+  if (error) {
+    if (!isMissingRpc(error)) throw error
+    const r = await recordMovement(db, input)
+    return { id: r.id, status: r.deduped ? 'deduped' : 'applied', availableAfter: null }
+  }
+  const out = (Array.isArray(data) ? data[0] : data) as { id: number | null; status: AppendStatus; available_after: number | string | null } | undefined
+  return {
+    id: out?.id ?? null,
+    status: out?.status ?? 'applied',
+    availableAfter: out?.available_after == null ? null : Number(out.available_after),
+  }
+}
+
+/** E18 · HU-177 AC-3 · Disponible agregado por ítem (suma de ubicaciones). */
+export async function getAggregateAvailability(db: Db, stockItemIds: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>()
+  if (!stockItemIds.length) return out
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (db as any).from('stock_item_available_total').select('stock_item_id, available').in('stock_item_id', stockItemIds)
+  if (error) {
+    // Sin la vista (e17/87): agrega desde la proyección por ubicación.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: rows } = await (db as any).from('stock_item_available').select('stock_item_id, available').in('stock_item_id', stockItemIds)
+    for (const r of (rows ?? []) as Array<{ stock_item_id: number; available: number | string }>) out.set(r.stock_item_id, (out.get(r.stock_item_id) ?? 0) + Number(r.available ?? 0))
+    return out
+  }
+  for (const r of (data ?? []) as Array<{ stock_item_id: number; available: number | string }>) out.set(r.stock_item_id, Number(r.available ?? 0))
+  return out
+}
+
 export interface MovementRecord extends MovementRow { id: number; created_at: string }
 
 /** Kardex: historial de movimientos (por ítem y/o referencia). */

@@ -10,6 +10,7 @@
  */
 import type { IdentityProvider } from '@merkiai/tenancy'
 import { isValidSubdomain } from './validation'
+import { getTenant, updateTenant, findTenantIdBySubdomain, insertTenant } from '@merkiai/database/platform/tenants'
 
 type Db = ReturnType<typeof import('./platform-db').platformDb>
 
@@ -32,7 +33,7 @@ export async function ensureTenantTeam(
 
   // 1. ¿Ya tiene Team? → reusar (idempotencia), pero verificando que SIGA
   //    existiendo (pudo borrarse manualmente en Stack Auth → referencia muerta).
-  const current = await db.from('tenants').select('stack_team_id').eq('id', input.tenantId).maybeSingle()
+  const current = await getTenant(db, input.tenantId, 'stack_team_id')
   const existingTeamId = (current.data as { stack_team_id?: string | null } | null)?.stack_team_id
   if (existingTeamId) {
     const stillExists = adminIdentity?.orgExists ? await adminIdentity.orgExists(existingTeamId) : true
@@ -48,7 +49,7 @@ export async function ensureTenantTeam(
     name: input.name,
     metadata: { tenant_id: input.tenantId, plan, status: 'active' },
   })
-  await db.from('tenants').update({ stack_team_id: orgId }).eq('id', input.tenantId)
+  await updateTenant(db, input.tenantId, { stack_team_id: orgId })
   return { teamId: orgId, created: true }
 }
 
@@ -65,15 +66,10 @@ export async function provisionTenant(input: ProvisionInput, deps: ProvisionDeps
   const { db, adminIdentity } = deps
 
   // 1) Unicidad del subdominio
-  const existing = await db.from('tenants').select('id').eq('subdomain', subdomain).maybeSingle()
-  if (existing.data?.id) throw new Error('[provision] subdominio ya en uso')
+  if (await findTenantIdBySubdomain(db, subdomain)) throw new Error('[provision] subdominio ya en uso')
 
   // 2) Crear la fila del tenant
-  const created = await db
-    .from('tenants')
-    .insert({ name, subdomain, plan, status: 'active', data_isolation: 'shared', db_ref: null, owner_email: ownerEmail || null })
-    .select('id')
-    .single()
+  const created = await insertTenant(db, { name, subdomain, plan, status: 'active', data_isolation: 'shared', db_ref: null, owner_email: ownerEmail || null })
   if (created.error || !created.data?.id) throw created.error ?? new Error('[provision] no se pudo crear el tenant')
   const tenantId = created.data.id as string
 

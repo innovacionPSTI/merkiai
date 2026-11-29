@@ -9,10 +9,11 @@
  * so the webhook can still respond 200 and avoid retries.
  */
 
-import { getShippingConfig, resolveShippingCreds } from '@merkiai/database'
+import { getShippingConfig, resolveShippingCreds, findOrderByNumber, patchOrderByNumber, getShipOriginForOrder } from '@merkiai/database'
 import { getMachineDb } from '@/lib/machine-db'
 import { SkydropxProvider } from './providers/skydropx'
 import { calculateParcel } from './types'
+import { mergeShipOrigin } from './origin'
 import type { ShippingAddress } from './types'
 import type { OrderItem, ShippingAddress as DBShippingAddress } from '@merkiai/database'
 
@@ -33,17 +34,15 @@ export async function createShipmentForOrder(
   const supabase = getMachineDb(tenantId)
 
     // 1. Load the order
-    const { data: order, error: orderErr } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
-      .single()
+    const { data: order, error: orderErr } = await findOrderByNumber(orderNumber, supabase, { tenantId, required: true })
 
     if (orderErr || !order) {
       console.error('[shipments] Orden no encontrada:', orderNumber)
       return null
     }
+
+    // HU-110 · retiro en tienda: no se genera guía de transportadora.
+    if ((order as { fulfillment_method?: string }).fulfillment_method === 'pickup') return null
 
     // Skip if shipment already exists
     if (order.skydropx_shipment_id) {
@@ -68,16 +67,13 @@ export async function createShipmentForOrder(
       return null
     }
 
+    // HU-179: el origen es la sede asignada al pedido (ruteo); lo que la sede no
+    // tenga (código postal, teléfono, correo) lo completa la config de envíos.
+    const site = await getShipOriginForOrder(supabase, orderNumber).catch(() => null)
     const {
-      origin_name,
-      origin_street,
-      origin_neighborhood,
-      origin_city,
-      origin_department,
-      origin_postal_code,
-      origin_phone,
-      origin_email,
-    } = config
+      origin_name, origin_street, origin_neighborhood, origin_city,
+      origin_department, origin_postal_code, origin_phone, origin_email,
+    } = mergeShipOrigin(config, site)
     const skydropx_client_id = creds.clientId
     const skydropx_client_secret = creds.clientSecret
     const skydropx_base_url = creds.baseUrl ?? null
@@ -133,9 +129,7 @@ export async function createShipmentForOrder(
     const result = await provider.createShipment(destination, parcel)
 
     // 6. Persist the shipment data in the order
-    const { error: updateErr } = await supabase
-      .from('orders')
-      .update({
+    const { error: updateErr } = await patchOrderByNumber(orderNumber, {
         // Columnas genéricas (HU-282) + legacy skydropx_* por compatibilidad.
         shipment_provider:    provider.name,
         shipment_external_id: result.shipmentId,
@@ -146,9 +140,7 @@ export async function createShipmentForOrder(
         shipping_cost_final:  result.total,
         status:               'processing',
         updated_at:           new Date().toISOString(),
-      })
-      .eq('order_number', orderNumber)
-    .eq('tenant_id', tenantId)
+      }, supabase, { tenantId })
 
     if (updateErr) {
       console.error('[shipments] Error guardando shipment en orden:', updateErr)

@@ -13,6 +13,7 @@ import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { getPresetsForPlan } from '@/lib/presets'
 import { resolveLimit, resolveFeature, LIMITS, FEATURES } from '@merkiai/tenancy'
+import { getTenant, getPlanRow } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,11 +22,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
 
   const db = platformDb()
-  const { data: tenant } = await db.from('tenants').select('plan').eq('id', id).maybeSingle()
+  const { data: tenant } = await getTenant(db, id, 'plan')
   if (!tenant) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
-  const { data: plan } = await db
-    .from('plans').select('features, limits').eq('key', tenant.plan).maybeSingle()
+  const plan = await getPlanRow(db, tenant.plan, 'features, limits')
   const entitlements = { features: plan?.features ?? {}, limits: plan?.limits ?? {} }
 
   const presets = await getPresetsForPlan(tenant.plan)

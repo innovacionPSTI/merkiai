@@ -168,7 +168,7 @@ export function LoginScreen({ content, brand, onSubmit, onGoogle, onMagicLink, o
           >
             <div style={{ marginBottom: 16 }}>
               <label style={label}>{content.emailLabel ?? 'Correo'}</label>
-              <input
+              <input aria-label={content.emailLabel ?? 'Correo'}
                 type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                 placeholder={content.emailPlaceholder ?? 'tu@empresa.com'} required autoComplete="email"
                 style={{ ...input, borderColor: 'var(--brand)' }}
@@ -176,7 +176,7 @@ export function LoginScreen({ content, brand, onSubmit, onGoogle, onMagicLink, o
             </div>
             <div style={{ marginBottom: 12 }}>
               <label style={label}>{content.passwordLabel ?? 'Contraseña'}</label>
-              <input
+              <input aria-label={content.passwordLabel ?? 'Contraseña'}
                 type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••" required autoComplete="current-password" style={input}
               />
@@ -241,7 +241,7 @@ export function LoginScreen({ content, brand, onSubmit, onGoogle, onMagicLink, o
                       <p style={{ fontSize: 13, color: '#2E5A3B', textAlign: 'center', margin: '0 0 10px' }}>
                         {content.otpSentHint ?? 'Te enviamos un código a'} <strong>{email}</strong>.
                       </p>
-                      <input
+                      <input aria-label={content.otpCodePlaceholder ?? 'Código de 6 dígitos'}
                         type="text" inputMode="numeric" autoComplete="one-time-code"
                         value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\s/g, ''))}
                         placeholder={content.otpCodePlaceholder ?? 'Código de 6 dígitos'}

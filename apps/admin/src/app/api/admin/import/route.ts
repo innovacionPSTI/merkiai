@@ -31,8 +31,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- upsert de snapshot heterogéneo: las filas se validan por RLS/constraints, no por tipos estáticos. */
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
+import { reportAdminError } from '@/lib/report'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { upsertSnapshotRows } from '@merkiai/database'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -69,24 +71,20 @@ export async function POST(req: NextRequest) {
   try {
     // ── 1. store_config (una fila por tenant) ────────────────────────────────
     if (snapshot.store_config && typeof snapshot.store_config === 'object') {
-      const { error: e } = await db
-        .from('store_config')
-        .upsert(withTenant(snapshot.store_config as Record<string, unknown>), { onConflict: 'tenant_id' })
+      const { error: e } = await upsertSnapshotRows(db, 'store_config', withTenant(snapshot.store_config as Record<string, unknown>))
       results.store_config = e ? `error: ${e.message}` : 'ok'
     }
 
     // ── 2. admin_config (una fila por tenant) ────────────────────────────────
     if (snapshot.admin_config && typeof snapshot.admin_config === 'object') {
-      const { error: e } = await db
-        .from('admin_config')
-        .upsert(withTenant(snapshot.admin_config as Record<string, unknown>), { onConflict: 'tenant_id' })
+      const { error: e } = await upsertSnapshotRows(db, 'admin_config', withTenant(snapshot.admin_config as Record<string, unknown>))
       results.admin_config = e ? `error: ${e.message}` : 'ok'
     }
 
     // ── 3. themes (surrogate id; RLS acota al tenant) ────────────────────────
     if (Array.isArray(snapshot.themes) && snapshot.themes.length > 0) {
       const rows = asRows(snapshot.themes).map(withTenant)
-      const { error: e } = await db.from('themes').upsert(rows, { onConflict: 'id' })
+      const { error: e } = await upsertSnapshotRows(db, 'themes', rows)
       results.themes = e ? `error: ${e.message}` : `ok (${rows.length})`
     }
 
@@ -94,9 +92,7 @@ export async function POST(req: NextRequest) {
     if (Array.isArray(snapshot.nav_items) && snapshot.nav_items.length > 0) {
       const rows = asRows(snapshot.nav_items).filter((n) => n.nav_key).map(withTenant)
       if (rows.length > 0) {
-        const { error: e } = await db
-          .from('nav_items')
-          .upsert(rows, { onConflict: 'tenant_id,nav_key', ignoreDuplicates: false })
+        const { error: e } = await upsertSnapshotRows(db, 'nav_items', rows)
         results.nav_items = e ? `error: ${e.message}` : `ok (${rows.length})`
       }
     }
@@ -104,7 +100,7 @@ export async function POST(req: NextRequest) {
     // ── 5. pages (upsert por PK compuesta tenant_id,key) ─────────────────────
     if (Array.isArray(snapshot.pages) && snapshot.pages.length > 0) {
       const rows = asRows(snapshot.pages).map(withTenant)
-      const { error: e } = await db.from('pages').upsert(rows, { onConflict: 'tenant_id,key' })
+      const { error: e } = await upsertSnapshotRows(db, 'pages', rows)
       results.pages = e ? `error: ${e.message}` : `ok (${rows.length})`
     }
 
@@ -112,9 +108,7 @@ export async function POST(req: NextRequest) {
     if (Array.isArray(snapshot.page_sections) && snapshot.page_sections.length > 0) {
       const rows = asRows(snapshot.page_sections).filter((s) => s.section_key).map(withTenant)
       if (rows.length > 0) {
-        const { error: e } = await db
-          .from('page_sections')
-          .upsert(rows, { onConflict: 'tenant_id,section_key' })
+        const { error: e } = await upsertSnapshotRows(db, 'page_sections', rows)
         results.page_sections = e ? `error: ${e.message}` : `ok (${rows.length})`
       }
     }
@@ -122,7 +116,7 @@ export async function POST(req: NextRequest) {
     // ── 7. section_items (surrogate id; FK compuesta al page_section) ────────
     if (Array.isArray(snapshot.section_items) && snapshot.section_items.length > 0) {
       const rows = asRows(snapshot.section_items).map(withTenant)
-      const { error: e } = await db.from('section_items').upsert(rows, { onConflict: 'id' })
+      const { error: e } = await upsertSnapshotRows(db, 'section_items', rows)
       results.section_items = e ? `error: ${e.message}` : `ok (${rows.length})`
     }
 
@@ -135,6 +129,7 @@ export async function POST(req: NextRequest) {
       { status: hasErrors ? 207 : 200 }
     )
   } catch (err: unknown) {
+    reportAdminError(err, 'site.import', user)
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Error al importar' },
       { status: 500 }

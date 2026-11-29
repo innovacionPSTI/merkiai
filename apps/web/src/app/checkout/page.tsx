@@ -7,6 +7,7 @@ import { getRequestUserDb } from '@/lib/tenant-db'
 import { getStoreContext } from '@/lib/store-context'
 import { resolveTenant } from '@/lib/tenant-context'
 import { storeCountries } from '@/lib/store-countries'
+import { findCustomerIdForUser, listCustomerAddresses } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Checkout' }
 
@@ -30,32 +31,11 @@ async function getDefaultAddress(): Promise<SavedAddress | null> {
     // Cliente RLS `authenticated` (tenant + dueño); NO service-role.
     const supabase = await getRequestUserDb(user.id)
 
-    // Look up the customer record
-    const { data: customer } = await supabase
-      .from('customers')
-      .select('id')
-      .eq('stack_id', user.id)
-      .maybeSingle()
-
-    // Fallback: look up by email (guest who later registered)
-    let customerId = customer?.id ?? null
-    if (!customerId) {
-      const { data: byEmail } = await supabase
-        .from('customers')
-        .select('id')
-        .eq('email', user.primaryEmail)
-        .maybeSingle()
-      customerId = byEmail?.id ?? null
-    }
-
+    // Por stack_id y, si no hay, por email (invitado que luego se registró).
+    const customerId = await findCustomerIdForUser({ stackId: user.id, email: user.primaryEmail }, supabase)
     if (!customerId) return null
 
-    const { data: addresses } = await supabase
-      .from('customer_addresses')
-      .select('full_name, phone, address, city, department, postal_code, is_default, country, neighborhood')
-      .eq('customer_id', customerId)
-      .order('is_default', { ascending: false })
-      .order('created_at', { ascending: false })
+    const { data: addresses } = await listCustomerAddresses(customerId, supabase, 'full_name, phone, address, city, department, postal_code, is_default, country, neighborhood')
 
     if (!addresses?.length) return null
     return addresses.find((a) => a.is_default) ?? addresses[0]

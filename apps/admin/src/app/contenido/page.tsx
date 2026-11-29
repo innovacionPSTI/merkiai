@@ -6,6 +6,7 @@ import { getTenantEntitlements } from '@/lib/entitlements'
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import ContenidoClient from './ContenidoClient'
 import { T } from '@merkiai/ui'
+import { getContentTree } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,13 +24,7 @@ export default async function ContenidoPage() {
   }
 
   const { db: supabase } = await requireAdminDb()
-  const [{ data: pages }, { data: navItems }, { data: sections }, { data: items }] =
-    await Promise.all([
-      supabase.from('pages').select('*').order('order_index'),
-      supabase.from('nav_items').select('*').order('order_index'),
-      supabase.from('page_sections').select('*').order('order_index'),
-      supabase.from('section_items').select('*').order('order_index'),
-    ])
+  const { pages, navItems, sections, items } = await getContentTree(supabase)
 
   return (
     <div className="h-[calc(100vh-4rem)] flex flex-col">

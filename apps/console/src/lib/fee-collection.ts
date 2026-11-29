@@ -13,6 +13,7 @@
  * Todo inyectado (repo/proveedor/vault) → testeable sin red.
  */
 import type { BillingProvider, NormalizedBillingWebhook, SecretsVault } from '@merkiai/tenancy'
+import { makeFeeInvoiceRepo, listRecentFeeInvoiceRows } from '@merkiai/database/platform/fee-invoices'
 
 export type FeeInvoiceStatus = 'pending' | 'processing' | 'paid' | 'failed' | 'waived'
 
@@ -160,74 +161,16 @@ export async function settleFeeInvoiceFromWebhook(
   return 'failed'
 }
 
-// ─── Repo sobre la BD de plataforma ───────────────────────────────────────────
+// ─── Repo sobre la BD de plataforma (HU-439: vive en @merkiai/database/platform) ─
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const INV_COLS = 'id, tenant_id, period, amount_cents, currency, status, attempts, last_attempt_at'
-
 export function makeFeeRepo(db: any): FeeRepo {
-  const fail = (op: string, error: { message: string } | null) => { if (error) throw new Error(`[fee-repo] ${op}: ${error.message}`) }
-  return {
-    async listUninvoicedFees(before) {
-      const { data, error } = await db.from('payment_fees').select('id, tenant_id, fee_cents').eq('status', 'accrued').is('invoice_id', null).lt('created_at', before)
-      fail('listUninvoicedFees', error)
-      return data ?? []
-    },
-    async getInvoice(tenantId, period) {
-      const { data, error } = await db.from('fee_invoices').select(INV_COLS).eq('tenant_id', tenantId).eq('period', period).maybeSingle()
-      fail('getInvoice', error)
-      return data ?? null
-    },
-    async createInvoice(tenantId, period) {
-      const { data, error } = await db.from('fee_invoices').insert({ tenant_id: tenantId, period }).select(INV_COLS).single()
-      if (error?.code === '23505') {
-        const again = await this.getInvoice(tenantId, period)
-        if (again) return again
-      }
-      fail('createInvoice', error)
-      return data
-    },
-    async attachFees(invoiceId, feeIds) {
-      const { error } = await db.from('payment_fees').update({ invoice_id: invoiceId, status: 'invoiced' }).in('id', feeIds)
-      fail('attachFees', error)
-      const { data, error: e2 } = await db.from('payment_fees').select('fee_cents').eq('invoice_id', invoiceId)
-      fail('sumFees', e2)
-      const total = (data ?? []).reduce((s: number, r: any) => s + r.fee_cents, 0)
-      const { error: e3 } = await db.from('fee_invoices').update({ amount_cents: total, updated_at: new Date().toISOString() }).eq('id', invoiceId)
-      fail('setAmount', e3)
-      return total
-    },
-    async listChargeable(maxAttempts, retryBefore) {
-      const { data, error } = await db.from('fee_invoices').select(INV_COLS).in('status', ['pending', 'failed']).lt('attempts', maxAttempts)
-        .or(`last_attempt_at.is.null,last_attempt_at.lt.${retryBefore}`)
-      fail('listChargeable', error)
-      return data ?? []
-    },
-    async updateInvoice(id, patch) {
-      const { error } = await db.from('fee_invoices').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)
-      fail('updateInvoice', error)
-    },
-    async markFeesCharged(invoiceId) {
-      const { error } = await db.from('payment_fees').update({ status: 'charged' }).eq('invoice_id', invoiceId)
-      fail('markFeesCharged', error)
-    },
-    async getPaymentTokenRef(tenantId) {
-      const { data, error } = await db.from('subscriptions').select('payment_token_ref').eq('tenant_id', tenantId).maybeSingle()
-      fail('getPaymentTokenRef', error)
-      return data?.payment_token_ref ?? null
-    },
-  }
+  return makeFeeInvoiceRepo(db) as FeeRepo
 }
 
 export interface FeeInvoiceOverview extends FeeInvoice { tenantName: string; lastError: string | null }
 
 export async function listRecentFeeInvoices(db: any, limit = 30): Promise<FeeInvoiceOverview[]> {
-  const { data, error } = await db.from('fee_invoices').select(`${INV_COLS}, last_error, tenants(name)`).order('created_at', { ascending: false }).limit(limit)
-  if (error) throw new Error(`[fee-repo] listRecent: ${error.message}`)
-  return (data ?? []).map((r: any) => ({
-    ...r,
-    tenantName: (Array.isArray(r.tenants) ? r.tenants[0]?.name : r.tenants?.name) ?? r.tenant_id,
-    lastError: r.last_error ?? null,
-  }))
+  return (await listRecentFeeInvoiceRows(db, limit)) as FeeInvoiceOverview[]
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

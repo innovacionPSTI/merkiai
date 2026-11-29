@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { insertBlogPost } from '@merkiai/database'
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,9 +19,7 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = getAdminDb(adminUser.tenantId)
-    const { data, error } = await supabase
-      .from('blog_posts')
-      .insert({
+    const { data, error } = await insertBlogPost({
         tenant_id:   adminUser.tenantId,
         title:       title.trim(),
         slug:        slug.trim(),
@@ -32,9 +31,7 @@ export async function POST(request: NextRequest) {
         published_at: published_at ?? null,
         seo_title:   seo_title   ?? null,
         seo_desc:    seo_desc    ?? null,
-      })
-      .select('id')
-      .single()
+      }, supabase)
 
     if (error) {
       console.error('[blog POST]', error)

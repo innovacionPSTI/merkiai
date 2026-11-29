@@ -1,4 +1,4 @@
-import { productsToCsv, objectsToCsv, logAudit, type ExportProduct } from '@merkiai/database'
+import { productsToCsv, objectsToCsv, logAudit, type ExportProduct, listProductsForExport, listOrdersForBackup, listCustomersForBackup } from '@merkiai/database'
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
@@ -37,10 +37,7 @@ export async function GET(req: NextRequest) {
   let json: unknown = null
 
   if (domain === 'products') {
-    const { data } = await supabase
-      .from('products')
-      .select('slug, name, description, featured, active, seo_title, seo_desc, images, variant_options, category:categories(name), variants:product_variants(*)')
-      .order('created_at', { ascending: true })
+    const { data } = await listProductsForExport(supabase)
     json = data ?? []
     const products: ExportProduct[] = (data ?? []).map((p: any) => ({
       slug: p.slug, name: p.name, description: p.description, category: p.category?.name ?? null,
@@ -56,10 +53,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (domain === 'orders') {
-    const { data } = await supabase
-      .from('orders')
-      .select('order_number, created_at, status, payment_status, payment_method, customer_name, customer_email, customer_phone, shipping_addr, subtotal, shipping_cost, discount, total, coupon_code, tracking_number, carrier_name, items')
-      .order('created_at', { ascending: false })
+    const data = await listOrdersForBackup(supabase)
     json = data ?? []
     const headers = [
       'order_number', 'created_at', 'status', 'payment_status', 'payment_method',
@@ -81,10 +75,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (domain === 'customers') {
-    const { data } = await supabase
-      .from('customers')
-      .select('id, name, email, phone, created_at')
-      .order('created_at', { ascending: false })
+    const data = await listCustomersForBackup(supabase)
     json = data ?? []
     csv = objectsToCsv(['id', 'name', 'email', 'phone', 'created_at'], data ?? [])
   }

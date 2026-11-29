@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { priceIn, amountIn } from '@merkiai/database'
+import { priceIn, amountIn, getVariantPrices, getBundlePrices } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
 import { getApiPricing } from '@/lib/request-pricing'
@@ -24,15 +24,12 @@ export async function POST(req: NextRequest) {
     const prices: Record<string, number | null> = {}
     const bundles: Record<string, number | null> = {}
     if (variantIds.length) {
-      const { data } = await db.from('product_variants').select('id, price, product_id').in('id', variantIds)
-      for (const r of (data ?? []) as Array<{ id: number; price: number; product_id: number }>) {
+      for (const r of await getVariantPrices(variantIds, db)) {
         prices[String(r.id)] = priceIn(ctx, { basePrice: Number(r.price), variantId: r.id, productId: r.product_id })
       }
     }
     if (bundleIds.length) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (db as any).from('bundles').select('id, price').in('id', bundleIds)
-      for (const r of (data ?? []) as Array<{ id: number; price: number }>) bundles[String(r.id)] = amountIn(ctx, Number(r.price))
+      for (const r of await getBundlePrices(bundleIds, db)) bundles[String(r.id)] = amountIn(ctx, Number(r.price))
     }
     return NextResponse.json({ currency: ctx.currency, prices, bundles })
   } catch {

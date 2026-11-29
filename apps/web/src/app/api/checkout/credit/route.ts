@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getGiftCardByCode, getStoreCreditBalance, isGiftCardRedeemable, checkRateLimit, reportError, storedValueUsable } from '@merkiai/database'
+import { getGiftCardByCode, getStoreCreditBalance, isGiftCardRedeemable, checkRateLimit, reportError, storedValueUsable, findCustomerIdByStackId } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
 import { stackServerApp } from '@/stack'
 import { resolveTenant } from '@/lib/tenant-context'
@@ -36,8 +36,8 @@ export async function POST(req: NextRequest) {
     let storeCredit = 0
     const user = pricing.converting ? null : await stackServerApp.getUser().catch(() => null)
     if (user?.id) {
-      const { data: cust } = await db.from('customers').select('id').eq('stack_id', user.id).maybeSingle()
-      if (cust?.id) storeCredit = await getStoreCreditBalance(cust.id as string, db)
+      const custId = await findCustomerIdByStackId(user.id, db)
+      if (custId) storeCredit = await getStoreCreditBalance(custId, db)
     }
 
     return NextResponse.json({ giftCard, storeCredit })

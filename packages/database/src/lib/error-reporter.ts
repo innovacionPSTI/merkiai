@@ -30,10 +30,11 @@ export interface ErrorReporter {
 }
 
 // Claves que NUNCA deben salir en un reporte (PII / secretos). AC-4.
-const SENSITIVE_KEYS = [
+export const SENSITIVE_KEYS = [
   'email', 'phone', 'telefono', 'celular', 'address', 'direccion', 'document', 'documento',
   'password', 'clave', 'token', 'secret', 'api_key', 'apikey', 'authorization', 'card', 'tarjeta',
   'cvv', 'pan', 'public_key', 'private_key', 'access_token', 'integrity_secret', 'events_secret',
+  'correo', 'cedula', 'cookie', 'signature', 'firma', 'hmac',
 ]
 
 /** Redacta claves sensibles (recursivo, tope de profundidad). Pura. */

@@ -95,7 +95,7 @@ export default function RegistroForm() {
             <label className="font-brand text-sm font-semibold text-brand-primary block mb-1.5">
               Nombre completo
             </label>
-            <input
+            <input aria-label="Nombre completo"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -110,7 +110,7 @@ export default function RegistroForm() {
             <label className="font-brand text-sm font-semibold text-brand-primary block mb-1.5">
               Email
             </label>
-            <input
+            <input aria-label="Email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -125,7 +125,7 @@ export default function RegistroForm() {
             <label className="font-brand text-sm font-semibold text-brand-primary block mb-1.5">
               Contraseña
             </label>
-            <input
+            <input aria-label="Contraseña"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -140,7 +140,7 @@ export default function RegistroForm() {
             <label className="font-brand text-sm font-semibold text-brand-primary block mb-1.5">
               Confirmar contraseña
             </label>
-            <input
+            <input aria-label="Confirmar contraseña"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

@@ -7,12 +7,7 @@
  */
 import { localizeForPanel } from '@/lib/server-i18n'
 import { revalidatePath } from 'next/cache'
-import {
-  createReceivableDocument, registerPayment, deliverLines, reportConsignmentSale, returnConsignment,
-  voidDocument, writeOffDocument, adjustDocument, createProductionForLine, suggestLinePrices,
-  getStatement, resolveEmailConfig, sendRawEmail, MODALITY_LABEL, signReceivableLink, logAudit, createParty, savePartyCredit, saveReceivablesSettings, createLocation,
-  isModality, type CreateDocumentInput, type ReceivablePaymentMethod, type ReceivablesSettings,
-} from '@merkiai/database'
+import { createReceivableDocument, registerPayment, deliverLines, reportConsignmentSale, returnConsignment, voidDocument, writeOffDocument, adjustDocument, createProductionForLine, suggestLinePrices, getStatement, resolveEmailConfig, sendRawEmail, MODALITY_LABEL, signReceivableLink, logAudit, createParty, savePartyCredit, saveReceivablesSettings, createLocation, isModality, type CreateDocumentInput, type ReceivablePaymentMethod, type ReceivablesSettings, linkLocationToParty } from '@merkiai/database'
 import { requireCartera } from '@/lib/cartera'
 import { resolveStoreBaseUrl } from '@/lib/store-url'
 import { formatMoney } from '@merkiai/i18n'
@@ -170,8 +165,7 @@ async function createConsigneeLocationAction__impl(partyId: string, name: string
   return run(async ({ db, tenantId, consignmentEnabled }) => {
     if (!consignmentEnabled) return { ok: false, error: 'La consignación no está habilitada en tu plan.' }
     const loc = await createLocation(db, { tenant_id: tenantId, code: `CONS-${partyId.slice(0, 8)}`, name: name.trim() || 'Aliado', kind: 'consignment' })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (db as any).from('locations').update({ party_id: partyId }).eq('id', loc.id)
+    await linkLocationToParty(db, loc.id, partyId)
     return { ok: true, id: loc.id, message: 'Ubicación del aliado creada.' }
   }, ['/cartera/contrapartes', '/cartera/nuevo'])
 }

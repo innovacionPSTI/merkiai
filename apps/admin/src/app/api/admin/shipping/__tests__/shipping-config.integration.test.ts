@@ -15,6 +15,8 @@ import { NextRequest } from 'next/server'
 jest.mock('@/lib/auth', () => ({ getAdminUser: jest.fn(async () => ({ email: 'a@x.com', displayName: 'A', role: 'super_admin', tenantId: 't1', needsWorkspaceSelection: false })) }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({}) }))
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   getShippingConfig: jest.fn(),
   updateShippingConfig: jest.fn(),
 }))

@@ -150,12 +150,12 @@ export default function Reviews({ productId, stats, initialReviews, total = init
           </div>
           <div>
             <label className="font-brand text-xs text-brand-primary/50 block mb-1">Tu nombre *</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
+            <input aria-label="Tu nombre" value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
               className="w-full border border-gray-200 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
           </div>
           <div>
             <label className="font-brand text-xs text-brand-primary/50 block mb-1">Tu comentario</label>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000}
+            <textarea aria-label="Tu comentario" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000}
               className="w-full border border-gray-200 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary resize-none" />
           </div>
           {error && <p className="font-brand text-sm text-red-500">{error}</p>}

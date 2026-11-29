@@ -39,13 +39,13 @@ PLATFORM_URL="${PLATFORM_DATABASE_URL:-$DATABASE_URL}"
 run() { echo "→ ${2#$ROOT/} ($1)"; psql "$1" -v ON_ERROR_STOP=1 -q -f "$2"; }
 
 echo "== 1) Plataforma: schema + plan e2e + tenant de prueba =="
-for f in $(ls "$PLATFORM"/*.sql | sort); do run "$PLATFORM_URL" "$f"; done
+PLATFORM_DATABASE_URL="$PLATFORM_URL" bash "$ROOT/scripts/db-apply-platform.sh"   # solo lo pendiente (runner)
 psql "$PLATFORM_URL" -v ON_ERROR_STOP=1 -q \
   -v tenant_id="'$TENANT_ID'" -v subdomain="'$SUBDOMAIN'" \
   -f "$PLATFORM/seeds/e2e.sql"
 
 echo "== 2) Tienda: schema + seeds base + perfil admin de prueba =="
-bash "$ROOT/scripts/db-apply.sh"              # baseline + e17 + seeds base (idempotente)
+bash "$ROOT/scripts/db-apply.sh"              # pendientes + seeds base (runner)
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q \
   -v tenant_id="'$TENANT_ID'" -v admin_email="'$E2E_ADMIN_EMAIL'" \
   -f "$SEEDS/e2e-admin.sql"

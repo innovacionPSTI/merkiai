@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { listThemes, insertTheme } from '@merkiai/database'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -18,10 +19,7 @@ export async function GET() {
   if (error) return error
 
   const supabase = getAdminDb(user!.tenantId)
-  const { data, error: dbError } = await supabase
-    .from('themes')
-    .select('*')
-    .order('created_at', { ascending: true })
+  const { data, error: dbError } = await listThemes(supabase)
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ themes: data ?? [] })
@@ -47,9 +45,7 @@ export async function POST(req: NextRequest) {
   const scheme = ['light', 'auto', 'dark'].includes(color_scheme) ? color_scheme : 'light'
 
   const supabase = getAdminDb(user!.tenantId)
-  const { data, error: dbError } = await supabase
-    .from('themes')
-    .insert({
+  const { data, error: dbError } = await insertTheme({
       name,
       tenant_id: user!.tenantId,
       is_active: false,
@@ -70,9 +66,7 @@ export async function POST(req: NextRequest) {
       dark_bg:           scheme === 'light' ? null : (dark_bg      ?? null),
       dark_surface:      scheme === 'light' ? null : (dark_surface ?? null),
       dark_text:         scheme === 'light' ? null : (dark_text    ?? null),
-    })
-    .select()
-    .single()
+    }, supabase)
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ theme: data }, { status: 201 })

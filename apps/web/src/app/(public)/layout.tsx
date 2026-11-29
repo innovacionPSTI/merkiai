@@ -14,7 +14,7 @@ export default async function PublicLayout({ children }: { children: React.React
   return (
     <StoreShell>
       <EcommerceProvider enabled={ecommerceEnabled}>
-        <main>{children}</main>
+        <main id="contenido" tabIndex={-1} className="focus:outline-none">{children}</main>
       </EcommerceProvider>
     </StoreShell>
   )

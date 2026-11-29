@@ -4,6 +4,8 @@
 const mockRegister = jest.fn()
 const mockMaybe = jest.fn()
 jest.mock('@merkiai/database', () => ({
+  // HU-439: funciones de datos reales sobre el cliente mock.
+  ...require('@merkiai/database/testing').realDataFns(),
   registerPayment: (...a: unknown[]) => mockRegister(...a),
 }))
 jest.mock('../machine-db', () => ({

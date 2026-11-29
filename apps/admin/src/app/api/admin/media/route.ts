@@ -3,6 +3,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminDb } from '@/lib/admin-db'
 import { getAdminUser } from '@/lib/auth'
 import { featureDeniedMessage, FEATURES } from '@/lib/entitlements'
+import { searchMediaAssets, removeMediaAsset, updateMediaAltText } from '@merkiai/database'
 
 async function requireEditor() {
   const user = await getAdminUser()
@@ -29,15 +30,7 @@ export async function GET(req: NextRequest) {
   const limit = limitParam ? parseInt(limitParam, 10) : 200
 
   const supabase = getAdminDb(user!.tenantId)
-  let query = supabase
-    .from('media_assets')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
-  if (mimeFilter) query = query.ilike('mime_type', `${mimeFilter}%`)
-
-  const { data, error: dbError } = await query
+  const { data, error: dbError } = await searchMediaAssets(supabase, { limit, mimePrefix: mimeFilter })
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ assets: data ?? [] })
 }
@@ -51,7 +44,7 @@ export async function DELETE(req: NextRequest) {
   if (!key) return NextResponse.json({ error: 'key requerido' }, { status: 400 })
 
   const supabase = getAdminDb(user!.tenantId)
-  const { error: dbError } = await supabase.from('media_assets').delete().eq('key', key)
+  const { error: dbError } = await removeMediaAsset(key, supabase)
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
@@ -65,12 +58,7 @@ export async function PATCH(req: NextRequest) {
   if (!body.key) return NextResponse.json({ error: 'key requerido' }, { status: 400 })
 
   const supabase = getAdminDb(user!.tenantId)
-  const { data, error: dbError } = await supabase
-    .from('media_assets')
-    .update({ alt_text: body.alt_text ?? null, updated_at: new Date().toISOString() })
-    .eq('key', body.key)
-    .select()
-    .single()
+  const { data, error: dbError } = await updateMediaAltText(body.key, body.alt_text ?? null, supabase)
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json(data)

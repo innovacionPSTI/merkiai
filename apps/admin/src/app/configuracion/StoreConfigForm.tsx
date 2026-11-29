@@ -54,6 +54,16 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
 
   // Inventario (HU-106): umbral de stock bajo.
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(initialConfig?.low_stock_threshold ?? 5)
+  // HU-109 · recordatorio de carrito abandonado (solo si la migración e17/83 ya corrió).
+  const cartReminderAvailable = Boolean(initialConfig && 'abandoned_cart_enabled' in initialConfig && initialConfig.abandoned_cart_enabled !== undefined)
+  const [cartReminder, setCartReminder] = useState<boolean>(initialConfig?.abandoned_cart_enabled ?? false)
+  // HU-110 · retiro en tienda (solo si la migración e17/84 ya corrió).
+  const pickupAvailable = Boolean(initialConfig && 'pickup_enabled' in initialConfig && initialConfig.pickup_enabled !== undefined)
+  const [pickupEnabled, setPickupEnabled] = useState<boolean>(initialConfig?.pickup_enabled ?? false)
+  // HU-179 · ruteo de despacho (solo si la migración e17/86 corrió).
+  const routingAvailable = Boolean(initialConfig && 'fulfillment_routing_mode' in initialConfig && initialConfig.fulfillment_routing_mode !== undefined)
+  const [routingAuto, setRoutingAuto] = useState<boolean>(initialConfig?.fulfillment_routing_mode === 'auto')
+  const [cartDelayHours, setCartDelayHours] = useState<number>(initialConfig?.abandoned_cart_delay_hours ?? 4)
 
   // Badges de confianza
   const [badges, setBadges] = useState<TrustBadge[]>(initialConfig?.trust_badges ?? [])
@@ -102,6 +112,9 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           pdp_recommendations:    pdpRecommendations,
           pdp_share_enabled:      pdpShareEnabled,
           low_stock_threshold:    lowStockThreshold,
+          ...(cartReminderAvailable ? { abandoned_cart_enabled: cartReminder, abandoned_cart_delay_hours: cartDelayHours } : {}),
+          ...(pickupAvailable ? { pickup_enabled: pickupEnabled } : {}),
+          ...(routingAvailable ? { fulfillment_routing_mode: routingAuto ? 'auto' : 'default' } : {}),
           trust_badges:       badges,
           // HU-371 · editorial: solo se envía si NO está en el Constructor (evita sobrescribir)
           ...(editorialInConstructor ? {} : {
@@ -572,6 +585,65 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           </div>
         </div>
       </div>
+
+      {/* Retiro en tienda (HU-110) */}
+      {pickupAvailable && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm space-y-3">
+          <div>
+            <h2 className="font-display text-brand-primary text-lg mb-0.5"><T>Retiro en tienda</T></h2>
+            <p className="font-brand text-xs text-brand-primary/40">
+              <T>Permite que el cliente recoja su pedido sin costo de envío en las ubicaciones marcadas como punto de retiro (Inventario → Ubicaciones). Solo se ofrecen las sedes con disponibilidad de todo el carrito.</T>
+            </p>
+          </div>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} className="h-4 w-4" />
+            <span className="font-brand text-sm font-semibold text-brand-primary"><T>Ofrecer retiro en tienda en el pago</T></span>
+          </label>
+        </div>
+      )}
+
+      {/* Ruteo de despacho (HU-179) */}
+      {routingAvailable && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm space-y-3">
+          <div>
+            <h2 className="font-display text-brand-primary text-lg mb-0.5"><T>Sede que despacha</T></h2>
+            <p className="font-brand text-xs text-brand-primary/40">
+              <T>Por defecto todos los pedidos salen de la sede predeterminada. Con el ruteo automático cada pedido sale de la sede que tenga todo el pedido disponible, prefiriendo la de la misma ciudad o departamento del cliente. Si ninguna lo cubre, el pedido queda marcado para que elijas la sede.</T>
+            </p>
+          </div>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={routingAuto} onChange={(e) => setRoutingAuto(e.target.checked)} className="h-4 w-4" />
+            <span className="font-brand text-sm font-semibold text-brand-primary"><T>Elegir la sede automáticamente por disponibilidad y cercanía</T></span>
+          </label>
+        </div>
+      )}
+
+      {/* Carrito abandonado (HU-109) */}
+      {cartReminderAvailable && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm space-y-4">
+          <div>
+            <h2 className="font-display text-brand-primary text-lg mb-0.5"><T>Carrito abandonado</T></h2>
+            <p className="font-brand text-xs text-brand-primary/40">
+              <T>Envía un correo a quien dejó productos en el carrito después de escribir su correo en el pago. Se envía una sola vez y el cliente puede darse de baja. El texto se edita en Correos → Plantillas.</T>
+            </p>
+          </div>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={cartReminder} onChange={(e) => setCartReminder(e.target.checked)} className="h-4 w-4" />
+            <span className="font-brand text-sm font-semibold text-brand-primary"><T>Enviar recordatorio de carrito abandonado</T></span>
+          </label>
+          <div className="flex items-start gap-3">
+            <input
+              type="number" min={1} max={72} step={1} value={cartDelayHours} disabled={!cartReminder}
+              onChange={(e) => { const n = parseInt(e.target.value, 10); setCartDelayHours(Number.isFinite(n) ? Math.min(72, Math.max(1, n)) : 4) }}
+              className="w-24 rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm text-brand-primary focus:border-brand-primary focus:outline-none disabled:opacity-40"
+            />
+            <div>
+              <span className="font-brand text-sm font-semibold text-brand-primary"><T>Horas de espera</T></span>
+              <p className="font-brand text-xs text-brand-primary/40"><T>Tiempo sin actividad antes de enviar el recordatorio (1 a 72 horas).</T></p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Badges de confianza */}
       <div className="bg-white rounded-2xl p-6 shadow-sm space-y-4">

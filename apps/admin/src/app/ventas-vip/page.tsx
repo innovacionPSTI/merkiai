@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
-import { listSegments, listCampaigns } from '@merkiai/database'
+import { listSegments, listCampaigns, listActiveProductOptions, listCategoryOptions, topUpAllSeries, listCampaignTemplates, vipRecurrenceSupported } from '@merkiai/database'
 import { requireAdminDb } from '@/lib/admin-context'
 import { getTenantEntitlements, resolveFeature, FEATURES } from '@/lib/entitlements'
 import { userCanAccess } from '@/lib/roles'
@@ -27,11 +27,16 @@ export default async function VentasVipPage() {
   const vipEnabled = entitlements == null ? true : resolveFeature(entitlements, FEATURES.VIP_EARLY_ACCESS)
   if (!vipEnabled) redirect('/no-autorizado')
 
-  const [segments, campaigns, products, categories] = await Promise.all([
+  // HU-296 · genera las próximas ocurrencias de las series recurrentes (sin cron).
+  const recurrenceSupported = await vipRecurrenceSupported(db)
+  if (recurrenceSupported) await topUpAllSeries(db, adminUser.tenantId).catch(() => 0)
+
+  const [segments, campaigns, products, categories, templates] = await Promise.all([
     listSegments(db),
     listCampaigns(db),
-    db.from('products').select('id, name').eq('active', true).order('name'),
-    db.from('categories').select('id, name').order('name'),
+    listActiveProductOptions(db),
+    listCategoryOptions(db),
+    recurrenceSupported ? listCampaignTemplates(db) : Promise.resolve([]),
   ])
 
   return (
@@ -43,8 +48,10 @@ export default async function VentasVipPage() {
       <VipManager
         initialSegments={segments}
         initialCampaigns={campaigns}
-        products={products.data ?? []}
-        categories={categories.data ?? []}
+        products={products}
+        categories={categories}
+        recurrenceSupported={recurrenceSupported}
+        initialTemplates={templates}
       />
     </div>
   )

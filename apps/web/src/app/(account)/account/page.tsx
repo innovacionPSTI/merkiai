@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { stackServerApp } from '@/stack'
-import { ensureCustomer } from '@merkiai/database'
+import { ensureCustomer, findCustomerIdForUser, listCustomerAddresses } from '@merkiai/database'
 import { getRequestUserDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
@@ -27,29 +27,10 @@ async function getDefaultAddress(
     // HU-156: cliente `authenticated` (RLS `addresses_own`); el llamador lo pasa.
     const supabase = db
 
-    let { data: customer } = await supabase
-      .from('customers')
-      .select('id')
-      .eq('stack_id', stackUserId)
-      .maybeSingle()
+    const customerId = await findCustomerIdForUser({ stackId: stackUserId, email }, supabase)
+    if (!customerId) return null
 
-    if (!customer) {
-      const { data: byEmail } = await supabase
-        .from('customers')
-        .select('id')
-        .eq('email', email)
-        .maybeSingle()
-      customer = byEmail
-    }
-
-    if (!customer?.id) return null
-
-    const { data: addresses } = await supabase
-      .from('customer_addresses')
-      .select('full_name, phone, address, city, department, postal_code, is_default')
-      .eq('customer_id', customer.id)
-      .order('is_default', { ascending: false })
-      .order('created_at', { ascending: false })
+    const { data: addresses } = await listCustomerAddresses(customerId, supabase, 'full_name, phone, address, city, department, postal_code, is_default')
 
     if (!addresses?.length) return null
     return (addresses.find((a) => a.is_default) ?? addresses[0]) as DefaultAddress

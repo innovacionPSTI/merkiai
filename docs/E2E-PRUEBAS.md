@@ -241,3 +241,7 @@ jobs:
 - **Tests lentos/flaky** → sube `workers`, usa `trace: on-first-retry` (ya activo) y
   revisa el trace en el reporte.
 ```
+
+## Accesibilidad (HU-154)
+
+`tests/a11y.store.spec.ts` audita con **axe** (WCAG 2.1 A/AA, vía `@axe-core/playwright`) home, catálogo, ficha, carrito, checkout y consulta de pedido, y prueba el teclado ("Saltar al contenido" y foco visible). Falla con violaciones *serious/critical*; las *moderate/minor* quedan adjuntas al reporte (`axe-<página>.txt`). Si un tema de tienda no cumple contraste AA, la prueba lo señala con el selector afectado.

@@ -12,6 +12,8 @@ export type EmailTemplateType =
   | 'payment.confirmed' | 'payment.rejected'
   | 'order.processing' | 'order.shipped' | 'order.delivered' | 'order.cancelled' | 'order.exception'
   | 'account.welcome' | 'account.recovery'
+  | 'cart.abandoned'
+  | 'order.ready_for_pickup' | 'order.picked_up'
 
 export interface EmailTemplateDef {
   type: EmailTemplateType
@@ -51,6 +53,17 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
   { type: 'account.recovery', label: 'Recuperar contraseña', vars: ['customer_name', 'reset_url'],
     subject: 'Recupera tu contraseña',
     body: 'Hola {{customer_name}},\n\nPara restablecer tu contraseña entra aquí: {{reset_url}}\n\nSi no fuiste tú, ignora este correo.' },
+  // HU-110 · retiro en tienda.
+  { type: 'order.ready_for_pickup', label: 'Pedido listo para retiro', vars: ['customer_name', 'order_number', 'pickup_place'],
+    subject: 'Tu pedido {{order_number}} está listo para recoger',
+    body: 'Hola {{customer_name}},\n\nTu pedido {{order_number}} ya está listo. Puedes recogerlo en: {{pickup_place}}.\n\nLleva tu número de pedido y un documento de identidad.' },
+  { type: 'order.picked_up', label: 'Pedido retirado', vars: ['customer_name', 'order_number'],
+    subject: 'Recogiste tu pedido {{order_number}}',
+    body: 'Hola {{customer_name}},\n\nConfirmamos que recogiste tu pedido {{order_number}}. ¡Gracias por tu compra!' },
+  // HU-109 · carrito abandonado.
+  { type: 'cart.abandoned', label: 'Carrito abandonado', vars: ['customer_name', 'items_summary', 'recovery_url', 'unsubscribe_url'],
+    subject: '¿Olvidaste algo? Tu carrito te espera',
+    body: 'Hola {{customer_name}},\n\nDejaste esto en tu carrito: {{items_summary}}.\n\nRetoma tu compra aquí: {{recovery_url}}\n\nSi no quieres recibir más recordatorios: {{unsubscribe_url}}' },
 ]
 
 /**
@@ -77,6 +90,12 @@ const EMAIL_TEMPLATE_TEXT: Record<string, Partial<Record<EmailTemplateType, { la
       body: 'Hi {{customer_name}},\n\nThank you for creating your account. Welcome aboard!' },
     'account.recovery': { label: 'Password recovery', subject: 'Reset your password',
       body: 'Hi {{customer_name}},\n\nTo reset your password go here: {{reset_url}}\n\nIf this was not you, ignore this email.' },
+    'order.ready_for_pickup': { label: 'Order ready for pickup', subject: 'Your order {{order_number}} is ready for pickup',
+      body: 'Hi {{customer_name}},\n\nYour order {{order_number}} is ready. You can pick it up at: {{pickup_place}}.\n\nPlease bring your order number and an ID.' },
+    'order.picked_up': { label: 'Order picked up', subject: 'You picked up your order {{order_number}}',
+      body: 'Hi {{customer_name}},\n\nWe confirm you picked up your order {{order_number}}. Thank you for your purchase!' },
+    'cart.abandoned': { label: 'Abandoned cart', subject: 'Forgot something? Your cart is waiting',
+      body: 'Hi {{customer_name}},\n\nYou left this in your cart: {{items_summary}}.\n\nPick up where you left off: {{recovery_url}}\n\nTo stop these reminders: {{unsubscribe_url}}' },
   },
 }
 

@@ -7,16 +7,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { isValidSubdomain } from '@/lib/validation'
+import { listTenants, insertTenant } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
 
 /** Lista todos los tenants. */
 export async function GET(req: NextRequest) {
   if (!hasInternalSecret(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-  const { data, error } = await platformDb()
-    .from('tenants')
-    .select('id, name, subdomain, primary_domain, plan, data_isolation, db_ref, status, created_at')
-    .order('created_at', { ascending: false })
+  const { data, error } = await listTenants(platformDb(), { columns: 'id, name, subdomain, primary_domain, plan, data_isolation, db_ref, status, created_at' })
   if (error) return NextResponse.json({ error: 'list_failed', detail: error.message }, { status: 502 })
   return NextResponse.json({ tenants: data ?? [] })
 }
@@ -43,9 +41,7 @@ export async function POST(req: NextRequest) {
   const plan = typeof body.plan === 'string' ? body.plan : 'free'
   const stackTeamId = typeof body.stackTeamId === 'string' ? body.stackTeamId : null
 
-  const { data, error } = await platformDb()
-    .from('tenants')
-    .insert({
+  const { data, error } = await insertTenant(platformDb(), {
       name,
       subdomain,
       plan,
@@ -53,9 +49,7 @@ export async function POST(req: NextRequest) {
       status: 'active',
       data_isolation: 'shared',
       db_ref: null,
-    })
-    .select('id, name, subdomain, plan, status, data_isolation, db_ref, created_at')
-    .single()
+    }, 'id, name, subdomain, plan, status, data_isolation, db_ref, created_at')
 
   if (error) {
     if ((error as { code?: string }).code === '23505') {

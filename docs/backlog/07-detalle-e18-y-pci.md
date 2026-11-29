@@ -28,7 +28,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** proyección `inventory_levels` derivada del ledger (E24 · HU-401), RPCs `decrement/restore` con `p_location_id`
-**Estado:** 🟡 **(verificado v291: F1: ubicación en la venta + disponible por ubicación en el kardex; faltan RPCs de reserva por ubicación)** — (roadmap) — **enabler del modelo; depende de E24 · HU-400/401**
+**Estado:** ✅ Hecho (v308) — F1 (v291): ubicación en la venta + disponible por ubicación en el kardex. Cierre: migración `e17/87_ledger_atomic_by_location.sql` con la RPC `ledger_append` (candado transaccional por tenant+ítem+ubicación, idempotencia por `op_key`, salida rechazada con `insufficient` si dejaría la sede en negativo sin permiso) y la vista `stock_item_available_total` (AC-3). `appendMovement` / `getAggregateAvailability` en `queries/stock-movements.ts` (caen al anexado simple sin la migración). Venta y reverso usan el anexado atómico (venta pagada siempre se registra; negativo → aviso en logs); la reasignación de sede de HU-179 rechaza sedes sin stock (o fuerza con confirmación) y deshace lo movido si falla a mitad. AC-4 probado contra Postgres real (`packages/tenancy/src/__tests__/ledger-append.pg.test.ts`, job `rls-postgres`): dos salidas concurrentes de 3 sobre 5 → una aplicada y otra `insufficient`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -64,7 +64,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** asignación de ubicación de fulfillment por orden, integración con envíos (E7)
-**Estado:** 🔲 Pendiente (roadmap) — depende de HU-177
+**Estado:** ✅ Hecho (v307) — migración `e17/86_fulfillment_routing.sql` (`orders.fulfillment_location_id/fulfillment_routing`, `locations.ships_orders/postal_code/phone`, `store_config.fulfillment_routing_mode`); capa `queries/fulfillment-routing.ts`: AC-1 modo `default` (sede predeterminada) o `auto` (sede con TODO el pedido en el ledger, preferencia misma ciudad > departamento > predeterminada) y reasignación manual sin guía (Pedidos → detalle → «Despacha desde», auditado); AC-2 la venta y su reverso salen de la sede asignada (fijada una sola vez) y la reasignación mueve la salida en el ledger; AC-3 la guía de Skydropx y la **cotización del checkout/estimador de PDP** (v311: `decideShipOriginForCart`, mismas reglas que al pagar) usan la dirección de la sede como origen (vacíos desde Configuración → Envíos; `mergeShipOrigin` compartido); AC-4 sin sede que cubra → `uncovered` con aviso y filtro en Pedidos.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -97,7 +97,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** PDP/checkout muestran disponibilidad por ubicación de retiro
-**Estado:** 🔲 Pendiente (roadmap) — extiende HU-110 con HU-177
+**Estado:** ✅ (v305) — AC-1: el checkout muestra los puntos de retiro y deshabilita los que no tienen disponible (ledger por ubicación) para todo el carrito (`pickupAvailability`); el servidor lo revalida. AC-2/AC-3: la salida de inventario del pedido se registra en la ubicación de retiro (`pickup_location_id` = fulfillment) y su reverso también. Variantes sin enlace al inventario no restringen la sede.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -149,7 +149,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** cifrado/secrets manager para los secretos de `payment_config`, rotación, mínimo privilegio
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ (v302) — AC-1: `integration_instances.credentials` cifrado AES-256-GCM en la capa de datos (`secret-box`, llavero con `kid`; lectura transparente de datos previos en claro; `CREDENTIALS_ENCRYPTION_REQUIRED` fail-closed). AC-2: rotación sin downtime (llavero múltiple + `scripts/reseal-credentials.mjs`, runbook en `docs/SEGURIDAD-CUMPLIMIENTO.md` §5; el resumen del script es la evidencia). AC-3/AC-4 ya cubiertos (RLS solo `is_admin`, enmascarado en el admin). Pendiente menor: columnas legadas de `payment_config` (antes de ADR-004) siguen en claro — se retiran al terminar la migración a instancias.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -166,7 +166,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** capa de logging con redacción; revisión de `console.*` en webhooks
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ (v314) — AC-1 y AC-2 ✅ (v301): `redactForLog`/`redactString`/`safeLog` en `@merkiai/database` (redacción por clave y por patrón: correos, PAN de 13–19 dígitos, `Bearer`, JWT, llaves `sk_/pk_/sb_secret_`), aplicados a las respuestas de TuCompra, errores de Skydropx y de envío de correo de invitación; el error-reporter amplía sus claves sensibles. AC-3 ✅ (v314): barrido diario de retención (`queries/retention.ts`, admin `/api/internal/retention/sweep`, cron de la consola 08:30 UTC) — auditoría ≥365 días (default 400, `RETENTION_AUDIT_DAYS`), correos 180 (`RETENTION_EMAIL_DAYS`), carritos cerrados 90, avisos de stock enviados 180, Web Vitals 30, contadores de rate limit 2; política documentada en `docs/SEGURIDAD-CUMPLIMIENTO.md`. Logs de infraestructura: retención del proveedor.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -199,7 +199,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** inventario de scripts + integridad (CSP/SRI), detección de manipulación
-**Estado:** 🔲 Pendiente (roadmap) — aplica si se pasa de redirect a widget embebido (SAQ A-EP)
+**Estado:** ✅ (v302) · **No aplicable en modo redirect (AC-3), con guarda automática** — todas las pasarelas (Wompi, Mercado Pago, Bold, PayZen, TuCompra) usan redirección: ningún JS de pasarela corre en el checkout. `payment-scripts-integrity.test.ts` (CI) falla si la CSP autoriza scripts/iframes/conexiones de pasarelas o si un componente carga su JS; en ese caso se reabre esta HU para pasar a SAQ A-EP (inventario + SRI + detección de cambios).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

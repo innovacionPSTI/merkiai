@@ -234,3 +234,37 @@ export async function saveTranslation(
   if (error?.code === '23505') throw new Error('Ese enlace (slug) ya está en uso en ese idioma.')
   if (error) throw new Error(error.message)
 }
+
+// ── HU-439 · slugs traducidos para el enrutado por idioma y el sitemap ────────
+
+const BASE_TABLE: Partial<Record<TranslatableEntity, string>> = { product: 'products', blog_post: 'blog_posts', category: 'categories' }
+
+/** Id de la entidad cuyo slug traducido (en CUALQUIER idioma) coincide. */
+export async function findIdBySlugInAnyLocale(db: Db, entity: TranslatableEntity, slug: string): Promise<string | number | null> {
+  const def = TRANSLATABLE[entity]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (db as any).from(def.table).select(def.fk).eq('slug', slug).limit(1)
+  return ((data?.[0] as Record<string, unknown> | undefined)?.[def.fk] as string | number | undefined) ?? null
+}
+
+/** Slug base (idioma por defecto) de la entidad por id. */
+export async function getBaseSlug(db: Db, entity: 'product' | 'blog_post' | 'category', id: string | number): Promise<string | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (db as any).from(BASE_TABLE[entity]).select('slug').eq('id', id).maybeSingle()
+  return (data?.slug as string | undefined) ?? null
+}
+
+/** Todas las traducciones (locale + slug) de la tienda, agrupadas por id de entidad. */
+export async function listTranslatedSlugs(db: Db, entity: TranslatableEntity): Promise<Map<number, Array<{ locale: string; slug: string | null }>>> {
+  const def = TRANSLATABLE[entity]
+  const out = new Map<number, Array<{ locale: string; slug: string | null }>>()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (db as any).from(def.table).select(`${def.fk}, locale, slug`)
+  for (const r of (data ?? []) as Array<Record<string, unknown>>) {
+    const id = Number(r[def.fk])
+    const list = out.get(id) ?? []
+    list.push({ locale: String(r.locale), slug: (r.slug as string | null) ?? null })
+    out.set(id, list)
+  }
+  return out
+}

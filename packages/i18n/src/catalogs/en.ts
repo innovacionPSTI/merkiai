@@ -1,6 +1,10 @@
 /** English (base). Regional catalogs (`en-US`) override only differences. */
 const en = {
   common: {
+    skip_to_content: 'Skip to content',
+    previous: 'Previous',
+    next: 'Next',
+    go_to_slide: 'Go to slide {n}',
     loading: 'Loading…',
     save: 'Save',
     cancel: 'Cancel',
@@ -80,7 +84,7 @@ const en = {
     checkout: {
       empty: 'Your cart is empty', back_to_shop: 'Back to the shop',
       step_contact: '1. Contact information', email: 'Email', email_placeholder: 'you@email.com',
-      to_shipping: 'Continue to shipping →', step_shipping: '2. Shipping address', first_name: 'First name', last_name: 'Last name',
+      step_pickup: '2. Store pickup', delivery_method: 'Delivery method', method_shipping: 'Home delivery', method_pickup: 'Store pickup', choose_pickup: 'Choose where to pick up your order', pickup_unavailable: 'Not all products are available at this location', pickup_free: 'No shipping cost. We will let you know when your order is ready for pickup.', to_shipping: 'Continue to shipping →', step_shipping: '2. Shipping address', first_name: 'First name', last_name: 'Last name',
       address: 'Address', address_placeholder: '123 Main St, Apt 4', department: 'Department',
       choose_department: 'Choose a department', city: 'City / Municipality', choose_city: 'Choose a city',
       department_first: 'Choose a department first', postal_code: 'Postal code', optional: '(optional)', six_digits: '6 digits',
@@ -101,6 +105,7 @@ const en = {
       gift_card_error: 'Error validating the gift card.', submit_error: "We couldn't process your order. Please try again.",
     },
     shop: {
+      sort_by: 'Sort by',
       filters: 'Filters', clear: 'Clear', category: 'Category', all: 'All', price: 'Price', min_price: 'Minimum price',
       max_price: 'Maximum price', apply: 'Apply', catalog: 'Catalog', count: '{count, plural, one {# product} other {# products}}',
       filtered: 'filtered', no_results: 'No products match these filters.', clear_filters: 'Clear filters', close_filters: 'Close filters',
@@ -154,6 +159,13 @@ const en = {
     blog: {
       title: 'Blog', all: 'All', empty: 'No articles published yet.', featured: 'Featured article', read_more: 'Read more →',
       draft: 'Draft mode — This article is not published. Only you can see it.', share: 'Share:', related: 'Related articles',
+    },
+    cart_recovery: {
+      restoring: 'Restoring your cart…', invalid_title: 'Invalid link',
+      invalid_body: 'This link is no longer available. You can keep shopping in the store.',
+      done_title: 'This cart is no longer available', done_body: 'You already completed this purchase or the cart expired.',
+      optout_title: "Done, we won't send you more reminders", optout_body: 'You can keep shopping whenever you like.',
+      back_to_shop: 'Go to the store',
     },
     confirmation: { title: 'Thank you for your order!' },
   },
