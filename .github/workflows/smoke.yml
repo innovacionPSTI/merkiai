@@ -12,7 +12,8 @@ on:
 jobs:
   smoke:
     name: Playwright @smoke (producción)
-    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    # Cada cuenta de Vercel publica su rama como "Production": solo cuenta la de `main`.
+    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production' && github.event.deployment.ref == 'main')
     runs-on: ubuntu-latest
     environment: production
     steps:

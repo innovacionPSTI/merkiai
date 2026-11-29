@@ -62,6 +62,21 @@ feature/* ──PR──▶ test ──PR──▶ develop ──PR──▶ mai
 
 ---
 
+## 2.1 Migraciones (HU-363 · F1)
+
+Un solo runner, `scripts/migrate.mjs`, para la base de **plataforma** (`platform/*.sql`) y la de **tienda** (`01_schema.sql` → `upgrade.sql` → `e17/*.sql`):
+
+- Registra lo aplicado en `public.schema_migrations` de cada base (plano, archivo, checksum, fecha) y **solo corre lo pendiente**, cada archivo en su propia transacción y bajo un bloqueo (dos ejecuciones no chocan).
+- Si un archivo ya aplicado **cambió**, aborta (no se editan migraciones aplicadas); `--reapply-changed` lo re-aplica a propósito (son idempotentes).
+- En una base que ya estaba al día (migrada a mano), la primera ejecución repasa todo sin efecto y desde ahí solo corre lo nuevo.
+
+| Ambiente | Cómo se migra |
+|---|---|
+| test / staging | **Automático**: el job E2E (`scripts/e2e-provision.sh` → `db-apply*.sh` → runner) en cada push a `test`/`develop`. |
+| producción | **Workflow "Migraciones"** (`migrate.yml`, manual): elegir `production`, primero `plan` y luego `apply`. El Environment `production` exige aprobación. **Antes** de mergear a `main`. |
+
+Secretos del Environment `production`: `STORE_DATABASE_URL` y `PLATFORM_DATABASE_URL` (URI Postgres con permiso de DDL; si es single-DB, el mismo valor). En local: `DATABASE_URL=… node scripts/migrate.mjs --plane all` (plan) o `--apply`.
+
 ## 3. Despliegue (Vercel, por rama)
 
 Configura el proyecto en Vercel (dashboard → Settings → Git):

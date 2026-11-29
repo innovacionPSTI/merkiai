@@ -586,7 +586,7 @@
 
 > Como operador, quiero aprovisionar (y promover) la infraestructura dedicada de un tenant de forma orquestada —crear su BD, migrar sus datos, sembrar y custodiar sus secretos—, para ofrecer el tier dedicado sin pasos manuales frágiles.
 
-**Estimación:** XL (13+ puntos) · **Módulo:** orquestador en el control plane que compone HU-200 (migración/promoción de datos) + HU-361 (config) + HU-362 (secretos), idempotente y con rollback · Diseño: ADR-007 · **Estado:** 🔲 Pendiente (roadmap) — puede ejecutarse como fase final de HU-200.
+**Estimación:** XL (13+ puntos) · **Módulo:** orquestador en el control plane que compone HU-200 (migración/promoción de datos) + HU-361 (config) + HU-362 (secretos), idempotente y con rollback · Diseño: ADR-007 · **Estado:** 🟡 **F1 (v293) — runner de migraciones:** `scripts/migrate.mjs` registra lo aplicado en `public.schema_migrations` (plano/archivo/checksum), corre **solo lo pendiente** (una transacción por archivo, bloqueo consultivo, aborta si un archivo aplicado cambió) para **plataforma** y **tienda**; `db-apply*.sh` y el aprovisionamiento E2E lo usan (test/staging automáticos) y el workflow manual **`migrate.yml`** (plan/apply, Environment `production` con aprobación) reemplaza el paso manual en producción. *Siguiente:* **F2** destinos dedicados desde `tenant_infra_config` (cadena de migración cifrada en el vault, OIDC con AWS, bitácora `tenant_migration_runs` y vista en la consola) · **F3** migrar-y-luego-desplegar en `main`, canarios y versión mínima de esquema. Puede ejecutarse como fase final de HU-200.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
