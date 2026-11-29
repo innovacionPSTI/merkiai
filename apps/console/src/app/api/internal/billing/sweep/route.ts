@@ -50,7 +50,23 @@ async function run() {
         receivables = { error: String((err as Error)?.message ?? err) }
       }
     }
-    return NextResponse.json({ ...result, fees, receivables })
+    // E20 · HU-313 · cobranza de membresías de las tiendas (BD de tienda → la ejecuta el admin).
+    let memberships: unknown = { skipped: 'ADMIN_APP_URL/INTERNAL_API_SECRET no configurados' }
+    if (adminUrl && process.env.INTERNAL_API_SECRET) {
+      try {
+        const dedicatedTenantIds = await listDedicatedTenantIds(db).catch(() => [])
+        const r = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/memberships/sweep`, {
+          method: 'POST',
+          headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET, 'content-type': 'application/json' },
+          body: JSON.stringify({ dedicatedTenantIds }),
+          cache: 'no-store',
+        })
+        memberships = await r.json().catch(() => ({ status: r.status }))
+      } catch (err) {
+        memberships = { error: String((err as Error)?.message ?? err) }
+      }
+    }
+    return NextResponse.json({ ...result, fees, receivables, memberships })
   } catch (err) {
     return NextResponse.json({ error: 'sweep_failed', detail: String((err as Error)?.message ?? err) }, { status: 502 })
   }

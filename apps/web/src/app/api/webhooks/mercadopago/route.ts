@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { resolveActivePayment, resolveEmailConfig, applyStockForOrder, markWebhookEventProcessed, findOrderByNumber, updateOrderByNumber } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { handleReceivableWebhook, isReceivableReference } from '@/lib/receivable-payments'
+import { handleMembershipWebhook, isMembershipReference, handleMercadoPagoPreapproval } from '@/lib/membership-payments'
+import { baseUrlFromRequest as membershipSite } from '@/lib/base-url'
 import { getMachineDb } from '@/lib/machine-db'
 import { getMercadoPagoPayment, mapMercadoPagoStatus, verifyMercadoPagoSignature } from '@/lib/mercadopago'
 import { amountCoversOrder } from '@/lib/payment-guards'
@@ -29,6 +31,17 @@ export async function POST(req: NextRequest) {
   }
 
   const type = body.type as string | undefined
+  // E20 · HU-313 · estado de suscripciones (preapproval) de membresías.
+  if (type === 'subscription_preapproval') {
+    const preId = (body.data as Record<string, unknown> | undefined)?.id
+    if (typeof preId !== 'string' && typeof preId !== 'number') return NextResponse.json({ ok: true })
+    const { tenantId } = await resolveTenant()
+    const act = await resolveActivePayment(getMachineDb(tenantId), tenantId).catch(() => null)
+    if (!act || act.provider !== 'mercadopago' || !act.credentials.access_token) return NextResponse.json({ error: 'MP not configured' }, { status: 503 })
+    const ok = verifyMercadoPagoSignature({ xSignature: req.headers.get('x-signature'), xRequestId: req.headers.get('x-request-id'), dataId: String(preId), secret: act.credentials.webhook_secret ?? null })
+    if (ok === false) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
+    return handleMercadoPagoPreapproval({ tenantId, accessToken: act.credentials.access_token, preapprovalId: String(preId), site: membershipSite(req) })
+  }
   if (type !== 'payment') return NextResponse.json({ ok: true })
 
   const data = body.data as Record<string, unknown> | undefined
@@ -82,6 +95,10 @@ export async function POST(req: NextRequest) {
   // E27 · HU-455 · abono de cartera pagado con enlace (referencia CXC-…), no un pedido.
   if (isReceivableReference(reference)) {
     return handleReceivableWebhook({ tenantId, provider: 'mercadopago', reference, approved: mapMercadoPagoStatus(mpStatus) === 'approved', paymentId, amountCop: typeof payment.transaction_amount === 'number' ? payment.transaction_amount : null })
+  }
+  // E20 · HU-312/313 · cuota de membresía (MEM-…) o cobro de suscripción (MEMS-…), no un pedido.
+  if (isMembershipReference(reference)) {
+    return handleMembershipWebhook({ tenantId, provider: 'mercadopago', reference: reference, approved: mapMercadoPagoStatus(mpStatus) === 'approved', paymentId, amount: typeof payment.transaction_amount === 'number' ? payment.transaction_amount : null, site: membershipSite(req) })
   }
 
   let paymentStatus = mapMercadoPagoStatus(mpStatus)

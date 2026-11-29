@@ -193,3 +193,4 @@ export function getActiveGateways(config: PaymentConfig): string[] {
   const active = getActiveProvider(config)
   return active === 'none' ? [] : [active]
 }
+export * from './recurring'

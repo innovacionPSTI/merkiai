@@ -18,7 +18,9 @@
 
 > Como plataforma, quiero una costura de **cobro recurrente/tokenización** sobre los proveedores de pago existentes (mismo patrón swappable), para habilitar matrículas/cuotas sin acoplar el código a una pasarela.
 
-**Estimación:** L (8 puntos) · **Módulo:** extensión de la abstracción de pagos (`integration_instances`/registry) con capacidad `recurring`; interfaz `createRecurringToken`/`chargeToken`/`scheduleCharge`/`cancelRecurring` + `verifyWebhook` · **Estado:** 🔲 Pendiente — *enabler* de HU-312/313.
+**Estimación:** L (8 puntos) · **Módulo:** extensión de la abstracción de pagos (`integration_instances`/registry) con capacidad `recurring`; interfaz `createRecurringToken`/`chargeToken`/`scheduleCharge`/`cancelRecurring` + `verifyWebhook` · **Estado:** ✅ Hecha (v321).
+
+> **Implementación (v321):** `providers/payment/recurring.ts`. Decisión SAQ A: **no se tokeniza en Merkiai** (los widgets de tokenización embebidos romperían SAQ A en el storefront); dos capacidades por **redirección**: `subscription` (la pasarela guarda la tarjeta y cobra sola — **Mercado Pago preapproval**, `MercadoPagoSubscriptions.create/get/cancel`) y `link` (Merkiai programa cada cuota y la cobra por enlace con la pasarela activa: Wompi, Bold, PayZen, Mercado Pago). `recurringCapabilities(provider)` y `effectiveCollection(plan, provider)` (si el plan pide automático y la pasarela no lo soporta, cae a enlace; Tu Compra = sin cobro en línea). Sin módulo configurado nada cambia en el checkout de pago único (AC-4).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -31,7 +33,9 @@
 
 > Como operador, quiero una entidad **membresía/inscripción** con estado, para saber quién está matriculado/activo y gatear/reportar — anclaje de los cobros recurrentes (**Opción 2** del análisis).
 
-**Estimación:** M (5 puntos) · **Módulo:** tablas `memberships` (`tenant_id`, `customer_id`, `item_ref`, `status`, `started_at`, `current_period_end`, `provider_ref`) + RLS; capa de datos + ciclo de estado puro y testeable · **Estado:** 🔲 Pendiente.
+**Estimación:** M (5 puntos) · **Módulo:** tablas `memberships` (`tenant_id`, `customer_id`, `item_ref`, `status`, `started_at`, `current_period_end`, `provider_ref`) + RLS; capa de datos + ciclo de estado puro y testeable · **Estado:** ✅ Hecha (v321).
+
+> **Implementación (v321):** migración **e17/94** (`membership_plans`, `memberships`, `membership_charges`, `membership_events` con dedupe por evento del proveedor; RLS admin-only). `queries/memberships.ts`: máquina de estados pura `transitionMembership` (pending → trialing/active → past_due → suspended → ended), `nextPeriod` (pagar antes extiende desde el fin; pagar tarde arranca hoy), cuotas fijas (`installments`) o indefinidas, `membershipCounts`. Las acciones del panel (suspender, reactivar, cancelar, registrar pago manual) son **eventos auditados**, nunca edición libre (AC-2). AC-3: `createMembership` es la costura para un futuro tipo de producto «plan».
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -44,7 +48,9 @@
 
 > Como comprador, quiero inscribirme y pagar una matrícula (única con cuotas, o recurrente), para acceder al servicio/programa.
 
-**Estimación:** L (8 puntos) · **Módulo:** flujo de checkout que crea `membership` + token recurrente + primer cobro; recomputa montos server-side · **Estado:** 🔲 Pendiente — usa HU-310/311.
+**Estimación:** L (8 puntos) · **Módulo:** flujo de checkout que crea `membership` + token recurrente + primer cobro; recomputa montos server-side · **Estado:** ✅ Hecha (v321).
+
+> **Implementación (v321):** storefront `/membresias` (planes activos) y `/membresias/<plan>` con `EnrollForm` → `POST /api/memberships/enroll` (gated `membresias`, rate-limit, autorización de datos, atribución `mk_utm`, opt-in de marketing). Monto/periodicidad salen del plan en BD. Suscripción → checkout de Mercado Pago; enlace → cuota 1 y redirección a la pasarela activa; con prueba gratis por enlace queda «en prueba». **Idempotencia** por `idempotency_key` del intento (único por tenant). La inscripción vive en un flujo propio: el carrito/checkout de productos no cambia (AC-3).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -57,7 +63,9 @@
 
 > Como plataforma, quiero que los eventos del proveedor gobiernen el estado de la membresía y gestionen reintentos de cobro, para reflejar la realidad de pago sin intervención manual.
 
-**Estimación:** L (8 puntos) · **Módulo:** webhooks de recurrencia por proveedor → transición de `membership.status`; cobros programados + reintentos con backoff; `email_log` + auditoría · **Estado:** 🔲 Pendiente.
+**Estimación:** L (8 puntos) · **Módulo:** webhooks de recurrencia por proveedor → transición de `membership.status`; cobros programados + reintentos con backoff; `email_log` + auditoría · **Estado:** ✅ Hecha (v321).
+
+> **Implementación (v321):** referencias `MEM-<cuota>-<ts>` (enlace) y `MEMS-<membresía>` (suscripción) enganchadas en los webhooks firmados existentes (Wompi, Mercado Pago, Bold, PayZen) → `handleMembershipWebhook` (idempotente por transacción, rechaza montos menores a la cuota; 500 para reintento). Mercado Pago `subscription_preapproval` sincroniza autorizada/pausada/cancelada. Cobranza diaria `POST /api/internal/memberships/sweep` (admin, disparada por el cron diario de la consola junto con cartera): `planBillingActions` (puro) crea la cuota 3 días antes con su enlace firmado (`/membresias/pagar`), pasa a mora al vencer, recuerda cada `ceil(gracia/reintentos)` días, suspende al agotar reintentos o gracia y termina las canceladas al vencer. Correos (`membershipEmail`: bienvenida, recibo, cuota, mora, recordatorio, suspensión, fin, cancelación) registrados en `email_log`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -70,7 +78,9 @@
 
 > Como cliente, quiero ver y gestionar mi matrícula/membresía (estado, próximas cuotas, método de pago, cancelar según política), desde Mi Cuenta.
 
-**Estimación:** M (5 puntos) · **Módulo:** sección en `/account` + endpoints scoped por sesión/tenant · **Estado:** 🔲 Pendiente.
+**Estimación:** M (5 puntos) · **Módulo:** sección en `/account` + endpoints scoped por sesión/tenant · **Estado:** ✅ Hecha (v321).
+
+> **Implementación (v321):** «Mis membresías» en Mi cuenta (`MembershipsPanel`): estado, vigencia, cuota pendiente con botón de pago (enlace firmado), historial de pagos y cancelación según la política del plan (`self_cancel`: al fin del periodo / inmediata / solo la tienda). `GET/POST /api/account/memberships` solo sobre las membresías del correo de la sesión (AC-3). Método de pago: en modo enlace se elige en cada cuota; en suscripción se gestiona en la cuenta de Mercado Pago (cancelar aquí la cancela allá primero).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -82,7 +92,9 @@
 
 > Como operador, quiero un preset y un plan que activen el vertical de servicios, para aprovisionar este tipo de tienda sin trabajo manual.
 
-**Estimación:** S (3 puntos) · **Módulo:** preset de nicho (HU-233/235) + entitlements del plan (HU-173/239) que encienden E20/E21/E22 · **Estado:** 🔲 Pendiente.
+**Estimación:** S (3 puntos) · **Módulo:** preset de nicho (HU-233/235) + entitlements del plan (HU-173/239) que encienden E20/E21/E22 · **Estado:** ✅ Hecha (v321).
+
+> **Implementación (v321):** migración de plataforma **16_vertical_servicios.sql**: plan `servicios` (membresías, trámites, certificados, marketing, Constructor, estructura de sitio; precio 0 para que el operador lo fije en la consola) y preset `servicios-educacion` (home: portada → /membresias, «Cómo funciona», formulario de contacto con casilla de novedades; páginas Programas y Contacto; navegación a Inscripciones). Idempotente, no pisa ediciones de la consola. Admin: **Ventas → Membresías** (inscritos por estado, planes, detalle con cuotas e historial).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

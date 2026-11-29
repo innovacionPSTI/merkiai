@@ -6,6 +6,9 @@ import { getRequestUserDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
 import { getT } from '@/lib/i18n-server'
+import { headers } from 'next/headers'
+import MembershipsPanel from '@/components/account/MembershipsPanel'
+import { membershipsForAccount } from '@/lib/account-memberships'
 
 export const metadata: Metadata = { title: 'Mi perfil' }
 
@@ -49,9 +52,15 @@ export default async function MiCuentaPage() {
 
   // HU-156: provisioning del cliente al entrar a la cuenta (vincula por
   // stack_id/email y reclama pedidos de invitado). Best-effort, service-role.
+  // E20 · HU-314 · membresías del cliente (si la tienda las usa).
+  let memberships: Awaited<ReturnType<typeof membershipsForAccount>> = []
   if (user?.id && email) {
     const { tenantId } = await resolveTenant()
     await ensureCustomer({ stackUserId: user.id, email, name: displayName, tenantId }, getMachineDb(tenantId)).catch(() => null)
+    const h = await headers()
+    const host = h.get('x-forwarded-host') ?? h.get('host') ?? ''
+    const site = host ? `${h.get('x-forwarded-proto') ?? (host.includes('localhost') ? 'http' : 'https')}://${host}` : (process.env.NEXT_PUBLIC_SITE_URL ?? '')
+    memberships = await membershipsForAccount(tenantId, email, site).catch(() => [])
   }
 
   const defaultAddress = user
@@ -117,6 +126,8 @@ export default async function MiCuentaPage() {
           </div>
         </Link>
       </div>
+
+      <MembershipsPanel initial={memberships} />
 
       {/* Datos del perfil */}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
