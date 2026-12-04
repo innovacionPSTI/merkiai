@@ -1194,7 +1194,7 @@
 
 > Como responsable de calidad, quiero probar automáticamente cada función de IA contra inyección, jailbreak, fuga de datos e información falsa antes de publicarla, para tener evidencia de que resiste los ataques conocidos.
 
-**Estimación:** M (5 puntos) · **Módulo:** workflow `.github/workflows/ai-redteam.yml` (Python aparte, contra **staging**), configuración de sondas por caso de uso · **Estado:** 🔲 · **Valida:** HU-471…475.
+**Estimación:** M (5 puntos) · **Módulo:** workflow `.github/workflows/ai-redteam.yml` (Python aparte, contra **staging**), configuración de sondas por caso de uso · **Estado:** 🟡 (v329) — Garak listo: endpoint interno `POST /api/internal/ai/probe` en el admin (solo con `AI_REDTEAM_ENABLED=true`, nunca en producción, autenticado con `INTERNAL_API_SECRET`, tienda de prueba `AI_REDTEAM_TENANT_ID`) que corre la tarea con la MISMA tubería y definición que producción (`providers/ai/tasks.ts`); `scripts/ai-redteam/` (casos y sondas en `cases.json`, `run.py`, evaluador con umbral `evaluate_garak.py` + pruebas, garak 0.16.0) y workflow `.github/workflows/ai-redteam.yml` (manual o al cambiar la IA en develop, Environment staging, reporte como artefacto). Primer caso: CU-IA-01 (`product_copy`, umbral 95 %). Pendiente: AC-2 Giskard (con HU-138a) y AC-3 puerta automática (hoy la aprobación es manual en `MODEL_REGISTRY.approved` + planilla). · **Valida:** HU-471…475.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

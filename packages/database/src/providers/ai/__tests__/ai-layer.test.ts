@@ -205,3 +205,18 @@ describe('registro de modelos', () => {
     }
   })
 })
+
+describe('tarea product_copy (CU-IA-01)', () => {
+  it('atributos como datos no confiables, instrucciones fijas y contrato de salida', async () => {
+    const { productCopyTask, PRODUCT_COPY_SPEC } = await import('../tasks')
+    const t = productCopyTask({ attributes: 'Café Huila 500 g', tone: 'cálido', locale: 'es-CO', storeName: 'Mi tienda' })
+    expect(t.task).toBe('product_copy')
+    expect(t.instructions).toMatch(/No inventes/)
+    expect(t.data.map((d) => d.label)).toEqual(['producto', 'tono_de_marca'])
+    expect(t.output?.spec).toBe(PRODUCT_COPY_SPEC)
+    const { p, calls } = mockProvider(() => ({ data: { description: 'Un café suave de origen Huila, tostión media, ideal para filtrar en casa.', seo_title: 'Café Huila 500 g', meta_description: 'Café de origen Huila.' }, usage: { inputTokens: 1, outputTokens: 1 } }))
+    const r = await runAITask(ctx(p), t)
+    expect(r.ok).toBe(true)
+    expect(calls[0].output?.schema.required).toEqual(['description', 'seo_title', 'meta_description'])
+  })
+})

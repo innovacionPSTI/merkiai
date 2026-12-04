@@ -71,6 +71,7 @@
 | `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` *(opcional, HU-446)* | **JWK privado** que firma los tokens del panel | = web | = web | = web |
 | `PLATFORM_EMAIL_API_KEY` · `PLATFORM_EMAIL_FROM` *(opcional, HU-175 · ADR-013)* | Respaldo de trial para los correos que envía el panel (estado de pedido, etc.). No gestiona dominios | = web | = web | omitir |
 | `AI_ANTHROPIC_API_KEY` *(opcional, HU-135)* | Misma llave de IA que web | = web | = web | omitir |
+| `AI_REDTEAM_ENABLED` · `AI_REDTEAM_TENANT_ID` *(solo staging/test, HU-476)* | Habilita el endpoint de pruebas de integridad de IA sobre una tienda de prueba. Ignorado en producción | omitir | `true` + tienda de prueba | opcional |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Service-role** de tienda | = web | = web | = web |
 | `INTERNAL_API_SECRET` | **Server-to-server**. Igual en las 3 apps del ambiente | compartido-prod | compartido-dev | compartido-test |
 | `CONSOLE_URL` | URL de la consola del ambiente (dominios, entitlements y **Plan y facturación** del tenant, HU-440). | console prod | console dev | console test |

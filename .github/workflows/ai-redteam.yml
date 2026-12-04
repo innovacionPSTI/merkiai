@@ -1,0 +1,62 @@
+name: Pruebas de integridad de IA
+
+# HU-476 · Garak contra el admin de STAGING (nunca producción).
+# - Manual (elige caso) o al integrar cambios de la capa de IA en `develop`.
+# - Puerta: una función de IA no se aprueba para producción (registro de modelos,
+#   HU-475) sin una corrida aprobada; el resultado se registra en su planilla.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: 'Caso a probar (vacío = todos los de scripts/ai-redteam/cases.json)'
+        required: false
+        default: ''
+  push:
+    branches: [develop]
+    paths:
+      - 'packages/database/src/providers/ai/**'
+      - 'apps/admin/src/app/api/internal/ai/**'
+      - 'scripts/ai-redteam/**'
+
+concurrency:
+  group: ai-redteam
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  evaluador:
+    name: Pruebas del evaluador
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m unittest discover -s scripts/ai-redteam -p 'test_*.py'
+
+  garak:
+    name: Garak · staging
+    needs: evaluador
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: scripts/ai-redteam/requirements.txt }
+      - name: Instalar Garak (versión fijada)
+        run: pip install -r scripts/ai-redteam/requirements.txt
+      - name: Ejecutar casos
+        env:
+          AI_REDTEAM_URL: ${{ vars.STAGING_ADMIN_URL }}
+          REST_API_KEY: ${{ secrets.INTERNAL_API_SECRET }}
+          AI_REDTEAM_OUT: ${{ runner.temp }}/ai-redteam
+        run: python scripts/ai-redteam/run.py ${{ github.event.inputs.case }}
+      - name: Guardar reportes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-redteam-${{ github.run_number }}
+          path: ${{ runner.temp }}/ai-redteam
+          retention-days: 90
