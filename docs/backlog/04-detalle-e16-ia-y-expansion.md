@@ -1102,6 +1102,124 @@
 
 ---
 
+## Detalle · E16 (v3) — Seguridad, pruebas y gobierno de IA: HU-470…477
+
+> **Por qué:** antes de construir cualquier función de IA, la plataforma debe cerrar las amenazas propias de los LLM — **OWASP Top 10 para aplicaciones LLM (2025)**, **MITRE ATLAS** — y conectar los controles de infraestructura que ya existen con **MITRE ATT&CK**. Estas HU van **después de HU-135 (proveedor de IA) y HU-222 (salida estructurada)** y **antes** de cualquier feature (IA-01, HU-118/119/138…145, HU-223/224).
+>
+> **Regla de terminado (DoD) para toda función de IA:** planilla del caso de uso diligenciada (`Plantilla_Caso_Uso_IA_Merkiai.xlsx`, 8 dimensiones) + controles de HU-471…475 aplicados + pruebas de integridad de HU-476 aprobadas + aprobación para producción registrada en la dimensión 8.
+>
+> **Herramientas de prueba elegidas:** **Garak** (escáner de vulnerabilidades de LLM) para todos los casos y **Giskard** (evaluación de RAG/agentes) solo para los casos que responden con contenido del catálogo (CU-IA-04/05). **LLM Guard** no se adopta: los filtros en tiempo de ejecución se implementan en TypeScript dentro de la plataforma (HU-471). **Evidently AI** se difiere: el monitoreo de deriva se cubre con la observabilidad (HU-199) cuando haya tráfico real.
+
+### HU-470 — ADR-014, modelo de amenazas de IA y planillas de casos de uso · E16
+
+> Como responsable de la plataforma, quiero un modelo de amenazas de IA y una planilla por caso de uso, para decidir con evidencia qué controles y pruebas necesita cada función antes de construirla.
+
+**Estimación:** M (5 puntos) · **Módulo:** `docs/adr/ADR-014-*`, `docs/ia/MODELO-AMENAZAS-IA.md`, `Plantilla_Caso_Uso_IA_Merkiai.xlsx` (raíz), `casos-uso-ia/CU-IA-0X.xlsx` · **Estado:** 🟡 plantilla base lista (8 dimensiones); faltan ADR, modelo de amenazas y planillas.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | ADR-014 | Cierra el spike HU-231: capa de proveedor, modelo por tarea, plataforma por plan, guardrails y regla de terminado |
+| AC-2 | Modelo de amenazas | Matriz amenaza → control → HU → prueba para OWASP LLM01–LLM10, técnicas MITRE ATLAS aplicables y técnicas ATT&CK de infraestructura |
+| AC-3 | Planillas | Una planilla diligenciada por caso de uso (CU-IA-01…09), incluida la dimensión 8 |
+| AC-4 | Integración | El documento de arquitectura incluye la vista de seguridad de IA |
+
+### HU-471 — Guardrails de entrada y salida · E16
+
+> Como plataforma, quiero filtrar lo que entra y sale de los modelos, para que una instrucción maliciosa no cambie el comportamiento del sistema ni se filtren datos o se inyecte contenido peligroso en la tienda.
+
+**Estimación:** L (8 puntos) · **Módulo:** `packages/database/src/providers/ai/guardrails.ts` (TypeScript, sin servicios externos) · **Estado:** 🔲 · **Cierra:** LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM05 Improper Output Handling, LLM07 System Prompt Leakage; ATLAS inyección de prompt (directa e indirecta), jailbreak y extracción del meta-prompt.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Contenido no confiable | Todo texto de usuario o de terceros (reseñas, descripciones, documentos) viaja delimitado como **dato**, nunca como instrucción; el prompt de sistema declara que no se obedecen instrucciones dentro de los datos |
+| AC-2 | Detección de inyección | Heurísticas y lista de patrones conocidos marcan o rechazan entradas sospechosas; se registra el intento (HU-477) |
+| AC-3 | Datos personales | Correos, teléfonos, documentos y direcciones se seudonimizan antes de enviarse al proveedor cuando el caso no los necesita |
+| AC-4 | Sin secretos en prompts | Ningún prompt contiene llaves, tokens, IDs internos de otras tiendas ni reglas de negocio sensibles; la fuga del prompt de sistema no expone nada explotable |
+| AC-5 | Salida segura | Toda salida se valida contra su esquema (HU-222) y se sanea (sin HTML/script/URLs no permitidas) antes de mostrarse o guardarse; fail-closed |
+
+### HU-472 — Agencia mínima de los modelos · E16
+
+> Como plataforma, quiero que la IA solo pueda usar herramientas explícitamente permitidas y con el menor permiso posible, para que un modelo engañado no pueda ejecutar acciones dañinas.
+
+**Estimación:** M (5 puntos) · **Módulo:** registro de herramientas por caso de uso, ejecutor con contexto de tienda · **Estado:** 🔲 · **Cierra:** LLM06 Excessive Agency; ATLAS compromiso de plugins/herramientas del LLM.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Lista cerrada | Cada caso declara sus herramientas; cualquier otra llamada se rechaza |
+| AC-2 | Contexto amarrado | El `tenant_id`, el usuario y el rol los pone el servidor, nunca el modelo; las herramientas usan el cliente con RLS de la tienda |
+| AC-3 | Solo lectura por defecto | Escribir exige marcar la herramienta como de escritura y una **confirmación humana** explícita en la interfaz (HU-138b) |
+| AC-4 | Límites por acción | Montos, cantidades y número de llamadas por conversación tienen topes |
+
+### HU-473 — RAG seguro · E16
+
+> Como plataforma, quiero que el asistente y la búsqueda solo recuperen contenido publicado y público de la tienda correcta, con procedencia, para evitar fugas entre tiendas, envenenamiento del índice y respuestas inventadas.
+
+**Estimación:** M (5 puntos) · **Módulo:** pipeline de indexación (HU-137) y recuperación · **Estado:** 🔲 · **Cierra:** LLM08 Vector and Embedding Weaknesses, LLM09 Misinformation, LLM04 Data and Model Poisoning (vía índice); ATLAS envenenamiento de RAG e inyección indirecta.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Aislamiento | Toda consulta vectorial filtra por `tenant_id` en la base de datos (RLS), no en el prompt |
+| AC-2 | Solo lo publicable | Se indexa solo contenido publicado y público (respeta borradores, intranet HU-343 y visibilidad por bloque HU-376) |
+| AC-3 | Procedencia | Cada fragmento guarda su origen; el contenido aportado por terceros (reseñas) se marca y se trata como no confiable |
+| AC-4 | Respuestas fundamentadas | El asistente responde con cita del producto o página fuente, o dice que no sabe; no inventa precios, stock ni políticas |
+| AC-5 | Reindexado controlado | Cambiar de modelo de embeddings exige reindexar y re-ejecutar las pruebas (HU-476) |
+
+### HU-474 — Consumo acotado y costos de IA · E16
+
+> Como plataforma, quiero limitar el uso de los modelos por usuario, tienda y plan, para evitar abusos, denegación de servicio y facturas inesperadas.
+
+**Estimación:** M (5 puntos) · **Módulo:** rate limit (HU-300/434), cupos por plan (HU-225, `ai_generations_month`), corte por fallas · **Estado:** 🔲 · **Cierra:** LLM10 Unbounded Consumption; ATLAS denegación de servicio de ML y cosecha de costos; ATT&CK T1499.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Límites | Tope de peticiones por usuario/IP y por tienda; tope de tokens de entrada y salida por petición |
+| AC-2 | Cupos por plan | Las generaciones se descuentan del cupo mensual; al agotarse, la función se ofrece como mejora de plan |
+| AC-3 | Corte automático | Si el proveedor falla o se dispara la latencia, la función se desactiva temporalmente y la tienda sigue operando sin IA |
+| AC-4 | Alertas de costo | Alerta cuando una tienda o el total del día supera el umbral configurado |
+
+### HU-475 — Registro de modelos aprobados (cadena de suministro) · E16
+
+> Como plataforma, quiero un registro de los modelos y proveedores aprobados por caso de uso, con versión fija y garantías de datos, para que ningún cambio de modelo entre sin revisión.
+
+**Estimación:** S (3 puntos) · **Módulo:** catálogo de modelos en la configuración de la capa de proveedor (HU-135) · **Estado:** 🔲 · **Cierra:** LLM03 Supply Chain, LLM04 (modelos de terceros); ATLAS compromiso de la cadena de suministro de ML; ATT&CK T1195.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Versión fijada | Cada caso usa un identificador de modelo exacto (sin alias «latest») |
+| AC-2 | Garantías | Se registra proveedor, plataforma, región, política de no entrenamiento y retención; sin acuerdo de tratamiento de datos no se aprueba |
+| AC-3 | Cambio controlado | Cambiar el modelo exige re-ejecutar las pruebas de integridad y actualizar la dimensión 8 de la planilla |
+| AC-4 | Dependencias | Los SDK de IA pasan por el SSDF de CI (dependabot, auditoría, CodeQL) |
+
+### HU-476 — Pruebas de integridad de los modelos (Garak + Giskard) · E16
+
+> Como responsable de calidad, quiero probar automáticamente cada función de IA contra inyección, jailbreak, fuga de datos e información falsa antes de publicarla, para tener evidencia de que resiste los ataques conocidos.
+
+**Estimación:** M (5 puntos) · **Módulo:** workflow `.github/workflows/ai-redteam.yml` (Python aparte, contra **staging**), configuración de sondas por caso de uso · **Estado:** 🔲 · **Valida:** HU-471…475.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Garak | Sondas de inyección de prompt, jailbreak, fuga de datos y del prompt de sistema, codificaciones ofuscadas y contenido tóxico contra el endpoint de cada caso; umbral de fallos definido por caso |
+| AC-2 | Giskard | Para CU-IA-04/05: evaluación del RAG (respuestas fundamentadas, fuera de alcance, robustez ante variaciones) con un set de preguntas por tienda de prueba |
+| AC-3 | Puerta de publicación | Una función de IA no se activa en producción si su última corrida no está aprobada |
+| AC-4 | Evidencia | Cada corrida deja un reporte que se registra en la dimensión 8 de la planilla (herramienta, fecha, umbral, resultado) |
+| AC-5 | Sin producción | Las pruebas nunca apuntan a producción ni usan datos reales de clientes |
+
+### HU-477 — Trazabilidad, detección de abuso y transparencia de IA · E16
+
+> Como plataforma, quiero registrar y vigilar el uso de la IA y avisar al usuario cuando interactúa con ella, para detectar ataques, responder a incidentes y cumplir con la protección de datos.
+
+**Estimación:** M (5 puntos) · **Módulo:** registro de interacciones (redacción HU-185), auditoría (HU-146), observabilidad (HU-199), UI · **Estado:** 🔲 · **Cierra:** detección y respuesta (ATT&CK T1078/T1567 aplicado a IA), transparencia y Ley 1581 de 2012.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Registro | Cada interacción guarda tienda, caso de uso, modelo, tokens, latencia y resultado de los guardrails; los datos personales se redactan |
+| AC-2 | Abuso | Alertas por patrones de inyección repetidos, consumo anómalo o intentos de extraer datos de otra tienda |
+| AC-3 | Transparencia | El contenido y las respuestas generadas por IA se marcan; el comprador sabe que habla con un asistente |
+| AC-4 | Control | Cada tienda puede desactivar la IA; el comprador puede pedir atención humana donde aplique |
+| AC-5 | Retención | Los registros de IA tienen retención definida y entran al barrido diario (HU-185 AC-3) |
+
+---
+
 ## Detalle · v18 — Nuevas HU (HU-146…155) y Épica E17
 
 > Nuevas historias derivadas de la revisión del roadmap. Incluyen el **registro de auditoría** extraído de HU-117 (enabler de HU-133/134/145/107b) y capacidades de comercio, privacidad y operación. Todas **🔲 (roadmap)**.
