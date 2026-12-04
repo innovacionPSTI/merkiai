@@ -39,7 +39,7 @@ Precios y versiones se confirman en las páginas oficiales al registrar cada mod
 
 ### 2.4 Seguridad (HU-471…477)
 
-Controles transversales mapeados a OWASP Top 10 LLM 2025, MITRE ATLAS y MITRE ATT&CK en `docs/ia/MODELO-AMENAZAS-IA.md`:
+Controles transversales mapeados a OWASP Top 10 LLM 2025, OWASP Top 10 agéntico (ASI) para el asistente con acciones, MITRE ATLAS 2026.10 y MITRE ATT&CK v20 (que incorpora inyección de prompt directa/indirecta, exfiltración con IA y envenenamiento de resultados de IA) en `docs/ia/MODELO-AMENAZAS-IA.md`. El modelo se revisa con cada versión mensual de ATLAS y cada versión de ATT&CK:
 
 1. **Guardrails** (HU-471): datos de terceros delimitados como datos; detección de inyección; sin secretos en prompts; salida validada contra esquema (HU-222) y saneada, fail-closed.
 2. **Agencia mínima** (HU-472): herramientas en lista cerrada, contexto de tienda y rol puesto por el servidor, solo lectura por defecto, confirmación humana para escribir.
