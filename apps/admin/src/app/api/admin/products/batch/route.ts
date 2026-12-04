@@ -3,6 +3,7 @@ import { NextResponse } from '@/lib/api-response'
 import { logAudit, patchProducts, deleteProductsWithVariants } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { scheduleProductIndex } from '@/lib/ai-index'
 import { userCanManageData } from '@/lib/roles'
 
 type BatchAction = 'activate' | 'deactivate' | 'feature' | 'unfeature' | 'set_category' | 'delete'
@@ -60,5 +61,7 @@ export async function POST(req: NextRequest) {
     metadata: { action, count: ids.length, ids },
   })
 
+  // HU-137 · el índice semántico sigue al catálogo (activos entran, inactivos salen).
+  scheduleProductIndex(adminUser.tenantId, ids)
   return NextResponse.json({ ok: true, affected: ids.length, action })
 }

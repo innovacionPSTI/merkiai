@@ -35,8 +35,9 @@ export const MODEL_REGISTRY: Record<AITask, ModelEntry | null> = {
   site_design: { task: 'site_design', provider: 'anthropic', model: 'claude-sonnet-5-5', maxInputTokens: 12_000, maxOutputTokens: 8_000, temperature: 0.5, timeoutMs: 60_000, approved: false, useCase: 'CU-IA-02', dataPolicy: ANTHROPIC_POLICY },
   assistant: { task: 'assistant', provider: 'anthropic', model: 'claude-haiku-5-5', maxInputTokens: 8_000, maxOutputTokens: 800, temperature: 0.3, timeoutMs: 20_000, approved: false, useCase: 'CU-IA-04', dataPolicy: ANTHROPIC_POLICY },
   insights: { task: 'insights', provider: 'anthropic', model: 'claude-sonnet-5-5', maxInputTokens: 8_000, maxOutputTokens: 1_500, temperature: 0.2, timeoutMs: 30_000, approved: false, useCase: 'CU-IA-08', dataPolicy: ANTHROPIC_POLICY },
-  // Pendientes de la prueba con catálogo real (ADR-014 §2.2) y de su adaptador.
+  // Embeddings de texto: proveedor por llave y aprobación en embeddings.ts (EMBEDDING_MODEL_APPROVAL).
   embed_text: null,
+  // Pendientes de su adaptador.
   embed_image: null,
   image: null,
 }

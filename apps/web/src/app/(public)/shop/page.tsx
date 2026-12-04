@@ -3,6 +3,8 @@ import ShopClient from '@/components/shop/ShopClient'
 import { getRequestCatalogDb } from '@/lib/tenant-db'
 import { requireStoreContext } from '@/lib/store-context'
 import { parseShopUrl } from '@/lib/shop-filters'
+import { semanticProductIds } from '@/lib/semantic-search'
+import { resolveTenant } from '@/lib/tenant-context'
 import type { Metadata } from 'next'
 import { localize, alternatesFor } from '@/lib/request-locale'
 
@@ -28,11 +30,16 @@ export default async function TiendaPage({
   const sp = await searchParams
   const state = parseShopUrl(sp)
   const db = await getRequestCatalogDb()
+  // HU-119 · ids por similitud (vacío = solo texto). Nunca rompe la página.
+  const semanticIds = state.q
+    ? await resolveTenant().then(({ tenantId }) => semanticProductIds(db, tenantId, state.q)).catch(() => [])
+    : []
 
   // HU-270: búsqueda/filtros/orden/paginación resueltos en BD + facetas aparte.
   const [pageResult, facets, ctx, variantTypes] = await Promise.all([
     getProductsPage(db, {
       search: state.q,
+      semanticIds,
       categoryId: state.categoria,
       attrs: state.attrs,
       minPrice: state.minPrice,

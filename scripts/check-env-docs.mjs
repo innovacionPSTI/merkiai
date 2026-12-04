@@ -21,7 +21,7 @@ const ALIASES = {}
 const RE = /process\.env\.([A-Z][A-Z0-9_]*)/g
 // Leídas por los packages a través de un objeto de entorno (`tenantSigningKeyFromEnv`,
 // `platformEmailFromEnv`, `aiProviderFromEnv`) en web y admin: el regex de `process.env` no las ve.
-const ENV_OBJECT_VARS = ['SUPABASE_JWT_PRIVATE_KEY', 'SUPABASE_JWT_KID', 'PLATFORM_EMAIL_API_KEY', 'PLATFORM_EMAIL_FROM', 'AI_ANTHROPIC_API_KEY']
+const ENV_OBJECT_VARS = ['SUPABASE_JWT_PRIVATE_KEY', 'SUPABASE_JWT_KID', 'PLATFORM_EMAIL_API_KEY', 'PLATFORM_EMAIL_FROM', 'AI_ANTHROPIC_API_KEY', 'AI_VOYAGE_API_KEY', 'AI_COHERE_API_KEY']
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out

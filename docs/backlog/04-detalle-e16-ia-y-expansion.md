@@ -366,7 +366,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** embeddings + búsqueda vectorial (pgvector), sobre `/api/search` (HU-102)
-**Estado:** 🔲 Pendiente (roadmap v17) — evolución de HU-102
+**Estado:** 🟡 (v331) — `/shop?q=` y `/api/search/suggest` suman resultados por similitud (`apps/web/src/lib/semantic-search.ts`: caché 10 min por tienda+consulta, tope 120 llamadas/min por tienda) a los de texto; con orden por defecto van primero (relevancia). AC-2 ✅ sin llave, modelo no aprobado en producción, falla o lentitud (2,5 s) → solo texto. AC-3 ✅ vía HU-137. Pendiente: prueba con catálogo real (umbral de similitud, elección Voyage/Cohere) y aprobación del modelo (CU-IA-03).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -933,7 +933,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** `pgvector`, pipeline de indexación al crear/editar productos, servicio de similitud
-**Estado:** 🔲 Pendiente (roadmap v18) — **base de HU-119/139/140**
+**Estado:** 🟡 (v331) — texto ✅, imagen 🔲 (HU-139). Migración **e17/99** (`product_embeddings` vector(1024) por tienda/producto/idioma con modelo y huella, HNSW coseno, RLS lectura por tienda y escritura admin, RPC `match_product_embeddings` security invoker). Adaptadores **Voyage `voyage-4`** y **Cohere `embed-v4.0`** a 1024 dims (`providers/ai/embeddings.ts`; cambiar = reindexar). AC-1 ✅ al crear/editar/acciones masivas se sincroniza tras responder (`after`), inactivos salen del índice. AC-2 ✅. AC-3 ✅ Productos → «Búsqueda inteligente» reindexa solo lo que cambió (máx. 3 veces/10 min).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1154,7 +1154,7 @@
 
 > Como plataforma, quiero que el asistente y la búsqueda solo recuperen contenido publicado y público de la tienda correcta, con procedencia, para evitar fugas entre tiendas, envenenamiento del índice y respuestas inventadas.
 
-**Estimación:** M (5 puntos) · **Módulo:** pipeline de indexación (HU-137) y recuperación · **Estado:** 🔲 · **Cierra:** LLM08 Vector and Embedding Weaknesses, LLM09 Misinformation, LLM04 Data and Model Poisoning (vía índice); ATLAS envenenamiento de RAG e inyección indirecta.
+**Estimación:** M (5 puntos) · **Módulo:** pipeline de indexación (HU-137) y recuperación · **Estado:** 🟡 (v331) — AC-1 ✅ (RLS + filtro por tenant del JWT dentro de la RPC, nunca en el prompt), AC-2 ✅ (solo productos activos; reseñas y datos de clientes nunca se indexan), AC-3 ✅ (`source`=catalog por fila; terceros excluidos), AC-5 ✅ (cada vector guarda el modelo; la búsqueda solo compara el mismo modelo). AC-4 queda para el asistente (HU-138a). · **Cierra:** LLM08 Vector and Embedding Weaknesses, LLM09 Misinformation, LLM04 Data and Model Poisoning (vía índice); ATLAS envenenamiento de RAG e inyección indirecta.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

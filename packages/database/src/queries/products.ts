@@ -105,7 +105,15 @@ export interface ProductsPageOpts {
   sort?: string
   limit?: number
   offset?: number
+  /**
+   * HU-119 · ids por similitud semántica (en orden de relevancia). Se suman a las
+   * coincidencias de texto y, con el orden por defecto, van primero.
+   */
+  semanticIds?: number[]
 }
+
+/** Máximo de resultados que se reordenan por relevancia en memoria (HU-119). */
+const RELEVANCE_WINDOW = 60
 
 export interface ProductsPage {
   products: ProductWithVariants[]
@@ -155,7 +163,24 @@ export async function getProductsPage(db: Db, opts: ProductsPageOpts = {}): Prom
   if (maxPrice != null) query = query.lte('min_price', maxPrice)
 
   const q = sanitizeSearch(search)
-  if (q) query = query.or(`name.ilike.*${q}*,description.ilike.*${q}*`)
+  const semantic = (opts.semanticIds ?? []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 50)
+  if (q && semantic.length) query = query.or(`id.in.(${semantic.join(',')}),name.ilike.*${q}*,description.ilike.*${q}*`)
+  else if (q) query = query.or(`name.ilike.*${q}*,description.ilike.*${q}*`)
+
+  // HU-119 · con búsqueda semántica y orden por defecto: relevancia (semánticos
+  // primero en su orden, luego los de texto), paginado en memoria sobre una ventana.
+  const byRelevance = !!q && semantic.length > 0 && !['precio-asc', 'precio-desc', 'nombre'].includes(sort)
+  if (byRelevance) {
+    query = query.order('featured', { ascending: false }).order('created_at', { ascending: false }).limit(RELEVANCE_WINDOW)
+    const { data, error, count } = await query
+    if (error) throw error
+    const rank = new Map(semantic.map((id, i) => [id, i]))
+    const rows = ((data ?? []) as unknown as ProductWithVariants[])
+      .map((p, i) => ({ p, k: rank.has(p.id) ? rank.get(p.id)! : semantic.length + i }))
+      .sort((a, b) => a.k - b.k)
+      .map((x) => x.p)
+    return { products: rows.slice(offset, offset + limit), total: Math.min(count ?? rows.length, RELEVANCE_WINDOW) }
+  }
 
   switch (sort) {
     case 'precio-asc':  query = query.order('min_price', { ascending: true,  nullsFirst: false }); break
@@ -183,19 +208,29 @@ export interface ProductSuggestion {
  * Sugerencias de autocompletado (HU-102): consulta ligera por nombre/descr.
  * Devuelve pocos campos (sin variantes) para respuestas rápidas. RLS por tenant.
  */
-export async function suggestProducts(db: Db, search: string, limit = 6): Promise<ProductSuggestion[]> {
+export async function suggestProducts(db: Db, search: string, limit = 6, semanticIds: number[] = []): Promise<ProductSuggestion[]> {
   const q = sanitizeSearch(search)
   if (q.length < 2) return []
+  const semantic = semanticIds.filter((n) => Number.isInteger(n) && n > 0).slice(0, 20)
+  const textFilter = `name.ilike.*${q}*,description.ilike.*${q}*`
   const { data } = await db
     .from('products')
     .select('id, name, slug, images, min_price')
     .eq('active', true)
-    .or(`name.ilike.*${q}*,description.ilike.*${q}*`)
+    .or(semantic.length ? `id.in.(${semantic.join(',')}),${textFilter}` : textFilter)
     .order('featured', { ascending: false })
     .order('min_price', { ascending: true, nullsFirst: false })
-    .limit(limit)
+    .limit(semantic.length ? Math.max(limit, semantic.length + limit) : limit)
 
-  return (data ?? []).map((p: any) => {
+  // HU-119 · con resultados semánticos: primero esos (en su orden), luego texto.
+  const rank = new Map(semantic.map((id, i) => [id, i]))
+  const rows = ((data ?? []) as any[])
+    .map((p, i) => ({ p, k: rank.has(p.id) ? rank.get(p.id)! : semantic.length + i }))
+    .sort((a, b) => a.k - b.k)
+    .slice(0, limit)
+    .map((x) => x.p)
+
+  return rows.map((p: any) => {
     const imgs = Array.isArray(p.images) ? p.images as Array<{ url?: string }> : []
     return { id: p.id, name: p.name, slug: p.slug, image_url: imgs[0]?.url ?? null, min_price: p.min_price ?? null }
   })

@@ -4,6 +4,7 @@ import { NextResponse } from '@/lib/api-response'
 import { resolveEmailConfig, getStoreDefaultLocale, notifyBackInStock, suggestRedirectOnSlugChange, getProductWithRelations, getProductSlug, updateProduct, deleteVariant, getVariantStockMap, upsertVariants, deleteProductWithVariants } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { scheduleProductIndex } from '@/lib/ai-index'
 
 type ProductUpdate = Database['public']['Tables']['products']['Update']
 type VariantUpsert = Database['public']['Tables']['product_variants']['Insert']
@@ -130,6 +131,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  scheduleProductIndex(adminUser.tenantId, [Number(id)])
   return NextResponse.json(product)
 }
 
