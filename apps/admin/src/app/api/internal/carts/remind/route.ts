@@ -40,10 +40,10 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
       if (!cfg.abandoned_cart_enabled) continue
       const carts = await listCartsToRemind(db, cfg.abandoned_cart_delay_hours)
       if (!carts.length) continue
-      const ec = await resolveEmailConfig(db, tenantId).catch(() => null)
+      const ec = await resolveEmailConfig(db, tenantId, { purpose: 'marketing' }).catch(() => null)
       const base = await resolveStoreBaseUrl(tenantId)
       if (!ec || !base) { summary.skipped += carts.length; continue }
-      const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
+      const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }
 
       for (const cart of carts) {
         const recovery = `${base}/carrito/recuperar?t=${encodeURIComponent(cart.token)}`

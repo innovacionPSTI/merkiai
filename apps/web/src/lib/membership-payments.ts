@@ -62,7 +62,7 @@ export async function notifyMembership(tenantId: string, kind: MembershipMailKin
       dueAt: extra.charge?.dueAt, periodEnd: extra.periodEnd ?? m.currentPeriodEnd, payUrl,
       accountUrl: extra.site ? `${extra.site}/account` : null, money: (n) => formatMoney(n, { currency: plan.currency }),
     })
-    await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider }, { to: m.customerEmail, ...mail })
+    await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider, credentials: ec.credentials }, { to: m.customerEmail, ...mail })
   } catch (e) {
     safeLog('warn', 'memberships.notify', 'no se pudo enviar el aviso', { kind, error: e instanceof Error ? e.message : String(e) })
   }

@@ -18,6 +18,7 @@
 import { createRoutedTenantClient, tenantSigningKeyFromEnv } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database'
 import { getDbTargetResolver } from './db-target'
+import './email-fallback'
 
 export function getAdminDb(tenantId: string, adminUserId = 'admin-panel') {
   const secret = tenantSigningKeyFromEnv(process.env)

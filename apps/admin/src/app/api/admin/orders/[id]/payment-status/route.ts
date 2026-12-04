@@ -90,7 +90,7 @@ export async function PATCH(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           locale: (order as any).locale ?? null,
           vars: { customer_name: order.customer_name, order_number: order.order_number, total: (order as any).total ?? '' },
-        }, { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider })
+        }, { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials })
         // HU-162 · registro del correo.
         await recordEmail(supabase, { tenantId: user!.tenantId, to: order.customer_email, type: 'payment.confirmed', provider: ec.provider, status: r.status === 'sent' ? 'sent' : 'suppressed', entity: order.order_number })
       }

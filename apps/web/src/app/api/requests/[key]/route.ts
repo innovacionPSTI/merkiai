@@ -69,7 +69,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ key
       const ec = await resolveEmailConfig(db, tenantId)
       const cfg = await getStoreConfig(db, tenantId).catch(() => null)
       if (ec) {
-        const conf = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
+        const conf = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }
         if (v.email) await sendRawEmail(conf, {
           to: v.email, subject: `Recibimos tu solicitud ${created.number}`,
           html: `<p>Hola${name ? ` ${escapeHtml(name)}` : ''},</p><p>Recibimos tu solicitud de <strong>${escapeHtml(type.name)}</strong> con el número <strong>${created.number}</strong>.</p><p>Puedes ver su estado en cualquier momento aquí:<br><a href="${trackUrl}">${trackUrl}</a></p>`,

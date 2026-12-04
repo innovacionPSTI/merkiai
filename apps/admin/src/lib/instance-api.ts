@@ -10,6 +10,8 @@ import {
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { maskInstance } from '@/lib/mask-instance'
+import { runDomainCheck } from '@/lib/email-domain-check'
+import { blocksActivation } from '@merkiai/database'
 
 const isFullAccess = (role: string) => role === 'super_admin' || role === 'admin'
 
@@ -110,6 +112,17 @@ export async function activateHandler(kind: Kind, req: NextRequest) {
       const def = getProviderDef(kind, inst.provider)
       const missing = def ? missingRequired(def, inst.credentials as Record<string, string | undefined>) : []
       if (missing.length) return NextResponse.json({ error: 'Faltan credenciales para activar', missing }, { status: 400 })
+      // HU-175 · ADR-013 · no se activa un correo cuyo dominio remitente no está
+      // autenticado (los correos fallarían o irían a spam). `unknown` no bloquea.
+      if (kind === 'email') {
+        const check = await runDomainCheck(db, u.tenantId, inst, 'check')
+        if (blocksActivation(check.status)) {
+          return NextResponse.json({
+            error: 'El dominio del remitente aún no está verificado. Crea los registros DNS y pulsa «Verificar dominio».',
+            code: 'domain_not_verified', check,
+          }, { status: 409 })
+        }
+      }
     }
     await setActiveInstance(db, u.tenantId, kind, id ?? null)
     return NextResponse.json({ ok: true })

@@ -37,7 +37,7 @@ describe('registry · requeridos', () => {
 describe('registry · envíos y correo (HU-278)', () => {
   it('providersFor devuelve el catálogo por tipo', () => {
     expect(providersFor('shipping').map((p) => p.provider)).toEqual(['skydropx'])
-    expect(providersFor('email').map((p) => p.provider)).toEqual(['resend'])
+    expect(providersFor('email').map((p) => p.provider)).toEqual(['resend', 'smtp'])
   })
   it('Skydropx exige client_id + client_secret', () => {
     const s = getProviderDef('shipping', 'skydropx')!

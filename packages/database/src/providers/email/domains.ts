@@ -1,157 +1,242 @@
 /**
- * HU-175 · Dominios de envío por tienda gestionados en la cuenta de correo de la
- * PLATAFORMA (Resend Domains API). La tienda no necesita cuenta propia: agrega
- * su dominio, crea los registros DNS que le mostramos y, cuando el proveedor lo
- * verifica, sus correos salen desde ese dominio.
+ * HU-175 · Verificación del dominio remitente de la tienda (ADR-013).
  *
- * API (Resend, https://resend.com/docs/api-reference/domains):
- *   POST   /domains              { name }            → { id, name, status, records[] }
- *   GET    /domains/{id}                             → { id, name, status, records[] }
- *   POST   /domains/{id}/verify                      → { object, id }
- *   DELETE /domains/{id}
- * `status`: not_started | pending | verified | failed | temporary_failure.
- * `records[]`: { record: 'SPF'|'DKIM'|…, name, type, value, ttl?, priority?, status }.
+ * Cada tienda envía con SU propia cuenta o servidor (BYO). Antes de activar su
+ * configuración de correo comprobamos que el dominio del remitente esté
+ * autenticado, para que los correos no caigan en spam ni fallen en silencio.
  *
- * Hacia afuera solo salen estados abstractos y registros DNS (sin la API key).
+ * Dos formas de comprobarlo, detrás de la misma interfaz:
+ *  - `provider_api`: el proveedor expone su API de dominios (Resend hoy; SES,
+ *    Postmark o SendGrid mañana). Da estado exacto, registros a crear y permite
+ *    pedir la verificación o crear el dominio en la cuenta de la tienda.
+ *  - `dns`: proveedores sin API de dominios o SMTP propio (Postfix, Mailcow,
+ *    SES/Brevo/SendGrid por SMTP…). Se consulta el DNS público: SPF, DKIM (con el
+ *    selector que indique la tienda) y DMARC.
+ *
+ * Hacia afuera solo salen estados y registros DNS (nunca credenciales).
  */
 
-export type SendingDomainStatus = 'pending' | 'verifying' | 'verified' | 'failed'
+export type DomainCheckStatus =
+  /** Autenticado: se puede enviar. */
+  | 'verified'
+  /** Registrado pero el proveedor/DNS aún no lo confirma. */
+  | 'pending'
+  /** El proveedor o el DNS dicen que la configuración es incorrecta. */
+  | 'failed'
+  /** El dominio no existe en la cuenta del proveedor (se puede crear). */
+  | 'missing'
+  /** No se pudo determinar (llave solo de envío, proveedor caído…). No bloquea. */
+  | 'unknown'
 
-export interface DnsRecordToCreate {
+export interface DnsRecordCheck {
   /** Propósito: SPF, DKIM, MX (return-path), DMARC. */
   purpose: string
   type: string
   name: string
+  /** Valor esperado (o pista) a publicar. */
   value: string
   priority?: number
-  ttl?: string | number
-  /** Estado del registro según el proveedor (si lo reporta). */
+  /** found | missing | mismatch | pending | verified (según la fuente). */
   status?: string
-  /** `true` = recomendado, no lo exige el proveedor (DMARC). */
+  /** `true` = recomendado, no requerido para enviar. */
   recommended?: boolean
 }
 
-export interface ProviderDomain {
-  id: string
-  name: string
-  status: SendingDomainStatus
-  records: DnsRecordToCreate[]
+export interface DomainCheck {
+  domain: string
+  method: 'provider_api' | 'dns'
+  status: DomainCheckStatus
+  records: DnsRecordCheck[]
+  /** El proveedor permite crear el dominio desde aquí. */
+  canCreate?: boolean
+  /** Motivo legible cuando el estado es unknown/failed. */
+  detail?: string
+  checkedAt: string
 }
 
-export interface EmailDomainProvider {
-  readonly name: string
-  create(domain: string): Promise<ProviderDomain>
-  get(id: string): Promise<ProviderDomain>
-  verify(id: string): Promise<void>
-  remove(id: string): Promise<void>
+export interface EmailDomainVerifier {
+  readonly method: DomainCheck['method']
+  /** Consulta el estado. `requestVerification` pide al proveedor revalidar el DNS. */
+  check(domain: string, opts?: { requestVerification?: boolean }): Promise<DomainCheck>
+  /** Crea el dominio en la cuenta del proveedor (si lo soporta). */
+  create?(domain: string): Promise<DomainCheck>
 }
 
-/** Error de proveedor con código abstracto (para mensajes en el panel). */
-export class EmailDomainError extends Error {
-  constructor(public readonly code: 'duplicate' | 'invalid' | 'not_found' | 'unavailable', message: string) {
-    super(message)
-  }
+/** DMARC recomendado (pocos proveedores lo crean o lo exigen). */
+export function dmarcRecord(domain: string, status?: string): DnsRecordCheck {
+  return { purpose: 'DMARC', type: 'TXT', name: `_dmarc.${domain}`, value: 'v=DMARC1; p=none;', recommended: true, ...(status ? { status } : {}) }
 }
 
-/** Mapea el estado del proveedor a la máquina de estados (AC-2). */
-export function mapProviderStatus(raw: unknown): SendingDomainStatus {
-  switch (raw) {
-    case 'verified': return 'verified'
-    case 'failed': return 'failed'
-    case 'pending':
-    case 'temporary_failure': return 'verifying'
-    default: return 'pending' // not_started / desconocido
-  }
+/** Dominio del remitente (`Tienda <pedidos@mitienda.com>` → `mitienda.com`). */
+export function senderDomain(fromEmail: string | null | undefined): string | null {
+  const m = /@([a-z0-9.-]+\.[a-z]{2,})>?\s*$/i.exec(String(fromEmail ?? '').trim())
+  return m ? m[1].toLowerCase() : null
 }
 
-/** DMARC recomendado (el proveedor no lo crea ni lo exige). */
-export function dmarcRecord(domain: string): DnsRecordToCreate {
-  return { purpose: 'DMARC', type: 'TXT', name: `_dmarc.${domain}`, value: 'v=DMARC1; p=none;', recommended: true }
+/** ¿Este estado impide activar la configuración? (unknown nunca bloquea). */
+export function blocksActivation(status: DomainCheckStatus): boolean {
+  return status === 'pending' || status === 'failed' || status === 'missing'
 }
+
+// ── Resend (API de dominios) ─────────────────────────────────────────────────
 
 type Fetch = typeof fetch
-interface ResendRecord { record?: string; name?: string; type?: string; value?: string; ttl?: string | number; priority?: number; status?: string }
+interface ResendRecord { record?: string; name?: string; type?: string; value?: string; priority?: number; status?: string }
 interface ResendDomain { id?: string; name?: string; status?: string; records?: ResendRecord[] }
 
-function toDomain(d: ResendDomain): ProviderDomain {
-  if (!d.id || !d.name) throw new EmailDomainError('unavailable', 'respuesta del proveedor incompleta')
-  const records: DnsRecordToCreate[] = (d.records ?? []).map((r) => ({
-    purpose: r.record ?? r.type ?? 'DNS',
-    type: r.type ?? 'TXT',
-    name: r.name ?? '',
-    value: r.value ?? '',
-    ...(r.priority !== undefined ? { priority: r.priority } : {}),
-    ...(r.ttl !== undefined ? { ttl: r.ttl } : {}),
-    ...(r.status ? { status: r.status } : {}),
-  }))
-  return { id: d.id, name: d.name, status: mapProviderStatus(d.status), records: [...records, dmarcRecord(d.name)] }
+/** not_started/pending/temporary_failure → pending · verified · failed. */
+export function mapResendStatus(raw: unknown): DomainCheckStatus {
+  if (raw === 'verified') return 'verified'
+  if (raw === 'failed') return 'failed'
+  return 'pending'
 }
 
-export class ResendDomainProvider implements EmailDomainProvider {
-  readonly name = 'resend'
+export class ResendDomainVerifier implements EmailDomainVerifier {
+  readonly method = 'provider_api' as const
   private readonly base = 'https://api.resend.com/domains'
 
-  constructor(private readonly apiKey: string, private readonly doFetch: Fetch = fetch) {
-    if (!apiKey) throw new EmailDomainError('unavailable', 'sin API key de la plataforma')
-  }
+  constructor(private readonly apiKey: string, private readonly doFetch: Fetch = fetch, private readonly now: () => Date = () => new Date()) {}
 
-  private async call(path: string, init: RequestInit = {}): Promise<unknown> {
+  private async call(path: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> {
     const res = await this.doFetch(`${this.base}${path}`, {
       ...init,
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
     })
-    if (res.ok) return res.status === 204 ? null : res.json().catch(() => null)
-    const text = await res.text().catch(() => '')
-    if (res.status === 404) throw new EmailDomainError('not_found', 'dominio no encontrado en el proveedor')
-    if (res.status === 409 || /already/i.test(text)) throw new EmailDomainError('duplicate', 'el dominio ya está registrado')
-    if (res.status === 422 || res.status === 400) throw new EmailDomainError('invalid', `dominio rechazado: ${text.slice(0, 160)}`)
-    throw new EmailDomainError('unavailable', `proveedor ${res.status}`)
+    const body = await res.json().catch(() => null)
+    return { status: res.status, body }
   }
 
-  async create(domain: string): Promise<ProviderDomain> {
-    return toDomain((await this.call('', { method: 'POST', body: JSON.stringify({ name: domain }) })) as ResendDomain)
+  private result(domain: string, status: DomainCheckStatus, extra: Partial<DomainCheck> = {}): DomainCheck {
+    return { domain, method: this.method, status, records: [], checkedAt: this.now().toISOString(), ...extra }
   }
 
-  async get(id: string): Promise<ProviderDomain> {
-    return toDomain((await this.call(`/${encodeURIComponent(id)}`)) as ResendDomain)
+  private fromResend(domain: string, d: ResendDomain): DomainCheck {
+    const records: DnsRecordCheck[] = (d.records ?? []).map((r) => ({
+      purpose: r.record ?? r.type ?? 'DNS', type: r.type ?? 'TXT', name: r.name ?? '', value: r.value ?? '',
+      ...(r.priority !== undefined ? { priority: r.priority } : {}), ...(r.status ? { status: r.status } : {}),
+    }))
+    return this.result(domain, mapResendStatus(d.status), { records: [...records, dmarcRecord(domain)] })
   }
 
-  async verify(id: string): Promise<void> {
-    await this.call(`/${encodeURIComponent(id)}/verify`, { method: 'POST' })
+  private restricted(status: number, body: unknown): boolean {
+    return (status === 401 || status === 403) && /restricted|permission|sending/i.test(JSON.stringify(body ?? ''))
   }
 
-  async remove(id: string): Promise<void> {
-    await this.call(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  private async find(domain: string): Promise<{ id: string } | DomainCheck | null> {
+    const list = await this.call('')
+    if (this.restricted(list.status, list.body)) {
+      return this.result(domain, 'unknown', { detail: 'La API key solo permite enviar: verifica el dominio en el panel de Resend.' })
+    }
+    if (list.status === 401 || list.status === 403) return this.result(domain, 'failed', { detail: 'La API key no es válida.' })
+    if (list.status >= 400) return this.result(domain, 'unknown', { detail: 'No se pudo consultar Resend.' })
+    const data = ((list.body as { data?: ResendDomain[] } | null)?.data ?? [])
+    const hit = data.find((d) => (d.name ?? '').toLowerCase() === domain)
+    return hit?.id ? { id: hit.id } : null
+  }
+
+  async check(domain: string, opts: { requestVerification?: boolean } = {}): Promise<DomainCheck> {
+    try {
+      const found = await this.find(domain)
+      if (!found) return this.result(domain, 'missing', { canCreate: true, detail: 'El dominio no está en tu cuenta de Resend.' })
+      if (!('id' in found)) return found
+      const id = encodeURIComponent(found.id)
+      if (opts.requestVerification) await this.call(`/${id}/verify`, { method: 'POST' })
+      const got = await this.call(`/${id}`)
+      if (got.status >= 400) return this.result(domain, 'unknown', { detail: 'No se pudo consultar Resend.' })
+      return this.fromResend(domain, got.body as ResendDomain)
+    } catch {
+      return this.result(domain, 'unknown', { detail: 'No se pudo contactar a Resend.' })
+    }
+  }
+
+  async create(domain: string): Promise<DomainCheck> {
+    try {
+      const r = await this.call('', { method: 'POST', body: JSON.stringify({ name: domain }) })
+      if (this.restricted(r.status, r.body)) return this.result(domain, 'unknown', { detail: 'La API key solo permite enviar: crea el dominio en el panel de Resend.' })
+      if (r.status >= 400) return this.check(domain) // p. ej. ya existía
+      return this.fromResend(domain, r.body as ResendDomain)
+    } catch {
+      return this.result(domain, 'unknown', { detail: 'No se pudo contactar a Resend.' })
+    }
   }
 }
 
-// ── Validación pura del dominio que ingresa la tienda ─────────────────────────
+// ── DNS público (SMTP propio o proveedores sin API de dominios) ──────────────
 
-/** Dominios de buzones públicos: no se pueden verificar como propios. */
-const PUBLIC_MAILBOX_DOMAINS = new Set([
-  'gmail.com', 'googlemail.com', 'hotmail.com', 'outlook.com', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.es',
-  'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'zoho.com',
-])
+/** `resolveTxt` de node:dns/promises (inyectable en pruebas). */
+export type TxtResolver = (name: string) => Promise<string[][]>
 
-export type DomainInputResult =
-  | { ok: true; domain: string; fromLocal: string }
-  | { ok: false; error: 'invalid_domain' | 'public_mailbox' | 'platform_domain' | 'invalid_local' }
+export interface DnsVerifierOptions {
+  /** Selector DKIM que firma el servidor (p. ej. `mail`, `s1`, `default`). */
+  dkimSelector?: string | null
+  /** Mecanismo que el SPF debe incluir (p. ej. `include:amazonses.com` o `ip4:203.0.113.10`). */
+  spfInclude?: string | null
+}
 
-/**
- * Normaliza `dominio` (acepta URL o correo) y la parte local del remitente.
- * `platformDomains` = dominios propios de la plataforma, que una tienda no puede reclamar.
- */
-export function normalizeSendingDomain(rawDomain: string, rawLocal = 'pedidos', platformDomains: string[] = []): DomainInputResult {
-  let d = String(rawDomain ?? '').trim().toLowerCase()
-  if (d.includes('@')) d = d.split('@').pop() ?? ''
-  d = d.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.$/, '')
-  const label = '[a-z0-9]([a-z0-9-]*[a-z0-9])?'
-  if (!new RegExp(`^${label}(\\.${label})+$`).test(d) || d.length > 253) return { ok: false, error: 'invalid_domain' }
-  if (PUBLIC_MAILBOX_DOMAINS.has(d)) return { ok: false, error: 'public_mailbox' }
-  for (const p of platformDomains.map((x) => x.trim().toLowerCase()).filter(Boolean)) {
-    if (d === p || d.endsWith(`.${p}`)) return { ok: false, error: 'platform_domain' }
+const flat = (txt: string[][]) => txt.map((parts) => parts.join(''))
+
+async function safeTxt(resolve: TxtResolver, name: string): Promise<string[] | null> {
+  try {
+    return flat(await resolve(name))
+  } catch (e) {
+    const code = (e as { code?: string }).code
+    if (code === 'ENOTFOUND' || code === 'ENODATA' || code === 'NXDOMAIN') return []
+    return null // error de red: indeterminado
   }
-  const local = String(rawLocal ?? '').trim().toLowerCase() || 'pedidos'
-  if (!/^[a-z0-9][a-z0-9._+-]{0,63}$/.test(local)) return { ok: false, error: 'invalid_local' }
-  return { ok: true, domain: d, fromLocal: local }
+}
+
+export class DnsDomainVerifier implements EmailDomainVerifier {
+  readonly method = 'dns' as const
+
+  constructor(
+    private readonly opts: DnsVerifierOptions = {},
+    private readonly resolveTxt: TxtResolver = defaultResolveTxt,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async check(domain: string): Promise<DomainCheck> {
+    const selector = this.opts.dkimSelector?.trim().toLowerCase() || null
+    const include = this.opts.spfInclude?.trim() || null
+    const [spfTxt, dmarcTxt, dkimTxt] = await Promise.all([
+      safeTxt(this.resolveTxt, domain),
+      safeTxt(this.resolveTxt, `_dmarc.${domain}`),
+      selector ? safeTxt(this.resolveTxt, `${selector}._domainkey.${domain}`) : Promise.resolve([] as string[]),
+    ])
+    const checkedAt = this.now().toISOString()
+    if (spfTxt === null || dmarcTxt === null || dkimTxt === null) {
+      return { domain, method: this.method, status: 'unknown', records: [], detail: 'No se pudo consultar el DNS. Intenta de nuevo.', checkedAt }
+    }
+
+    const spf = spfTxt.filter((t) => /^v=spf1\b/i.test(t))
+    const spfOk = spf.length === 1 && (!include || spf[0].toLowerCase().includes(include.toLowerCase()))
+    const spfStatus = spf.length === 0 ? 'missing' : spf.length > 1 ? 'mismatch' : spfOk ? 'found' : 'mismatch'
+    const dkimOk = selector ? dkimTxt.some((t) => /(^|;)\s*p=[A-Za-z0-9+/=]{20,}/.test(t)) : false
+    const dmarcOk = dmarcTxt.some((t) => /^v=DMARC1\b/i.test(t))
+
+    const records: DnsRecordCheck[] = [
+      { purpose: 'SPF', type: 'TXT', name: domain, value: include ? `v=spf1 ${include} ~all` : 'v=spf1 <mecanismos de tu servidor> ~all', status: spfStatus },
+      selector
+        ? { purpose: 'DKIM', type: 'TXT', name: `${selector}._domainkey.${domain}`, value: 'v=DKIM1; k=rsa; p=<llave pública de tu servidor>', status: dkimOk ? 'found' : 'missing' }
+        : { purpose: 'DKIM', type: 'TXT', name: `<selector>._domainkey.${domain}`, value: 'Indica el selector DKIM de tu servidor para comprobarlo', status: 'missing' },
+      dmarcRecord(domain, dmarcOk ? 'found' : 'missing'),
+    ]
+    let status: DomainCheckStatus
+    let detail: string | undefined
+    if (spfOk && dkimOk) status = 'verified'
+    else if (spf.length > 1) { status = 'failed'; detail = 'Hay más de un registro SPF: debe existir uno solo.' }
+    else if (!selector && spfOk) { status = 'unknown'; detail = 'SPF correcto. Indica el selector DKIM para completar la verificación.' }
+    else status = 'pending'
+    return { domain, method: this.method, status, records, checkedAt, ...(detail ? { detail } : {}) }
+  }
+}
+
+const defaultResolveTxt: TxtResolver = async (name) => {
+  const dns = await import('node:dns/promises')
+  return dns.resolveTxt(name)
+}
+
+/** Verificador según el proveedor de la configuración de correo de la tienda. */
+export function getDomainVerifier(provider: string | null | undefined, creds: Record<string, string | undefined>): EmailDomainVerifier {
+  if ((provider ?? 'resend') === 'resend' && creds.api_key) return new ResendDomainVerifier(creds.api_key)
+  return new DnsDomainVerifier({ dkimSelector: creds.dkim_selector, spfInclude: creds.spf_include })
 }

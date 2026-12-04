@@ -19,6 +19,7 @@
 import { createRoutedTenantClient, tenantSigningKeyFromEnv } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database/types'
 import { getDbTargetResolver, sharedTarget } from './db-target'
+import './email-fallback'
 
 export function getMachineDb(tenantId: string, machineId = 'web-machine') {
   const secret = tenantSigningKeyFromEnv(process.env)

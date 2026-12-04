@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
         await sendWelcomeEmail(
           email,
           displayName,
-          buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider),
+          buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials),
           await getRequestLocale().then((r) => r.locale ?? r.defaultLocale).catch(() => undefined),
         )
       }

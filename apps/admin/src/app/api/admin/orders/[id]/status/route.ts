@@ -44,7 +44,7 @@ export async function PATCH(
     if (NOTIFIABLE_STATUSES.has(status) && order) {
       const ec = await resolveEmailConfig(supabase, adminUser.tenantId).catch(() => null)
       if (ec) {
-        const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
+        const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }
         // HU-160 · usa la plantilla editable del tenant por estado (respeta el
         // toggle de activación). HU-162 · registra el resultado en email_log.
         // HU-110 · en retiro en tienda, "enviado" = listo para retiro y "entregado" = retirado.

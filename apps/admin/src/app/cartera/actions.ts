@@ -85,7 +85,7 @@ async function sendStatementAction__impl(partyId: string): Promise<ActionResult>
       ${open.length ? `<table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="text-align:left;color:#6b7280"><th style="padding:4px 8px">Documento</th><th style="padding:4px 8px">Tipo</th><th style="padding:4px 8px">Vence</th><th style="padding:4px 8px;text-align:right">Saldo</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No tienes saldos pendientes.</p>'}
       <p style="font-size:16px">Saldo total: <strong>${money(st.balance)}</strong></p>
       <p style="color:#6b7280;font-size:13px">Si tienes dudas, responde este correo.</p></div>`
-    await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }, { to: st.party.email, subject: `Estado de cuenta · saldo ${money(st.balance)}`, html })
+    await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }, { to: st.party.email, subject: `Estado de cuenta · saldo ${money(st.balance)}`, html })
     return { ok: true, message: `Estado de cuenta enviado a ${st.party.email}.` }
   }, [])
 }

@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
     await applyStockForOrder(reference)
 
     const ec = await resolveEmailConfig(supabase, tenantId).catch(() => null)
-    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider) : null
+    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials) : null
 
     // Email de confirmación de pago
     if (emailConfig) {

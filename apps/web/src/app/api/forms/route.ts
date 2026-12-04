@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       const ec = to ? await resolveEmailConfig(db, tenantId) : null
       if (ec && to) {
         const rows = v.entries.map((e) => `<tr><td style="padding:4px 12px 4px 0;color:#555">${escapeHtml(e.label)}</td><td style="padding:4px 0"><strong>${escapeHtml(e.value)}</strong></td></tr>`).join('')
-        await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }, {
+        await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }, {
           to, subject: `Nuevo envío: ${formName}`,
           html: `<p>Recibiste un nuevo envío del formulario <strong>${escapeHtml(formName)}</strong>.</p><table>${rows}</table><p style="color:#777;font-size:12px">Gestiónalo en el panel → Formularios.</p>`,
         })

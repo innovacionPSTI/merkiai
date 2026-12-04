@@ -29,7 +29,7 @@
 | E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), cookies HU-152 ✅ v315, habeas data HU-151 ✅ v316, a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
 | E2/E3 · Constructor v2 (Olas 1–5) | ✅ | Ola 5: visibilidad por bloque + agregadores por fecha (HU-376/377 v323) |
 | E16 · IA | 🔲 | Cimientos (HU-135…137) y funciones (HU-118/119/138…145); requiere decidir proveedor |
-| E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364 🟡 v325: matriz definitiva + verificador de separación; falta ejecutarlo), dominios de correo (HU-175 ✅ v325) |
+| E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364 🟡 v325: matriz definitiva + verificador de separación; falta ejecutarlo), correo por tienda con su proveedor o SMTP propio + verificación de dominio (HU-175 ✅ v326, ADR-013) |
 | E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |
 | E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295); campañas recurrentes HU-296 ✅ v309 |
 | E20–E23 · Vertical servicios / portal | 🟡 | Formularios + leads + landings HU-320/321/324 ✅ v317; trámites + certificados HU-322/323 ✅ v319; marketing HU-330/331/332 ✅ v320; membresías y cobros recurrentes HU-310…315 ✅ v321; portal E23: buscador, intranet y plantillas 🟡 v322, sub-portales HU-341: ADR-012 en borrador |

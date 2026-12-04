@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
         if (ec) {
           await sendNewsletterConfirmation(
             email,
-            buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider),
+            buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials),
             await getRequestLocale().then((r) => r.locale ?? r.defaultLocale).catch(() => undefined),
           )
         }

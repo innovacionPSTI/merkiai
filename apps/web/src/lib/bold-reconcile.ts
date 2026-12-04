@@ -70,7 +70,7 @@ export async function reconcileBoldOrder(orderNumber: string, tenantId: string):
     await applyStockForOrder(orderNumber)
 
     const ec = await resolveEmailConfig(supabase, order.tenant_id).catch(() => null)
-    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider) : null
+    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials) : null
 
     if (emailConfig) {
       await deliverStorefrontEmail(supabase, { tenantId: order.tenant_id, type: 'order.confirmed', to: updatedOrder.customer_email, entity: orderNumber, provider: ec?.provider }, () => sendOrderConfirmation(updatedOrder as unknown as Order, emailConfig))

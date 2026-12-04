@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (ec) {
         const comment = typeof b.comment === 'string' && b.comment.trim() ? `<p>${escapeHtml(b.comment.trim()).replace(/\n/g, '<br>')}</p>` : ''
         const verify = certificate && base ? `<p>Tu certificado está disponible: <a href="${base}/verificar/${certificate.code}">${base}/verificar/${certificate.code}</a></p>` : ''
-        await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }, {
+        await sendRawEmail({ apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }, {
           to: r.request.applicantEmail,
           subject: `Tu solicitud ${r.request.number}: ${label}`,
           html: `<p>Hola${r.request.applicantName ? ` ${escapeHtml(r.request.applicantName)}` : ''},</p><p>Tu solicitud de <strong>${escapeHtml(r.type.name)}</strong> (${r.request.number}) ahora está en: <strong>${escapeHtml(label)}</strong>.</p>${comment}${verify}<p style="color:#777;font-size:12px">Puedes ver el historial con el enlace que te enviamos al radicarla.</p>`,

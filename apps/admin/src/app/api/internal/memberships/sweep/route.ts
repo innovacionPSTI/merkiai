@@ -35,7 +35,7 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
       const ec = await resolveEmailConfig(db, tenantId).catch(() => null)
       const base = await resolveStoreBaseUrl(tenantId)
       if (!ec) continue
-      const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider }
+      const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider, credentials: ec.credentials }
       for (const n of notices) {
         const payUrl = base && secret && n.charge && n.charge.status === 'pending'
           ? `${base}/membresias/pagar?c=${n.charge.id}&s=${encodeURIComponent(signChargeLink(tenantId, n.charge.id, secret))}` : null

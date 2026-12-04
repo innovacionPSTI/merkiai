@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     await applyStockForOrder(orderReference)
 
     const ec = await resolveEmailConfig(supabase, tenantId).catch(() => null)
-    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider) : null
+    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials) : null
 
     if (emailConfig) {
       await deliverStorefrontEmail(supabase, { tenantId, type: 'order.confirmed', to: updatedOrder.customer_email, entity: orderReference, provider: ec?.provider }, () => sendOrderConfirmation(updatedOrder as unknown as Order, emailConfig))

@@ -54,7 +54,7 @@ Cargar la columna **prod** de `docs/ENV-VARS-MATRIZ.md` en cada proyecto de Verc
 - [ ] **Web**: `TENANT_RESOLUTION_STRICT=true`; **sin** `DEFAULT_TENANT_ID` ni `DRAFT_SECRET`. *(Recomendado)* `UPSTASH_REDIS_REST_URL`/`_TOKEN` para el rate limit (HU-434).
 - [ ] **Admin**: `STORAGE_RLS_ENFORCED=true` (tras la migración e17/77; probar una subida de imagen en dev primero).
 - [ ] **Redeploy** de las 3 apps después de cargar variables (las `NEXT_PUBLIC_*` se fijan en el build).
-- [ ] *(Recomendado, HU-175)* **Web y admin**: `PLATFORM_EMAIL_API_KEY` + `PLATFORM_EMAIL_FROM` (puede ser la misma cuenta de Resend de la consola, con un dominio de la plataforma verificado). Sin ellas, las tiendas sin proveedor propio no envían correos.
+- [ ] *(Recomendado, HU-175 · ADR-013)* **Web y admin**: `PLATFORM_EMAIL_API_KEY` (llave de Resend **solo de envío**, «Sending access») + `PLATFORM_EMAIL_FROM` (dominio de la plataforma verificado). Solo la usan las tiendas **en trial** sin correo configurado, y solo para correos transaccionales.
 - [ ] **Verificar la separación (HU-364 AC-4)** — en una carpeta temporal fuera del repo, exporta las variables de cada proyecto y ambiente (`vercel env pull <carpeta>/web.prod.env --environment=production`, `…/web.dev.env --environment=preview`, y lo mismo para admin y console) y corre `node scripts/verify-env-separation.mjs <carpeta>`. Falla si un secreto de prod se repite en dev/test o si las variables «= web» / «compartido» no coinciden. No imprime valores. **Borra la carpeta al terminar.**
 
 ## 4. Stack Auth en producción **[OPS]**

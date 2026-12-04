@@ -164,6 +164,24 @@ export const EMAIL_PROVIDERS: ProviderDef[] = [
     detectEnv: () => 'production',
     requiredKeys: ['api_key', 'from_email'],
   },
+  {
+    kind: 'email',
+    provider: 'smtp',
+    label: 'Servidor SMTP',
+    description: 'Tu propio servidor de correo (Postfix, Mailcow, Exchange…) o cualquier proveedor con SMTP: Amazon SES, Brevo, SendGrid, Postmark, Mailgun.',
+    fields: [
+      { key: 'host',          label: 'Servidor (host)',      type: 'text',   placeholder: 'smtp.mitienda.com', required: true },
+      { key: 'port',          label: 'Puerto',               type: 'text',   placeholder: '587', hint: '587 con STARTTLS (recomendado) o 465 con TLS.' },
+      { key: 'security',      label: 'Seguridad',            type: 'text',   placeholder: 'starttls', hint: 'starttls (puerto 587) o tls (puerto 465). Nunca sin cifrado.' },
+      { key: 'username',      label: 'Usuario',              type: 'text',   placeholder: 'pedidos@mitienda.com' },
+      { key: 'password',      label: 'Contraseña',           type: 'secret', hint: 'Se guarda cifrada. Nunca se muestra.' },
+      { key: 'from_email',    label: 'Correo remitente (from)', type: 'text', placeholder: 'pedidos@mitienda.com', required: true },
+      { key: 'dkim_selector', label: 'Selector DKIM',        type: 'text',   placeholder: 'mail', hint: 'El selector con el que tu servidor firma (p. ej. mail, s1, default). Se usa para verificar el dominio.' },
+      { key: 'spf_include',   label: 'Mecanismo SPF esperado', type: 'text', placeholder: 'include:amazonses.com o ip4:203.0.113.10', hint: 'Opcional. Si lo indicas, comprobamos que tu SPF lo incluya.' },
+    ],
+    detectEnv: () => 'production',
+    requiredKeys: ['host', 'from_email'],
+  },
 ]
 
 /** E22 · HU-332 · email-marketing (contactos + listas que disparan secuencias). */

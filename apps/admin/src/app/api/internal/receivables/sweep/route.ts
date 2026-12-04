@@ -48,7 +48,7 @@ export const POST = withInternalAuth(async (req: Request) => {
       if (!settings.reminders_enabled) continue
       const ec = await resolveEmailConfig(db, tenantId).catch(() => null)
       if (!ec) continue
-      const cfg: EmailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider ?? 'resend' }
+      const cfg: EmailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName ?? undefined, emailProvider: ec.provider ?? 'resend', credentials: ec.credentials }
       for (const { doc, kind } of await listDueForReminder(db, settings)) {
         const party = await getCustomerContact(doc.party_id, db)
         if (!party?.email) continue

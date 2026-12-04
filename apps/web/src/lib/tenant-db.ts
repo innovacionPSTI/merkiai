@@ -17,6 +17,7 @@ import type { SupabaseRole } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database/types'
 import { resolveTenant, type ResolvedTenant } from './tenant-context'
 import { getDbTargetResolver, sharedTarget } from './db-target'
+import './email-fallback'
 
 /**
  * HU-362 · Construye el cliente tenant-scoped usando el **destino dedicado** si el

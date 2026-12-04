@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (replenished.length > 0) {
       const ec = await resolveEmailConfig(supabase, adminUser.tenantId).catch(() => null)
       if (ec) {
-        const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
+        const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const options: string[] = Array.isArray((product as any).variant_options) ? (product as any).variant_options : []
         const locale = await getStoreDefaultLocale(supabase, adminUser.tenantId)
