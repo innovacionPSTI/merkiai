@@ -296,7 +296,7 @@ Requiere `pg` como devDependency de `@merkiai/tenancy`.
 **Talla:** M · **Módulo:** escenario de carga (k6/Artillery) en **staging**: N tenants sembrados
 con catálogo y pedidos típicos, mezcla de navegación/checkout/admin; métricas de CPU, RAM,
 latencia p95 y consultas/s por tamaño de cómputo; revisión de índices por `tenant_id` en tablas
-grandes (pedidos, productos, movimientos). Alimenta HU-437 y el modelo de costos. **Estado:** 🔲
+grandes (pedidos, productos, movimientos). Alimenta HU-437 y el modelo de costos. **Estado:** 🟡 (v324) — herramientas listas: escenario k6 `loadtest/k6/celda-compartida.js` (mezcla home/listado/PDP/búsqueda/carrito, solo lectura, umbral p95 < 500 ms, bloquea hosts de producción); guard de CI `scripts/check-tenant-indexes.mjs --strict` (AC-2 estático: toda tabla con `tenant_id` tiene índice que empieza por `tenant_id`; tablas hijas consultadas por la llave del padre justificadas en `scripts/tenant-indexes-baseline.json`) + migración **e17/96** (índice de `customer_segments`); procedimiento, tabla de resultados, umbrales (AC-3) y fórmula de costo por comercio (AC-4) en `docs/CAPACIDAD-CELDA.md`. **Falta:** correr la medición en staging y llenar la tabla.
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|
@@ -319,7 +319,7 @@ tokens y Supabase los verifica por `kid`.
 
 **Talla:** M · **Módulo:** `@merkiai/tenancy` (`mintTenantJwt` con `alg` ES256 + `kid`, llave privada
 JWK desde el vault/env; HS256 queda como modo de compatibilidad), `DbTarget` dedicado con
-`jwtKey` en lugar de `jwtSecret`, runbook de rotación por ambiente. **Estado:** 🔲 · **Disparador:**
+`jwtKey` en lugar de `jwtSecret`, runbook de rotación por ambiente. **Estado:** 🟡 (v324) — código listo: `mintTenantJwt`/`verifyTenantJwt` aceptan como material un JWK privado (ES256 P-256 o RS256, `kid` obligatorio) o el legacy secret (HS256); el tipo de material decide el `alg` (sin mezcla ni confusión de algoritmos); `tenantSigningKeyFromEnv` prioriza `SUPABASE_JWT_PRIVATE_KEY` (+`SUPABASE_JWT_KID`) sobre `SUPABASE_JWT_SECRET` y lo usan web/admin; un dedicado guarda su JWK en el mismo secreto del vault (`secret_ref_jwt_secret`) → AC-4 sin cambiar el contrato; 11 pruebas de firma/verificación (AC-6 unitario). Runbook `docs/RUNBOOK-JWT-SIGNING-KEYS.md` (AC-3). **Falta:** ejecutar el runbook en test/staging y la prueba contra PostgREST real · **Disparador:**
 antes de que Supabase anuncie fecha de retiro del legacy secret, o al abrir la primera celda dedicada.
 
 | # | Escenario | Resultado |

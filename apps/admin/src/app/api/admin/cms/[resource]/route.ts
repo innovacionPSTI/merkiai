@@ -17,7 +17,7 @@ import { validateSectionPayload, validateItemByItemType } from '@/lib/section-va
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS, FEATURES, featureDeniedMessage } from '@/lib/entitlements'
 import { recordPageRevision, resolveRevisionPage, type RevisionTarget } from '@/lib/page-revisions'
 import { seedDefaultFormFields } from '@merkiai/database'
-import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, updateCmsRow, deleteCmsRow } from '@merkiai/database'
+import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, getCmsPage, updateCmsRow, deleteCmsRow, normalizeSchedule, type SchedulablePage } from '@merkiai/database'
 
 /** HU-359 · tipos de bloque cuya creación depende de una capacidad del plan. */
 const SECTION_FEATURE: Record<string, string> = {
@@ -216,6 +216,16 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const now = new Date().toISOString()
   const supabase = getAdminDb(adminUser!.tenantId)
 
+  // HU-378 · ventana de publicación de la página: fechas válidas y fin > inicio.
+  if (resource === 'pages' && ('publish_at' in fields || 'unpublish_at' in fields)) {
+    const { data: current } = await getCmsPage(supabase, String(resolvedPk))
+    const r = normalizeSchedule(fields, (current ?? {}) as SchedulablePage)
+    if (!r.ok) {
+      const msg = r.error === 'end_before_start' ? 'La fecha de fin debe ser posterior a la de inicio' : 'Fecha no válida'
+      return NextResponse.json({ error: msg, code: r.error }, { status: 422 })
+    }
+    Object.assign(fields, r.value)
+  }
   // HU-218.4: valida los campos contra el contrato del bloque. El PATCH no trae
   // section_type → se resuelve por id (acotado por RLS al tenant del admin).
   if (resource === 'sections') {

@@ -32,10 +32,10 @@
 | E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364), dominios de correo (HU-175) |
 | E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |
 | E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295); campañas recurrentes HU-296 ✅ v309 |
-| E20–E23 · Vertical servicios / portal | 🟡 | Formularios + leads + landings HU-320/321/324 ✅ v317; trámites + certificados HU-322/323 ✅ v319; marketing HU-330/331/332 ✅ v320; membresías y cobros recurrentes HU-310…315 ✅ v321; portal E23: buscador, intranet y plantillas 🟡 v322, sub-portales HU-341 pendiente de ADR |
+| E20–E23 · Vertical servicios / portal | 🟡 | Formularios + leads + landings HU-320/321/324 ✅ v317; trámites + certificados HU-322/323 ✅ v319; marketing HU-330/331/332 ✅ v320; membresías y cobros recurrentes HU-310…315 ✅ v321; portal E23: buscador, intranet y plantillas 🟡 v322, sub-portales HU-341: ADR-012 en borrador |
 | E24 · Operaciones e inventario | ✅ | — |
 | E25 · Punto de venta | 🔲 | Todo (HU-420…427) |
-| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga; HU-446 firmar tokens con JWT Signing Keys). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
+| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga 🟡 v324 (k6 + guard de índices; falta medir en staging); HU-446 JWT Signing Keys 🟡 v324 (código listo; falta runbook en staging)). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
 | E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
 | E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
 | Seguridad transversal | 🟡 | logging seguro HU-185 ✅ v314, evidencia PCI SAQ A HU-186 ✅ v318; integridad de scripts HU-187 ✅ (no aplica en redirect, con guarda en CI) |

@@ -235,7 +235,7 @@
 
 > Varios sub-portales bajo un mismo dominio (p. ej. facultades), con navegación jerárquica de varios niveles y herencia de plantilla/tema.
 
-**Estado:** 🔲 Horizonte — requiere ADR.
+**Estado:** 🔲 Horizonte — ADR en borrador: `docs/adr/ADR-012-sub-portales.md` (recomienda prefijo de ruta; 5 preguntas abiertas para el dueño).
 
 > **Dimensionamiento (v322):** ya existen navegación jerárquica con profundidad por plan (`max_niveles_nav`, HU-367), estilo por página (HU-253) y multi-dominio por tienda (HU-279). **Falta** el concepto de *sub-portal*: un ámbito por prefijo de ruta (`/facultad-x/…`) con su propia navegación, región de encabezado/pie y tema heredado del portal raíz, y permisos de edición por sub-portal (editor de facultad). Toca el enrutamiento del storefront, el resolver de chrome (StoreShell), roles del panel y el sitemap → se decide en un ADR (prefijo de ruta vs. subdominio por sub-portal, herencia de tema, alcance de roles) antes de implementar. Estimación: L-XL.
 

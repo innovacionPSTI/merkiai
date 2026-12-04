@@ -2239,6 +2239,15 @@ const adminEn: Record<string, string> = {
   "Campo fecha (clave)": "Date field (key)",
   "Opcional. Ej: fecha. Se usa para ordenar por fecha y para «Solo próximos».": "Optional. E.g. fecha. Used to sort by date and for “Upcoming only”.",
   "Solo próximos (fecha de hoy en adelante)": "Upcoming only (from today onward)",
+  "Borrador: no se ve aunque tenga fechas": "Draft: not visible even with dates set",
+  "Programada: aún no se ve": "Scheduled: not visible yet",
+  "Visible ahora": "Visible now",
+  "Vencida: ya no se ve": "Expired: no longer visible",
+  "Programar publicación": "Schedule publishing",
+  "Visible desde": "Visible from",
+  "Visible hasta": "Visible until",
+  "Programación guardada ✓": "Schedule saved ✓",
+  "Vacío = sin límite. La página debe estar publicada; fuera de estas fechas no aparece en el sitio, el pie ni el buscador.": "Empty = no limit. The page must be published; outside these dates it does not appear on the site, the footer or the search.",
 }
 
 export default adminEn

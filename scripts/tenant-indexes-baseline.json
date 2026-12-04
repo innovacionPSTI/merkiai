@@ -1,0 +1,23 @@
+{
+  "_doc": "HU-445 · Tablas con tenant_id aceptadas SIN índice que empiece por tenant_id. Cada una se consulta por la llave de su padre (id único global) y la RLS agrega el filtro de tenant sobre pocas filas. Agregar aquí solo con justificación.",
+  "accepted": [
+    "bundle_components",
+    "price_list_items",
+    "processed_webhook_events",
+    "receivable_installments",
+    "receivable_lines",
+    "request_attachments",
+    "request_events",
+    "vip_campaign_notifications"
+  ],
+  "reasons": {
+    "bundle_components": "por bundle_id (bundle_components_bundle_idx)",
+    "price_list_items": "por price_list_id (índices únicos parciales)",
+    "processed_webhook_events": "idempotencia por id del evento (PK); tenant_id es nullable y solo de auditoría",
+    "receivable_installments": "por document_id (unique document_id, seq)",
+    "receivable_lines": "por document_id (receivable_lines_doc_idx)",
+    "request_attachments": "por request_id (request_attachments_req_idx)",
+    "request_events": "por request_id (request_events_req_idx)",
+    "vip_campaign_notifications": "por campaign_id (índice único campaign_id, customer_id, channel)"
+  }
+}

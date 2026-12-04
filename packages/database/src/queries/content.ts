@@ -8,6 +8,7 @@
  * Los seeds del sitio concreto van en supabase/seeds/coffee_content.sql.
  */
 import type { Db } from '../client'
+import { isPageLive } from './page-schedule'
 import type { Json, Page, PageSection, SectionItem, PageWithSections } from '../types'
 import { applySectionDraft, applyItemDraft } from './content-draft'
 
@@ -88,12 +89,13 @@ export async function getFooterPages(db: Db): Promise<Pick<Page, 'key' | 'label'
   const supabase = db
   const { data, error } = await supabase
     .from('pages')
-    .select('key, label, slug')
+    .select('*')
     .eq('enabled', true)
     .eq('show_in_footer', true)
     .order('order_index')
   if (error) throw error
-  return (data ?? []) as Pick<Page, 'key' | 'label' | 'slug'>[]
+  // HU-378 · solo las que están dentro de su ventana de publicación.
+  return ((data ?? []) as Page[]).filter((p) => isPageLive(p)).map((p) => ({ key: p.key, label: p.label, slug: p.slug }))
 }
 
 /** Una página por su key. */
@@ -118,7 +120,8 @@ export async function getPageBySlug(slug: string, db: Db): Promise<Page | null> 
     .eq('enabled', true)
     .maybeSingle()
   if (error) throw error
-  return data as Page | null
+  // HU-378 · fuera de su ventana de publicación la página no existe para el público.
+  return data && isPageLive(data as Page) ? (data as Page) : null
 }
 
 /**
@@ -139,6 +142,8 @@ export async function getPageWithSections(
   if (!pageData) return null
 
   const page = pageData as Page
+  // HU-378 · en modo público (no preview) respeta la ventana de publicación.
+  if (onlyEnabled && !isPageLive(page)) return null
 
   // 2. Fetch sections
   const sectionsQuery = supabase

@@ -7,6 +7,7 @@
  * - HU-343: control de acceso por página (pública / con sesión / miembros E20).
  */
 import type { Db } from '../client'
+import { isPageLive } from './page-schedule'
 import type { CollectionField } from './collections'
 import { sectionVisibility } from '../blocks/section-style'
 
@@ -111,12 +112,12 @@ export async function searchSite(db: Db, rawQ: string, opts: { limit?: number; i
   }
   for (const h of blockHits) {
     const p = pagesByKey.get(h.pageKey)
-    if (!p || p.page_type === 'region' || normalizePageAccess(p.access) !== 'public' || !p.slug) continue
+    if (!p || p.page_type === 'region' || normalizePageAccess(p.access) !== 'public' || !p.slug || !isPageLive(p)) continue
     const title = p.meta_title || p.label
     out.push({ kind: 'page', title, url: p.slug === 'home' ? '/' : `/${p.slug}`, excerpt: makeExcerpt(h.text, q), score: scoreResult(h.title ?? '', h.text, q) })
   }
   for (const p of (pages.data ?? []) as Row[]) {
-    if (p.page_type === 'region' || normalizePageAccess(p.access) !== 'public' || !p.slug) continue
+    if (p.page_type === 'region' || normalizePageAccess(p.access) !== 'public' || !p.slug || !isPageLive(p)) continue
     const title = p.meta_title || p.label
     out.push({ kind: 'page', title, url: p.slug === 'home' ? '/' : `/${p.slug}`, excerpt: makeExcerpt(p.meta_description, q), score: scoreResult(title, p.meta_description, q) + 5 })
   }

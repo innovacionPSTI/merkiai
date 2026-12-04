@@ -434,3 +434,21 @@
 > Como visitante, quiero que el buscador encuentre texto que está dentro de los bloques de las páginas; como comerciante, quiero listar solo los próximos eventos ordenados por fecha.
 
 **Estimación:** S (3 puntos) · **Estado:** ✅ (v323) — `searchSite` busca además en títulos/subtítulos/cuerpos de bloques y en títulos/descripciones de sus ítems (solo habilitados y con visibilidad «Todos», en páginas públicas), deduplicado por página. Bloque «Listado de colección»: **Campo fecha**, orden **por fecha** (próxima / reciente primero) y **Solo próximos** (hoy en adelante; registros sin fecha quedan fuera) vía `applyDateWindow` (pura + tests).
+
+## HU-378 — Publicación programada de páginas · E3
+
+> Como comerciante, quiero programar cuándo una página empieza y deja de verse, para lanzar campañas, convocatorias o eventos sin estar conectado a la hora exacta.
+
+**Estimación:** S (3 puntos) · **Módulo:** `pages.publish_at` / `pages.unpublish_at` (migración **e17/97**, con check fin > inicio) + `page-schedule.ts` (puro) + Constructor › Página › «Programar publicación». **Estado:** ✅ (v324).
+
+**Implementación:** la ventana se evalúa **al leer** (las páginas del storefront son dinámicas), sin cron: `isPageLive` = publicada **y** `publish_at ≤ ahora < unpublish_at` (cada punta opcional). Se aplica en la ruta de página, `getPageBySlug`, el pie (`getFooterPages`) y el buscador del sitio (páginas y coincidencias en bloques). La vista previa del panel ignora la ventana. El PATCH de páginas normaliza a ISO y rechaza fechas inválidas o fin ≤ inicio (también contra la ventana guardada) con 422. En el Constructor: dos campos de fecha y hora local + chip de estado (Borrador / Programada / Visible ahora / Vencida); solo aparece si la migración corrió. Sin la migración, todo se comporta como antes.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Programar inicio | Antes de «Visible desde» la página responde 404 y no aparece en el pie ni en el buscador |
+| AC-2 | Programar fin | Desde «Visible hasta» deja de verse (límite exclusivo) |
+| AC-3 | Borrador manda | Una página en borrador no se ve aunque esté dentro de la ventana |
+| AC-4 | Validación | Fechas inválidas o fin ≤ inicio se rechazan con mensaje claro |
+| AC-5 | Sin regresión | Sin fechas (o sin migración) la página se comporta como hoy |
+
+> Nota: los enlaces del menú (`nav_items`) a una página fuera de ventana no se ocultan solos; si el menú apunta a ella, conviene programar también el enlace o retirarlo.

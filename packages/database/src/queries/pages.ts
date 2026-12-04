@@ -1,4 +1,5 @@
 import type { Db } from '../client'
+import { isPageLive } from './page-schedule'
 import type { Page, PageItem } from '../types'
 
 export type { Page, PageItem }
@@ -26,12 +27,13 @@ export async function getFooterPages(db: Db): Promise<Page[]> {
   const supabase = db
   const { data, error } = await supabase
     .from('pages')
-    .select('key, label, slug, enabled, show_in_footer, order_index')
+    .select('*')
     .eq('enabled', true)
     .eq('show_in_footer', true)
     .order('order_index')
   if (error) throw error
-  return (data ?? []) as Page[]
+  // HU-378 · solo las que están dentro de su ventana de publicación.
+  return ((data ?? []) as Page[]).filter((p) => isPageLive(p))
 }
 
 /** Devuelve una página por su key. */

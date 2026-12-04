@@ -16,14 +16,14 @@
  * Fail-closed: exige `SUPABASE_JWT_SECRET`; si falta, lanza (no degrada a
  * service-role).
  */
-import { createRoutedTenantClient } from '@merkiai/tenancy'
+import { createRoutedTenantClient, tenantSigningKeyFromEnv } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database/types'
 import { getDbTargetResolver, sharedTarget } from './db-target'
 
 export function getMachineDb(tenantId: string, machineId = 'web-machine') {
-  const secret = process.env.SUPABASE_JWT_SECRET
+  const secret = tenantSigningKeyFromEnv(process.env)
   if (!secret) {
-    throw new Error('[web] SUPABASE_JWT_SECRET requerido: las islas usan RLS por tenant (sin service-role).')
+    throw new Error('[web] SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET requerido: las islas usan RLS por tenant (sin service-role).')
   }
   if (!tenantId) {
     throw new Error('[web] getMachineDb requiere tenantId (de order.tenant_id o del host).')

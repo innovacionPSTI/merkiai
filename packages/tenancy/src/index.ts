@@ -13,7 +13,7 @@ export type {
   SupabaseRole,
 } from './types'
 
-export { mintTenantJwt, verifyTenantJwt } from './jwt'
+export { mintTenantJwt, verifyTenantJwt, tenantSigningKeyFromEnv, isJwkMaterial } from './jwt'
 export type { MintTenantJwtParams } from './jwt'
 
 export {

@@ -65,6 +65,12 @@ export async function getCmsNodeType(db: Db, resource: 'sections' | 'items', id:
   return (data?.[col] as string | undefined) ?? null
 }
 
+/** HU-378 · Ventana de publicación guardada de una página (acotada por RLS). */
+export async function getCmsPage(db: Db, key: string): Promise<{ data: Record<string, unknown> | null }> {
+  const { data } = await t(db).from('pages').select('*').eq('key', key).maybeSingle()
+  return { data: (data as Record<string, unknown> | null) ?? null }
+}
+
 // ── navegación ───────────────────────────────────────────────────────────────
 
 export async function listNavItemsResult(db: Db): Promise<{ data: NavRow[] | null; error: PostgrestError | null }> {
