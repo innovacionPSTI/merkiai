@@ -2,6 +2,7 @@ import { getVariantTypes, getProductName, getProductForEdit, listCategoryOptions
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import ProductForm from '../ProductForm'
+import { aiConfigured } from '@/lib/ai-context'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 
@@ -33,7 +34,7 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <ProductForm product={product} categories={categories ?? []} variantTypes={variantTypes} />
+      <ProductForm product={product} categories={categories ?? []} variantTypes={variantTypes} aiEnabled={aiConfigured()} />
     </div>
   )
 }

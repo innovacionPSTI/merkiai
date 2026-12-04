@@ -2271,6 +2271,22 @@ const adminEn: Record<string, string> = {
   "Aún no has configurado tu correo. Conecta tu cuenta de Resend o tu servidor SMTP. Durante el periodo de prueba, los correos de pedidos salen con el remitente de la plataforma.": "You have not set up your email yet. Connect your Resend account or your SMTP server. During the trial period, order emails go out with the platform sender.",
   "El correo no está configurado. Ve a Configuración → Emails.": "Email is not configured. Go to Settings → Emails.",
   "El dominio del remitente aún no está verificado. Crea los registros DNS y pulsa «Verificar dominio».": "The sender domain is not verified yet. Create the DNS records and press “Verify domain”.",
+  // IA-01 · textos de producto con IA
+  "Sugerir textos con IA": "Suggest copy with AI",
+  "Tono": "Tone",
+  "Profesional": "Professional",
+  "Cercano": "Friendly",
+  "Premium": "Premium",
+  "Divertido": "Playful",
+  "Generando...": "Generating...",
+  "Generar otra": "Generate another",
+  "Generar": "Generate",
+  "Usa el nombre, la categoría, las variantes y tu descripción actual. Revisa el resultado: la IA puede equivocarse y no debe inventar datos.": "Uses the name, category, variants and your current description. Review the result: AI can make mistakes and must not invent details.",
+  "Sugerencia generada con IA": "AI-generated suggestion",
+  "Usar todo": "Use all",
+  "Usar": "Use",
+  "Escribe el nombre del producto primero.": "Enter the product name first.",
+  "No se pudo generar la sugerencia. Intenta de nuevo.": "The suggestion could not be generated. Try again.",
 }
 
 export default adminEn

@@ -4,7 +4,7 @@
 
 | ID | Historia | Prioridad | Estado |
 |----|----------|-----------|--------|
-| IA-01 | Generación asistida de descripciones y textos SEO de productos con IA | Media | 🔲 |
+| IA-01 | Generación asistida de descripciones y textos SEO de productos con IA | Media | 🟡 (v330) — en Productos → editar/nuevo, panel «Sugerir textos con IA» (tono de lista cerrada) que propone descripción, título SEO y meta descripción a partir del nombre, categoría, variantes y descripción actual; el comerciante revisa y pulsa «Usar»/«Usar todo» (nada se guarda solo). API `POST /api/admin/ai/product-copy` sobre la tubería única (guardrails, cupo `ai_generations_month` del plan —0 = no incluido—, 10/min por usuario, salida validada y ajustada a 60/160, registro). Pendiente para producción: pruebas Garak aprobadas (HU-476) + `approved` en el registro + planilla CU-IA-01 dimensión 8. |
 | IA-02 | Recomendaciones de productos (relacionados / personalizadas) | Baja | 🔲 |
 | IA-03 | Asistente de catálogo y atención (chat) sobre el contenido del CMS | Baja | 🔲 |
 

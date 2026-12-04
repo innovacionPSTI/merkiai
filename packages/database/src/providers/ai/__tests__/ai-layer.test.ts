@@ -220,3 +220,23 @@ describe('tarea product_copy (CU-IA-01)', () => {
     expect(calls[0].output?.schema.required).toEqual(['description', 'seo_title', 'meta_description'])
   })
 })
+
+describe('IA-01 · helpers de textos de producto', () => {
+  const { buildProductAttributes, clampAtWord, fitProductCopy } = jest.requireActual('../tasks')
+  it('buildProductAttributes acota y arma el bloque de datos', () => {
+    const t = buildProductAttributes({ name: '  Café  ', category: 'Bebidas', options: { Peso: ['250 g', '', '500 g'] }, notes: 'x'.repeat(5000) })
+    expect(t).toContain('Nombre: Café')
+    expect(t).toContain('Peso: 250 g, 500 g')
+    expect(t.length).toBeLessThan(3200)
+  })
+  it('clampAtWord no corta palabras ni deja puntuación colgante', () => {
+    expect(clampAtWord('Café de origen, tostado medio', 16)).toBe('Café de origen')
+    expect(clampAtWord('corto', 60)).toBe('corto')
+  })
+  it('fitProductCopy respeta 60/160', () => {
+    const r = fitProductCopy({ description: ' d ', seo_title: 'palabra '.repeat(20), meta_description: 'texto '.repeat(60) })
+    expect(r.description).toBe('d')
+    expect(r.seo_title.length).toBeLessThanOrEqual(60)
+    expect(r.meta_description.length).toBeLessThanOrEqual(160)
+  })
+})

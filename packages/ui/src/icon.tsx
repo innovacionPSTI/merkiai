@@ -11,7 +11,7 @@ export type IconName =
   | 'dashboard' | 'rocket' | 'search' | 'filter' | 'plus' | 'edit' | 'trash'
   | 'more' | 'bell' | 'external' | 'check' | 'alert' | 'clock' | 'settings'
   | 'chart' | 'calendar' | 'refresh' | 'truck' | 'ban' | 'money'
-  | 'chevron-left' | 'chevron-right' | 'close' | 'grid' | 'list' | 'lock' | 'star'
+  | 'chevron-left' | 'chevron-right' | 'close' | 'grid' | 'list' | 'lock' | 'star' | 'sparkles'
   // admin · objetos
   | 'catalog' | 'product' | 'category' | 'variant' | 'sales' | 'order'
   | 'customer' | 'users' | 'coupon' | 'content' | 'builder' | 'blog'
@@ -21,6 +21,7 @@ export type IconName =
 
 const P: Record<IconName, ReactNode> = {
   dashboard: (<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),
+  sparkles: (<><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></>),
   rocket: (<><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2" /><path d="M9 13a9 9 0 019-9c1 0 1 0 1 1a9 9 0 01-9 9" /><path d="M9 13l-2-1 1-3M11 15l1 2 3-1" /><circle cx="14.5" cy="8.5" r="1" /></>),
   search: (<><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></>),
   filter: (<path d="M3 5h18l-7 8v5l-4 2v-7z" />),
