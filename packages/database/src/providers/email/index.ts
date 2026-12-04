@@ -21,6 +21,7 @@ import type { EmailProvider } from './types'
 export type { EmailProvider, EmailPayload } from './types'
 export { ResendProvider } from './ResendProvider'
 export type { ResendConfig } from './ResendProvider'
+export * from './domains'
 
 export interface EmailProviderConfig {
   /** Provider slug — from store_config.email_provider. Defaults to 'resend'. */

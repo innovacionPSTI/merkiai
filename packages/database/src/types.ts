@@ -1760,6 +1760,51 @@ export type Database = {
         }
         Relationships: []
       }
+      email_sending_domains: {
+        Row: {
+          tenant_id: string
+          domain: string
+          from_local: string
+          provider: string
+          provider_domain_id: string | null
+          status: 'pending' | 'verifying' | 'verified' | 'failed'
+          records: Json
+          last_error: string | null
+          verified_at: string | null
+          last_checked_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          tenant_id: string
+          domain: string
+          from_local?: string
+          provider?: string
+          provider_domain_id?: string | null
+          status?: 'pending' | 'verifying' | 'verified' | 'failed'
+          records?: Json
+          last_error?: string | null
+          verified_at?: string | null
+          last_checked_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          domain?: string
+          from_local?: string
+          provider?: string
+          provider_domain_id?: string | null
+          status?: 'pending' | 'verifying' | 'verified' | 'failed'
+          records?: Json
+          last_error?: string | null
+          verified_at?: string | null
+          last_checked_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       integration_instances: {
         Row: {
           id: string

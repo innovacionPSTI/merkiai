@@ -7,6 +7,7 @@ import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
 import { maskInstance, publicProviders } from '@/lib/mask-instance'
 import IntegrationInstancesForm from '../IntegrationInstancesForm'
+import EmailDomainCard from './EmailDomainCard'
 import { getAdminTx } from '@/lib/ui-locale'
 
 export const metadata: Metadata = { title: 'Emails · Configuración' }
@@ -33,11 +34,13 @@ export default async function ConfigEmailsPage() {
         kind="email"
         apiBase="/api/admin/email-instances"
         addLabel="Agregar proveedor de correo"
-        emptyText="Aún no has configurado un proveedor de correo. Los emails transaccionales no se enviarán hasta configurarlo."
+        emptyText="Aún no has configurado un proveedor de correo propio. Si la plataforma tiene correo configurado, tus correos salen con su remitente o con tu dominio verificado (abajo)."
         instances={instances}
         providers={providers}
         showEnv={false}
       />
+      {/* HU-175 · dominio propio en la cuenta de la plataforma (solo si está configurada). */}
+      <EmailDomainCard hasOwnProvider={raw.some((i) => i.enabled)} />
     </div>
   )
 }

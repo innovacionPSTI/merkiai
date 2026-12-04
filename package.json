@@ -12,6 +12,7 @@
     "db:apply": "bash scripts/db-apply.sh",
     "db:apply:platform": "bash scripts/db-apply-platform.sh",
     "env:check": "node scripts/check-env-docs.mjs",
+    "env:separation": "node scripts/verify-env-separation.mjs",
     "i18n:check": "node scripts/check-i18n.mjs",
     "db:clients:check": "node scripts/check-db-clients.mjs",
     "db:queries:check": "node scripts/check-db-queries.mjs",
