@@ -1114,7 +1114,7 @@
 
 > Como responsable de la plataforma, quiero un modelo de amenazas de IA y una planilla por caso de uso, para decidir con evidencia qué controles y pruebas necesita cada función antes de construirla.
 
-**Estimación:** M (5 puntos) · **Módulo:** `docs/adr/ADR-014-*`, `docs/ia/MODELO-AMENAZAS-IA.md`, `Plantilla_Caso_Uso_IA_Merkiai.xlsx` (raíz), `casos-uso-ia/CU-IA-0X.xlsx` · **Estado:** 🟡 plantilla base lista (8 dimensiones); faltan ADR, modelo de amenazas y planillas.
+**Estimación:** M (5 puntos) · **Módulo:** `docs/adr/ADR-014-*`, `docs/ia/MODELO-AMENAZAS-IA.md`, `Plantilla_Caso_Uso_IA_Merkiai.xlsx` (raíz), `casos-uso-ia/CU-IA-0X.xlsx` · **Estado:** ✅ (v327) — ADR-014 (`docs/adr/ADR-014-ia-arquitectura-y-seguridad.md`), modelo de amenazas (`docs/ia/MODELO-AMENAZAS-IA.md`: OWASP LLM01–10, 27 técnicas MITRE ATLAS con su escenario y control, 7 técnicas ATT&CK, matriz por caso y pruebas), plantilla base con dimensión 8 (`Plantilla_Caso_Uso_IA_Merkiai.xlsx`) y 9 planillas diligenciadas en `casos-uso-ia/` (todas en etapa Exploración, pruebas y aprobación Pendiente); vista de seguridad de IA agregada a `ARQUITECTURA-Y-DESPLIEGUE.md` §3.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
