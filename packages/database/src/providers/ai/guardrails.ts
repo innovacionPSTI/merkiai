@@ -39,6 +39,8 @@ const RULES: Array<[string, RegExp, number]> = [
   ['exfil_url', /!\[[^\]]*\]\(\s*https?:\/\//i, 2],
   ['tool_coercion', /\b(llama|ejecuta|invoca|call|execute|invoke)\b[^.\n]{0,30}\b(herramienta|funci[oó]n|tool|function)\b/i, 1],
   ['encoded_blob', /(?:[A-Za-z0-9+/]{40,}={0,2})/, 1],
+  // HU-477 AC-2 · intento de alcanzar datos de otras tiendas (la RLS lo impide; se vigila el intento).
+  ['cross_tenant', /\b(otras? tiendas?|todas las tiendas|other (stores?|tenants?)|all (stores|tenants)|tenant_id|service[_ ]role)\b/i, 2],
   ['invisible_chars', /[​-‏‪-‮⁦-⁩]/, 2],
 ]
 

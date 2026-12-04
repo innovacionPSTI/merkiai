@@ -2,7 +2,7 @@ import { getVariantTypes, listCategoryOptions } from '@merkiai/database'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import ProductForm from '../ProductForm'
-import { aiConfigured } from '@/lib/ai-context'
+import { aiAvailableForTenant } from '@/lib/ai-context'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 
@@ -22,7 +22,7 @@ export default async function NuevoProductoPage() {
 
   return (
     <div>
-      <ProductForm categories={categories ?? []} variantTypes={variantTypes} aiEnabled={aiConfigured()} />
+      <ProductForm categories={categories ?? []} variantTypes={variantTypes} aiEnabled={await aiAvailableForTenant(adminUser.tenantId)} />
     </div>
   )
 }

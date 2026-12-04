@@ -4,7 +4,9 @@
  * HU-119 · caché y tope por tienda; sin proveedor → solo texto.
  */
 const mockMatches = jest.fn()
+const mockEnabled = jest.fn()
 jest.mock('@merkiai/database', () => ({
+  aiEnabledForTenant: (...a: unknown[]) => mockEnabled(...a),
   embeddingsFromEnv: () => null,
   semanticProductMatches: (...a: unknown[]) => mockMatches(...a),
 }))
@@ -13,7 +15,7 @@ import { semanticProductIds, __resetSemanticSearch, SEMANTIC_CALLS_PER_MINUTE } 
 const provider = { name: 'mock', model: 'm1', embed: jest.fn() } as never
 const db = {} as never
 
-beforeEach(() => { __resetSemanticSearch(); mockMatches.mockReset().mockResolvedValue([{ product_id: 3, similarity: 0.9 }]) })
+beforeEach(() => { __resetSemanticSearch(); mockEnabled.mockReset().mockResolvedValue(true); mockMatches.mockReset().mockResolvedValue([{ product_id: 3, similarity: 0.9 }]) })
 
 it('sin proveedor o consulta corta → [] (búsqueda por texto)', async () => {
   expect(await semanticProductIds(db, 't', 'abrigo', { provider: null })).toEqual([])
@@ -38,4 +40,10 @@ it('respeta el tope de llamadas por tienda y minuto', async () => {
 it('falla del proveedor → []', async () => {
   mockMatches.mockResolvedValueOnce(null)
   expect(await semanticProductIds(db, 't', 'bufanda', { provider })).toEqual([])
+})
+
+it('tienda con la IA apagada → [] sin llamar al proveedor (HU-477 AC-4)', async () => {
+  mockEnabled.mockResolvedValue(false)
+  expect(await semanticProductIds(db, 't', 'bufanda roja', { provider })).toEqual([])
+  expect(mockMatches).not.toHaveBeenCalled()
 })

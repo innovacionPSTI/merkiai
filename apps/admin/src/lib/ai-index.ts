@@ -5,7 +5,7 @@
  * borrados salen del índice. Sin proveedor de embeddings: no hace nada.
  */
 import { after } from 'next/server'
-import { embeddingsFromEnv, indexProducts, loadProductsForIndex, removeProductEmbeddings, type EmbeddingProvider, type IndexResult } from '@merkiai/database'
+import { aiEnabledForTenant, embeddingsFromEnv, indexProducts, loadProductsForIndex, removeProductEmbeddings, type EmbeddingProvider, type IndexResult } from '@merkiai/database'
 import { getAdminDb } from './admin-db'
 
 export function embeddingsProvider(): EmbeddingProvider | null {
@@ -21,6 +21,8 @@ export function embeddingsProvider(): EmbeddingProvider | null {
 export async function syncProductIndexNow(tenantId: string, ids?: number[], provider = embeddingsProvider()): Promise<IndexResult | null> {
   if (!provider) return null
   const db = getAdminDb(tenantId)
+  // HU-477 AC-4 · tienda con la IA apagada: no se envía nada al proveedor.
+  if (typeof aiEnabledForTenant === 'function' && !(await aiEnabledForTenant(db, tenantId))) return null
   const products = await loadProductsForIndex(db, tenantId, ids)
   if (ids?.length) {
     const active = new Set(products.map((p) => p.id))

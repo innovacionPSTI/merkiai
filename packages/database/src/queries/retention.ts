@@ -8,6 +8,7 @@
  *  - stock_notifications  ya avisadas con más de 180 días.
  *  - web_vitals           30 días.
  *  - rate_limit_counters  ventanas sin uso hace más de 2 días.
+ *  - ai_events            180 días (HU-477).
  * Configurable por ambiente con `RETENTION_AUDIT_DAYS` (mín. 365) y
  * `RETENTION_EMAIL_DAYS` (mín. 30). Tolerante: una tabla ausente no frena las demás.
  */
@@ -43,6 +44,8 @@ export function retentionPolicy(env: Record<string, string | undefined> = proces
     { table: 'stock_notifications', column: 'notified_at', days: 180, notNull: 'notified_at' },
     { table: 'web_vitals', column: 'created_at', days: 30 },
     { table: 'rate_limit_counters', column: 'updated_at', days: 2 },
+    // HU-477 AC-5 · registro de IA (sin texto ni datos personales).
+    { table: 'ai_events', column: 'created_at', days: 180 },
   ]
 }
 

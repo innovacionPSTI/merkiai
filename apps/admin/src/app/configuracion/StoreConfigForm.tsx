@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, useEffect } from 'react'
 import type { StoreConfig, TrustBadge } from '@merkiai/database'
 import ImageUpload from '@/components/ImageUpload'
 import { T } from '@merkiai/ui'
@@ -60,6 +60,14 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
   // HU-110 · retiro en tienda (solo si la migración e17/84 ya corrió).
   const pickupAvailable = Boolean(initialConfig && 'pickup_enabled' in initialConfig && initialConfig.pickup_enabled !== undefined)
   const [pickupEnabled, setPickupEnabled] = useState<boolean>(initialConfig?.pickup_enabled ?? false)
+  // HU-477 · interruptor de IA de la tienda (solo si la migración e17/100 ya corrió).
+  const aiToggleAvailable = Boolean(initialConfig && 'ai_enabled' in initialConfig && initialConfig.ai_enabled !== undefined)
+  const [aiEnabled, setAiEnabled] = useState<boolean>(initialConfig?.ai_enabled !== false)
+  const [aiUsage, setAiUsage] = useState<{ total: number; ok: number; blocked: number; failed: number } | null>(null)
+  useEffect(() => {
+    if (!aiToggleAvailable) return
+    fetch('/api/admin/ai/usage').then((r) => (r.ok ? r.json() : null)).then((d) => d && setAiUsage(d)).catch(() => undefined)
+  }, [aiToggleAvailable])
   // HU-179 · ruteo de despacho (solo si la migración e17/86 corrió).
   const routingAvailable = Boolean(initialConfig && 'fulfillment_routing_mode' in initialConfig && initialConfig.fulfillment_routing_mode !== undefined)
   const [routingAuto, setRoutingAuto] = useState<boolean>(initialConfig?.fulfillment_routing_mode === 'auto')
@@ -114,6 +122,7 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           low_stock_threshold:    lowStockThreshold,
           ...(cartReminderAvailable ? { abandoned_cart_enabled: cartReminder, abandoned_cart_delay_hours: cartDelayHours } : {}),
           ...(pickupAvailable ? { pickup_enabled: pickupEnabled } : {}),
+          ...(aiToggleAvailable ? { ai_enabled: aiEnabled } : {}),
           ...(routingAvailable ? { fulfillment_routing_mode: routingAuto ? 'auto' : 'default' } : {}),
           trust_badges:       badges,
           // HU-371 · editorial: solo se envía si NO está en el Constructor (evita sobrescribir)
@@ -599,6 +608,27 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
             <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} className="h-4 w-4" />
             <span className="font-brand text-sm font-semibold text-brand-primary"><T>Ofrecer retiro en tienda en el pago</T></span>
           </label>
+        </div>
+      )}
+
+      {/* Inteligencia artificial (HU-477 AC-4) */}
+      {aiToggleAvailable && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm space-y-3">
+          <div>
+            <h2 className="font-display text-brand-primary text-lg mb-0.5"><T>Inteligencia artificial</T></h2>
+            <p className="font-brand text-xs text-brand-primary/40">
+              <T>Activa las funciones con IA de la tienda: sugerencias de textos de producto en el panel y búsqueda inteligente en el sitio. Si la desactivas, no se envía ningún dato a proveedores de IA y la búsqueda funciona solo por texto.</T>
+            </p>
+          </div>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="h-4 w-4" />
+            <span className="font-brand text-sm font-semibold text-brand-primary"><T>Usar inteligencia artificial en esta tienda</T></span>
+          </label>
+          {aiUsage && aiUsage.total > 0 && (
+            <p className="font-brand text-xs text-brand-primary/50">
+              {tx('Últimos 30 días: {total} usos de IA · {ok} correctos · {blocked} bloqueados por seguridad · {failed} con error.', aiUsage)}
+            </p>
+          )}
         </div>
       )}
 

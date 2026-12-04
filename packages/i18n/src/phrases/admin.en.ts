@@ -2287,6 +2287,16 @@ const adminEn: Record<string, string> = {
   "Usar": "Use",
   "Escribe el nombre del producto primero.": "Enter the product name first.",
   "No se pudo generar la sugerencia. Intenta de nuevo.": "The suggestion could not be generated. Try again.",
+  // HU-137/477 · búsqueda inteligente e interruptor de IA
+  "Inteligencia artificial": "Artificial intelligence",
+  "Activa las funciones con IA de la tienda: sugerencias de textos de producto en el panel y búsqueda inteligente en el sitio. Si la desactivas, no se envía ningún dato a proveedores de IA y la búsqueda funciona solo por texto.": "Turns on the store's AI features: product copy suggestions in the panel and smart search on the site. If you turn it off, no data is sent to AI providers and search works by text only.",
+  "Usar inteligencia artificial en esta tienda": "Use artificial intelligence in this store",
+  "Últimos 30 días: {total} usos de IA · {ok} correctos · {blocked} bloqueados por seguridad · {failed} con error.": "Last 30 days: {total} AI uses · {ok} successful · {blocked} blocked for security · {failed} with errors.",
+  "Búsqueda inteligente": "Smart search",
+  "Indexando...": "Indexing...",
+  "No se pudo reindexar. Intenta de nuevo.": "Could not reindex. Try again.",
+  "Índice actualizado: {indexed} nuevos o cambiados, {skipped} sin cambios, {failed} con error.": "Index updated: {indexed} new or changed, {skipped} unchanged, {failed} with errors.",
+  "Productos en el índice de búsqueda inteligente: {n}": "Products in the smart search index: {n}",
 }
 
 export default adminEn

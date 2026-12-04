@@ -7,6 +7,7 @@
 const mockRun = jest.fn()
 const mockUser = jest.fn()
 const mockEnt = jest.fn()
+const mockAIOn = jest.fn()
 jest.mock('@/lib/auth', () => ({ getAdminUser: () => mockUser() }))
 jest.mock('@/lib/roles', () => ({ userCanAccess: (u: { allowedSections: string[] }, s: string) => u.allowedSections.includes(s) }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({}) }))
@@ -27,6 +28,14 @@ jest.mock('@merkiai/database', () => {
     listMarkets: async () => [],
     storeDefaultLocale: () => 'es-CO',
     getStoreEmailSettings: async () => ({ store_name: 'Tienda Demo' }),
+    aiEnabledForTenant: () => mockAIOn(),
+    aiActorHash: () => 'h',
+    insertAIEvent: async () => undefined,
+    listRecentAIEvents: async () => [],
+    assessAIAbuse: () => null,
+    logAudit: async () => undefined,
+    safeLog: () => undefined,
+    AI_ABUSE_RULES: { windowMs: 600000, volume: 40 },
   }
 })
 
@@ -41,7 +50,7 @@ const admin = { email: 'a@b.co', tenantId: 't1', allowedSections: ['productos'] 
 
 beforeEach(() => {
   process.env = { ...env, AI_ANTHROPIC_API_KEY: 'sk-test' }
-  mockRun.mockReset(); mockUser.mockReset().mockResolvedValue(admin); mockEnt.mockReset().mockResolvedValue({ entitlements: null })
+  mockRun.mockReset(); mockUser.mockReset().mockResolvedValue(admin); mockEnt.mockReset().mockResolvedValue({ entitlements: null }); mockAIOn.mockReset().mockResolvedValue(true)
 })
 afterAll(() => { process.env = env })
 
@@ -95,4 +104,12 @@ it('tono fuera de la lista se ignora; fallas se traducen a mensajes sin detalle 
 
 it('400 sin nombre', async () => {
   expect((await POST(req({ name: '  ' }))).status).toBe(400)
+})
+
+it('403 store_disabled si la tienda apagó la IA (HU-477 AC-4)', async () => {
+  mockAIOn.mockResolvedValueOnce(false)
+  const r = await POST(req({ name: 'Café' }))
+  expect(r.status).toBe(403)
+  expect((await r.json()).reason).toBe('store_disabled')
+  expect(mockRun).not.toHaveBeenCalled()
 })

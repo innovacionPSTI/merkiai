@@ -34,7 +34,8 @@ export async function POST() {
   }
   try {
     const r = await syncProductIndexNow(adminUser.tenantId)
-    return NextResponse.json(r ?? { indexed: 0, skipped: 0, failed: 0 })
+    if (!r) return NextResponse.json({ error: 'La IA está desactivada en la configuración de la tienda.' }, { status: 403 })
+    return NextResponse.json(r)
   } catch {
     return NextResponse.json({ error: 'No se pudo reindexar. Intenta de nuevo.' }, { status: 500 })
   }

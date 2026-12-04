@@ -1208,7 +1208,7 @@
 
 > Como plataforma, quiero registrar y vigilar el uso de la IA y avisar al usuario cuando interactúa con ella, para detectar ataques, responder a incidentes y cumplir con la protección de datos.
 
-**Estimación:** M (5 puntos) · **Módulo:** registro de interacciones (redacción HU-185), auditoría (HU-146), observabilidad (HU-199), UI · **Estado:** 🔲 · **Cierra:** detección y respuesta (ATT&CK T1078/T1567 aplicado a IA), transparencia y Ley 1581 de 2012.
+**Estimación:** M (5 puntos) · **Módulo:** registro de interacciones (redacción HU-185), auditoría (HU-146), observabilidad (HU-199), UI · **Estado:** 🟡 (v332) — AC-1 ✅ tabla `ai_events` (migración **e17/100**: tarea, modelo, resultado, tokens, latencia, señales; sin texto ni correo, actor como huella) + resumen de 30 días en Configuración → Inteligencia artificial. AC-2 ✅ `assessAIAbuse`: 3 bloqueos por inyección en 10 min, cualquier intento de alcanzar otras tiendas (nueva señal `cross_tenant`) o 40 peticiones en 10 min → alerta (log de error), auditoría `ai.abuse` y bloqueo del usuario 15 min. AC-3 🟡 las sugerencias se marcan «generada con IA»; el aviso de asistente llega con HU-138a. AC-4 🟡 interruptor de la tienda (`store_config.ai_enabled`): apaga textos con IA, indexado y búsqueda semántica; «atención humana» llega con el asistente. AC-5 ✅ barrido diario 180 días. · **Cierra:** detección y respuesta (ATT&CK T1078/T1567 aplicado a IA), transparencia y Ley 1581 de 2012.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

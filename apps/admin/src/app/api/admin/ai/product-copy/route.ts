@@ -21,8 +21,9 @@ import {
 export const dynamic = 'force-dynamic'
 
 /** Mensaje para el comerciante por motivo (sin detalles internos). */
-const AI_FAILURE_MESSAGES: Record<AIFailure | 'plan', { status: number; error: string }> = {
+const AI_FAILURE_MESSAGES: Record<AIFailure | 'plan' | 'store_disabled', { status: number; error: string }> = {
   plan: { status: 403, error: 'Tu plan no incluye generación con IA.' },
+  store_disabled: { status: 403, error: 'La IA está desactivada en la configuración de la tienda.' },
   disabled: { status: 503, error: 'La IA no está disponible en este momento.' },
   not_approved: { status: 503, error: 'La IA no está disponible en este momento.' },
   circuit_open: { status: 503, error: 'La IA no está disponible en este momento. Intenta en unos minutos.' },
@@ -35,7 +36,7 @@ const AI_FAILURE_MESSAGES: Record<AIFailure | 'plan', { status: number; error: s
   too_large: { status: 413, error: 'Los datos del producto son demasiado largos.' },
 }
 
-const fail = (reason: AIFailure | 'plan') => NextResponse.json({ ...{ error: AI_FAILURE_MESSAGES[reason].error }, reason }, { status: AI_FAILURE_MESSAGES[reason].status })
+const fail = (reason: AIFailure | 'plan' | 'store_disabled') => NextResponse.json({ ...{ error: AI_FAILURE_MESSAGES[reason].error }, reason }, { status: AI_FAILURE_MESSAGES[reason].status })
 
 export async function POST(req: NextRequest) {
   const adminUser = await getAdminUser()
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
 
   const tenantId = adminUser.tenantId
   const plan = await aiPlanLimit(tenantId)
-  if (!plan.ok) return fail('plan')
+  if (!plan.ok) return fail(plan.reason)
 
   const db = getAdminDb(tenantId)
   const [markets, store] = await Promise.all([
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     getStoreEmailSettings(db).catch(() => null),
   ])
 
-  const ctx = buildAIContext(tenantId, adminUser.email, plan.monthlyLimit)
+  const ctx = buildAIContext(tenantId, { email: adminUser.email, role: adminUser.role }, plan.monthlyLimit)
   const r = await runAITask<ProductCopy>(ctx, productCopyTask({
     attributes: buildProductAttributes({ name, category: body.category as string, options, notes: body.notes as string }),
     tone: tone ? PRODUCT_COPY_TONES[tone] : undefined,
