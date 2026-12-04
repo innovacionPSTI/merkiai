@@ -54,6 +54,7 @@ describe('HU-151 · derechos del titular', () => {
     expect(calls.find((c) => c.table === 'stock_notifications')?.filters).toEqual(['email=ana@example.com'])
     expect(calls.find((c) => c.table === 'customers')?.arg).toMatchObject({ email: 'borrado+c1@anonimo.invalid', name: null, phone: null, stack_id: null })
     expect(res.find((r) => r.step === 'newsletter')).toMatchObject({ ok: false })
-    expect(res.filter((r) => r.ok).length).toBe(8)
+    expect(res.filter((r) => r.ok).length).toBe(9)
+    expect(res.find((r) => r.step === 'behavior_events')).toMatchObject({ ok: true })
   })
 })

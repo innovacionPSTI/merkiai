@@ -916,7 +916,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (`events`/`interactions`), captura en web, consentimiento
-**Estado:** 🔲 Pendiente (roadmap v18) — **dato base de HU-140/141/142**
+**Estado:** ✅ (v333) — migración **e17/101** `behavior_events` (vista, búsqueda, agregar al carrito, compra; producto/categoría, búsqueda normalizada, sesión anónima `mk_sid` y cliente si inició sesión; sin IP, user-agent ni correo). AC-1 ✅ vista en la ficha, búsqueda en `/shop`, agregar al carrito desde el store y compra confirmada por el SERVIDOR (solo pedidos aprobados de las últimas 24 h, una vez por pedido y producto). AC-2 ✅ solo con consentimiento de analítica (lo verifica el servidor; el texto del aviso de cookies lo explica), búsquedas con correo/teléfono/documento se descartan, retención 365 días y borrado al suprimir los datos del cliente (HU-151). AC-3 ✅ al iniciar sesión `/api/behavior/merge` une los eventos anónimos de la sesión a la cuenta. AC-4 ✅ captura desde ya. **Dato base de HU-140/141/142**
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

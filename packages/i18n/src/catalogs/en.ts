@@ -125,7 +125,7 @@ const en = {
       body: 'We use essential cookies so the store works (session, cart, language). With your permission we also measure site usage and speed to improve it. You can change your choice at any time.',
       privacy_link: 'Privacy policy', accept_all: 'Accept all', reject: 'Essential only', preferences: 'Customize', save: 'Save preferences', close: 'Close',
       always_on: 'Always on', essential: 'Essential', essential_desc: 'Session, cart, language and favorites. Required to shop.',
-      analytics: 'Analytics and performance', analytics_desc: 'Page visits and speed, without personal data.',
+      analytics: 'Analytics and performance', analytics_desc: 'Visits, page speed and products viewed, searched or bought, to improve the store and its recommendations. No contact details.',
       marketing: 'Advertising', marketing_desc: 'Campaign measurement and personalized ads.',
       settings_link: 'Cookie preferences', rights_title: 'Your personal data',
       rights_body: 'You can download a copy of your data or ask us to delete your account from My account → Settings. We only keep what the law requires (for example, invoicing of your orders).',

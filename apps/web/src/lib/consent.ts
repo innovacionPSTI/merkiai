@@ -4,7 +4,8 @@
  * Categorías:
  *  - essential: sesión, carrito, idioma, favoritos (siempre activas; sin ellas la
  *    tienda no funciona).
- *  - analytics: medición de uso y rendimiento (Vercel Analytics, Core Web Vitals).
+ *  - analytics: medición de uso y rendimiento (Vercel Analytics, Core Web Vitals) y
+ *    eventos de comportamiento de la tienda (HU-136: vistas, búsquedas, carrito, compras).
  *  - marketing: píxeles publicitarios (reservado; hoy ninguno).
  * La decisión vive en la cookie `mk_consent` (180 días) para que el servidor la
  * lea sin parpadeo; revocable en cualquier momento. PURO.

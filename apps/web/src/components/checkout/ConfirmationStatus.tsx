@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { trackPurchaseOnce } from '@/lib/track'
+import { trackPurchaseBehavior } from '@/lib/behavior'
 
 type UiStatus = 'loading' | 'approved' | 'pending' | 'rejected' | 'generic'
 
@@ -61,7 +62,10 @@ export default function ConfirmationStatus({ order, whatsapp, txnId = null }: { 
 
       if (cancelled || !info) return
       setStatus(info.paymentStatus === 'approved' ? 'approved' : info.paymentStatus === 'rejected' ? 'rejected' : 'pending')
-      if (info.paymentStatus === 'approved') trackPurchaseOnce(order) // E22 · HU-330
+      if (info.paymentStatus === 'approved') {
+        trackPurchaseOnce(order) // E22 · HU-330
+        trackPurchaseBehavior(order) // HU-136 (el servidor confirma el pedido aprobado)
+      }
     }
 
     run()

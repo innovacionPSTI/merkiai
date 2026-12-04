@@ -129,7 +129,7 @@ const es = {
       body: 'Usamos cookies esenciales para que la tienda funcione (sesión, carrito, idioma). Con tu permiso también medimos el uso y la velocidad del sitio para mejorarlo. Puedes cambiar tu decisión cuando quieras.',
       privacy_link: 'Política de privacidad', accept_all: 'Aceptar todo', reject: 'Solo esenciales', preferences: 'Personalizar', save: 'Guardar preferencias', close: 'Cerrar',
       always_on: 'Siempre activas', essential: 'Esenciales', essential_desc: 'Sesión, carrito, idioma y favoritos. Necesarias para comprar.',
-      analytics: 'Analítica y rendimiento', analytics_desc: 'Visitas y velocidad de las páginas, sin datos personales.',
+      analytics: 'Analítica y rendimiento', analytics_desc: 'Visitas, velocidad de las páginas y productos vistos, buscados o comprados para mejorar la tienda y sus recomendaciones. Sin datos de contacto.',
       marketing: 'Publicidad', marketing_desc: 'Medición de campañas y anuncios personalizados.',
       settings_link: 'Preferencias de cookies', rights_title: 'Tus datos personales',
       rights_body: 'Puedes descargar una copia de tus datos o pedir que eliminemos tu cuenta desde Mi cuenta → Configuración. Conservamos solo lo que la ley exige (por ejemplo, la facturación de tus pedidos).',

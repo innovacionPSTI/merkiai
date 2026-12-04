@@ -96,6 +96,8 @@ export async function eraseCustomerData(db: Db, customerId: string, email: strin
   await run('wishlist', () => t(db).from('wishlist_items').delete().eq('customer_id', customerId))
   await run('cart', () => t(db).from('cart_items').delete().eq('customer_id', customerId))
   await run('segments', () => t(db).from('customer_segment_members').delete().eq('customer_id', customerId))
+  // HU-136 · eventos de comportamiento del cliente.
+  await run('behavior_events', () => t(db).from('behavior_events').delete().eq('customer_id', customerId))
   await run('stock_notifications', () => t(db).from('stock_notifications').delete().eq('email', mail))
   await run('newsletter', () => t(db).from('newsletter_subscribers').delete().eq('email', mail))
   await run('abandoned_carts', () => t(db).from('abandoned_carts').delete().eq('email', mail))
