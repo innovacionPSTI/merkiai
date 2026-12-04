@@ -899,7 +899,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database/src/providers/ai/*` (interfaz + factory), config admin, fail-safe
-**Estado:** 🔲 Pendiente (roadmap v18) — **base de todo E16**
+**Estado:** ✅ (v328) — `packages/database/src/providers/ai/`: interfaz `AIProvider` (generar + embeddings), adaptador **Anthropic** (API directa; salida estructurada forzando una herramienta con el JSON Schema del contrato; errores → códigos abstractos), **registro de modelos** por tarea con versión exacta, topes de tokens, timeout y `approved` (ninguno aprobado aún: en producción no corre hasta aprobar; base HU-475), y **tubería única `runAITask`**: guardrails de entrada (datos delimitados `<datos>`, detección heurística de inyección con umbral, seudonimización de datos personales; base HU-471) → límite de frecuencia y **cupo mensual atómico** (`ai_usage_reserve`, migración **e17/98**, fail-closed; base HU-474/225) → proveedor → **validación y saneamiento** (HU-222) → registro redactado (`logAIEvent`, base HU-477). **Corte automático**: 5 fallas en 60 s abren el circuito 120 s. Fail-safe: nunca lanza; sin `AI_ANTHROPIC_API_KEY` la IA queda desactivada. Embeddings e imágenes: pendientes de la prueba con catálogo real. 23 pruebas (proveedor simulado, sin llamadas reales).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

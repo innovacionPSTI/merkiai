@@ -36,6 +36,7 @@
 | `SUPABASE_JWT_SECRET` | **JWT secret** que firma el claim `tenant_id` (RLS). Crítico | propio | propio | propio |
 | `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` *(opcional, HU-446)* | **JWK privado** (ES256) importado en Supabase › JWT Signing Keys; si existe, reemplaza al legacy secret. Runbook `docs/RUNBOOK-JWT-SIGNING-KEYS.md` | propio | propio | propio |
 | `PLATFORM_EMAIL_API_KEY` · `PLATFORM_EMAIL_FROM` *(opcional, HU-175 · ADR-013)* | **API key solo de envío** (Resend «Sending access») + remitente de la plataforma. Respaldo **solo para tiendas en trial** y solo correo transaccional; cada tienda usa su propia cuenta o servidor | compartido-prod | compartido-dev | omitir |
+| `AI_ANTHROPIC_API_KEY` *(opcional, HU-135 · ADR-014)* | **API key** de IA de la plataforma (Anthropic, API directa). Sin ella, IA desactivada | compartido-prod | compartido-dev | omitir |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Service-role** (omite RLS); solo islas sin sesión | propio | propio | propio |
 | `CONSOLE_URL` | URL de la consola: resuelve host→tenant y, con **Merkiai Pagos** (HU-441), entrega las credenciales PayZen gestionadas y registra la comisión de cada venta. | console prod | console dev | console test |
 | `INTERNAL_API_SECRET` | **Secreto server-to-server**. Igual en las 3 apps del ambiente. Sin él (o sin `CONSOLE_URL`) Merkiai Pagos no cobra (fail-closed) | compartido-prod | compartido-dev | compartido-test |
@@ -69,6 +70,7 @@
 | `SUPABASE_JWT_SECRET` | **JWT secret** (firma `is_admin`) | = web | = web | = web |
 | `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` *(opcional, HU-446)* | **JWK privado** que firma los tokens del panel | = web | = web | = web |
 | `PLATFORM_EMAIL_API_KEY` · `PLATFORM_EMAIL_FROM` *(opcional, HU-175 · ADR-013)* | Respaldo de trial para los correos que envía el panel (estado de pedido, etc.). No gestiona dominios | = web | = web | omitir |
+| `AI_ANTHROPIC_API_KEY` *(opcional, HU-135)* | Misma llave de IA que web | = web | = web | omitir |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Service-role** de tienda | = web | = web | = web |
 | `INTERNAL_API_SECRET` | **Server-to-server**. Igual en las 3 apps del ambiente | compartido-prod | compartido-dev | compartido-test |
 | `CONSOLE_URL` | URL de la consola del ambiente (dominios, entitlements y **Plan y facturación** del tenant, HU-440). | console prod | console dev | console test |
