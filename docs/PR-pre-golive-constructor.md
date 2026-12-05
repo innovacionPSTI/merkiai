@@ -1,6 +1,6 @@
-# PR · `feature/pre-golive-constructor` → `develop`
+# Integración en `develop` (v315–v346) → `test`
 
-> Integra v315–v344: legal y formularios, pre go-live (E20/E22/E23/E26), correo por tienda (ADR-013) y la capa de IA completa (ADR-014). Incluye `feature/legal-formularios` (ya contenida).
+> `develop` ya integra (merge local, sin push) `feature/legal-formularios`, `feature/pre-golive-constructor`, `feature/integraciones-api` y `feature/traduccion-fidelizacion`: legal y formularios, pre go-live (E20/E22/E23/E26), correo por tienda (ADR-013), la capa de IA (ADR-014), webhooks + API pública (HU-165) y traducción con IA (HU-118). Sin conflictos: las ramas eran lineales sobre `develop`.
 
 ## 1. Alcance
 
@@ -12,6 +12,8 @@
 | Correo por tienda | v326 | HU-175 v2 / ADR-013 (Resend o SMTP propio, verificación de dominio, respaldo trial) |
 | IA: gobierno y seguridad | v327–v329 | HU-470 (ADR-014, amenazas, planillas), HU-135/222, HU-471/474/475, HU-476 (Garak) |
 | IA: funciones | v330–v344 | IA-01, HU-137/119/473, HU-477, HU-136, HU-138a/b + HU-472, HU-223, HU-224a/b/c (+HU-143), HU-142, HU-140, HU-141, HU-145 |
+| Integraciones | v345 | HU-165 (webhooks firmados + API pública v1; `docs/API-PUBLICA.md`) |
+| Traducción con IA | v346 | HU-118 |
 
 ## 2. Migraciones (en orden; test → staging → producción)
 
@@ -28,6 +30,7 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 7 | `e17/102_assistant.sql` | `store_config.assistant_enabled` | apagado por defecto |
 | 8 | `e17/103_affinity_segments.sql` | Segmentos tipo `cluster` + `traits` | |
 | 9 | `e17/104_order_risk.sql` | Riesgo por pedido | |
+| 10 | `e17/105_integrations.sql` | Webhooks salientes y llaves de API | triggers en `orders`/`products` |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -41,6 +44,7 @@ Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
 | `AI_ANTHROPIC_API_KEY` | web, admin | sí, para probar | sí (IA solo con modelos aprobados) |
 | `AI_VOYAGE_API_KEY` **o** `AI_COHERE_API_KEY` | web, admin | sí, para probar | sí (solo modelo aprobado) |
 | `AI_REDTEAM_ENABLED` / `AI_REDTEAM_TENANT_ID` | admin | **solo staging** | **nunca** |
+| (sin variables nuevas) cron `*/5` de webhooks en la consola | console | usa `ADMIN_APP_URL` + `INTERNAL_API_SECRET` | requiere **Vercel Pro** |
 | GitHub Environment `staging`: `STAGING_ADMIN_URL`, `INTERNAL_API_SECRET`, opcional `GISKARD_LLM_MODEL` / `GISKARD_EMBEDDING_MODEL` / `GISKARD_JUDGE_API_KEY` | CI | sí | — |
 
 Detalle en `GUIA-CONFIGURACION-AMBIENTES.md` (raíz del workspace).
@@ -66,4 +70,6 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - Productos → «Búsqueda inteligente» (reindexar) y búsqueda en `/shop`.
 - Configuración → Inteligencia artificial: apagar/encender IA y asistente; ver resumen de uso.
 - Sitio: banner de cookies → aceptar analítica → navegar → «Recomendado para ti» → asistente (si está activo).
+- Configuración → Integraciones y API: crear webhook (usar un receptor de prueba), ver la entrega `ping`, crear llave y llamar `GET /api/v1/orders`.
+- Contenido → Traducciones: «Traducir con IA» en un producto y guardar.
 - Ventas → Patrones de compra (+ resumen con IA) · Clientes → Segmentos por afinidad · Newsletter por segmento · Pedidos → riesgo y filtro.
