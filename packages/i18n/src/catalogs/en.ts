@@ -65,6 +65,16 @@ const en = {
   },
   web: {
     nav: { cart: 'Cart', menu: 'Menu', logo: 'Logo' },
+    assistant: {
+      open: 'Shopping assistant', close: 'Close assistant', title: 'Shopping assistant',
+      badge: 'AI', disclaimer: 'AI-powered assistant: it can make mistakes. Prices and availability are those shown on each product.',
+      greeting: 'Hi! Tell me what you are looking for and I will help you find or compare products.',
+      placeholder: 'Type what you are looking for…', send: 'Send', thinking: 'Searching…',
+      fallback: 'The assistant cannot answer right now. These products may help:',
+      see_search: 'See all results', human: 'Talk to a person',
+      limit: 'We received many messages in a row. Please try again in a few minutes.',
+      out_of_stock: 'Out of stock', from: 'From {price}',
+    },
     certificates: {
       title: 'Certificate verification', not_found: 'We could not find a certificate with that code. Check that it is typed correctly.',
       valid: 'Valid certificate', revoked: 'Revoked certificate', invalid: 'Invalid certificate',

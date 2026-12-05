@@ -20,6 +20,8 @@ import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
 import LocaleSuggest from '@/components/i18n/LocaleSuggest'
 import { getLocaleConfig, getPageLang } from '@/lib/request-locale'
 import { getT } from '@/lib/i18n-server'
+import AssistantWidget from '@/components/assistant/AssistantWidget'
+import { assistantEnabled } from '@/lib/assistant-server'
 
 /**
  * Claves reservadas de las REGIONES de chrome (HU-372). Son páginas del CMS
@@ -103,6 +105,8 @@ export default async function StoreShell({ children }: { children: React.ReactNo
         }}
       />
       )}
+      {/* HU-138a · asistente de compra (solo si la tienda lo activó y el plan lo incluye). */}
+      {assistantEnabled(config, entitlements) && <AssistantWidget whatsapp={config?.whatsapp_number} />}
       {localeOptions.length > 1 && (
         <div className="bg-brand-dark text-brand-cream/80">
           <div className="mx-auto max-w-7xl px-4 py-3 flex justify-center">

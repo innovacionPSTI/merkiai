@@ -129,3 +129,20 @@ export async function mergeSessionEvents(db: Db, tenantId: string, sessionId: st
       .eq('tenant_id', tenantId).eq('session_id', sessionId).is('customer_id', null)
   } catch { /* best-effort */ }
 }
+
+/** HU-138a AC-3 · últimos productos vistos en la sesión (para dar continuidad al asistente). */
+export async function recentViewedProductIds(db: Db, tenantId: string, sessionId: string, limit = 5): Promise<number[]> {
+  try {
+    const { data } = await t(db).from('behavior_events').select('product_id')
+      .eq('tenant_id', tenantId).eq('session_id', sessionId).eq('event', 'view')
+      .order('created_at', { ascending: false }).limit(30)
+    const ids: number[] = []
+    for (const r of (data ?? []) as Array<{ product_id: number | null }>) {
+      if (r.product_id && !ids.includes(r.product_id)) ids.push(r.product_id)
+      if (ids.length >= limit) break
+    }
+    return ids
+  } catch {
+    return []
+  }
+}

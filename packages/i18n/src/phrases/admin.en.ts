@@ -2297,6 +2297,9 @@ const adminEn: Record<string, string> = {
   "No se pudo reindexar. Intenta de nuevo.": "Could not reindex. Try again.",
   "Índice actualizado: {indexed} nuevos o cambiados, {skipped} sin cambios, {failed} con error.": "Index updated: {indexed} new or changed, {skipped} unchanged, {failed} with errors.",
   "Productos en el índice de búsqueda inteligente: {n}": "Products in the smart search index: {n}",
+  // HU-138a
+  "Asistente de compras en el sitio": "Shopping assistant on the site",
+  "Un chat que recomienda y compara productos de tu catálogo. Solo consulta: no crea pedidos ni cambia nada. Se identifica como asistente con IA y ofrece hablar con una persona por WhatsApp si lo configuraste.": "A chat that recommends and compares products from your catalog. Read-only: it does not create orders or change anything. It identifies itself as an AI assistant and offers to talk to a person on WhatsApp if you set it up.",
 }
 
 export default adminEn

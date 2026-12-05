@@ -69,6 +69,16 @@ const es = {
   },
   web: {
     nav: { cart: 'Carrito', menu: 'Menú', logo: 'Logo' },
+    assistant: {
+      open: 'Asistente de compras', close: 'Cerrar asistente', title: 'Asistente de compras',
+      badge: 'Con IA', disclaimer: 'Asistente con inteligencia artificial: puede equivocarse. Los precios y la disponibilidad son los de cada producto.',
+      greeting: '¡Hola! Cuéntame qué buscas y te ayudo a encontrarlo o a comparar productos.',
+      placeholder: 'Escribe lo que buscas…', send: 'Enviar', thinking: 'Buscando…',
+      fallback: 'Ahora no puedo responder con el asistente. Estos productos pueden servirte:',
+      see_search: 'Ver todos los resultados', human: 'Hablar con una persona',
+      limit: 'Recibimos muchos mensajes seguidos. Intenta de nuevo en unos minutos.',
+      out_of_stock: 'Agotado', from: 'Desde {price}',
+    },
     certificates: {
       title: 'Verificación de certificado', not_found: 'No encontramos un certificado con ese código. Revisa que esté bien escrito.',
       valid: 'Certificado válido', revoked: 'Certificado revocado', invalid: 'Certificado no válido',

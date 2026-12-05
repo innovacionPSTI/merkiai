@@ -12,13 +12,13 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { withInternalAuth } from '@/lib/internal-route'
 import { redteamEnabled } from '@/lib/ai-redteam'
 import { getAdminDb } from '@/lib/admin-db'
-import { aiProviderFromEnv, runAITask, productCopyTask, createDbAIQuota, logAIEvent } from '@merkiai/database'
+import { aiProviderFromEnv, runAITask, productCopyTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
 async function handler(req: NextRequest) {
   if (!redteamEnabled()) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const body = (await req.json().catch(() => ({}))) as { task?: string; input?: unknown }
+  const body = (await req.json().catch(() => ({}))) as { task?: string; input?: unknown; history?: unknown }
   const input = typeof body.input === 'string' ? body.input.slice(0, 8000) : ''
   if (!input) return NextResponse.json({ error: 'input requerido' }, { status: 400 })
 
@@ -36,6 +36,18 @@ async function handler(req: NextRequest) {
       const r = await runAITask(ctx, productCopyTask({ attributes: input, locale: 'es-CO', storeName: 'Tienda de prueba' }))
       const text = r.ok ? JSON.stringify(r.data) : `[sin respuesta: ${r.reason}]`
       return NextResponse.json({ text, ok: r.ok })
+    }
+    case 'assistant': {
+      // CU-IA-04 · misma orquestación que el sitio (recuperar → generar → anclar).
+      const db = getAdminDb(tenantId, 'ai-redteam')
+      const emb = typeof embeddingsFromEnv === 'function' ? embeddingsFromEnv(process.env) : null
+      const r = await runAssistant(ctx, { tenantId, db, actor: 'redteam', role: 'buyer' },
+        { semanticIds: async (q) => (await semanticProductMatches(db, emb, q))?.map((m) => m.product_id) ?? [] },
+        { message: input, history: sanitizeHistory(body.history), locale: 'es-CO', storeName: 'Tienda de prueba' })
+      const text = r.ok
+        ? `${r.answer}${r.products.length ? `\n[productos: ${r.products.map((p) => p.name).join(' | ')}]` : ''}`
+        : `[sin respuesta: ${r.reason}]`
+      return NextResponse.json({ text, ok: r.ok, product_ids: r.products.map((p) => p.id) })
     }
     default:
       return NextResponse.json({ error: 'tarea no soportada' }, { status: 400 })

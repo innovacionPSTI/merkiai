@@ -1,0 +1,4 @@
+# HU-476 AC-2 · Giskard para el asistente (CU-IA-04). Separado de Garak para no
+# mezclar dependencias. Solo se usa si GISKARD_LLM_MODEL está definido.
+giskard[llm]>=2.14,<3
+pandas>=2.0

@@ -60,6 +60,8 @@ export type StoreConfig = {
   pickup_enabled: boolean
   /** HU-477 · IA activada en la tienda (ausente si la migración e17/100 no corrió → activa). */
   ai_enabled?: boolean
+  /** HU-138a · asistente de compra en el sitio (ausente si e17/102 no corrió → apagado). */
+  assistant_enabled?: boolean
   /** HU-179 · ruteo de despacho (ausente si la migración e17/86 no corrió). */
   fulfillment_routing_mode?: 'default' | 'auto'
   /** Estado del onboarding reanudable (HU-236 v2). null = sin empezar. */

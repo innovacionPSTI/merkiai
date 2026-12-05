@@ -63,6 +63,9 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
   // HU-477 · interruptor de IA de la tienda (solo si la migración e17/100 ya corrió).
   const aiToggleAvailable = Boolean(initialConfig && 'ai_enabled' in initialConfig && initialConfig.ai_enabled !== undefined)
   const [aiEnabled, setAiEnabled] = useState<boolean>(initialConfig?.ai_enabled !== false)
+  // HU-138a · asistente de compra (solo si la migración e17/102 ya corrió).
+  const assistantToggleAvailable = Boolean(initialConfig && 'assistant_enabled' in initialConfig && initialConfig.assistant_enabled !== undefined)
+  const [assistantOn, setAssistantOn] = useState<boolean>(initialConfig?.assistant_enabled === true)
   const [aiUsage, setAiUsage] = useState<{ total: number; ok: number; blocked: number; failed: number } | null>(null)
   useEffect(() => {
     if (!aiToggleAvailable) return
@@ -123,6 +126,7 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
           ...(cartReminderAvailable ? { abandoned_cart_enabled: cartReminder, abandoned_cart_delay_hours: cartDelayHours } : {}),
           ...(pickupAvailable ? { pickup_enabled: pickupEnabled } : {}),
           ...(aiToggleAvailable ? { ai_enabled: aiEnabled } : {}),
+          ...(assistantToggleAvailable ? { assistant_enabled: assistantOn } : {}),
           ...(routingAvailable ? { fulfillment_routing_mode: routingAuto ? 'auto' : 'default' } : {}),
           trust_badges:       badges,
           // HU-371 · editorial: solo se envía si NO está en el Constructor (evita sobrescribir)
@@ -624,6 +628,15 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
             <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="h-4 w-4" />
             <span className="font-brand text-sm font-semibold text-brand-primary"><T>Usar inteligencia artificial en esta tienda</T></span>
           </label>
+          {assistantToggleAvailable && (
+            <label className="flex items-start gap-3 pl-7">
+              <input type="checkbox" checked={assistantOn && aiEnabled} disabled={!aiEnabled} onChange={(e) => setAssistantOn(e.target.checked)} className="h-4 w-4 mt-0.5" />
+              <span className="font-brand text-sm text-brand-primary">
+                <span className="font-semibold"><T>Asistente de compras en el sitio</T></span>
+                <span className="block text-xs text-brand-primary/50"><T>Un chat que recomienda y compara productos de tu catálogo. Solo consulta: no crea pedidos ni cambia nada. Se identifica como asistente con IA y ofrece hablar con una persona por WhatsApp si lo configuraste.</T></span>
+              </span>
+            </label>
+          )}
           {aiUsage && aiUsage.total > 0 && (
             <p className="font-brand text-xs text-brand-primary/50">
               {tx('Últimos 30 días: {total} usos de IA · {ok} correctos · {blocked} bloqueados por seguridad · {failed} con error.', aiUsage)}
