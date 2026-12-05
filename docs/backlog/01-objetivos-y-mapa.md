@@ -133,7 +133,7 @@ Consolidar todo el contenido gestionable (banners, secciones del home, testimoni
 | Épica (v2) | Alcance | HU / códigos |
 |-----------|---------|--------------|
 | **E15 · SEO y rendimiento** | Metadata, sitemap, robots, ISR, OG/Twitter, JSON-LD, analytics · *(roadmap: gestor de redirects 301, monitoreo Core Web Vitals)* | SEO-01…09, HU-080, HU-113/155 🔲 |
-| **E16 · Aplicación inteligente (IA)** *(roadmap)* | Capa de IA transversal: cimientos (proveedor swappable, eventos, vector store) + features (generación de contenido, asistente de compra [138a/b], búsqueda semántica/visual, personalización, clustering, patrones de compra, apariencia por chat, generación de imágenes, detección de fraude) | IA-01…03, HU-118/119, HU-135…145 🔲 |
+| **E16 · Aplicación inteligente (IA)** *(roadmap)* | Capa de IA transversal: cimientos (proveedor swappable, eventos, vector store) + features (generación de contenido, asistente de compra [138a/b], búsqueda semántica/visual, personalización, clustering, patrones de compra, apariencia por chat, generación de imágenes, detección de fraude) | IA-01…03, HU-118/119, HU-135…145, HU-222…224, HU-470…477 — 🟡 (v327–v344): ✅ capa de IA, guardrails, registro de modelos, red-team, IA-01, HU-119/136/137/138a/b/140/141/142/145/223/224; 🟡 HU-143/474/476; 🔲 HU-118, HU-139, HU-144 |
 
 **Plataforma multi-tienda**
 

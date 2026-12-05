@@ -107,7 +107,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database/src/providers/email/*` (interfaz + factory), `store_config.email_provider` (ampliar CHECK), config admin
-**Estado:** 🔲 Pendiente (roadmap v18) — **enabler de E8**
+**Estado:** ✅ (v278/v326 · HU-278 + ADR-013) — interfaz `EmailProvider` con Resend y SMTP propio (STARTTLS), registro de instancias por tienda, `sendWithConfig`; idempotencia y reintentos (HU-162).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -145,7 +145,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** config de dominio en admin, webhooks de eventos del proveedor, tabla `suppression_list`
-**Estado:** 🔲 Pendiente (roadmap v18)
+**Estado:** 🟡 (v326 · ADR-013) — dominio de envío por tienda con verificación SPF/DKIM/DMARC (API del proveedor o DNS) y bloqueo de activación sin verificar. Pendiente: rebotes y lista de supresión.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

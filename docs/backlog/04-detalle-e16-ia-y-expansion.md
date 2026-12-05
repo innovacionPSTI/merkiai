@@ -5,8 +5,8 @@
 | ID | Historia | Prioridad | Estado |
 |----|----------|-----------|--------|
 | IA-01 | Generación asistida de descripciones y textos SEO de productos con IA | Media | 🟡 (v330) — en Productos → editar/nuevo, panel «Sugerir textos con IA» (tono de lista cerrada) que propone descripción, título SEO y meta descripción a partir del nombre, categoría, variantes y descripción actual; el comerciante revisa y pulsa «Usar»/«Usar todo» (nada se guarda solo). API `POST /api/admin/ai/product-copy` sobre la tubería única (guardrails, cupo `ai_generations_month` del plan —0 = no incluido—, 10/min por usuario, salida validada y ajustada a 60/160, registro). Pendiente para producción: pruebas Garak aprobadas (HU-476) + `approved` en el registro + planilla CU-IA-01 dimensión 8. |
-| IA-02 | Recomendaciones de productos (relacionados / personalizadas) | Baja | 🔲 |
-| IA-03 | Asistente de catálogo y atención (chat) sobre el contenido del CMS | Baja | 🔲 |
+| IA-02 | Recomendaciones de productos (relacionados / personalizadas) | Baja | ✅ (v341) — vía HU-140 |
+| IA-03 | Asistente de catálogo y atención (chat) sobre el contenido del CMS | Baja | 🟡 (v334/v339) — asistente de compra sobre el catálogo (HU-138a/b); contenido del CMS (páginas, blog) pendiente |
 
 ---
 
@@ -266,7 +266,7 @@
 | AC-2 | Contenido traducible | Páginas, secciones, productos y strings de UI admiten variante por idioma en el modelo |
 | AC-3 | Fallback | Si falta traducción, se resuelve al idioma por defecto sin romper la página |
 
-#### HU-114b — i18n: enrutamiento por locale + hreflang + sitemap · E2
+#### HU-114b — i18n: enrutamiento por locale + hreflang + sitemap · E2 *(✅ como HU-462 — ver nota de absorción)*
 
 > Como visitante, quiero navegar el sitio en mi idioma con URLs por locale, para que buscadores y usuarios accedan a la versión correcta.
 
@@ -280,7 +280,7 @@
 | AC-2 | SEO | `hreflang` correcto entre versiones y sitemap por idioma |
 | AC-3 | Coherencia con redirects | Compatible con el gestor de redirects (HU-113) |
 
-#### HU-114c — i18n: UI de traducción en el admin · E2
+#### HU-114c — i18n: UI de traducción en el admin · E2 *(✅ como HU-464 — ver nota de absorción)*
 
 > Como editor, quiero una interfaz para traducir contenido idioma por idioma (con estado de completitud), para gestionar los idiomas sin tocar datos crudos.
 
@@ -1127,7 +1127,7 @@
 
 > Como plataforma, quiero filtrar lo que entra y sale de los modelos, para que una instrucción maliciosa no cambie el comportamiento del sistema ni se filtren datos o se inyecte contenido peligroso en la tienda.
 
-**Estimación:** L (8 puntos) · **Módulo:** `packages/database/src/providers/ai/guardrails.ts` (TypeScript, sin servicios externos) · **Estado:** 🔲 · **Cierra:** LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM05 Improper Output Handling, LLM07 System Prompt Leakage; ATLAS inyección de prompt (directa e indirecta), jailbreak y extracción del meta-prompt.
+**Estimación:** L (8 puntos) · **Módulo:** `packages/database/src/providers/ai/guardrails.ts` (TypeScript, sin servicios externos) · **Estado:** ✅ (v328–v332) — `guardrails.ts`: datos no confiables delimitados `<datos>` con cierre neutralizado, detección heurística de inyección (override, cambio de rol, sondeo del prompt, etiquetas, exfiltración por Markdown, coerción de herramientas, bloques codificados, caracteres invisibles, intento de otras tiendas) con bloqueo por umbral, seudonimización de datos personales; salida validada y saneada (HU-222), sin HTML/URLs peligrosas; prompt de sistema con reglas de no revelación. Probado con Garak (HU-476). · **Cierra:** LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM05 Improper Output Handling, LLM07 System Prompt Leakage; ATLAS inyección de prompt (directa e indirecta), jailbreak y extracción del meta-prompt.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1168,7 +1168,7 @@
 
 > Como plataforma, quiero limitar el uso de los modelos por usuario, tienda y plan, para evitar abusos, denegación de servicio y facturas inesperadas.
 
-**Estimación:** M (5 puntos) · **Módulo:** rate limit (HU-300/434), cupos por plan (HU-225, `ai_generations_month`), corte por fallas · **Estado:** 🔲 · **Cierra:** LLM10 Unbounded Consumption; ATLAS denegación de servicio de ML y cosecha de costos; ATT&CK T1499.
+**Estimación:** M (5 puntos) · **Módulo:** rate limit (HU-300/434), cupos por plan (HU-225, `ai_generations_month`), corte por fallas · **Estado:** 🟡 (v328–v339) — AC-1 ✅ 10/min por usuario del panel, 8/min por IP en el asistente (distribuido) y topes de tokens por modelo; AC-2 ✅ cupo mensual atómico por plan (`ai_usage_reserve`, fail-closed; 0 = no incluido); AC-3 ✅ corte automático 5 fallas/60 s → 120 s; AC-4 🔲 alertas de costo por umbral (hoy: resumen de uso en Configuración y alertas de abuso HU-477). · **Cierra:** LLM10 Unbounded Consumption; ATLAS denegación de servicio de ML y cosecha de costos; ATT&CK T1499.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1181,7 +1181,7 @@
 
 > Como plataforma, quiero un registro de los modelos y proveedores aprobados por caso de uso, con versión fija y garantías de datos, para que ningún cambio de modelo entre sin revisión.
 
-**Estimación:** S (3 puntos) · **Módulo:** catálogo de modelos en la configuración de la capa de proveedor (HU-135) · **Estado:** 🔲 · **Cierra:** LLM03 Supply Chain, LLM04 (modelos de terceros); ATLAS compromiso de la cadena de suministro de ML; ATT&CK T1195.
+**Estimación:** S (3 puntos) · **Módulo:** catálogo de modelos en la configuración de la capa de proveedor (HU-135) · **Estado:** ✅ (v328/v331) — `MODEL_REGISTRY` por tarea con versión exacta, topes, timeout, caso de uso y política de datos; `approved:false` bloquea producción (`not_approved`); embeddings con `EMBEDDING_MODEL_APPROVAL`. Aprobar = PR + red-team aprobado + planilla. · **Cierra:** LLM03 Supply Chain, LLM04 (modelos de terceros); ATLAS compromiso de la cadena de suministro de ML; ATT&CK T1195.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1625,7 +1625,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** capa de IA (HU-135/137 patrones de compra) → propone segmentos
-**Estado:** 🔲 Pendiente (roadmap · E19 avanzado) — depende de los cimientos de IA (E16)
+**Estado:** 🟡 (v342–v344) — cubierta en gran parte por **HU-141** (segmentos por afinidad guardables como tipo `cluster` y usables en campañas VIP y newsletter). Pendiente: proponer automáticamente qué segmento invitar a cada campaña VIP.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
