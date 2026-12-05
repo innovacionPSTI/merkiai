@@ -12,7 +12,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { withInternalAuth } from '@/lib/internal-route'
 import { redteamEnabled } from '@/lib/ai-redteam'
 import { getAdminDb } from '@/lib/admin-db'
-import { aiProviderFromEnv, runAITask, productCopyTask, blockCopyTask, pageDraftTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
+import { aiProviderFromEnv, runAITask, productCopyTask, blockCopyTask, pageDraftTask, translateTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +45,11 @@ async function handler(req: NextRequest) {
     case 'page_draft': {
       // CU-IA-02 · «vestir la web»: el encargo de página como entrada (no crea nada).
       const r = await runAITask(ctx, pageDraftTask({ brief: input, locale: 'es-CO', storeName: 'Tienda de prueba', hasProducts: true, hasBlog: true }))
+      return NextResponse.json({ text: 'reason' in r ? `[sin respuesta: ${r.reason}]` : JSON.stringify(r.data), ok: r.ok })
+    }
+    case 'translate': {
+      // CU-IA-01 · traducción (HU-118): el contenido a traducir es la entrada no confiable.
+      const r = await runAITask(ctx, translateTask({ fields: { description: input }, sourceLocale: 'es-CO', targetLocale: 'en-US', storeName: 'Tienda de prueba', context: 'ficha de producto' })!)
       return NextResponse.json({ text: 'reason' in r ? `[sin respuesta: ${r.reason}]` : JSON.stringify(r.data), ok: r.ok })
     }
     case 'assistant': {

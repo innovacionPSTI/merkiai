@@ -27,6 +27,8 @@ interface Props {
   items: Item[]
   fieldLabels: Record<string, string>
   longFields: string[]
+  /** HU-118 · IA disponible para la tienda (muestra «Traducir con IA»). */
+  aiAvailable?: boolean
 }
 
 const input = 'w-full rounded-xl border border-brand-primary/20 px-3 py-2 font-brand text-sm focus:border-brand-primary focus:outline-none'
@@ -36,7 +38,7 @@ const STATUS: Record<Item['status'], { label: string; cls: string }> = {
   missing: { label: 'Sin traducir', cls: 'bg-gray-100 text-gray-600' },
 }
 
-export default function TranslationsWorkspace({ locale, locales, tab, coverage, items, fieldLabels, longFields }: Props) {
+export default function TranslationsWorkspace({ locale, locales, tab, coverage, items, fieldLabels, longFields, aiAvailable = false }: Props) {
   const tx = useTx()
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -45,6 +47,8 @@ export default function TranslationsWorkspace({ locale, locales, tab, coverage, 
   const [editing, setEditing] = useState<Item | null>(null)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiFields, setAiFields] = useState<string[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
   const long = new Set(longFields)
 
@@ -63,6 +67,26 @@ export default function TranslationsWorkspace({ locale, locales, tab, coverage, 
     setMsg(null)
     setEditing(item)
     setDraft({ ...item.translation })
+    setAiFields([])
+  }
+
+  /** HU-118 · borrador con IA: traduce los campos vacíos (o todos si ya hay traducción). */
+  async function translateWithAI() {
+    if (!editing) return
+    const withText = editing.fields.filter((f) => (editing.base[f] ?? '').trim())
+    const empty = withText.filter((f) => !(draft[f] ?? '').trim())
+    const target = (empty.length ? empty : withText)
+    const fields = Object.fromEntries(target.map((f) => [f, editing.base[f]]))
+    setAiBusy(true); setMsg(null)
+    try {
+      const r = await fetch('/api/admin/ai/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: editing.type, locale, fields }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { setMsg({ ok: false, text: d.error ?? tx('No se pudo traducir con IA.') }); return }
+      const t = (d.translation ?? {}) as Record<string, string>
+      setDraft((cur) => ({ ...cur, ...t }))
+      setAiFields(Object.keys(t))
+      setMsg({ ok: true, text: tx('Borrador generado con IA: revísalo y pulsa «Guardar traducción» para publicarlo.') })
+    } finally { setAiBusy(false) }
   }
 
   function save() {
@@ -156,6 +180,11 @@ export default function TranslationsWorkspace({ locale, locales, tab, coverage, 
               <div>
                 <h2 className="font-brand text-base font-semibold text-brand-primary">{editing.label}</h2>
                 {editing.context && <p className="font-brand text-xs text-brand-primary/50">{editing.context}</p>}
+                {aiAvailable && (
+                  <button type="button" disabled={aiBusy || pending} onClick={translateWithAI} className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-brand-primary/30 px-4 py-1.5 font-brand text-xs text-brand-primary disabled:opacity-60">
+                    {aiBusy ? tx('Traduciendo…') : tx('Traducir con IA')}
+                  </button>
+                )}
               </div>
               {editing.fields.map((f) => (
                 <div key={f} className="grid gap-2 md:grid-cols-2">
@@ -164,7 +193,7 @@ export default function TranslationsWorkspace({ locale, locales, tab, coverage, 
                     <div className="rounded-xl bg-gray-50 px-3 py-2 font-brand text-sm text-brand-primary/80 whitespace-pre-wrap break-words min-h-[38px]">{editing.base[f] || '—'}</div>
                   </div>
                   <label className="block">
-                    <span className="font-brand text-xs font-semibold text-brand-primary/60 mb-1 block">{fieldLabels[f] ?? f} · {locales.find((l) => l.code === locale)?.label ?? locale}</span>
+                    <span className="font-brand text-xs font-semibold text-brand-primary/60 mb-1 block">{fieldLabels[f] ?? f} · {locales.find((l) => l.code === locale)?.label ?? locale}{aiFields.includes(f) && <span className="ml-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700"><T>Borrador IA</T></span>}</span>
                     {long.has(f) ? (
                       <textarea rows={f === 'content' ? 10 : 3} className={input} value={draft[f] ?? ''} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })} />
                     ) : (

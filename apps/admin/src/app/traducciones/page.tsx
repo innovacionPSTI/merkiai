@@ -6,6 +6,7 @@ import { requireTranslations, TYPE_LABELS } from '@/lib/translations'
 import TranslationsWorkspace from './TranslationsWorkspace'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
+import { aiAvailableForTenant } from '@/lib/ai-context'
 
 export const metadata: Metadata = { title: 'Traducciones' }
 export const dynamic = 'force-dynamic'
@@ -42,6 +43,7 @@ export default async function TraduccionesPage({ searchParams }: { searchParams:
   const byTab: Record<TabKey, TranslationItem[]> = {
     product: lists[0], category: lists[1], blog_post: lists[2], page: lists[3], blocks: lists[4],
   }
+  const aiAvailable = await aiAvailableForTenant(ctx.tenantId).catch(() => false)
   const coverage = (Object.keys(byTab) as TabKey[]).map((k) => ({ key: k, label: TYPE_LABELS[k], ...coverageOf(byTab[k]) }))
 
   return (
@@ -58,6 +60,7 @@ export default async function TraduccionesPage({ searchParams }: { searchParams:
         items={byTab[tab]}
         fieldLabels={FIELD_LABELS}
         longFields={[...LONG_FIELDS]}
+        aiAvailable={aiAvailable}
       />
     </div>
   )

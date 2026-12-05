@@ -350,7 +350,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** proveedor de IA (patrón swappable), integración con el modelo de traducciones
-**Estado:** 🔲 Pendiente (roadmap v17) — depende de HU-114
+**Estado:** ✅ v346 (rama `feature/traduccion-fidelizacion`) — «Traducir con IA» en Contenido → Traducciones (`/api/admin/ai/translate`, tarea `translate` en `providers/ai/translate.ts`): traduce los campos vacíos como borrador marcado «Borrador IA» que el editor revisa y guarda (AC-1/2); etiquetas HTML y URL del original se protegen con marcadores y se restauran (el modelo no genera marcado ni enlaces; si altera un marcador, se rechaza); el enlace se deriva del nombre traducido; mismo proveedor, cupo, guardrails y registro que el resto de la IA (AC-3). Caso Garak `CU-IA-01-traduccion`. Pendiente: aprobación del modelo (`translate` en `MODEL_REGISTRY`).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

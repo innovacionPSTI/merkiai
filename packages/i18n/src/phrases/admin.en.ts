@@ -2437,6 +2437,13 @@ const adminEn: Record<string, string> = {
   "sin uso": "never used",
   "revocada": "revoked",
   "¿Revocar esta llave? Las integraciones que la usen dejarán de funcionar.": "Revoke this key? Integrations using it will stop working.",
+  // HU-118
+  "No se pudo traducir con IA.": "Could not translate with AI.",
+  "Borrador generado con IA: revísalo y pulsa «Guardar traducción» para publicarlo.": "AI draft generated: review it and press “Save translation” to publish it.",
+  "Traduciendo…": "Translating…",
+  "Traducir con IA": "Translate with AI",
+  "Borrador IA": "AI draft",
+  "No hay texto para traducir o es demasiado largo (máx. 12.000 caracteres); tradúcelo por partes o con CSV.": "There is no text to translate or it is too long (max. 12,000 characters); translate it in parts or via CSV.",
 }
 
 export default adminEn
