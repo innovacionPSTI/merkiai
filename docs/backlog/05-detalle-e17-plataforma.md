@@ -219,7 +219,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** registro de webhooks, firma HMAC, API keys, cola con reintentos
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ v345 (rama `feature/integraciones-api`) — migración `e17/105_integrations` (outbox con triggers en `orders`/`products`), `queries/integrations.ts`, Configuración → Integraciones y API, API `/api/v1/orders|products`, entregas cada 5 min desde la consola (`/api/internal/webhooks/sweep`). Doc: `docs/API-PUBLICA.md`. Pendiente operativo: correr la migración y probar contra un receptor real en test.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

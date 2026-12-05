@@ -10,6 +10,7 @@
  *  - rate_limit_counters  ventanas sin uso hace más de 2 días.
  *  - ai_events            180 días (HU-477).
  *  - behavior_events      365 días (HU-136).
+ *  - webhook_deliveries   30 días (HU-165).
  * Configurable por ambiente con `RETENTION_AUDIT_DAYS` (mín. 365) y
  * `RETENTION_EMAIL_DAYS` (mín. 30). Tolerante: una tabla ausente no frena las demás.
  */
@@ -49,6 +50,8 @@ export function retentionPolicy(env: Record<string, string | undefined> = proces
     { table: 'ai_events', column: 'created_at', days: 180 },
     // HU-136 AC-2 · eventos de comportamiento (con consentimiento).
     { table: 'behavior_events', column: 'created_at', days: 365 },
+    // HU-165 · registro de entregas de webhooks.
+    { table: 'webhook_deliveries', column: 'created_at', days: 30 },
   ]
 }
 

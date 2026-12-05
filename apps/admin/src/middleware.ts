@@ -84,6 +84,11 @@ async function route(request: NextRequest, reqHeaders: Headers): Promise<NextRes
     return NextResponse.next({ request: { headers: requestHeaders } })
   }
 
+  // ── API pública v1 (HU-165): autentica con llave de API en la propia ruta ───
+  if (pathname.startsWith('/api/v1/')) {
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
+
   // ── Verificar sesión Stack Auth ───────────────────────────────────────────
   const user = await stackServerApp.getUser()
   if (!user) {
