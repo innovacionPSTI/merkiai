@@ -1038,7 +1038,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** analítica sobre eventos/pedidos (HU-136), panel de insights (± resumen con LLM)
-**Estado:** 🔲 Pendiente (roadmap v18)
+**Estado:** ✅ (v340) — Ventas → **Patrones de compra** (`/reportes/patrones`): AC-1 productos comprados juntos (pedidos, soporte, confianza, lift; mínimo 2 pedidos), embudo por producto (vistas → carrito → compra), pedidos por día y hora (UTC), tendencia semanal y abandono de carrito por sesión; solo pedidos pagados y cifras agregadas. AC-2 «Resumen con IA» (tarea `insights`, CU-IA-08): el modelo recibe solo el resumen numérico, debe citar cifras y no inventar; mínimo 5 pedidos. AC-3 export CSV. AC-4 solo roles con acceso a Ventas.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

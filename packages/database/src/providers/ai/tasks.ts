@@ -7,6 +7,7 @@ import type { AITaskInput } from './pipeline'
 import type { OutputSpec } from './output'
 import { blockOutputSpec, validateBlockOutput } from './blocks'
 import { getBlockSchema } from '../../blocks/schema'
+import type { PurchasePatterns } from '../../queries/purchase-patterns'
 
 // ── CU-IA-01 · Textos de producto (IA-01 / HU-223) ────────────────────────────
 
@@ -140,5 +141,44 @@ export function blockCopyTask(p: BlockCopyParams): AITaskInput<Record<string, st
     ],
     output: { name: 'block_copy', description: `Textos del bloque ${schema.label}`, spec },
     validate: (raw) => validateBlockOutput(p.sectionType, raw, { textOnly: true }) as never,
+  }
+}
+
+// ── CU-IA-08 · Resumen accionable de patrones de compra (HU-142 AC-2) ────────
+
+
+export const INSIGHTS_SPEC: OutputSpec = {
+  headline: { type: 'string', description: 'Conclusión principal en una frase.', maxLength: 200, required: true },
+  findings: { type: 'string_list', description: 'Hallazgos (máx. 5), cada uno citando las cifras de los datos.', maxItems: 5, itemMaxLength: 260, required: true },
+  actions: { type: 'string_list', description: 'Acciones recomendadas (máx. 5), concretas y ligadas a un hallazgo.', maxItems: 5, itemMaxLength: 260, required: true },
+}
+
+export interface InsightsSummary { headline: string; findings: string[]; actions: string[] }
+
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+/** Datos agregados compactos para el modelo (sin clientes). PURO. */
+export function patternsDigest(p: PurchasePatterns): string {
+  return JSON.stringify({
+    periodo_dias: p.days, pedidos: p.orders,
+    comprados_juntos: p.coPurchases.slice(0, 10).map((c) => ({ a: c.nameA, b: c.nameB, pedidos: c.orders, confianza: c.confidenceAB, lift: c.lift })),
+    embudo: p.funnel.slice(0, 10).map((f) => ({ producto: f.name, vistas: f.views, carrito: f.carts, compras: f.purchases, vista_a_carrito: f.viewToCart, carrito_a_compra: f.cartToPurchase })),
+    pedidos_por_dia: Object.fromEntries(p.byWeekday.map((n, i) => [WEEKDAYS[i], n])),
+    horas_pico_utc: p.byHour.map((n, h) => ({ h, n })).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.h),
+    semanas: p.weekly.slice(-8),
+    abandono_carrito: { sesiones_con_carrito: p.cartSessions, abandonadas: p.abandonedSessions, tasa: p.abandonmentRate },
+  })
+}
+
+export function insightsTask(p: { patterns: PurchasePatterns; locale: string; storeName?: string }): AITaskInput<InsightsSummary> {
+  return {
+    task: 'insights',
+    instructions: [
+      `Tarea: resumir los patrones de compra de la tienda${p.storeName ? ` «${p.storeName.slice(0, 80)}»` : ''} para su dueño, en ${p.locale}.`,
+      'Usa SOLO las cifras de los datos; no inventes números, causas ni tendencias que no se vean. Si los datos son pocos, dilo.',
+      'Las horas están en UTC. Sé breve y concreto: hallazgos con su cifra y acciones prácticas (combos, promociones, horarios, ajustes de fichas con mucha vista y poca compra).',
+    ].join('\n'),
+    data: [{ label: 'patrones', text: patternsDigest(p.patterns), pii: 'keep' }],
+    output: { name: 'insights', description: 'Resumen accionable de patrones de compra', spec: INSIGHTS_SPEC },
   }
 }
