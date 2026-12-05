@@ -159,3 +159,50 @@ export async function storeContentFlags(db: import('../../client').Db): Promise<
   ])
   return { hasProducts: p, hasBlog: b }
 }
+
+// ── HU-224c · plan de sitio (varias páginas) ─────────────────────────────────
+
+export const SITE_PLAN_MAX_PAGES = 5
+
+export const SITE_PLAN_SPEC: OutputSpec = {
+  summary: { type: 'string', description: 'Resumen en una frase del sitio propuesto.', maxLength: 240 },
+  pages: {
+    type: 'object_list', description: `Páginas a crear (1 a ${SITE_PLAN_MAX_PAGES}), sin repetir las existentes.`, maxItems: SITE_PLAN_MAX_PAGES, required: true,
+    item: {
+      label: { type: 'string', description: 'Nombre corto de la página (menú).', maxLength: 40, minLength: 2, required: true },
+      purpose: { type: 'string', description: 'Qué debe contar y lograr esta página (será su encargo).', maxLength: 600, minLength: 15, required: true },
+    },
+  },
+}
+
+export interface SitePlan { summary?: string; pages: Array<{ label: string; purpose: string }> }
+
+export function sitePlanTask(p: { brief: string; existingPages: string[]; locale: string; storeName?: string }): AITaskInput<SitePlan> {
+  return {
+    task: 'site_design',
+    instructions: [
+      `Tarea: planear las páginas de contenido del sitio de la tienda${p.storeName ? ` «${p.storeName.slice(0, 80)}»` : ''} según el encargo.`,
+      `Idioma de salida: ${p.locale}.`,
+      `Propón entre 1 y ${SITE_PLAN_MAX_PAGES} páginas útiles (p. ej. Nosotros, Cómo comprar, Envíos y devoluciones, Preguntas frecuentes, Contacto). No propongas la tienda, el carrito ni el blog: ya existen.`,
+      'No repitas páginas que ya existen (lista en los datos). Para cada página escribe un encargo claro de qué contar; no inventes datos concretos que no estén en el encargo.',
+    ].join('\n'),
+    data: [
+      { label: 'encargo', text: p.brief.slice(0, 3000) },
+      { label: 'paginas_existentes', text: p.existingPages.slice(0, 40).map((x) => x.slice(0, 60)).join(', ') || '(ninguna)', pii: 'keep' },
+    ],
+    output: { name: 'site_plan', description: 'Plan de páginas del sitio', spec: SITE_PLAN_SPEC },
+  }
+}
+
+/** Quita páginas que ya existen (por nombre o slug) y duplicadas. PURO. */
+export function filterSitePlan(plan: SitePlan, existing: Array<{ label?: string | null; slug?: string | null }>): SitePlan {
+  const taken = new Set(existing.flatMap((e) => [slugFromLabel(e.label ?? ''), e.slug ?? '']).filter(Boolean))
+  const seen = new Set<string>()
+  const pages = (plan.pages ?? []).filter((pg) => {
+    const s = slugFromLabel(pg.label)
+    if (taken.has(s) || seen.has(s)) return false
+    seen.add(s)
+    return true
+  }).slice(0, SITE_PLAN_MAX_PAGES)
+  return { summary: plan.summary, pages }
+}

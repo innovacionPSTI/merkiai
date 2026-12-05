@@ -61,3 +61,25 @@ it('slug a partir del nombre', () => {
   expect(slugFromLabel('Nuestra Historia ✨ 2026')).toBe('nuestra-historia-2026')
   expect(slugFromLabel('!!!')).toBe('pagina')
 })
+
+describe('HU-224c · plan de sitio', () => {
+  const { SITE_PLAN_SPEC, sitePlanTask, filterSitePlan } = jest.requireActual('../page-design')
+  it('contrato: máximo 5 páginas con encargo', () => {
+    const pages = Array.from({ length: 6 }, (_, i) => ({ label: `P${i}`, purpose: 'Contar algo importante de la tienda' }))
+    expect(validateOutput(SITE_PLAN_SPEC, { pages })).toMatchObject({ ok: false })
+    expect(validateOutput(SITE_PLAN_SPEC, { pages: pages.slice(0, 3) })).toMatchObject({ ok: true })
+    expect(validateOutput(SITE_PLAN_SPEC, { pages: [{ label: 'X', purpose: 'corto' }] })).toMatchObject({ ok: false })
+  })
+  it('quita páginas existentes y duplicadas', () => {
+    const plan = { pages: [
+      { label: 'Nosotros', purpose: 'x'.repeat(20) }, { label: 'Envíos', purpose: 'x'.repeat(20) },
+      { label: 'envios', purpose: 'x'.repeat(20) }, { label: 'Contacto', purpose: 'x'.repeat(20) },
+    ] }
+    const f = filterSitePlan(plan, [{ label: 'Nosotros', slug: 'nosotros' }, { label: 'Hablemos', slug: 'contacto' }])
+    expect(f.pages.map((p: { label: string }) => p.label)).toEqual(['Envíos'])
+  })
+  it('las páginas existentes van como datos', () => {
+    const t = sitePlanTask({ brief: 'Tienda de cerámica artesanal', existingPages: ['Inicio', 'Nosotros'], locale: 'es-CO' })
+    expect(t.data[1]).toMatchObject({ label: 'paginas_existentes', text: 'Inicio, Nosotros' })
+  })
+})

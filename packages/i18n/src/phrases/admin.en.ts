@@ -2327,6 +2327,13 @@ const adminEn: Record<string, string> = {
   "No se pudo generar la propuesta. Intenta de nuevo.": "The proposal could not be generated. Try again.",
   "Ajustamos {n} colores para cumplir el contraste mínimo de lectura.": "We adjusted {n} colors to meet the minimum reading contrast.",
   "Propuesta generada con IA:": "AI-generated proposal:",
+  // HU-224c
+  "Una página": "One page",
+  "Sitio completo": "Whole site",
+  "Describe tu negocio y lo que quieres en el sitio. La IA propone hasta 5 páginas; las revisas y cada una se crea como borrador (cada página usa una generación de tu cupo). El menú no cambia: agrégalas cuando las publiques.": "Describe your business and what you want on the site. AI suggests up to 5 pages; you review them and each one is created as a draft (each page uses one generation from your quota). The menu does not change: add them once you publish.",
+  "Creando {n} de {total}: {label}": "Creating {n} of {total}: {label}",
+  "Crear {n} páginas en borrador": "Create {n} draft pages",
+  "Proponer páginas": "Suggest pages",
 }
 
 export default adminEn
