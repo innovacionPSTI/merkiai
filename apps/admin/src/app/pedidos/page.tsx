@@ -9,7 +9,7 @@ import { formatDate } from '@merkiai/i18n'
 import { moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
-import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders } from '@merkiai/database'
+import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders, ensureOrderRisk } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Pedidos' }
 export const dynamic = 'force-dynamic'
@@ -38,11 +38,13 @@ export default async function PedidosAdminPage({
   const page    = Math.max(1, Number(sp.page ?? 1))
   const offset  = (page - 1) * PAGE_SIZE
 
-  const { db: supabase } = await requireAdminDb()
+  const { db: supabase, adminUser } = await requireAdminDb()
 
   // ── Consulta principal (búsqueda: número de pedido, nombre o email) ─────
   const uncovered = sp.sin_sede === '1'
   const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered })
+  // HU-145 · riesgo de fraude/anomalía (se calcula una vez por pedido; solo señala).
+  const risk = await ensureOrderRisk(supabase, adminUser.tenantId, (orders as Array<{ id: number }>).map((o) => o.id))
   // HU-179 · aviso de pedidos que ninguna sede cubría completo.
   const uncoveredCount = await countUncoveredOrders(supabase)
   const totalPages = Math.ceil(count / PAGE_SIZE)
@@ -127,6 +129,16 @@ export default async function PedidosAdminPage({
                       <Link href={`/pedidos/${order.id}`} className="font-brand font-semibold text-brand-primary text-sm hover:underline">
                         {order.order_number}
                       </Link>
+                      {(() => {
+                        const r = risk.get(order.id)
+                        if (!r || r.level === 'low' || r.review_status === 'legit') return null
+                        const hold = r.review_status === 'hold'
+                        return (
+                          <span title={r.signals.map((x) => x.detail).join(' · ')} className={`ml-2 inline-block rounded-full px-2 py-0.5 font-brand text-[10px] font-semibold ${hold ? 'bg-red-600 text-white' : r.level === 'high' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {hold ? tx('Retenido') : r.level === 'high' ? tx('Riesgo alto') : tx('Revisar')}
+                          </span>
+                        )
+                      })()}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-brand text-sm text-brand-primary">{order.customer_name}</p>

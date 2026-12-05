@@ -2388,6 +2388,20 @@ const adminEn: Record<string, string> = {
   "Ir a Ventas VIP": "Go to VIP Sales",
   "Se usan pedidos pagados del último año y la navegación de clientes con sesión iniciada que aceptaron analítica. Solo se muestran rasgos del grupo, nunca datos de una persona.": "Paid orders from the last year and browsing of signed-in customers who accepted analytics are used. Only group traits are shown, never data about a person.",
   "Por afinidad (IA)": "By affinity (AI)",
+  // HU-145
+  "Retenido": "On hold",
+  "Riesgo alto": "High risk",
+  "Revisar": "Review",
+  "Riesgo medio": "Medium risk",
+  "Riesgo bajo": "Low risk",
+  "Riesgo de fraude": "Fraud risk",
+  "Pedido retenido: no lo despaches hasta verificarlo.": "Order on hold: do not ship it until verified.",
+  "Sin señales de riesgo.": "No risk signals.",
+  "Marcar como legítimo": "Mark as legitimate",
+  "Quitar retención": "Release hold",
+  "Retener para verificar": "Hold for verification",
+  "Revisado y marcado como legítimo.": "Reviewed and marked as legitimate.",
+  "La señal es orientativa y nunca cancela el pedido. Cada decisión queda en la auditoría.": "The signal is guidance only and never cancels the order. Every decision is recorded in the audit log.",
 }
 
 export default adminEn

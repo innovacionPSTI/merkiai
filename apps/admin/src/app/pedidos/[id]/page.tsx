@@ -1,5 +1,5 @@
 import { requireAdminDb } from '@/lib/admin-context'
-import { getReturnsForOrder, findOrderById, listShippingLocations } from '@merkiai/database'
+import { getReturnsForOrder, findOrderById, listShippingLocations, ensureOrderRisk } from '@merkiai/database'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -9,6 +9,7 @@ import ReconcileBoldButton from './ReconcileBoldButton'
 import PaymentStatusValidator from './PaymentStatusValidator'
 import ReturnsManager from './ReturnsManager'
 import FulfillmentLocation from './FulfillmentLocation'
+import OrderRiskPanel from './OrderRiskPanel'
 import { formatMoney, formatAddress, formatPhone } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 
@@ -24,7 +25,7 @@ const STATUS_ORDER = ['pending', 'processing', 'shipped', 'delivered']
 
 export default async function PedidoDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { db: supabase } = await requireAdminDb()
+  const { db: supabase, adminUser } = await requireAdminDb()
   const { data: order } = await findOrderById(Number(id), supabase, { required: true })
 
   if (!order) notFound()
@@ -38,6 +39,9 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
   const routingSupported = 'fulfillment_location_id' in (order as object)
   const shipLocations = routingSupported && !isPickupOrder ? await listShippingLocations(supabase).catch(() => []) : []
   const o179 = order as { fulfillment_location_id?: number | null; fulfillment_routing?: string | null; skydropx_shipment_id?: string | null; tracking_number?: string | null }
+
+  // HU-145 · riesgo de fraude/anomalía (solo señala; decide el operador).
+  const risk = (await ensureOrderRisk(supabase, adminUser.tenantId, [order.id])).get(order.id) ?? null
 
   // HU-107a · devoluciones del pedido (historial + gestión).
   const returns = await getReturnsForOrder(supabase, order.id).catch(() => [])
@@ -200,6 +204,8 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
               locked={!!(o179.skydropx_shipment_id || o179.tracking_number)}
             />
           )}
+          {/* HU-145 · riesgo de fraude */}
+          <OrderRiskPanel orderId={order.id} initial={risk} />
           {/* Notas internas */}
           <OrderNotes orderId={order.id} initialNotes={(order as any).internal_notes ?? null} />
 

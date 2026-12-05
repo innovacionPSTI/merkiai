@@ -1090,7 +1090,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** scoring sobre eventos/pedidos (HU-136), señal en el panel de pedidos, reglas + modelo
-**Estado:** 🔲 Pendiente (roadmap v18) — se apoya en HU-136
+**Estado:** ✅ (v343 · reglas; modelo estadístico pendiente de volumen) — `queries/order-risk.ts` + migración **e17/104** `order_risk`. Reglas con peso y motivo: monto ≥5×/≥10× la mediana, primer pedido de monto alto, ≥3 pedidos del mismo correo en 24 h, ≥2 pagos rechazados en 24 h, ≥3 correos con la misma dirección en 7 días, correo temporal, cantidades a granel, casi todo pagado con tarjeta de regalo/saldo siendo cliente nuevo, correo con patrón generado. AC-1 ✅ puntaje 0–100 y nivel (medio ≥30, alto ≥60) calculado una vez por pedido al listarlo; insignia «Revisar» / «Riesgo alto» / «Retenido» en Pedidos. AC-2 ✅ motivos legibles en el detalle y al pasar el cursor. AC-3 ✅ «Marcar como legítimo», «Retener para verificar», «Quitar retención» con auditoría `order.risk_review`. AC-4 ✅ nunca cancela ni cambia el estado del pedido. AC-5 ✅ solo datos del pedido y conteos agregados de pedidos de 30 días (sin eventos de navegación); se borra con el pedido.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
