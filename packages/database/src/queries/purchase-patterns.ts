@@ -6,12 +6,13 @@
  * semanal y abandono de carrito por sesión. Funciones puras + un cargador.
  */
 import type { Db } from '../client'
+import { recommendationLift, type RecArm } from './recommendations'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const t = (db: Db) => db as any
 
 export interface PatternOrder { created_at: string; status?: string | null; payment_status?: string | null; items?: Array<{ variant_id?: number; product_name?: string; qty?: number }> | null }
-export interface PatternEvent { event: string; product_id: number | null; session_id: string; created_at: string }
+export interface PatternEvent { event: string; product_id: number | null; session_id: string; created_at: string; ref?: string | null }
 
 export interface CoPurchase { a: number; b: number; nameA: string; nameB: string; orders: number; support: number; confidenceAB: number; lift: number }
 export interface FunnelRow { productId: number; name: string; views: number; carts: number; purchases: number; viewToCart: number; cartToPurchase: number }
@@ -26,6 +27,8 @@ export interface PurchasePatterns {
   cartSessions: number
   abandonedSessions: number
   abandonmentRate: number
+  /** HU-140 AC-4 · A/B de recomendaciones: sesiones con clic y conversión por grupo. */
+  recLift: Record<RecArm, { sessions: number; converted: number; rate: number }>
 }
 
 const paid = (o: PatternOrder) => o.status !== 'cancelled' && (o.payment_status == null || o.payment_status === 'approved')
@@ -117,6 +120,7 @@ export function computePurchasePatterns(input: { orders: PatternOrder[]; events:
     byWeekday, byHour,
     weekly: [...weekly].sort(([a], [b]) => a.localeCompare(b)).map(([week, n]) => ({ week, orders: n })),
     cartSessions: ab.cartSessions, abandonedSessions: ab.abandonedSessions, abandonmentRate: ab.rate,
+    recLift: recommendationLift(input.events),
   }
 }
 
@@ -125,7 +129,7 @@ export async function getPurchasePatterns(db: Db, tenantId: string, days = 90, n
   const since = new Date(now.getTime() - days * 86400000).toISOString()
   const [{ data: orders }, { data: events }] = await Promise.all([
     t(db).from('orders').select('created_at, status, payment_status, items').eq('tenant_id', tenantId).gte('created_at', since).order('created_at', { ascending: true }).limit(5000),
-    t(db).from('behavior_events').select('event, product_id, session_id, created_at').eq('tenant_id', tenantId).gte('created_at', since).limit(50000),
+    t(db).from('behavior_events').select('event, product_id, session_id, created_at, ref').eq('tenant_id', tenantId).gte('created_at', since).limit(50000),
   ]).then((rs) => rs.map((r) => (r?.error ? { data: [] } : r)))
   const variantIds = [...new Set(((orders ?? []) as PatternOrder[]).flatMap((o) => (o.items ?? []).map((i) => i.variant_id).filter(Boolean) as number[]))]
   const productOfVariant = new Map<number, number>()
@@ -152,5 +156,6 @@ export function patternsToCsv(p: PurchasePatterns): string {
   p.byHour.forEach((n, i) => rows.push(['hora_utc', i, '', n, '', '', '']))
   for (const w of p.weekly) rows.push(['semana', w.week, '', w.orders, '', '', ''])
   rows.push(['abandono_carrito', '', '', p.cartSessions, p.abandonedSessions, p.abandonmentRate, ''])
+  for (const a of ['personal', 'popular'] as const) rows.push(['recomendaciones_ab', a, '', p.recLift[a].sessions, p.recLift[a].converted, p.recLift[a].rate, ''])
   return rows.map((r) => r.map(esc).join(',')).join('\n')
 }

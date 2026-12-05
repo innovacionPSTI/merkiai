@@ -1004,7 +1004,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** perfil de usuario + eventos (HU-136), similitud (HU-137), motor híbrido
-**Estado:** 🔲 Pendiente (roadmap v18) — profundiza IA-02
+**Estado:** ✅ (v341) — `queries/recommendations.ts` (motor híbrido sin LLM): señales de la sesión o del cliente (vistas, carrito, compras de 30 días, con consentimiento) → candidatos por co-compra (eventos de compra 180 días), similitud con los vectores YA indexados (sin llamar al proveedor), misma categoría y populares; mezcla ponderada sin repetir lo visto/comprado; solo productos activos. AC-1 ✅ «Recomendado para ti» en la ficha y al final del home (interruptor `pdp_recommendations`, solo con e-commerce). AC-2 ✅ sin historial o sin consentimiento → populares (o destacados). AC-3 ✅ cada tarjeta dice su porqué («Porque viste…», «Se compra junto con…», «Similar a…», «Popular en la tienda»). AC-4 ✅ A/B 50/50 estable por sesión (personalizadas vs populares); el clic se registra como vista con `ref` del grupo y Ventas → Patrones de compra muestra la conversión por grupo. Nota: la co-compra usa eventos de compra (visitantes con consentimiento).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

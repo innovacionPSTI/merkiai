@@ -2367,6 +2367,11 @@ const adminEn: Record<string, string> = {
   "Jue": "Thu",
   "Vie": "Fri",
   "Sáb": "Sat",
+  // HU-140
+  "Recomendaciones: prueba A/B": "Recommendations: A/B test",
+  "La mitad de los visitantes ve recomendaciones personalizadas y la otra mitad solo las populares. Se compara cuántas sesiones con clic en una recomendación terminaron comprando.": "Half of visitors see personalized recommendations and the other half only popular ones. We compare how many sessions with a recommendation click ended up buying.",
+  "Personalizadas: {c} de {s} sesiones compraron": "Personalized: {c} of {s} sessions bought",
+  "Populares (control): {c} de {s} sesiones compraron": "Popular (control): {c} of {s} sessions bought",
 }
 
 export default adminEn

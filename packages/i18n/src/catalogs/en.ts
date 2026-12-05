@@ -65,6 +65,10 @@ const en = {
   },
   web: {
     nav: { cart: 'Cart', menu: 'Menu', logo: 'Logo' },
+    recs: {
+      title_personal: 'Recommended for you', title_popular: 'Most popular',
+      bought_together: 'Often bought with {name}', similar: 'Because you viewed {name}', same_category: 'Similar to {name}', popular: 'Popular in the store', out_of_stock: 'Out of stock',
+    },
     assistant: {
       open: 'Shopping assistant', close: 'Close assistant', title: 'Shopping assistant',
       badge: 'AI', disclaimer: 'AI-powered assistant: it can make mistakes. Prices and availability are those shown on each product.',

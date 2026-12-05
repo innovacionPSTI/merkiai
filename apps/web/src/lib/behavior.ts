@@ -7,7 +7,7 @@
 import { CONSENT_COOKIE, parseConsent, allows } from './consent'
 
 export type BehaviorEvent =
-  | { type: 'view'; productId: number; categoryId?: number | null }
+  | { type: 'view'; productId: number; categoryId?: number | null; ref?: 'rec:personal' | 'rec:popular' }
   | { type: 'search'; query: string }
   | { type: 'add_to_cart'; productId: number; quantity?: number }
 

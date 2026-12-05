@@ -22,6 +22,8 @@ export interface BehaviorEventInput {
   categoryId?: number | null
   query?: string | null
   quantity?: number | null
+  /** HU-140 · clic en una recomendación (grupo A/B). */
+  ref?: 'rec:personal' | 'rec:popular' | null
 }
 
 export interface BehaviorEventRow {
@@ -70,14 +72,15 @@ export function sanitizeBehaviorEvent(raw: unknown): BehaviorEventInput | null {
   }
   if (!productId) return null
   const qty = posInt(r.quantity)
-  return { type, productId, categoryId, quantity: type === 'add_to_cart' ? Math.min(qty ?? 1, 999) : null }
+  const ref = type === 'view' && (r.ref === 'rec:personal' || r.ref === 'rec:popular') ? r.ref : null
+  return { type, productId, categoryId, quantity: type === 'add_to_cart' ? Math.min(qty ?? 1, 999) : null, ...(ref ? { ref } : {}) }
 }
 
 export async function recordBehaviorEvents(db: Db, tenantId: string, sessionId: string, customerId: string | null, events: BehaviorEventInput[]): Promise<number> {
   const rows: BehaviorEventRow[] = events.slice(0, MAX_EVENTS_PER_BATCH).map((e) => ({
     tenant_id: tenantId, session_id: sessionId, customer_id: customerId, event: e.type,
     product_id: e.productId ?? null, category_id: e.categoryId ?? null, query: e.query ?? null,
-    quantity: e.quantity ?? null, value: null, ref: null,
+    quantity: e.quantity ?? null, value: null, ref: e.ref ?? null,
   }))
   if (!rows.length) return 0
   try {

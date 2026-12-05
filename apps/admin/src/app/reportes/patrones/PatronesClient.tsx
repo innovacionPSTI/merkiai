@@ -84,6 +84,16 @@ export default function PatronesClient({ aiEnabled }: { aiEnabled: boolean }) {
               </table>
             )}
           </section>
+          {data.recLift && (data.recLift.personal.sessions + data.recLift.popular.sessions) > 0 && (
+            <section className="rounded-2xl bg-white p-5 shadow-sm">
+              <h2 className="mb-1 font-semibold text-slate-800"><T>Recomendaciones: prueba A/B</T></h2>
+              <p className="mb-3 text-xs text-slate-500"><T>La mitad de los visitantes ve recomendaciones personalizadas y la otra mitad solo las populares. Se compara cuántas sesiones con clic en una recomendación terminaron comprando.</T></p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Stat label={tx('Personalizadas: {c} de {s} sesiones compraron', { c: data.recLift.personal.converted, s: data.recLift.personal.sessions })} value={pct(data.recLift.personal.rate)} />
+                <Stat label={tx('Populares (control): {c} de {s} sesiones compraron', { c: data.recLift.popular.converted, s: data.recLift.popular.sessions })} value={pct(data.recLift.popular.rate)} />
+              </div>
+            </section>
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="rounded-2xl bg-white p-5 shadow-sm">
               <h2 className="mb-3 font-semibold text-slate-800"><T>Pedidos por día de la semana</T></h2>
