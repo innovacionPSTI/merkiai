@@ -1055,7 +1055,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** LLM (HU-135) → cambios sobre el sistema de plantillas (HU-121/122), como borrador
-**Estado:** 🔲 Pendiente (roadmap v18) — depende de HU-121/122/128 y HU-135
+**Estado:** 🟡 (v337 · vía HU-224b) — Configuración → Temas → «Proponer con IA»: descripción en lenguaje natural → propuesta de colores (8 tokens) y fuentes (lista cerrada) con explicación. AC-1 🟡 colores y tipografía ✅; variantes de disposición pendientes. AC-2 ✅ se abre en el editor con vista previa; guardar crea un tema **inactivo**. AC-3 ✅ validación contra los tokens (#RRGGBB, fuentes permitidas) y corrección automática de contraste WCAG AA (texto, marca, precio ≥ 4.5:1; fondo claro). AC-4 ✅ el tema activo no cambia hasta activarlo; la propuesta se descarta cerrando el editor. Función del plan `ai_design`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

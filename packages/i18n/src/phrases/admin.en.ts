@@ -2317,6 +2317,16 @@ const adminEn: Record<string, string> = {
   "Crear borrador": "Create draft",
   "No se pudo crear la página. Intenta de nuevo.": "The page could not be created. Try again.",
   "Página creada con IA como borrador ✓ Revísala antes de publicarla.": "Page created with AI as a draft ✓ Review it before publishing.",
+  // HU-224b
+  "Proponer con IA": "Suggest with AI",
+  "Proponer apariencia con IA": "Suggest a look with AI",
+  "¿Cómo quieres que se vea tu sitio?": "How do you want your site to look?",
+  "Ej.: más minimalista, en tonos verdes y con una letra moderna y fácil de leer": "E.g.: more minimal, in green tones, with a modern, easy-to-read font",
+  "Verás la propuesta en el editor con vista previa y contraste. Se guarda como un tema nuevo sin activar; tu tema actual no cambia.": "You will see the proposal in the editor with preview and contrast check. It is saved as a new, inactive theme; your current theme does not change.",
+  "Proponer": "Suggest",
+  "No se pudo generar la propuesta. Intenta de nuevo.": "The proposal could not be generated. Try again.",
+  "Ajustamos {n} colores para cumplir el contraste mínimo de lectura.": "We adjusted {n} colors to meet the minimum reading contrast.",
+  "Propuesta generada con IA:": "AI-generated proposal:",
 }
 
 export default adminEn
