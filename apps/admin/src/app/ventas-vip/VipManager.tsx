@@ -7,7 +7,7 @@ import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface SegmentRules { min_orders?: number; min_total?: number; within_days?: number }
-interface Segment { id: number; name: string; type: 'manual' | 'rules'; rules: SegmentRules; member_count?: number }
+interface Segment { id: number; name: string; type: 'manual' | 'rules' | 'cluster'; rules: SegmentRules; member_count?: number }
 interface Campaign {
   id: number; name: string; segment_id: number | null; starts_at: string; ends_at: string
   status: 'scheduled' | 'active' | 'ended' | 'paused' | 'cancelled'; offer_percent: number | null; quota: number | null
@@ -126,7 +126,7 @@ function Segmentos({ initial }: { initial: Segment[] }) {
               <div className="flex-1">
                 <p className="font-brand font-semibold text-brand-primary">{s.name}</p>
                 <p className="font-brand text-xs text-brand-primary/40">
-                  {s.type === 'rules' ? tx("Por reglas") : tx("Manual")} · {s.member_count ?? 0} miembro(s)
+                  {s.type === 'rules' ? tx("Por reglas") : s.type === 'cluster' ? tx("Por afinidad (IA)") : tx("Manual")} · {s.member_count ?? 0} miembro(s)
                 </p>
               </div>
               <button onClick={() => setOpen(open === s.id ? null : s.id)}

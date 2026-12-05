@@ -99,6 +99,7 @@ const NAV: NavNode[] = [
       { kind: 'leaf', href: '/reportes/patrones', icon: <Icon name="chart" />, label: 'Patrones de compra', section: 'pedidos' },
       { kind: 'leaf', href: '/marketing', icon: <Icon name="chart" />,   label: 'Campañas', section: 'pedidos' },
       { kind: 'leaf', href: '/clientes', icon: <Icon name="customer" />, label: 'Clientes', section: 'clientes' },
+      { kind: 'leaf', href: '/clientes/afinidad', icon: <Icon name="users" />, label: 'Segmentos por afinidad', section: 'clientes' },
       { kind: 'leaf', href: '/formularios', icon: <Icon name="list" />,   label: 'Formularios', section: 'clientes' },
       { kind: 'leaf', href: '/tramites',    icon: <Icon name="audit" />,  label: 'Trámites',    section: 'clientes' },
       { kind: 'leaf', href: '/membresias',  icon: <Icon name="refresh" />, label: 'Membresías', section: 'clientes' },

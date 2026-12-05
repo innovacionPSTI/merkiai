@@ -1021,7 +1021,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** clustering sobre eventos/embeddings (HU-136/137), segmentos en admin
-**Estado:** 🔲 Pendiente (roadmap v18)
+**Estado:** ✅ (v342) — `queries/affinity-clusters.ts`: perfil por cliente (preferencia por categorías: compras ×3, carrito ×2, vistas ×1 con consentimiento; recencia, frecuencia y ticket normalizados), k-means determinista (k-means++ con semilla) y k de 2 a 5 por silueta. AC-1 ✅ grupos con nombre sugerido legible («Frecuentes · Café», «Ocasionales por reactivar · Tazas») y rasgos (categorías preferidas, pedidos y ticket promedio, recencia mediana). AC-2 🟡 se guardan como segmentos tipo `cluster` (migración **e17/103**) y se usan ya en Ventas VIP → Campañas; newsletter por segmento y uso en HU-140 quedan como siguiente paso. AC-3 ✅ Clientes → **Segmentos por afinidad**: el comerciante revisa, renombra, elige y guarda; los miembros se ajustan a mano en Ventas VIP; auditoría `segments.affinity`. AC-4 ✅ solo rasgos agregados, mínimo 20 clientes y grupos de ≥ 5 (los demás se descartan), eventos con consentimiento y retención de HU-136.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

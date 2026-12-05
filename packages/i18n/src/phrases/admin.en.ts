@@ -2372,6 +2372,22 @@ const adminEn: Record<string, string> = {
   "La mitad de los visitantes ve recomendaciones personalizadas y la otra mitad solo las populares. Se compara cuántas sesiones con clic en una recomendación terminaron comprando.": "Half of visitors see personalized recommendations and the other half only popular ones. We compare how many sessions with a recommendation click ended up buying.",
   "Personalizadas: {c} de {s} sesiones compraron": "Personalized: {c} of {s} sessions bought",
   "Populares (control): {c} de {s} sesiones compraron": "Popular (control): {c} of {s} sessions bought",
+  // HU-141
+  "Segmentos por afinidad": "Affinity segments",
+  "Guardados {n} segmentos ✓ Ya puedes usarlos en Ventas VIP → Campañas.": "{n} segments saved ✓ You can now use them in VIP Sales → Campaigns.",
+  "Calculando grupos…": "Calculating groups…",
+  "Aún no hay suficientes clientes con historial para agrupar (hay {n}; se necesitan al menos 20).": "There are not enough customers with history to group yet ({n}; at least 20 needed).",
+  "{n} clientes analizados en {k} grupos.": "{n} customers analyzed in {k} groups.",
+  "{d} clientes quedaron fuera por estar en grupos de menos de 5 (privacidad).": "{d} customers were left out because their groups had fewer than 5 (privacy).",
+  "Prefieren: {cats}": "Prefer: {cats}",
+  "Pedidos promedio: {n}": "Average orders: {n}",
+  "Ticket promedio: {v}": "Average ticket: {v}",
+  "Última compra (mediana): hace {d} días": "Last purchase (median): {d} days ago",
+  "Guardar como segmentos": "Save as segments",
+  "Recalcular": "Recalculate",
+  "Ir a Ventas VIP": "Go to VIP Sales",
+  "Se usan pedidos pagados del último año y la navegación de clientes con sesión iniciada que aceptaron analítica. Solo se muestran rasgos del grupo, nunca datos de una persona.": "Paid orders from the last year and browsing of signed-in customers who accepted analytics are used. Only group traits are shown, never data about a person.",
+  "Por afinidad (IA)": "By affinity (AI)",
 }
 
 export default adminEn
