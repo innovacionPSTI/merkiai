@@ -2402,6 +2402,12 @@ const adminEn: Record<string, string> = {
   "Retener para verificar": "Hold for verification",
   "Revisado y marcado como legítimo.": "Reviewed and marked as legitimate.",
   "La señal es orientativa y nunca cancela el pedido. Cada decisión queda en la auditoría.": "The signal is guidance only and never cancels the order. Every decision is recorded in the audit log.",
+  // HU-141/145 cierre
+  "Por revisar (riesgo)": "To review (risk)",
+  "Destinatarios": "Recipients",
+  "Todos los suscriptores activos": "All active subscribers",
+  "Segmento: {name}": "Segment: {name}",
+  "Solo reciben quienes están suscritos al newsletter; el segmento no agrega personas que no se hayan suscrito.": "Only newsletter subscribers receive it; the segment does not add people who have not subscribed.",
 }
 
 export default adminEn

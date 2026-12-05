@@ -42,7 +42,9 @@ export default async function PedidosAdminPage({
 
   // ── Consulta principal (búsqueda: número de pedido, nombre o email) ─────
   const uncovered = sp.sin_sede === '1'
-  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered })
+  // HU-145 · filtro «Por revisar» (riesgo medio/alto sin resolver o retenidos).
+  const riskReview = sp.riesgo === '1'
+  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered, riskReview })
   // HU-145 · riesgo de fraude/anomalía (se calcula una vez por pedido; solo señala).
   const risk = await ensureOrderRisk(supabase, adminUser.tenantId, (orders as Array<{ id: number }>).map((o) => o.id))
   // HU-179 · aviso de pedidos que ninguna sede cubría completo.
@@ -54,7 +56,7 @@ export default async function PedidosAdminPage({
 
   // Construye URL para los filtros conservando los demás params
   function filterHref(params: Record<string, string | undefined>) {
-    const merged = { status, q: q || undefined, ...params }
+    const merged = { status, q: q || undefined, riesgo: riskReview ? '1' : undefined, ...params }
     const qs = Object.entries(merged)
       .filter(([, v]) => v !== undefined && v !== '')
       .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
@@ -89,6 +91,12 @@ export default async function PedidosAdminPage({
           className={`font-brand text-sm rounded-full px-4 py-1.5 border transition-colors ${!status ? 'bg-brand-primary text-brand-cream border-brand-primary' : 'border-gray-200 text-brand-primary/60 hover:border-brand-primary'}`}
         >
           <T>Todos</T> {!status && count !== null && <span className="ml-1 opacity-60">({count})</span>}
+        </Link>
+        <Link
+          href={filterHref({ riesgo: riskReview ? undefined : '1', page: undefined })}
+          className={`font-brand text-sm rounded-full px-4 py-1.5 border transition-colors ${riskReview ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:border-red-400'}`}
+        >
+          <T>Por revisar (riesgo)</T>
         </Link>
         {Object.entries(STATUS_LABELS).map(([key, { label }]) => (
           <Link
