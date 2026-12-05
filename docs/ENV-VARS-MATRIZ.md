@@ -2,7 +2,7 @@
 
 > **Guard activo (HU-364):** `pnpm env:check` (y el job de CI) falla si una app usa una variable que no está en su `.env.example`. El rename `CONTROL_PLANE_URL → CONSOLE_URL` está **cerrado**: el nombre viejo ya no se lee (v262).
 >
-> **Estado (v270): casi definitiva.** En código: HU-361 (infra por tenant desde la consola),
+> **Estado (v325): definitiva para el código.** El guard `pnpm env:check` exige que toda variable usada esté en su `.env.example` **y en esta matriz** (HU-364 AC-1). La separación de producción (AC-4) se verifica con `node scripts/verify-env-separation.mjs` sobre los archivos que exporta Vercel. Antes: En código: HU-361 (infra por tenant desde la consola),
 > HU-362 (vault AWS KMS), HU-364 (rename `CONSOLE_URL`), HU-440/441/442 (billing y pasarelas
 > PayZen), HU-431 (Cloudflare for SaaS), HU-432 (storage R2/S3), HU-434 parcial (rate limit en
 > Redis) y hardening v269–v270 (CSP con nonce, RLS de storage). Falta para congelarla: separar
@@ -34,6 +34,11 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase de tienda | propio | propio | propio |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon/publishable key de ese Supabase | propio | propio | propio |
 | `SUPABASE_JWT_SECRET` | **JWT secret** que firma el claim `tenant_id` (RLS). Crítico | propio | propio | propio |
+| `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` *(opcional, HU-446)* | **JWK privado** (ES256) importado en Supabase › JWT Signing Keys; si existe, reemplaza al legacy secret. Runbook `docs/RUNBOOK-JWT-SIGNING-KEYS.md` | propio | propio | propio |
+| `PLATFORM_EMAIL_API_KEY` · `PLATFORM_EMAIL_FROM` *(opcional, HU-175 · ADR-013)* | **API key solo de envío** (Resend «Sending access») + remitente de la plataforma. Respaldo **solo para tiendas en trial** y solo correo transaccional; cada tienda usa su propia cuenta o servidor | compartido-prod | compartido-dev | omitir |
+| `AI_ANTHROPIC_API_KEY` *(opcional, HU-135 · ADR-014)* | **API key** de IA de la plataforma (Anthropic, API directa). Sin ella, IA desactivada | compartido-prod | compartido-dev | omitir |
+| `AI_VOYAGE_API_KEY` *(opcional, HU-137/119)* | **API key** de embeddings (Voyage, `voyage-4`, 1024 dims) para la búsqueda semántica. Tiene prioridad sobre Cohere | compartido-prod | compartido-dev | omitir |
+| `AI_COHERE_API_KEY` *(opcional, HU-137/119)* | **API key** de embeddings alternativa (Cohere, `embed-v4.0`, 1024 dims) | compartido-prod | compartido-dev | omitir |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Service-role** (omite RLS); solo islas sin sesión | propio | propio | propio |
 | `CONSOLE_URL` | URL de la consola: resuelve host→tenant y, con **Merkiai Pagos** (HU-441), entrega las credenciales PayZen gestionadas y registra la comisión de cada venta. | console prod | console dev | console test |
 | `INTERNAL_API_SECRET` | **Secreto server-to-server**. Igual en las 3 apps del ambiente. Sin él (o sin `CONSOLE_URL`) Merkiai Pagos no cobra (fail-closed) | compartido-prod | compartido-dev | compartido-test |
@@ -54,7 +59,7 @@
 | `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` *(opcional, HU-434)* | Rate limit en **Redis** (Upstash REST) para cupones, gift cards y pago de saldo. Sin ellas se usa la RPC de Postgres (y memoria como último recurso) | recomendado | opcional | omitir |
 | `NEXT_PUBLIC_VITALS_SAMPLE_RATE` *(opcional, HU-155)* | Fracción de visitas que envían Core Web Vitals (0–1). Default 1 | `1` (o `0.3` con mucho tráfico) | `1` | `0` |
 | `MAINTENANCE_MODE` | Cierra la tienda si `true` | `false` | `false` | `false` |
-| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | Observabilidad opcional (guarded) | opcional | omitir | omitir |
+| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | Observabilidad opcional (guarded) | opcional | omitir | omitir |
 | ~~`DRAFT_SECRET`~~ | **Muerta** (reemplazada por preview por-tenant HU-128) | borrar | borrar | borrar |
 | ~~`DEFAULT_TENANT_ID`~~ | Fallback single-tenant; no se usa en modo estricto | omitir | omitir | omitir |
 
@@ -65,6 +70,11 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase de **tienda** (misma BD que web del ambiente) | = web prod | = web dev | = web test |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon key de ese Supabase | = web | = web | = web |
 | `SUPABASE_JWT_SECRET` | **JWT secret** (firma `is_admin`) | = web | = web | = web |
+| `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` *(opcional, HU-446)* | **JWK privado** que firma los tokens del panel | = web | = web | = web |
+| `PLATFORM_EMAIL_API_KEY` · `PLATFORM_EMAIL_FROM` *(opcional, HU-175 · ADR-013)* | Respaldo de trial para los correos que envía el panel (estado de pedido, etc.). No gestiona dominios | = web | = web | omitir |
+| `AI_ANTHROPIC_API_KEY` *(opcional, HU-135)* | Misma llave de IA que web | = web | = web | omitir |
+| `AI_VOYAGE_API_KEY` / `AI_COHERE_API_KEY` *(opcional, HU-137)* | Misma llave de embeddings que web (indexa al guardar productos) | = web | = web | omitir |
+| `AI_REDTEAM_ENABLED` · `AI_REDTEAM_TENANT_ID` *(solo staging/test, HU-476)* | Habilita el endpoint de pruebas de integridad de IA sobre una tienda de prueba. Ignorado en producción | omitir | `true` + tienda de prueba | opcional |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Service-role** de tienda | = web | = web | = web |
 | `INTERNAL_API_SECRET` | **Server-to-server**. Igual en las 3 apps del ambiente | compartido-prod | compartido-dev | compartido-test |
 | `CONSOLE_URL` | URL de la consola del ambiente (dominios, entitlements y **Plan y facturación** del tenant, HU-440). | console prod | console dev | console test |
@@ -85,7 +95,7 @@
 | `STORAGE_S3_ENDPOINT` · `STORAGE_S3_BUCKET` · `STORAGE_S3_REGION` *(solo r2/s3)* | Endpoint S3 (R2: `https://<cuenta>.r2.cloudflarestorage.com`), bucket y región (R2: `auto`) | bucket prod | bucket dev | — |
 | `STORAGE_S3_ACCESS_KEY_ID` · `STORAGE_S3_SECRET_ACCESS_KEY` *(solo r2/s3)* | **Llaves** del bucket (permiso de escritura solo sobre ese bucket). Con celdas (HU-430) pasan a kms-vault por celda | propio | propio | — |
 | `STORAGE_PUBLIC_BASE_URL` *(solo r2/s3)* | Dominio público del bucket (URL de los archivos). Mismo valor en web | media prod | media dev | — |
-| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
 | `RETENTION_AUDIT_DAYS` · `RETENTION_EMAIL_DAYS` *(opcionales, HU-185)* | Días que se conservan la auditoría (mín. 365, default 400) y el registro de correos (mín. 30, default 180) | vacío | vacío | vacío |
 
 ## merkiai-console (control plane / plataforma)
@@ -120,7 +130,7 @@
 | `HOSTING_PROJECT_ID` · `HOSTING_TEAM_ID` | Proyecto/Team Vercel del ambiente. **→ config por celda / retiro con HU-431 (Cloudflare)** | web prod | web dev | web test |
 | `HOSTING_A_RECORD` · `HOSTING_CNAME_TARGET` | Destinos DNS mostrados al comerciante. Con `cloudflare`, `HOSTING_CNAME_TARGET` = CNAME al que apuntan los comerciantes (p. ej. `customers.merkiai.com`); `HOSTING_A_RECORD` no aplica | defaults | igual | igual |
 | ~~`DOMAIN_A_RECORD` / `DOMAIN_CNAME_TARGET`~~ | **Muertas** (sustituidas por `HOSTING_*`) | borrar | borrar | borrar |
-| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_TRACES_SAMPLE_RATE`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
 
 ## Destino de cada variable (env · Vault · retiro)
 

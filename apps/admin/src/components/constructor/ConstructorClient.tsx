@@ -11,6 +11,7 @@
  */
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getBlockSchema, listTemplates, getTemplateHomeLayout } from '@merkiai/database/blocks'
+import ImageUpload from '@/components/ImageUpload'
 import { Icon, ConfirmDialog, PromptModal, WizardModal } from '@merkiai/ui'
 import SectionEditor from './SectionEditor'
 import AddBlockCatalog from './AddBlockCatalog'
@@ -19,10 +20,32 @@ import SiteSettings, { type SiteConfig } from './SiteSettings'
 import { getPreviewUrlAction } from '@/app/constructor/preview-action'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import AIPageDialog from './AIPageDialog'
 
-interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean }
+interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null; access?: string; publish_at?: string | null; unpublish_at?: string | null }
 
 // HU-350 AC-2 · etiquetas de tipo de página para el filtro de la lista.
+// HU-378 · <input type="datetime-local"> trabaja en hora local sin zona.
+function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+function localInputToIso(v: string): string | null {
+  if (!v) return null
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? null : d.toISOString()
+}
+function scheduleState(p: { enabled?: boolean; publish_at?: string | null; unpublish_at?: string | null }): 'draft' | 'scheduled' | 'live' | 'expired' {
+  if (p.enabled === false) return 'draft'
+  const now = Date.now()
+  if (p.publish_at && Date.parse(p.publish_at) > now) return 'scheduled'
+  if (p.unpublish_at && Date.parse(p.unpublish_at) <= now) return 'expired'
+  return 'live'
+}
+
 const PAGE_TYPE_LABELS: Record<string, string> = {
   landing: 'Landing', services: 'Servicios', about: 'Acerca de',
   faq: 'FAQ', content: 'Contenido', custom: 'Personalizada',
@@ -38,7 +61,7 @@ const PAGE_TYPE_DISPLAY: Record<string, string> = {
 // HU-374 · estructura de arranque por tipo de página (bloques típicos). 'custom'
 // y lo no listado nacen en blanco. Reusa los section_type del catálogo de bloques.
 const PAGE_TYPE_SEED: Record<string, string[]> = {
-  landing:  ['hero', 'cards', 'cta'],
+  landing:  ['hero', 'cards', 'form'],
   services: ['hero', 'cards', 'cta'],
   about:    ['hero', 'text'],
   faq:      ['hero', 'faq'],
@@ -676,6 +699,14 @@ export default function ConstructorClient({
             </div>
             {/* HU-350 · crear/duplicar página desde el hub (HU-369 · solo con estructura editable) */}
             {!contentMode && <button onClick={openNewPage} className="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"><T>+ Nueva página</T></button>}
+            {/* HU-224a · página en borrador generada con IA */}
+            {!contentMode && (
+              <AIPageDialog onCreated={(p) => {
+                setPageList((ps) => ps.some((x) => x.key === p.key) ? ps : [...ps, { key: p.key, label: p.label, slug: p.slug, page_type: 'content', enabled: false }])
+                setExpanded(null); setPageKey(p.key)
+                setTplMsg(tx('Página creada con IA como borrador ✓ Revísala antes de publicarla.'))
+              }} />
+            )}
             {!contentMode && <button onClick={openDuplicate} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Duplicar</T></button>}
             {/* HU-375 · estado de publicación + publicar/despublicar */}
             {(() => {
@@ -973,6 +1004,56 @@ export default function ConstructorClient({
                         <textarea defaultValue={cur?.meta_description ?? ''} rows={2} onBlur={(e) => e.target.value !== (cur?.meta_description ?? '') && savePageMeta({ meta_description: e.target.value || null })}
                           className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm resize-none" placeholder={tx("Descripción para buscadores")} />
                       </div>
+                      {/* HU-324 · imagen al compartir (Open Graph); solo si la migración e17/90 corrió. */}
+                      {cur && cur.og_image_url !== undefined && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-500 mb-1"><T>Imagen al compartir (redes)</T></label>
+                          <ImageUpload value={cur.og_image_url ?? ''} onChange={(url) => savePageMeta({ og_image_url: url || null })} bucket="content" label="" sizeClass="h-24" />
+                          <p className="text-[11px] text-slate-400 mt-1"><T>Recomendado 1200×630 px. Vacío = imagen general de la tienda.</T></p>
+                        </div>
+                      )}
+                      {/* E23 · HU-343 · intranet: quién puede ver la página (solo si la migración e17/95 corrió). */}
+                      {cur && cur.access !== undefined && cur.page_type !== 'region' && (
+                        <div>
+                          <label htmlFor="page-access" className="block text-xs font-semibold text-slate-500 mb-1"><T>Quién puede verla</T></label>
+                          <select id="page-access" value={cur.access ?? 'public'} onChange={(e) => savePageMeta({ access: e.target.value })}
+                            className="w-full h-9 rounded-lg border border-slate-300 text-sm px-2">
+                            <option value="public">{tx('Todo el público')}</option>
+                            <option value="authenticated">{tx('Solo usuarios con sesión')}</option>
+                            <option value="members">{tx('Solo miembros con membresía activa')}</option>
+                          </select>
+                          <p className="text-[11px] text-slate-400 mt-1"><T>Las páginas privadas no aparecen en buscadores ni en el buscador del sitio.</T></p>
+                        </div>
+                      )}
+                      {/* HU-378 · publicación programada (solo si la migración e17/97 corrió). */}
+                      {cur && cur.publish_at !== undefined && cur.page_type !== 'region' && (() => {
+                        const st = scheduleState(cur)
+                        const chip: Record<typeof st, [string, string]> = {
+                          draft: [tx('Borrador: no se ve aunque tenga fechas'), 'bg-slate-100 text-slate-600'],
+                          scheduled: [tx('Programada: aún no se ve'), 'bg-amber-50 text-amber-700'],
+                          live: [tx('Visible ahora'), 'bg-emerald-50 text-emerald-700'],
+                          expired: [tx('Vencida: ya no se ve'), 'bg-rose-50 text-rose-700'],
+                        }
+                        return (
+                          <fieldset className="space-y-2">
+                            <legend className="block text-xs font-semibold text-slate-500 mb-1"><T>Programar publicación</T></legend>
+                            <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${chip[st][1]}`}>{chip[st][0]}</span>
+                            <div>
+                              <label htmlFor="page-publish-at" className="block text-[11px] text-slate-500 mb-0.5"><T>Visible desde</T></label>
+                              <input id="page-publish-at" type="datetime-local" defaultValue={isoToLocalInput(cur.publish_at)} key={`pa-${pageKey}-${cur.publish_at ?? ''}`}
+                                onBlur={(e) => { const v = localInputToIso(e.target.value); if (v !== (cur.publish_at ?? null)) void savePageMeta({ publish_at: v }, tx('Programación guardada ✓')) }}
+                                className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                            </div>
+                            <div>
+                              <label htmlFor="page-unpublish-at" className="block text-[11px] text-slate-500 mb-0.5"><T>Visible hasta</T></label>
+                              <input id="page-unpublish-at" type="datetime-local" defaultValue={isoToLocalInput(cur.unpublish_at)} key={`ua-${pageKey}-${cur.unpublish_at ?? ''}`}
+                                onBlur={(e) => { const v = localInputToIso(e.target.value); if (v !== (cur.unpublish_at ?? null)) void savePageMeta({ unpublish_at: v }, tx('Programación guardada ✓')) }}
+                                className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                            </div>
+                            <p className="text-[11px] text-slate-400"><T>Vacío = sin límite. La página debe estar publicada; fuera de estas fechas no aparece en el sitio, el pie ni el buscador.</T></p>
+                          </fieldset>
+                        )
+                      })()}
                       <label className="flex items-center gap-2 text-sm text-slate-600">
                         <input type="checkbox" checked={cur?.show_in_footer === true} onChange={(e) => savePageMeta({ show_in_footer: e.target.checked })} />
                         <T>Mostrar en el footer</T>

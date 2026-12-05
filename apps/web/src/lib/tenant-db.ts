@@ -12,11 +12,12 @@
  *   1) aplicar `e17/02_rls_catalog.sql`, y
  *   2) definir `SUPABASE_JWT_SECRET` (Legacy JWT secret) en el entorno.
  */
-import { createRoutedTenantClient } from '@merkiai/tenancy'
+import { createRoutedTenantClient, tenantSigningKeyFromEnv } from '@merkiai/tenancy'
 import type { SupabaseRole } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database/types'
 import { resolveTenant, type ResolvedTenant } from './tenant-context'
 import { getDbTargetResolver, sharedTarget } from './db-target'
+import './email-fallback'
 
 /**
  * HU-362 · Construye el cliente tenant-scoped usando el **destino dedicado** si el
@@ -30,11 +31,11 @@ function buildClientFor(resolved: ResolvedTenant, role: SupabaseRole, userId: st
   // Si `dbRef` es dedicado pero no vino destino, se resuelve por tenantId (fail-closed).
   const isShared = !resolved.dbRef || resolved.dbRef === 'shared'
   const target = t ? { url: t.url, anonKey: t.anonKey, jwtSecret: t.jwtSecret } : isShared ? null : undefined
-  if (target === null && !process.env.SUPABASE_JWT_SECRET) {
+  if (target === null && !tenantSigningKeyFromEnv(process.env)) {
     throw new Error('[web] JWT secret no disponible: ni dedicatedTarget.jwtSecret ni SUPABASE_JWT_SECRET.')
   }
   return createRoutedTenantClient<Database>({
-    shared: sharedTarget(process.env.SUPABASE_JWT_SECRET),
+    shared: sharedTarget(tenantSigningKeyFromEnv(process.env)),
     tenantId: resolved.tenantId,
     userId,
     role,
@@ -48,9 +49,9 @@ function buildClientFor(resolved: ResolvedTenant, role: SupabaseRole, userId: st
  * @param tenantId tenant activo (obligatorio; resuelto por host).
  */
 export function getTenantDb(tenantId: string) {
-  const secret = process.env.SUPABASE_JWT_SECRET
+  const secret = tenantSigningKeyFromEnv(process.env)
   if (!secret) {
-    throw new Error('[web] SUPABASE_JWT_SECRET no configurado (requerido por getTenantDb)')
+    throw new Error('[web] SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET no configurado (requerido por getTenantDb)')
   }
   // Rol `anon` + tenant_id: storefront público acotado por RLS (Opción B).
   // HU-438: enrutado a la BD dedicada del tenant si aplica.
@@ -82,8 +83,8 @@ export async function getRequestTenantDb() {
 export async function getRequestCatalogDb() {
   // Fail-closed del clúster compartido: exige el secret global. Para un tenant
   // dedicado, buildClientFor usa además el jwtSecret de su destino (que lo override).
-  if (!process.env.SUPABASE_JWT_SECRET) {
-    throw new Error('[web] SUPABASE_JWT_SECRET requerido: la RLS de catálogo/contenido es obligatoria (sin service-role en el plano de tienda).')
+  if (!tenantSigningKeyFromEnv(process.env)) {
+    throw new Error('[web] SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET requerido: la RLS de catálogo/contenido es obligatoria (sin service-role en el plano de tienda).')
   }
   const resolved = await resolveTenant()
   return buildClientFor(resolved, 'anon', 'storefront-anon')
@@ -97,9 +98,9 @@ export async function getRequestCatalogDb() {
  * docs/HU-156-rls-flujos-con-sesion.md antes de cablear).
  */
 export function getUserTenantDb(userId: string, tenantId: string) {
-  const secret = process.env.SUPABASE_JWT_SECRET
+  const secret = tenantSigningKeyFromEnv(process.env)
   if (!secret) {
-    throw new Error('[web] SUPABASE_JWT_SECRET no configurado (requerido por getUserTenantDb)')
+    throw new Error('[web] SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET no configurado (requerido por getUserTenantDb)')
   }
   return createRoutedTenantClient<Database>({
     shared: sharedTarget(secret),
@@ -124,8 +125,8 @@ export async function getRequestUserTenantDb(userId: string) {
  * (crear pedido, stock, webhooks) sigue por su vía privilegiada, no por aquí.
  */
 export async function getRequestUserDb(userId: string) {
-  if (!process.env.SUPABASE_JWT_SECRET) {
-    throw new Error('[web] SUPABASE_JWT_SECRET requerido: la RLS de flujos con sesión es obligatoria.')
+  if (!tenantSigningKeyFromEnv(process.env)) {
+    throw new Error('[web] SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET requerido: la RLS de flujos con sesión es obligatoria.')
   }
   const resolved = await resolveTenant()
   return buildClientFor(resolved, 'authenticated', userId)

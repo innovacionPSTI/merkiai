@@ -13,10 +13,15 @@ jest.mock('@/lib/auth', () => ({ getAdminUser: () => mockGetAdminUser() }))
 const mockSelect = jest.fn()
 const mockFrom   = jest.fn(() => ({ select: mockSelect }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({ from: mockFrom }) }))
+const mockResolveEmailConfig = jest.fn()
+const mockSendWithConfig = jest.fn()
 jest.mock('@merkiai/database', () => ({
   // HU-439: funciones de datos reales sobre el cliente mock.
   ...require('@merkiai/database/testing').realDataFns(),
   createServerClient: () => ({ from: mockFrom }),
+  // HU-175: el envío va por el proveedor de la tienda (Resend, SMTP…).
+  resolveEmailConfig: (...a: unknown[]) => mockResolveEmailConfig(...a),
+  sendWithConfig: (...a: unknown[]) => mockSendWithConfig(...a),
 }))
 
 // Supress fetch calls for Resend
@@ -102,40 +107,24 @@ describe('GET /api/admin/newsletter', () => {
 // ── POST /api/admin/newsletter/send ──────────────────────────────────────────
 
 describe('POST /api/admin/newsletter/send', () => {
-  const storeConfig = {
-    resend_api_key:    're_test',
-    resend_from_email: 'from@test.com',
-    store_name:        'Test Store',
-  }
+  const emailConfig = { apiKey: 're_test', fromEmail: 'from@test.com', storeName: 'Test Store', provider: 'resend', source: 'tenant' }
   const activeSubscribers = [
     { email: 'a@test.com' },
     { email: 'b@test.com' },
   ]
 
-  function mockDb(config = storeConfig, subscribers = activeSubscribers) {
-    let call = 0
-    mockFrom.mockImplementation(() => {
-      call++
-      if (call === 1) {
-        // store_config query
-        return {
-          select: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({ data: config, error: null }),
-          }),
-        }
-      }
-      // newsletter_subscribers query
-      return {
-        select: jest.fn().mockReturnValue({
-          eq: jest.fn().mockResolvedValue({ data: subscribers, error: null }),
-        }),
-      }
-    })
+  function mockDb(subscribers = activeSubscribers) {
+    mockFrom.mockImplementation(() => ({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockResolvedValue({ data: subscribers, error: null }),
+      }),
+    }))
   }
 
   beforeEach(() => {
     jest.clearAllMocks()
-    ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true } as Response)
+    mockResolveEmailConfig.mockResolvedValue(emailConfig)
+    mockSendWithConfig.mockResolvedValue(undefined)
   })
 
   it('returns 401 when unauthenticated', async () => {
@@ -166,41 +155,42 @@ describe('POST /api/admin/newsletter/send', () => {
     expect(json.error).toMatch(/cuerpo/i)
   })
 
-  it('returns 422 when Resend is not configured', async () => {
+  it('returns 422 when email is not configured (marketing never uses the platform fallback)', async () => {
     mockGetAdminUser.mockResolvedValue(makeAdminUser('admin'))
-    mockDb({ resend_api_key: null as unknown as string, resend_from_email: null as unknown as string, store_name: 'Test' })
+    mockResolveEmailConfig.mockResolvedValue(null)
+    mockDb()
     const res = await POST(buildRequest({ subject: 'Test', body: 'Hello' }))
     expect(res.status).toBe(422)
     const json = await res.json()
-    expect(json.error).toMatch(/resend/i)
+    expect(json.error).toMatch(/correo no está configurado/i)
+    expect(mockResolveEmailConfig.mock.calls[0][2]).toEqual({ purpose: 'marketing' })
   })
 
   it('returns 422 when there are no active subscribers', async () => {
     mockGetAdminUser.mockResolvedValue(makeAdminUser('admin'))
-    mockDb(storeConfig, [])
+    mockDb([])
     const res = await POST(buildRequest({ subject: 'Test', body: 'Hello' }))
     expect(res.status).toBe(422)
     const json = await res.json()
     expect(json.error).toMatch(/suscriptores/i)
   })
 
-  it('sends broadcast and returns sent count', async () => {
+  it('sends one email per subscriber (recipients never see each other)', async () => {
     mockGetAdminUser.mockResolvedValue(makeAdminUser('admin'))
     mockDb()
     const res = await POST(buildRequest({ subject: 'Test Subject', body: 'Hello world' }))
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.ok).toBe(true)
-    expect(json.total).toBe(2)
-    expect(json.sent).toBe(2)
-    expect(json.failed).toBe(0)
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(json).toMatchObject({ ok: true, total: 2, sent: 2, failed: 0 })
+    expect(mockSendWithConfig).toHaveBeenCalledTimes(2)
+    expect(mockSendWithConfig.mock.calls.map((c) => c[1].to)).toEqual([['a@test.com'], ['b@test.com']])
+    expect(mockSendWithConfig.mock.calls[0][1].from).toBe('Test Store <from@test.com>')
   })
 
-  it('counts failed when Resend returns error', async () => {
+  it('counts failed when the provider fails', async () => {
     mockGetAdminUser.mockResolvedValue(makeAdminUser('admin'))
     mockDb()
-    ;(global.fetch as jest.Mock).mockResolvedValue({ ok: false } as Response)
+    mockSendWithConfig.mockRejectedValue(new Error('down'))
     const res = await POST(buildRequest({ subject: 'Test', body: 'Hello' }))
     expect(res.status).toBe(200)
     const json = await res.json()

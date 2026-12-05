@@ -35,6 +35,7 @@ describe('HU-185 · retención de datos', () => {
     expect(out.find((r) => r.table === 'web_vitals')).toMatchObject({ deleted: 0, error: 'relation does not exist' })
     expect(calls.find((c) => c.table === 'abandoned_carts')?.ops).toEqual(['lt:updated_at:2026-09-01', 'in:status:recovered|opted_out|expired'])
     expect(calls.find((c) => c.table === 'stock_notifications')?.ops).toContain('not:notified_at:is')
-    expect(out).toHaveLength(6)
+    expect(out).toHaveLength(9)
+    expect(out.find((r) => r.table === 'ai_events')).toBeTruthy()
   })
 })

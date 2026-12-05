@@ -12,7 +12,8 @@
     "./blocks": "./src/blocks/index.ts",
     "./testing": "./src/testing.ts",
     "./platform": "./src/platform/index.ts",
-    "./platform/*": "./src/platform/*.ts"
+    "./platform/*": "./src/platform/*.ts",
+    "./attribution": "./src/attribution.ts"
   },
   "dependencies": {
     "@merkiai/i18n": "workspace:*",

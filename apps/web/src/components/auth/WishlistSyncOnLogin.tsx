@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useUser } from '@stackframe/stack'
 import { useWishlistStore } from '@/store/wishlist'
+import { mergeBehaviorSession } from '@/lib/behavior'
 
 /**
  * HU-103 v2 · Fusiona la lista de deseos al iniciar sesión.
@@ -21,6 +22,7 @@ export default function WishlistSyncOnLogin() {
     const currentId = user?.id ?? null
     if (currentId && currentId !== prevUserIdRef.current) {
       syncToServer().then(() => loadFromServer())
+      mergeBehaviorSession() // HU-136 AC-3
     }
     prevUserIdRef.current = currentId
   }, [user?.id, syncToServer, loadFromServer])

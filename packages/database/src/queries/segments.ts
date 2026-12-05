@@ -18,8 +18,10 @@ export interface SegmentRules {
 export interface CustomerSegment {
   id: number
   name: string
-  type: 'manual' | 'rules'
+  type: 'manual' | 'rules' | 'cluster'
   rules: SegmentRules
+  /** HU-141 · rasgos agregados del segmento por afinidad. */
+  traits?: Record<string, unknown>
   created_at: string
   updated_at: string
   member_count?: number

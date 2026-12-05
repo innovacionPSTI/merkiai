@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { trackBehavior } from '@/lib/behavior'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Icon } from '@merkiai/ui'
@@ -189,6 +190,11 @@ export default function ShopClient({ products, total, pageSize, facets, state, g
 
   const fmt = (n: number) =>
     money(n)
+
+  // HU-136 · búsqueda realizada (con consentimiento de analítica).
+  useEffect(() => {
+    if (state.q.trim().length >= 2) trackBehavior({ type: 'search', query: state.q })
+  }, [state.q])
 
   /** Navega con un estado parcial; resetea a página 1 salvo que se indique page. */
   function nav(partial: Partial<ShopUrlState>) {

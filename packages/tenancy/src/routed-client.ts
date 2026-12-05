@@ -102,8 +102,8 @@ export function createRoutedTenantClient<Schema = any>(opts: RoutedClientOptions
       if (!secret) {
         throw new Error(
           target
-            ? `[tenancy] tenant dedicado ${tenantId} sin jwtSecret propio (fail-closed)`
-            : '[tenancy] SUPABASE_JWT_SECRET requerido (fail-closed)',
+            ? `[tenancy] tenant dedicado ${tenantId} sin llave de firma propia (jwtSecret: JWK o legacy secret) (fail-closed)`
+            : '[tenancy] llave de firma requerida: SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET (fail-closed)',
         )
       }
       return mintTenantJwt({ userId, tenantId, secret, role, claims })

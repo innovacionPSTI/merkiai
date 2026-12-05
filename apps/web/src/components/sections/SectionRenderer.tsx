@@ -30,6 +30,7 @@ import SpacerSection       from './SpacerSection'
 import ProductCarousel     from './ProductCarousel'
 import CollectionList      from './CollectionList'
 import PartialRef          from './PartialRef'
+import FormSection         from './FormSection'
 import SectionShell        from './SectionShell'
 
 interface Props {
@@ -99,6 +100,10 @@ function renderSection(
     // HU-356 · bloque global (partial) referenciado
     case 'partial_ref':
       return <PartialRef section={section} />
+
+    // HU-320 · formulario configurable (leads)
+    case 'form':
+      return <FormSection section={section} items={section.items} />
 
     default:
       // Tipo desconocido: renderizar como texto plano para no perder contenido

@@ -4,6 +4,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS } from '@/lib/entitlements'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { scheduleProductIndex } from '@/lib/ai-index'
 import { countTenantProducts, insertProduct, insertVariants } from '@merkiai/database'
 
 type VariantInsert = Database['public']['Tables']['product_variants']['Insert']
@@ -79,5 +80,6 @@ export async function POST(req: NextRequest) {
   const { error: variantError } = await insertVariants(variantRows, supabase)
   if (variantError) return NextResponse.json({ error: variantError.message }, { status: 500 })
 
+  scheduleProductIndex(tenantId, [product.id])
   return NextResponse.json(product, { status: 201 })
 }

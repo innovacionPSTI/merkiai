@@ -5,6 +5,7 @@ import { PageHeader, Icon } from '@merkiai/ui'
 import ProductosSearch from './ProductosSearch'
 import ImportProductsModal from './ImportProductsModal'
 import ProductsTable from './ProductsTable'
+import SearchIndexButton from './SearchIndexButton'
 import { getStoreConfig, listAdminProducts, listCategoryOptions } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
@@ -60,6 +61,7 @@ export default async function ProductosPage({
                     <Icon name="external" size={16} /> <T>Exportar CSV</T>
                   </a>
                   <ImportProductsModal />
+                  <SearchIndexButton />
                 </>
               )}
               <Link

@@ -64,3 +64,22 @@ export async function listActiveSubscriberEmails(db: Db): Promise<{ data: Array<
   const { data, error } = await db.from('newsletter_subscribers').select('email').eq('active', true)
   return { data: (data as Array<{ email: string }> | null) ?? null, error }
 }
+
+/**
+ * HU-141 · Correos de suscriptores ACTIVOS del newsletter que pertenecen a un
+ * segmento (solo quien se suscribió recibe; el segmento no amplía el permiso).
+ */
+export async function listSegmentSubscriberEmails(db: Db, segmentId: number): Promise<string[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const t = db as any
+  const { data: members } = await t.from('customer_segment_members').select('customer_id').eq('segment_id', segmentId).limit(20000)
+  const ids = ((members ?? []) as Array<{ customer_id: string }>).map((m) => m.customer_id)
+  if (!ids.length) return []
+  const emails = new Set<string>()
+  for (let i = 0; i < ids.length; i += 500) {
+    const { data } = await t.from('customers').select('email').in('id', ids.slice(i, i + 500))
+    for (const c of (data ?? []) as Array<{ email: string | null }>) if (c.email) emails.add(c.email.trim().toLowerCase())
+  }
+  const { data: subs } = await listActiveSubscriberEmails(db)
+  return (subs ?? []).map((s) => s.email).filter((e) => emails.has(e.trim().toLowerCase()))
+}

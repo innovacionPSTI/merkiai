@@ -4,6 +4,7 @@ import { NextResponse } from '@/lib/api-response'
 import { resolveEmailConfig, getStoreDefaultLocale, notifyBackInStock, suggestRedirectOnSlugChange, getProductWithRelations, getProductSlug, updateProduct, deleteVariant, getVariantStockMap, upsertVariants, deleteProductWithVariants } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { scheduleProductIndex } from '@/lib/ai-index'
 
 type ProductUpdate = Database['public']['Tables']['products']['Update']
 type VariantUpsert = Database['public']['Tables']['product_variants']['Insert']
@@ -112,7 +113,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (replenished.length > 0) {
       const ec = await resolveEmailConfig(supabase, adminUser.tenantId).catch(() => null)
       if (ec) {
-        const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider }
+        const emailConfig = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const options: string[] = Array.isArray((product as any).variant_options) ? (product as any).variant_options : []
         const locale = await getStoreDefaultLocale(supabase, adminUser.tenantId)
@@ -130,6 +131,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  scheduleProductIndex(adminUser.tenantId, [Number(id)])
   return NextResponse.json(product)
 }
 

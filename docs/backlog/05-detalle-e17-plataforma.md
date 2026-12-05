@@ -107,7 +107,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database/src/providers/email/*` (interfaz + factory), `store_config.email_provider` (ampliar CHECK), config admin
-**Estado:** 🔲 Pendiente (roadmap v18) — **enabler de E8**
+**Estado:** ✅ (v278/v326 · HU-278 + ADR-013) — interfaz `EmailProvider` con Resend y SMTP propio (STARTTLS), registro de instancias por tienda, `sendWithConfig`; idempotencia y reintentos (HU-162).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -145,7 +145,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** config de dominio en admin, webhooks de eventos del proveedor, tabla `suppression_list`
-**Estado:** 🔲 Pendiente (roadmap v18)
+**Estado:** 🟡 (v326 · ADR-013) — dominio de envío por tienda con verificación SPF/DKIM/DMARC (API del proveedor o DNS) y bloqueo de activación sin verificar. Pendiente: rebotes y lista de supresión.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -219,7 +219,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** registro de webhooks, firma HMAC, API keys, cola con reintentos
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ v345 (rama `feature/integraciones-api`) — migración `e17/105_integrations` (outbox con triggers en `orders`/`products`), `queries/integrations.ts`, Configuración → Integraciones y API, API `/api/v1/orders|products`, entregas cada 5 min desde la consola (`/api/internal/webhooks/sweep`). Doc: `docs/API-PUBLICA.md`. Pendiente operativo: correr la migración y probar contra un receptor real en test.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -441,7 +441,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** gestión de dominio de envío por tenant, verificación vía proveedor de email (SES/Postmark)
-**Estado:** 🔲 Pendiente (roadmap) — extiende HU-161 al modelo multi-tenant
+**Estado:** ✅ (v326 · rediseñado según **ADR-013**) — cada tienda usa **su propia** cuenta o servidor. **Proveedores:** `resend` (API) y nuevo **`smtp`** genérico (servidor propio Postfix/Mailcow/Exchange o SES/Brevo/SendGrid/Postmark/Mailgun por SMTP) con cliente propio sin dependencias: STARTTLS obligatorio o TLS implícito, AUTH PLAIN/LOGIN, encabezados codificados; «Verificar» autentica sin enviar. **Dominio (AC-1…AC-3):** verificador por API del proveedor (Resend: busca el dominio en la cuenta de la tienda, pide verificación, ofrece crearlo con su llave) o por **DNS público** (SPF único y con el mecanismo esperado, DKIM del selector indicado, DMARC recomendado); estados `verified/pending/failed/missing/unknown`; resultado en `settings.domain_check` de la instancia (sin migración). **AC-4:** la instancia **no se activa** si el dominio está pendiente/fallido/ausente (409 con los registros); `unknown` no bloquea; tarjeta «Dominio del remitente» en Configuración → Emails. **AC-5:** cada tienda verifica en su cuenta; la propiedad la prueba el DNS. **Respaldo de trial:** sin correo configurado y en `trialing`, los transaccionales salen con `PLATFORM_EMAIL_FROM` (llave **solo de envío**), nunca marketing; política cacheada contra la consola, fail-closed. **Correcciones:** todos los envíos (storefront, panel, crons) pasan por el proveedor de la tienda (antes Resend fijo en el storefront y en el newsletter); el **newsletter** envía un correo por suscriptor (antes hasta 50 en el mismo «Para») y usa la configuración activa. 35 pruebas nuevas (incl. SMTP contra un servidor TCP real).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -635,7 +635,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** auditoría de `process.env` por app → matriz final; renombre `CONTROL_PLANE_URL` → `CONSOLE_URL`; retiro de variables migradas a consola/Vault (HU-361/362); separación de cuentas/llaves de producción (Supabase/Stack/Vercel) y rotación; actualización de `.env.example` + `docs/ENV-VARS-MATRIZ.md` + `docs/CICD.md`
-**Estado:** 🟡 En curso — **hecho:** AC-2 (guard `scripts/check-env-docs.mjs` en CI + `.env.example` al día, sin muertas) y AC-3 (rename `CONTROL_PLANE_URL → CONSOLE_URL` con alias retrocompatible vía `consoleUrl()`); **v261:** aviso en log cuando un entorno aún usa el alias (para detectarlo antes de retirarlo), scripts `db-apply-platform.sh` (+ `--no-seeds` documentado para prod) y **runbook de release** `docs/GO-LIVE-SAAS.md` reescrito con la separación de producción paso a paso (cuentas, migraciones, variables, Stack, PayZen, cron, smoke test, rollback); matriz v259 casi definitiva. **v262:** alias `CONTROL_PLANE_URL` **retirado** (AC-3 ✅). **pendiente:** ejecutar la separación de prod (operativo, con el runbook), AC-5 secretos por-celda vía vault (con E26·HU-430). Base previa: config de negocio por tenant fuera de env (ADR-004 · `integration_instances`), matriz provisional documentada, `.env.example` saneados (sin variables muertas).
+**Estado:** 🟡 (v325: AC-1 ✅ — el guard `env:check` exige además que toda variable usada tenga fila en `docs/ENV-VARS-MATRIZ.md`, que queda definitiva para el código; AC-4 con herramienta — `scripts/verify-env-separation.mjs` compara los `.env` exportados de Vercel por app×ambiente contra las reglas de la matriz (propio / compartido / «= web») sin imprimir valores; paso agregado a `docs/GO-LIVE-SAAS.md` §3. **Falta (operativo):** ejecutarlo al separar producción y AC-5 por celda con HU-430) — **hecho antes:** AC-2 (guard `scripts/check-env-docs.mjs` en CI + `.env.example` al día, sin muertas) y AC-3 (rename `CONTROL_PLANE_URL → CONSOLE_URL` con alias retrocompatible vía `consoleUrl()`); **v261:** aviso en log cuando un entorno aún usa el alias (para detectarlo antes de retirarlo), scripts `db-apply-platform.sh` (+ `--no-seeds` documentado para prod) y **runbook de release** `docs/GO-LIVE-SAAS.md` reescrito con la separación de producción paso a paso (cuentas, migraciones, variables, Stack, PayZen, cron, smoke test, rollback); matriz v259 casi definitiva. **v262:** alias `CONTROL_PLANE_URL` **retirado** (AC-3 ✅). **pendiente:** ejecutar la separación de prod (operativo, con el runbook), AC-5 secretos por-celda vía vault (con E26·HU-430). Base previa: config de negocio por tenant fuera de env (ADR-004 · `integration_instances`), matriz provisional documentada, `.env.example` saneados (sin variables muertas).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

@@ -9,7 +9,7 @@ import { formatDate } from '@merkiai/i18n'
 import { moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
-import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders } from '@merkiai/database'
+import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders, ensureOrderRisk } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Pedidos' }
 export const dynamic = 'force-dynamic'
@@ -38,11 +38,15 @@ export default async function PedidosAdminPage({
   const page    = Math.max(1, Number(sp.page ?? 1))
   const offset  = (page - 1) * PAGE_SIZE
 
-  const { db: supabase } = await requireAdminDb()
+  const { db: supabase, adminUser } = await requireAdminDb()
 
   // ── Consulta principal (búsqueda: número de pedido, nombre o email) ─────
   const uncovered = sp.sin_sede === '1'
-  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered })
+  // HU-145 · filtro «Por revisar» (riesgo medio/alto sin resolver o retenidos).
+  const riskReview = sp.riesgo === '1'
+  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered, riskReview })
+  // HU-145 · riesgo de fraude/anomalía (se calcula una vez por pedido; solo señala).
+  const risk = await ensureOrderRisk(supabase, adminUser.tenantId, (orders as Array<{ id: number }>).map((o) => o.id))
   // HU-179 · aviso de pedidos que ninguna sede cubría completo.
   const uncoveredCount = await countUncoveredOrders(supabase)
   const totalPages = Math.ceil(count / PAGE_SIZE)
@@ -52,7 +56,7 @@ export default async function PedidosAdminPage({
 
   // Construye URL para los filtros conservando los demás params
   function filterHref(params: Record<string, string | undefined>) {
-    const merged = { status, q: q || undefined, ...params }
+    const merged = { status, q: q || undefined, riesgo: riskReview ? '1' : undefined, ...params }
     const qs = Object.entries(merged)
       .filter(([, v]) => v !== undefined && v !== '')
       .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
@@ -87,6 +91,12 @@ export default async function PedidosAdminPage({
           className={`font-brand text-sm rounded-full px-4 py-1.5 border transition-colors ${!status ? 'bg-brand-primary text-brand-cream border-brand-primary' : 'border-gray-200 text-brand-primary/60 hover:border-brand-primary'}`}
         >
           <T>Todos</T> {!status && count !== null && <span className="ml-1 opacity-60">({count})</span>}
+        </Link>
+        <Link
+          href={filterHref({ riesgo: riskReview ? undefined : '1', page: undefined })}
+          className={`font-brand text-sm rounded-full px-4 py-1.5 border transition-colors ${riskReview ? 'bg-red-600 text-white border-red-600' : 'border-red-200 text-red-700 hover:border-red-400'}`}
+        >
+          <T>Por revisar (riesgo)</T>
         </Link>
         {Object.entries(STATUS_LABELS).map(([key, { label }]) => (
           <Link
@@ -127,6 +137,16 @@ export default async function PedidosAdminPage({
                       <Link href={`/pedidos/${order.id}`} className="font-brand font-semibold text-brand-primary text-sm hover:underline">
                         {order.order_number}
                       </Link>
+                      {(() => {
+                        const r = risk.get(order.id)
+                        if (!r || r.level === 'low' || r.review_status === 'legit') return null
+                        const hold = r.review_status === 'hold'
+                        return (
+                          <span title={r.signals.map((x) => x.detail).join(' · ')} className={`ml-2 inline-block rounded-full px-2 py-0.5 font-brand text-[10px] font-semibold ${hold ? 'bg-red-600 text-white' : r.level === 'high' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {hold ? tx('Retenido') : r.level === 'high' ? tx('Riesgo alto') : tx('Revisar')}
+                          </span>
+                        )
+                      })()}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-brand text-sm text-brand-primary">{order.customer_name}</p>

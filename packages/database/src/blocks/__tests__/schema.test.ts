@@ -29,6 +29,8 @@ const ALLOWED_TYPES = [
   'collection_list',
   // HU-356 · referencia a partial
   'partial_ref',
+  // HU-320 · formulario
+  'form',
 ]
 
 describe('blockSchemas', () => {

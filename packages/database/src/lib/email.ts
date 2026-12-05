@@ -25,6 +25,8 @@ export interface EmailConfig {
   siteUrl?: string
   /** Proveedor activo — desde store_config.email_provider. Default: 'resend'. */
   emailProvider?: string | null
+  /** HU-175 · credenciales completas (SMTP u otros proveedores sin API key única). */
+  credentials?: Record<string, string | undefined> | null
 }
 
 interface EmailPayload {
@@ -35,8 +37,16 @@ interface EmailPayload {
 }
 
 async function sendEmail(config: EmailConfig, payload: EmailPayload): Promise<void> {
-  const provider = getEmailProvider({ provider: config.emailProvider, apiKey: config.apiKey })
+  const provider = getEmailProvider({ provider: config.emailProvider, apiKey: config.apiKey, credentials: config.credentials })
   await provider.send(payload)
+}
+
+/**
+ * HU-175 · Envío con la configuración resuelta de la tienda, cualquiera que sea el
+ * proveedor (API o SMTP). Para correos que la app ya renderizó.
+ */
+export async function sendWithConfig(config: EmailConfig, payload: { from: string; to: string[]; subject: string; html: string }): Promise<void> {
+  await sendEmail(config, payload)
 }
 
 /** Hardening (XSS en correos): escapa datos de cliente/comerciante antes de insertarlos en HTML. */

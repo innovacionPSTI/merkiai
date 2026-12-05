@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { resolveActivePayment, resolveEmailConfig, applyStockForOrder, markWebhookEventProcessed, findOrderByNumber, updateOrderByNumber } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { handleReceivableWebhook, isReceivableReference } from '@/lib/receivable-payments'
+import { handleMembershipWebhook, isMembershipReference } from '@/lib/membership-payments'
+import { baseUrlFromRequest as membershipSite } from '@/lib/base-url'
 import { getMachineDb } from '@/lib/machine-db'
 import { verifyWompiWebhook, isWompiTimestampFresh, mapWompiStatus } from '@/lib/wompi'
 import { amountCoversOrder } from '@/lib/payment-guards'
@@ -80,6 +82,10 @@ export async function POST(req: NextRequest) {
   if (isReceivableReference(reference)) {
     return handleReceivableWebhook({ tenantId, provider: 'wompi', reference, approved: mapWompiStatus(wompiStatus) === 'approved', paymentId, amountCop: amountInCents != null ? amountInCents / 100 : null })
   }
+  // E20 · HU-312/313 · cuota de membresía (MEM-…) o cobro de suscripción (MEMS-…), no un pedido.
+  if (isMembershipReference(reference)) {
+    return handleMembershipWebhook({ tenantId, provider: 'wompi', reference: reference, approved: mapWompiStatus(wompiStatus) === 'approved', paymentId, amount: amountInCents != null ? amountInCents / 100 : null, site: membershipSite(req) })
+  }
 
   // Idempotencia por id de evento: no reprocesar reintentos del mismo estado.
   const { duplicate } = await markWebhookEventProcessed('wompi', `${paymentId ?? reference}:${wompiStatus}`)
@@ -117,7 +123,7 @@ export async function POST(req: NextRequest) {
     await applyStockForOrder(reference)
 
     const ec = await resolveEmailConfig(supabase, tenantId).catch(() => null)
-    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider) : null
+    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials) : null
 
     // Email de confirmación de pago
     if (emailConfig) {

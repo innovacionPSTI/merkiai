@@ -23,15 +23,22 @@ function sentryOrigin(): string {
   try { return new URL(dsn).origin } catch { return '' }
 }
 
+/**
+ * E22 · HU-330 · destinos de los píxeles de marketing/analítica (solo se usan con
+ * consentimiento). Ninguno es de pasarela de pago (guardarraíl SAQ A, HU-186).
+ */
+const TRACKING_CONNECT = 'https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://www.facebook.com https://px.ads.linkedin.com'
+const TRACKING_IMG = 'https://*.google-analytics.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com https://www.facebook.com https://px.ads.linkedin.com'
+
 export function contentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
     nonceScriptSrc(nonce, { dev: process.env.NODE_ENV !== 'production' }),
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    `img-src 'self' data: blob: https://*.supabase.co https://res.cloudinary.com ${mediaOrigin()}`.trim(),
+    `img-src 'self' data: blob: https://*.supabase.co https://res.cloudinary.com ${TRACKING_IMG} ${mediaOrigin()}`.trim(),
     // Stack Auth + Supabase + Vercel Analytics
-    `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.stack-auth.com https://*.vercel-insights.com https://vitals.vercel-insights.com ${sentryOrigin()}`.trim(),
+    `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.stack-auth.com https://*.vercel-insights.com https://vitals.vercel-insights.com ${TRACKING_CONNECT} ${sentryOrigin()}`.trim(),
     "media-src 'self' https://*.supabase.co",
     `frame-ancestors ${frameAncestors()}`,
     "base-uri 'self'",

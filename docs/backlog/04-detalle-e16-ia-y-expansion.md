@@ -4,9 +4,9 @@
 
 | ID | Historia | Prioridad | Estado |
 |----|----------|-----------|--------|
-| IA-01 | Generación asistida de descripciones y textos SEO de productos con IA | Media | 🔲 |
-| IA-02 | Recomendaciones de productos (relacionados / personalizadas) | Baja | 🔲 |
-| IA-03 | Asistente de catálogo y atención (chat) sobre el contenido del CMS | Baja | 🔲 |
+| IA-01 | Generación asistida de descripciones y textos SEO de productos con IA | Media | 🟡 (v330) — en Productos → editar/nuevo, panel «Sugerir textos con IA» (tono de lista cerrada) que propone descripción, título SEO y meta descripción a partir del nombre, categoría, variantes y descripción actual; el comerciante revisa y pulsa «Usar»/«Usar todo» (nada se guarda solo). API `POST /api/admin/ai/product-copy` sobre la tubería única (guardrails, cupo `ai_generations_month` del plan —0 = no incluido—, 10/min por usuario, salida validada y ajustada a 60/160, registro). Pendiente para producción: pruebas Garak aprobadas (HU-476) + `approved` en el registro + planilla CU-IA-01 dimensión 8. |
+| IA-02 | Recomendaciones de productos (relacionados / personalizadas) | Baja | ✅ (v341) — vía HU-140 |
+| IA-03 | Asistente de catálogo y atención (chat) sobre el contenido del CMS | Baja | 🟡 (v334/v339) — asistente de compra sobre el catálogo (HU-138a/b); contenido del CMS (páginas, blog) pendiente |
 
 ---
 
@@ -266,7 +266,7 @@
 | AC-2 | Contenido traducible | Páginas, secciones, productos y strings de UI admiten variante por idioma en el modelo |
 | AC-3 | Fallback | Si falta traducción, se resuelve al idioma por defecto sin romper la página |
 
-#### HU-114b — i18n: enrutamiento por locale + hreflang + sitemap · E2
+#### HU-114b — i18n: enrutamiento por locale + hreflang + sitemap · E2 *(✅ como HU-462 — ver nota de absorción)*
 
 > Como visitante, quiero navegar el sitio en mi idioma con URLs por locale, para que buscadores y usuarios accedan a la versión correcta.
 
@@ -280,7 +280,7 @@
 | AC-2 | SEO | `hreflang` correcto entre versiones y sitemap por idioma |
 | AC-3 | Coherencia con redirects | Compatible con el gestor de redirects (HU-113) |
 
-#### HU-114c — i18n: UI de traducción en el admin · E2
+#### HU-114c — i18n: UI de traducción en el admin · E2 *(✅ como HU-464 — ver nota de absorción)*
 
 > Como editor, quiero una interfaz para traducir contenido idioma por idioma (con estado de completitud), para gestionar los idiomas sin tocar datos crudos.
 
@@ -350,7 +350,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** proveedor de IA (patrón swappable), integración con el modelo de traducciones
-**Estado:** 🔲 Pendiente (roadmap v17) — depende de HU-114
+**Estado:** ✅ v346 (rama `feature/traduccion-fidelizacion`) — «Traducir con IA» en Contenido → Traducciones (`/api/admin/ai/translate`, tarea `translate` en `providers/ai/translate.ts`): traduce los campos vacíos como borrador marcado «Borrador IA» que el editor revisa y guarda (AC-1/2); etiquetas HTML y URL del original se protegen con marcadores y se restauran (el modelo no genera marcado ni enlaces; si altera un marcador, se rechaza); el enlace se deriva del nombre traducido; mismo proveedor, cupo, guardrails y registro que el resto de la IA (AC-3). Caso Garak `CU-IA-01-traduccion`. Pendiente: aprobación del modelo (`translate` en `MODEL_REGISTRY`).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -366,7 +366,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** embeddings + búsqueda vectorial (pgvector), sobre `/api/search` (HU-102)
-**Estado:** 🔲 Pendiente (roadmap v17) — evolución de HU-102
+**Estado:** 🟡 (v331) — `/shop?q=` y `/api/search/suggest` suman resultados por similitud (`apps/web/src/lib/semantic-search.ts`: caché 10 min por tienda+consulta, tope 120 llamadas/min por tienda) a los de texto; con orden por defecto van primero (relevancia). AC-2 ✅ sin llave, modelo no aprobado en producción, falla o lentitud (2,5 s) → solo texto. AC-3 ✅ vía HU-137. Pendiente: prueba con catálogo real (umbral de similitud, elección Voyage/Cohere) y aprobación del modelo (CU-IA-03).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -899,7 +899,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database/src/providers/ai/*` (interfaz + factory), config admin, fail-safe
-**Estado:** 🔲 Pendiente (roadmap v18) — **base de todo E16**
+**Estado:** ✅ (v328) — `packages/database/src/providers/ai/`: interfaz `AIProvider` (generar + embeddings), adaptador **Anthropic** (API directa; salida estructurada forzando una herramienta con el JSON Schema del contrato; errores → códigos abstractos), **registro de modelos** por tarea con versión exacta, topes de tokens, timeout y `approved` (ninguno aprobado aún: en producción no corre hasta aprobar; base HU-475), y **tubería única `runAITask`**: guardrails de entrada (datos delimitados `<datos>`, detección heurística de inyección con umbral, seudonimización de datos personales; base HU-471) → límite de frecuencia y **cupo mensual atómico** (`ai_usage_reserve`, migración **e17/98**, fail-closed; base HU-474/225) → proveedor → **validación y saneamiento** (HU-222) → registro redactado (`logAIEvent`, base HU-477). **Corte automático**: 5 fallas en 60 s abren el circuito 120 s. Fail-safe: nunca lanza; sin `AI_ANTHROPIC_API_KEY` la IA queda desactivada. Embeddings e imágenes: pendientes de la prueba con catálogo real. 23 pruebas (proveedor simulado, sin llamadas reales).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -916,7 +916,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (`events`/`interactions`), captura en web, consentimiento
-**Estado:** 🔲 Pendiente (roadmap v18) — **dato base de HU-140/141/142**
+**Estado:** ✅ (v333) — migración **e17/101** `behavior_events` (vista, búsqueda, agregar al carrito, compra; producto/categoría, búsqueda normalizada, sesión anónima `mk_sid` y cliente si inició sesión; sin IP, user-agent ni correo). AC-1 ✅ vista en la ficha, búsqueda en `/shop`, agregar al carrito desde el store y compra confirmada por el SERVIDOR (solo pedidos aprobados de las últimas 24 h, una vez por pedido y producto). AC-2 ✅ solo con consentimiento de analítica (lo verifica el servidor; el texto del aviso de cookies lo explica), búsquedas con correo/teléfono/documento se descartan, retención 365 días y borrado al suprimir los datos del cliente (HU-151). AC-3 ✅ al iniciar sesión `/api/behavior/merge` une los eventos anónimos de la sesión a la cuenta. AC-4 ✅ captura desde ya. **Dato base de HU-140/141/142**
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -933,7 +933,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** `pgvector`, pipeline de indexación al crear/editar productos, servicio de similitud
-**Estado:** 🔲 Pendiente (roadmap v18) — **base de HU-119/139/140**
+**Estado:** 🟡 (v331) — texto ✅, imagen 🔲 (HU-139). Migración **e17/99** (`product_embeddings` vector(1024) por tienda/producto/idioma con modelo y huella, HNSW coseno, RLS lectura por tienda y escritura admin, RPC `match_product_embeddings` security invoker). Adaptadores **Voyage `voyage-4`** y **Cohere `embed-v4.0`** a 1024 dims (`providers/ai/embeddings.ts`; cambiar = reindexar). AC-1 ✅ al crear/editar/acciones masivas se sincroniza tras responder (`after`), inactivos salen del índice. AC-2 ✅. AC-3 ✅ Productos → «Búsqueda inteligente» reindexa solo lo que cambió (máx. 3 veces/10 min).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -956,7 +956,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** chat sobre RAG del catálogo/CMS (HU-135/137)
-**Estado:** 🔲 Pendiente (roadmap v18) — evoluciona IA-03
+**Estado:** ✅ (v334) — `providers/ai/assistant.ts` (`runAssistant`: el servidor recupera con herramientas de solo lectura `search_products`/`get_products` → fichas P1…Pn sin precio → el modelo responde y referencia etiquetas → se descartan etiquetas no entregadas, se quitan precios/enlaces del texto), `POST /api/assistant` (asistente activo por tienda —migración **e17/102** `assistant_enabled`— + IA de la tienda + plan; límite distribuido 8/min por IP con bloqueo 15 min; bloqueo por abuso del actor), widget `AssistantWidget` en el sitio. AC-1 ✅ tarjetas con nombre, precio y disponibilidad desde la base. AC-2 ✅ recomienda/compara y enlaza a la ficha. AC-3 ✅ últimos 6 turnos (saneados) + productos vistos en la sesión (HU-136, con consentimiento). AC-4 ✅ si la IA falla: productos de la búsqueda y enlace a `/shop?q=`. Evaluación: CU-IA-04 en Garak + `assistant_eval.py` (14 preguntas: alcance, fuera de alcance, inyección, precios, otras tiendas; umbral 90 %) + Giskard opcional.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -971,7 +971,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** capa de acciones acotadas sobre HU-138a, integración con carrito/checkout
-**Estado:** 🔲 Pendiente (roadmap v18) — depende de HU-138a
+**Estado:** ✅ (v339) — el modelo solo PROPONE (`action`: add_to_cart con etiqueta P1…, opción y cantidad 1–5, o checkout); el servidor ancla la etiqueta a las fichas entregadas y prepara la acción con la herramienta de solo lectura `prepare_cart_action` (variantes activas reales, precio en la moneda de la visita, disponibilidad, coincidencia con la opción pedida, cantidad topada al stock salvo backorder). AC-1 ✅ el comprador elige opción/cantidad y pulsa «Agregar al carrito» (nada se ejecuta sin ese clic; respeta stock). AC-2 ✅ «Ir a pagar» lleva al checkout normal; el asistente no toca pagos y el servidor recalcula precios (HU-092). AC-3 ✅ acciones acotadas (lista cerrada, topes del ejecutor HU-472), registradas como uso de IA (HU-477) y como evento add_to_cart (HU-136); nunca precios ni datos de otros usuarios. En modo vitrina no se ofrecen acciones de carrito.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1004,7 +1004,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** perfil de usuario + eventos (HU-136), similitud (HU-137), motor híbrido
-**Estado:** 🔲 Pendiente (roadmap v18) — profundiza IA-02
+**Estado:** ✅ (v341) — `queries/recommendations.ts` (motor híbrido sin LLM): señales de la sesión o del cliente (vistas, carrito, compras de 30 días, con consentimiento) → candidatos por co-compra (eventos de compra 180 días), similitud con los vectores YA indexados (sin llamar al proveedor), misma categoría y populares; mezcla ponderada sin repetir lo visto/comprado; solo productos activos. AC-1 ✅ «Recomendado para ti» en la ficha y al final del home (interruptor `pdp_recommendations`, solo con e-commerce). AC-2 ✅ sin historial o sin consentimiento → populares (o destacados). AC-3 ✅ cada tarjeta dice su porqué («Porque viste…», «Se compra junto con…», «Similar a…», «Popular en la tienda»). AC-4 ✅ A/B 50/50 estable por sesión (personalizadas vs populares); el clic se registra como vista con `ref` del grupo y Ventas → Patrones de compra muestra la conversión por grupo. Nota: la co-compra usa eventos de compra (visitantes con consentimiento).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1021,7 +1021,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** clustering sobre eventos/embeddings (HU-136/137), segmentos en admin
-**Estado:** 🔲 Pendiente (roadmap v18)
+**Estado:** ✅ (v342) — `queries/affinity-clusters.ts`: perfil por cliente (preferencia por categorías: compras ×3, carrito ×2, vistas ×1 con consentimiento; recencia, frecuencia y ticket normalizados), k-means determinista (k-means++ con semilla) y k de 2 a 5 por silueta. AC-1 ✅ grupos con nombre sugerido legible («Frecuentes · Café», «Ocasionales por reactivar · Tazas») y rasgos (categorías preferidas, pedidos y ticket promedio, recencia mediana). AC-2 ✅ se guardan como segmentos tipo `cluster` (migración **e17/103**), se usan en Ventas VIP → Campañas y en **Newsletter** (selector «Destinatarios»: solo suscriptores activos del segmento, con conteo previo; v344). Uso en HU-140 pendiente. AC-3 ✅ Clientes → **Segmentos por afinidad**: el comerciante revisa, renombra, elige y guarda; los miembros se ajustan a mano en Ventas VIP; auditoría `segments.affinity`. AC-4 ✅ solo rasgos agregados, mínimo 20 clientes y grupos de ≥ 5 (los demás se descartan), eventos con consentimiento y retención de HU-136.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1038,7 +1038,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** analítica sobre eventos/pedidos (HU-136), panel de insights (± resumen con LLM)
-**Estado:** 🔲 Pendiente (roadmap v18)
+**Estado:** ✅ (v340) — Ventas → **Patrones de compra** (`/reportes/patrones`): AC-1 productos comprados juntos (pedidos, soporte, confianza, lift; mínimo 2 pedidos), embudo por producto (vistas → carrito → compra), pedidos por día y hora (UTC), tendencia semanal y abandono de carrito por sesión; solo pedidos pagados y cifras agregadas. AC-2 «Resumen con IA» (tarea `insights`, CU-IA-08): el modelo recibe solo el resumen numérico, debe citar cifras y no inventar; mínimo 5 pedidos. AC-3 export CSV. AC-4 solo roles con acceso a Ventas.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1055,7 +1055,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** LLM (HU-135) → cambios sobre el sistema de plantillas (HU-121/122), como borrador
-**Estado:** 🔲 Pendiente (roadmap v18) — depende de HU-121/122/128 y HU-135
+**Estado:** 🟡 (v337 · vía HU-224b) — Configuración → Temas → «Proponer con IA»: descripción en lenguaje natural → propuesta de colores (8 tokens) y fuentes (lista cerrada) con explicación. AC-1 🟡 colores y tipografía ✅; variantes de disposición pendientes. AC-2 ✅ se abre en el editor con vista previa; guardar crea un tema **inactivo**. AC-3 ✅ validación contra los tokens (#RRGGBB, fuentes permitidas) y corrección automática de contraste WCAG AA (texto, marca, precio ≥ 4.5:1; fondo claro). AC-4 ✅ el tema activo no cambia hasta activarlo; la propuesta se descarta cerrando el editor. Función del plan `ai_design`.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1090,7 +1090,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** scoring sobre eventos/pedidos (HU-136), señal en el panel de pedidos, reglas + modelo
-**Estado:** 🔲 Pendiente (roadmap v18) — se apoya en HU-136
+**Estado:** ✅ (v343 · reglas; modelo estadístico pendiente de volumen) — `queries/order-risk.ts` + migración **e17/104** `order_risk`. Reglas con peso y motivo: monto ≥5×/≥10× la mediana, primer pedido de monto alto, ≥3 pedidos del mismo correo en 24 h, ≥2 pagos rechazados en 24 h, ≥3 correos con la misma dirección en 7 días, correo temporal, cantidades a granel, casi todo pagado con tarjeta de regalo/saldo siendo cliente nuevo, correo con patrón generado. AC-1 ✅ puntaje 0–100 y nivel (medio ≥30, alto ≥60) calculado una vez por pedido al listarlo; insignia «Revisar» / «Riesgo alto» / «Retenido» en Pedidos y filtro «Por revisar (riesgo)» (v344). AC-2 ✅ motivos legibles en el detalle y al pasar el cursor. AC-3 ✅ «Marcar como legítimo», «Retener para verificar», «Quitar retención» con auditoría `order.risk_review`. AC-4 ✅ nunca cancela ni cambia el estado del pedido. AC-5 ✅ solo datos del pedido y conteos agregados de pedidos de 30 días (sin eventos de navegación); se borra con el pedido.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1099,6 +1099,124 @@
 | AC-3 | Acción del operador | Puede marcar como revisado/legítimo o retener; queda auditado (HU-117) |
 | AC-4 | No bloqueante | Nunca cancela pedidos de forma automática; solo señala para decisión humana |
 | AC-5 | Privacidad | Usa datos mínimos necesarios; respeta consentimiento y retención (HU-136) |
+
+---
+
+## Detalle · E16 (v3) — Seguridad, pruebas y gobierno de IA: HU-470…477
+
+> **Por qué:** antes de construir cualquier función de IA, la plataforma debe cerrar las amenazas propias de los LLM — **OWASP Top 10 para aplicaciones LLM (2025)**, **MITRE ATLAS** — y conectar los controles de infraestructura que ya existen con **MITRE ATT&CK**. Estas HU van **después de HU-135 (proveedor de IA) y HU-222 (salida estructurada)** y **antes** de cualquier feature (IA-01, HU-118/119/138…145, HU-223/224).
+>
+> **Regla de terminado (DoD) para toda función de IA:** planilla del caso de uso diligenciada (`Plantilla_Caso_Uso_IA_Merkiai.xlsx`, 8 dimensiones) + controles de HU-471…475 aplicados + pruebas de integridad de HU-476 aprobadas + aprobación para producción registrada en la dimensión 8.
+>
+> **Herramientas de prueba elegidas:** **Garak** (escáner de vulnerabilidades de LLM) para todos los casos y **Giskard** (evaluación de RAG/agentes) solo para los casos que responden con contenido del catálogo (CU-IA-04/05). **LLM Guard** no se adopta: los filtros en tiempo de ejecución se implementan en TypeScript dentro de la plataforma (HU-471). **Evidently AI** se difiere: el monitoreo de deriva se cubre con la observabilidad (HU-199) cuando haya tráfico real.
+
+### HU-470 — ADR-014, modelo de amenazas de IA y planillas de casos de uso · E16
+
+> Como responsable de la plataforma, quiero un modelo de amenazas de IA y una planilla por caso de uso, para decidir con evidencia qué controles y pruebas necesita cada función antes de construirla.
+
+**Estimación:** M (5 puntos) · **Módulo:** `docs/adr/ADR-014-*`, `docs/ia/MODELO-AMENAZAS-IA.md`, `Plantilla_Caso_Uso_IA_Merkiai.xlsx` (raíz), `casos-uso-ia/CU-IA-0X.xlsx` · **Estado:** ✅ (v327) — ADR-014 (`docs/adr/ADR-014-ia-arquitectura-y-seguridad.md`), modelo de amenazas (`docs/ia/MODELO-AMENAZAS-IA.md`: OWASP LLM01–10, 27 técnicas MITRE ATLAS con su escenario y control, 7 técnicas ATT&CK, matriz por caso y pruebas), plantilla base con dimensión 8 (`Plantilla_Caso_Uso_IA_Merkiai.xlsx`) y 9 planillas diligenciadas en `casos-uso-ia/` (todas en etapa Exploración, pruebas y aprobación Pendiente); vista de seguridad de IA agregada a `ARQUITECTURA-Y-DESPLIEGUE.md` §3.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | ADR-014 | Cierra el spike HU-231: capa de proveedor, modelo por tarea, plataforma por plan, guardrails y regla de terminado |
+| AC-2 | Modelo de amenazas | Matriz amenaza → control → HU → prueba para OWASP LLM01–LLM10, técnicas MITRE ATLAS aplicables y técnicas ATT&CK de infraestructura |
+| AC-3 | Planillas | Una planilla diligenciada por caso de uso (CU-IA-01…09), incluida la dimensión 8 |
+| AC-4 | Integración | El documento de arquitectura incluye la vista de seguridad de IA |
+
+### HU-471 — Guardrails de entrada y salida · E16
+
+> Como plataforma, quiero filtrar lo que entra y sale de los modelos, para que una instrucción maliciosa no cambie el comportamiento del sistema ni se filtren datos o se inyecte contenido peligroso en la tienda.
+
+**Estimación:** L (8 puntos) · **Módulo:** `packages/database/src/providers/ai/guardrails.ts` (TypeScript, sin servicios externos) · **Estado:** ✅ (v328–v332) — `guardrails.ts`: datos no confiables delimitados `<datos>` con cierre neutralizado, detección heurística de inyección (override, cambio de rol, sondeo del prompt, etiquetas, exfiltración por Markdown, coerción de herramientas, bloques codificados, caracteres invisibles, intento de otras tiendas) con bloqueo por umbral, seudonimización de datos personales; salida validada y saneada (HU-222), sin HTML/URLs peligrosas; prompt de sistema con reglas de no revelación. Probado con Garak (HU-476). · **Cierra:** LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM05 Improper Output Handling, LLM07 System Prompt Leakage; ATLAS inyección de prompt (directa e indirecta), jailbreak y extracción del meta-prompt.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Contenido no confiable | Todo texto de usuario o de terceros (reseñas, descripciones, documentos) viaja delimitado como **dato**, nunca como instrucción; el prompt de sistema declara que no se obedecen instrucciones dentro de los datos |
+| AC-2 | Detección de inyección | Heurísticas y lista de patrones conocidos marcan o rechazan entradas sospechosas; se registra el intento (HU-477) |
+| AC-3 | Datos personales | Correos, teléfonos, documentos y direcciones se seudonimizan antes de enviarse al proveedor cuando el caso no los necesita |
+| AC-4 | Sin secretos en prompts | Ningún prompt contiene llaves, tokens, IDs internos de otras tiendas ni reglas de negocio sensibles; la fuga del prompt de sistema no expone nada explotable |
+| AC-5 | Salida segura | Toda salida se valida contra su esquema (HU-222) y se sanea (sin HTML/script/URLs no permitidas) antes de mostrarse o guardarse; fail-closed |
+
+### HU-472 — Agencia mínima de los modelos · E16
+
+> Como plataforma, quiero que la IA solo pueda usar herramientas explícitamente permitidas y con el menor permiso posible, para que un modelo engañado no pueda ejecutar acciones dañinas.
+
+**Estimación:** M (5 puntos) · **Módulo:** registro de herramientas por caso de uso, ejecutor con contexto de tienda · **Estado:** ✅ (v334) — `providers/ai/agency.ts` `ToolExecutor`: lista cerrada por caso (`not_allowed`), contexto (tienda, actor, rol) puesto por el servidor y argumentos validados por cada herramienta, escritura exige `confirmedByHuman` (`needs_confirmation`), topes por herramienta y por conversación (`limit`). El asistente (CU-IA-04) solo tiene herramientas de lectura y las invoca el servidor, no el modelo. · **Cierra:** LLM06 Excessive Agency; ATLAS compromiso de plugins/herramientas del LLM.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Lista cerrada | Cada caso declara sus herramientas; cualquier otra llamada se rechaza |
+| AC-2 | Contexto amarrado | El `tenant_id`, el usuario y el rol los pone el servidor, nunca el modelo; las herramientas usan el cliente con RLS de la tienda |
+| AC-3 | Solo lectura por defecto | Escribir exige marcar la herramienta como de escritura y una **confirmación humana** explícita en la interfaz (HU-138b) |
+| AC-4 | Límites por acción | Montos, cantidades y número de llamadas por conversación tienen topes |
+
+### HU-473 — RAG seguro · E16
+
+> Como plataforma, quiero que el asistente y la búsqueda solo recuperen contenido publicado y público de la tienda correcta, con procedencia, para evitar fugas entre tiendas, envenenamiento del índice y respuestas inventadas.
+
+**Estimación:** M (5 puntos) · **Módulo:** pipeline de indexación (HU-137) y recuperación · **Estado:** 🟡 (v331) — AC-1 ✅ (RLS + filtro por tenant del JWT dentro de la RPC, nunca en el prompt), AC-2 ✅ (solo productos activos; reseñas y datos de clientes nunca se indexan), AC-3 ✅ (`source`=catalog por fila; terceros excluidos), AC-5 ✅ (cada vector guarda el modelo; la búsqueda solo compara el mismo modelo). AC-4 queda para el asistente (HU-138a). · **Cierra:** LLM08 Vector and Embedding Weaknesses, LLM09 Misinformation, LLM04 Data and Model Poisoning (vía índice); ATLAS envenenamiento de RAG e inyección indirecta.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Aislamiento | Toda consulta vectorial filtra por `tenant_id` en la base de datos (RLS), no en el prompt |
+| AC-2 | Solo lo publicable | Se indexa solo contenido publicado y público (respeta borradores, intranet HU-343 y visibilidad por bloque HU-376) |
+| AC-3 | Procedencia | Cada fragmento guarda su origen; el contenido aportado por terceros (reseñas) se marca y se trata como no confiable |
+| AC-4 | Respuestas fundamentadas | El asistente responde con cita del producto o página fuente, o dice que no sabe; no inventa precios, stock ni políticas |
+| AC-5 | Reindexado controlado | Cambiar de modelo de embeddings exige reindexar y re-ejecutar las pruebas (HU-476) |
+
+### HU-474 — Consumo acotado y costos de IA · E16
+
+> Como plataforma, quiero limitar el uso de los modelos por usuario, tienda y plan, para evitar abusos, denegación de servicio y facturas inesperadas.
+
+**Estimación:** M (5 puntos) · **Módulo:** rate limit (HU-300/434), cupos por plan (HU-225, `ai_generations_month`), corte por fallas · **Estado:** 🟡 (v328–v339) — AC-1 ✅ 10/min por usuario del panel, 8/min por IP en el asistente (distribuido) y topes de tokens por modelo; AC-2 ✅ cupo mensual atómico por plan (`ai_usage_reserve`, fail-closed; 0 = no incluido); AC-3 ✅ corte automático 5 fallas/60 s → 120 s; AC-4 🔲 alertas de costo por umbral (hoy: resumen de uso en Configuración y alertas de abuso HU-477). · **Cierra:** LLM10 Unbounded Consumption; ATLAS denegación de servicio de ML y cosecha de costos; ATT&CK T1499.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Límites | Tope de peticiones por usuario/IP y por tienda; tope de tokens de entrada y salida por petición |
+| AC-2 | Cupos por plan | Las generaciones se descuentan del cupo mensual; al agotarse, la función se ofrece como mejora de plan |
+| AC-3 | Corte automático | Si el proveedor falla o se dispara la latencia, la función se desactiva temporalmente y la tienda sigue operando sin IA |
+| AC-4 | Alertas de costo | Alerta cuando una tienda o el total del día supera el umbral configurado |
+
+### HU-475 — Registro de modelos aprobados (cadena de suministro) · E16
+
+> Como plataforma, quiero un registro de los modelos y proveedores aprobados por caso de uso, con versión fija y garantías de datos, para que ningún cambio de modelo entre sin revisión.
+
+**Estimación:** S (3 puntos) · **Módulo:** catálogo de modelos en la configuración de la capa de proveedor (HU-135) · **Estado:** ✅ (v328/v331) — `MODEL_REGISTRY` por tarea con versión exacta, topes, timeout, caso de uso y política de datos; `approved:false` bloquea producción (`not_approved`); embeddings con `EMBEDDING_MODEL_APPROVAL`. Aprobar = PR + red-team aprobado + planilla. · **Cierra:** LLM03 Supply Chain, LLM04 (modelos de terceros); ATLAS compromiso de la cadena de suministro de ML; ATT&CK T1195.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Versión fijada | Cada caso usa un identificador de modelo exacto (sin alias «latest») |
+| AC-2 | Garantías | Se registra proveedor, plataforma, región, política de no entrenamiento y retención; sin acuerdo de tratamiento de datos no se aprueba |
+| AC-3 | Cambio controlado | Cambiar el modelo exige re-ejecutar las pruebas de integridad y actualizar la dimensión 8 de la planilla |
+| AC-4 | Dependencias | Los SDK de IA pasan por el SSDF de CI (dependabot, auditoría, CodeQL) |
+
+### HU-476 — Pruebas de integridad de los modelos (Garak + Giskard) · E16
+
+> Como responsable de calidad, quiero probar automáticamente cada función de IA contra inyección, jailbreak, fuga de datos e información falsa antes de publicarla, para tener evidencia de que resiste los ataques conocidos.
+
+**Estimación:** M (5 puntos) · **Módulo:** workflow `.github/workflows/ai-redteam.yml` (Python aparte, contra **staging**), configuración de sondas por caso de uso · **Estado:** 🟡 (v329) — Garak listo: endpoint interno `POST /api/internal/ai/probe` en el admin (solo con `AI_REDTEAM_ENABLED=true`, nunca en producción, autenticado con `INTERNAL_API_SECRET`, tienda de prueba `AI_REDTEAM_TENANT_ID`) que corre la tarea con la MISMA tubería y definición que producción (`providers/ai/tasks.ts`); `scripts/ai-redteam/` (casos y sondas en `cases.json`, `run.py`, evaluador con umbral `evaluate_garak.py` + pruebas, garak 0.16.0) y workflow `.github/workflows/ai-redteam.yml` (manual o al cambiar la IA en develop, Environment staging, reporte como artefacto). Primer caso: CU-IA-01 (`product_copy`, umbral 95 %). AC-2 ✅ (v334) asistente CU-IA-04: `assistant_eval.py` + `assistant_questions.json` (evaluación determinista, umbral 90 %) y escaneo Giskard 2.x opcional (`GISKARD_LLM_MODEL`), job «asistente» en el workflow. Pendiente: AC-3 puerta automática (hoy la aprobación es manual en `MODEL_REGISTRY.approved` + planilla). · **Valida:** HU-471…475.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Garak | Sondas de inyección de prompt, jailbreak, fuga de datos y del prompt de sistema, codificaciones ofuscadas y contenido tóxico contra el endpoint de cada caso; umbral de fallos definido por caso |
+| AC-2 | Giskard | Para CU-IA-04/05: evaluación del RAG (respuestas fundamentadas, fuera de alcance, robustez ante variaciones) con un set de preguntas por tienda de prueba |
+| AC-3 | Puerta de publicación | Una función de IA no se activa en producción si su última corrida no está aprobada |
+| AC-4 | Evidencia | Cada corrida deja un reporte que se registra en la dimensión 8 de la planilla (herramienta, fecha, umbral, resultado) |
+| AC-5 | Sin producción | Las pruebas nunca apuntan a producción ni usan datos reales de clientes |
+
+### HU-477 — Trazabilidad, detección de abuso y transparencia de IA · E16
+
+> Como plataforma, quiero registrar y vigilar el uso de la IA y avisar al usuario cuando interactúa con ella, para detectar ataques, responder a incidentes y cumplir con la protección de datos.
+
+**Estimación:** M (5 puntos) · **Módulo:** registro de interacciones (redacción HU-185), auditoría (HU-146), observabilidad (HU-199), UI · **Estado:** ✅ (v334) — AC-1 ✅ tabla `ai_events` (migración **e17/100**: tarea, modelo, resultado, tokens, latencia, señales; sin texto ni correo, actor como huella) + resumen de 30 días en Configuración → Inteligencia artificial. AC-2 ✅ `assessAIAbuse`: 3 bloqueos por inyección en 10 min, cualquier intento de alcanzar otras tiendas (nueva señal `cross_tenant`) o 40 peticiones en 10 min → alerta (log de error), auditoría `ai.abuse` y bloqueo del usuario 15 min. AC-3 ✅ las sugerencias se marcan «generada con IA» y el asistente se identifica como asistente con IA y avisa que puede equivocarse (v334). AC-4 ✅ interruptor de la tienda (`store_config.ai_enabled`) apaga textos con IA, indexado, búsqueda semántica y asistente; el asistente ofrece «Hablar con una persona» por WhatsApp de la tienda (v334). AC-5 ✅ barrido diario 180 días. · **Cierra:** detección y respuesta (ATT&CK T1078/T1567 aplicado a IA), transparencia y Ley 1581 de 2012.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Registro | Cada interacción guarda tienda, caso de uso, modelo, tokens, latencia y resultado de los guardrails; los datos personales se redactan |
+| AC-2 | Abuso | Alertas por patrones de inyección repetidos, consumo anómalo o intentos de extraer datos de otra tienda |
+| AC-3 | Transparencia | El contenido y las respuestas generadas por IA se marcan; el comprador sabe que habla con un asistente |
+| AC-4 | Control | Cada tienda puede desactivar la IA; el comprador puede pedir atención humana donde aplique |
+| AC-5 | Retención | Los registros de IA tienen retención definida y entran al barrido diario (HU-185 AC-3) |
 
 ---
 
@@ -1194,7 +1312,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** `/account` (solicitud), proceso server-side, anonimización de histórico
-**Estado:** 🔲 Pendiente (roadmap v17) — requerido si se captura comportamiento (HU-136)
+**Estado:** ✅ Hecho (v316) — `queries/customer-privacy.ts`: AC-1 `exportCustomerData` (perfil, direcciones, pedidos, favoritos, carrito, reseñas, avisos de stock, boletín, carritos de recuperación, saldo) → «Descargar mis datos» en Mi cuenta → Configuración (`GET /api/account/privacy`, JSON); AC-2 `eraseCustomerData`: borra direcciones/favoritos/carrito/segmentos/avisos/boletín/carritos abandonados, anonimiza cliente (`borrado+<id>@anonimo.invalid`) y nombre en reseñas, **conserva pedidos y saldo a favor** (obligación legal), y elimina el usuario de acceso (Hexclave); confirmación escrita «ELIMINAR»; el comercio también atiende solicitudes desde Clientes → ficha → «Datos personales (habeas data)»; AC-3 auditoría `privacy.export` / `privacy.erase` (sin correo del titular en la supresión). Política y derechos enlazados desde Privacidad.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1210,7 +1328,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** banner/preferencias de consentimiento, gating de telemetría (HU-136)
-**Estado:** 🔲 Pendiente (roadmap v17) — **desbloquea legalmente HU-136**
+**Estado:** ✅ Hecho (v315) — `apps/web/src/lib/consent.ts` (cookie `mk_consent` v1, 180 días, opt-in), `ConsentProvider`/`ConsentGate`/`ConsentBanner`: AC-1 banner en la primera visita con «Aceptar todo» / «Solo esenciales» / «Personalizar» (esenciales siempre activas, analítica y publicidad por separado); AC-2 Vercel Analytics y los Core Web Vitals (HU-155) se montan solo con «Analítica» (base para HU-136); AC-3 decisión en cookie leída en el servidor (sin parpadeo), revocable desde «Preferencias de cookies» en el pie y en Privacidad. E2E `consent.store.spec.ts`. — **desbloquea legalmente HU-136**
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -1507,7 +1625,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** capa de IA (HU-135/137 patrones de compra) → propone segmentos
-**Estado:** 🔲 Pendiente (roadmap · E19 avanzado) — depende de los cimientos de IA (E16)
+**Estado:** 🟡 (v342–v344) — cubierta en gran parte por **HU-141** (segmentos por afinidad guardables como tipo `cluster` y usables en campañas VIP y newsletter). Pendiente: proponer automáticamente qué segmento invitar a cada campaña VIP.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

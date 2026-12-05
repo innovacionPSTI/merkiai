@@ -15,14 +15,15 @@
  * service-role). Requiere en el entorno del admin: `SUPABASE_JWT_SECRET`,
  * `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
  */
-import { createRoutedTenantClient } from '@merkiai/tenancy'
+import { createRoutedTenantClient, tenantSigningKeyFromEnv } from '@merkiai/tenancy'
 import type { Database } from '@merkiai/database'
 import { getDbTargetResolver } from './db-target'
+import './email-fallback'
 
 export function getAdminDb(tenantId: string, adminUserId = 'admin-panel') {
-  const secret = process.env.SUPABASE_JWT_SECRET
+  const secret = tenantSigningKeyFromEnv(process.env)
   if (!secret) {
-    throw new Error('[admin] SUPABASE_JWT_SECRET requerido: el panel usa RLS por tenant (sin service-role).')
+    throw new Error('[admin] SUPABASE_JWT_PRIVATE_KEY o SUPABASE_JWT_SECRET requerido: el panel usa RLS por tenant (sin service-role).')
   }
   if (!tenantId) {
     throw new Error('[admin] getAdminDb requiere tenantId (de getAdminUser).')

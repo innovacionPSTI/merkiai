@@ -26,19 +26,19 @@
 
 | Épica | Estado | Qué falta |
 |---|---|---|
-| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
-| E2/E3 · Constructor v2 (Olas 1–4) | ✅ | — |
-| E16 · IA | 🔲 | Cimientos (HU-135…137) y funciones (HU-118/119/138…145); requiere decidir proveedor |
-| E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364), dominios de correo (HU-175) |
+| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111), cookies HU-152 ✅ v315, habeas data HU-151 ✅ v316, a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
+| E2/E3 · Constructor v2 (Olas 1–5) | ✅ | Ola 5: visibilidad por bloque + agregadores por fecha (HU-376/377 v323) |
+| E16 · IA | 🔲 | Cimientos (HU-135…137, HU-222) → **seguridad y gobierno (HU-470…477: guardrails, agencia mínima, RAG seguro, consumo acotado, registro de modelos, pruebas Garak/Giskard, trazabilidad; plantilla de caso de uso con dimensión 8 ✅)** → funciones (IA-01, HU-118/119/138…145, HU-223/224) |
+| E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364 🟡 v325: matriz definitiva + verificador de separación; falta ejecutarlo), correo por tienda con su proveedor o SMTP propio + verificación de dominio (HU-175 ✅ v326, ADR-013) |
 | E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |
 | E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295); campañas recurrentes HU-296 ✅ v309 |
-| E20–E23 · Vertical servicios / portal | 🔲 | Todo (HU-310…343) |
+| E20–E23 · Vertical servicios / portal | 🟡 | Formularios + leads + landings HU-320/321/324 ✅ v317; trámites + certificados HU-322/323 ✅ v319; marketing HU-330/331/332 ✅ v320; membresías y cobros recurrentes HU-310…315 ✅ v321; portal E23: buscador, intranet y plantillas 🟡 v322, sub-portales HU-341: ADR-012 en borrador |
 | E24 · Operaciones e inventario | ✅ | — |
 | E25 · Punto de venta | 🔲 | Todo (HU-420…427) |
-| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga; HU-446 firmar tokens con JWT Signing Keys). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
+| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga 🟡 v324 (k6 + guard de índices; falta medir en staging); HU-446 JWT Signing Keys 🟡 v324 (código listo; falta runbook en staging)). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
 | E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
 | E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
-| Seguridad transversal | 🟡 | logging seguro HU-185 ✅ v314, evidencia PCI SAQ A (HU-186); integridad de scripts HU-187 ✅ (no aplica en redirect, con guarda en CI) |
+| Seguridad transversal | 🟡 | logging seguro HU-185 ✅ v314, evidencia PCI SAQ A HU-186 ✅ v318; integridad de scripts HU-187 ✅ (no aplica en redirect, con guarda en CI) |
 | Servicios / arquitectura | 🔲 | Bounded contexts, eventos/outbox, observabilidad distribuida (HU-195…199) |
 
 Los estados de cada HU se verificaron contra el código en v291 (marca **"verificado v291"** en la línea de estado de las HU que cambiaron).

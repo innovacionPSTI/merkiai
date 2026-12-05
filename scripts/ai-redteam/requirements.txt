@@ -1,0 +1,2 @@
+# HU-476 · Pruebas de integridad de IA (versión fijada; actualizar con revisión).
+garak==0.16.0

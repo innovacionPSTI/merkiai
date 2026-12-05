@@ -182,7 +182,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** documentación de alcance, checklist SAQ A, recopilación de AOC de proveedores
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ Hecho (v318) — `docs/PCI-SAQ-A.md`: AC-1 alcance (tiendas por redirección; planes Merkiai con campos alojados de PayZen) y flujo; AC-2 checklist SAQ A v4.0.1 → controles y evidencias (HSTS, MFA HU-117, auditoría HU-146/185, llaves HU-184, CSP con nonce, inventario de scripts 6.4.3); AC-3 registro de AOC por proveedor (pendiente de recolectar por el responsable); AC-4 guardarraíl en CI ampliado (sin scripts/iframes de pasarela, sin campos de tarjeta ni lectura de PAN/CVV en APIs).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

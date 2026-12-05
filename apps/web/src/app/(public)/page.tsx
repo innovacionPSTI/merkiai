@@ -8,6 +8,7 @@ import SectionShell from '@/components/sections/SectionShell'
 import { groupSectionsIntoRows, cellSpanClass, cellResponsiveClasses } from '@/lib/section-rows'
 import { pageStyleVars } from '@/lib/page-style'
 import PreviewBanner from '@/components/PreviewBanner'
+import Recommendations from '@/components/recommendations/Recommendations'
 import type { Metadata } from 'next'
 import { alternatesFor } from '@/lib/request-locale'
 
@@ -96,6 +97,8 @@ export default async function HomePage() {
             )
           })
         : getHomeLayout(template).map((type) => renderOne(sectionsByType.get(type), type, type))}
+      {/* HU-140 · «Recomendado para ti» (mismo interruptor que en la ficha; solo con e-commerce). */}
+      {!preview && ctx.ecommerceEnabled && (ctx.config?.pdp_recommendations ?? true) && <Recommendations />}
     </div>
   )
 }

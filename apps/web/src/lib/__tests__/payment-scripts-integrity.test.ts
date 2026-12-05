@@ -46,4 +46,15 @@ describe('HU-187 · integridad de scripts de pago (modo redirect)', () => {
       })
     expect(offenders).toEqual([])
   })
+
+  // HU-186 AC-4 · guardarraíl de alcance SAQ A: la tienda nunca captura ni maneja
+  // datos de tarjeta. Si alguien agrega un campo de tarjeta o lee PAN/CVV en una
+  // API, esta prueba falla y obliga a revisar el alcance (SAQ A → SAQ A-EP / D).
+  it('no hay campos de tarjeta en el storefront ni lectura de PAN/CVV en las APIs', () => {
+    const CARD_FIELD = /autoComplete=["'](cc-number|cc-csc|cc-exp)|name=["'](card_?number|cardNumber|cvv|cvc|card_?cvv|expiry)["']/i
+    const PAN_READ = /\b(body|req|payload|data)\.(card_?number|cardNumber|pan|cvv|cvc)\b/i
+    const files = walk(join(__dirname, '../../'))
+    expect(files.filter((f) => CARD_FIELD.test(readFileSync(f, 'utf8')))).toEqual([])
+    expect(files.filter((f) => f.includes('/app/api/') && PAN_READ.test(readFileSync(f, 'utf8')))).toEqual([])
+  })
 })

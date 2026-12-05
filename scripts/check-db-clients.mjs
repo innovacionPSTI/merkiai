@@ -40,8 +40,10 @@ const SERVICE_ROLE_ALLOW = {
   'apps/admin/src/lib/provisioning-db.ts': 'seed/purga de tenants compartidos (sin dueño aún); dedicados van por la fábrica',
   'apps/admin/src/app/api/admin/upload/route.ts': 'storage sin RLS (modo legado); pendiente celda dedicada',
   'apps/admin/src/app/api/internal/carts/remind/route.ts': 'descubre tenants con carritos abiertos en la BD compartida; los dedicados los envía la consola',
+  'apps/admin/src/app/api/internal/webhooks/deliver/route.ts': 'HU-165 · descubre tenants con entregas de webhooks vencidas en la BD compartida; los dedicados los envía la consola',
   'apps/admin/src/app/api/internal/retention/sweep/route.ts': 'purga de retención en la BD compartida (todos los tenants); los dedicados van por la fábrica',
   'apps/admin/src/app/api/internal/receivables/sweep/route.ts': 'descubre tenants con cartera abierta en la BD compartida; los dedicados los envía la consola',
+  'apps/admin/src/app/api/internal/memberships/sweep/route.ts': 'descubre tenants con membresías vivas en la BD compartida (solo tenant_id); los dedicados los envía la consola',
   'apps/web/src/app/api/webhooks/skydropx/route.ts': 'solo compatibilidad: webhook con URL global (sin dominio de tienda); por host usa la fábrica',
 }
 

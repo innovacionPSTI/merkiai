@@ -1764,7 +1764,7 @@ export type Database = {
         Row: {
           id: string
           tenant_id: string
-          kind: 'payment' | 'shipping' | 'email'
+          kind: 'payment' | 'shipping' | 'email' | 'marketing'
           provider: string
           label: string | null
           environment: 'test' | 'production'
@@ -1778,7 +1778,7 @@ export type Database = {
         Insert: {
           id?: string
           tenant_id?: string
-          kind: 'payment' | 'shipping' | 'email'
+          kind: 'payment' | 'shipping' | 'email' | 'marketing'
           provider: string
           label?: string | null
           environment?: 'test' | 'production'
@@ -2178,6 +2178,8 @@ export type Database = {
           meta_description: string | null
           order_index: number
           style: Json | null
+          publish_at: string | null
+          unpublish_at: string | null
           created_at: string
           updated_at: string
         }
@@ -2193,6 +2195,8 @@ export type Database = {
           meta_description?: string | null
           order_index?: number
           style?: Json | null
+          publish_at?: string | null
+          unpublish_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -2208,6 +2212,8 @@ export type Database = {
           meta_description?: string | null
           order_index?: number
           style?: Json | null
+          publish_at?: string | null
+          unpublish_at?: string | null
           updated_at?: string
         }
         Relationships: []

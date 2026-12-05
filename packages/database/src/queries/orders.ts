@@ -314,8 +314,16 @@ export interface AdminOrderListItem {
 /** Listado paginado del panel (filtro por estado y búsqueda por número/cliente). */
 export async function listAdminOrders(
   db: Db,
-  opts: { status?: string; q?: string; offset: number; limit: number; uncovered?: boolean },
+  opts: { status?: string; q?: string; offset: number; limit: number; uncovered?: boolean; riskReview?: boolean },
 ): Promise<{ orders: AdminOrderListItem[]; count: number }> {
+  // HU-145 · solo pedidos marcados por riesgo y sin resolver (por revisar o retenidos).
+  let riskIds: number[] | null = null
+  if (opts.riskReview) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (db as any).from('order_risk').select('order_id').in('review_status', ['pending', 'hold']).limit(1000)
+    riskIds = ((data ?? []) as Array<{ order_id: number }>).map((r) => r.order_id)
+    if (!riskIds.length) return { orders: [], count: 0 }
+  }
   let query = db
     .from('orders')
     .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at', { count: 'exact' })
@@ -325,6 +333,7 @@ export async function listAdminOrders(
   if (opts.status) query = query.eq('status', opts.status as any)
   // HU-179 · pedidos sin sede con stock suficiente (requieren elegir sede).
   if (opts.uncovered) query = query.eq('fulfillment_routing', 'uncovered')
+  if (riskIds) query = query.in('id', riskIds)
   const term = sanitizeSearchTerm(opts.q ?? '')
   if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%,customer_email.ilike.%${term}%`)
   const { data, count } = await query

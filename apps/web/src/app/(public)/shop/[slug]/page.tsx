@@ -8,6 +8,8 @@ import Reviews from '@/components/shop/Reviews'
 import RecentlyViewed from '@/components/shop/RecentlyViewed'
 import { buildProductJsonLd } from '@/lib/json-ld'
 import { getRequestCatalogDb } from '@/lib/tenant-db'
+import BehaviorBeacon from '@/components/behavior/BehaviorBeacon'
+import Recommendations from '@/components/recommendations/Recommendations'
 import { resolveGateForProduct } from '@/lib/vip-access'
 import { localize, localizeOne, resolveBaseSlug, alternatesFor, pathInRequestLocale } from '@/lib/request-locale'
 
@@ -136,7 +138,10 @@ export default async function ProductPage({ params }: Props) {
         vipCampaign={gate.campaign ? { name: gate.campaign.name, ends_at: gate.campaign.ends_at } : undefined}
         vipDiscountPercent={gate.status === 'vip_member' ? (gate.campaign?.offer_percent ?? 0) : 0}
       />
+      <BehaviorBeacon event={{ type: 'view', productId: product.id, categoryId: product.category_id ?? null }} />
       <Reviews productId={product.id} stats={stats} initialReviews={firstPage.reviews} total={firstPage.total} />
+      {/* HU-140 · recomendaciones personalizadas (mismo interruptor que «vistos recientemente»). */}
+      {(storeConfig?.pdp_recommendations ?? true) && <Recommendations productId={product.id} />}
       {(storeConfig?.pdp_recommendations ?? true) && (
         <RecentlyViewed
           current={{

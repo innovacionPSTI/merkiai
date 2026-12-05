@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!userCanAccess(adminUser, 'ventas_vip')) return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
 
   const db = getAdminDb(adminUser.tenantId)
-  const ec = await resolveEmailConfig(db, adminUser.tenantId).catch(() => null)
+  const ec = await resolveEmailConfig(db, adminUser.tenantId, { purpose: 'marketing' }).catch(() => null)
   if (!ec?.apiKey || !ec?.fromEmail) {
     return NextResponse.json({ error: 'Configura el correo (Configuración → Emails) antes de enviar avisos.' }, { status: 400 })
   }
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const result = await notifyCampaignMembers(
       Number(id),
       {
-        emailConfig: { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider },
+        emailConfig: { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials },
         accessUrl,
       },
       db,

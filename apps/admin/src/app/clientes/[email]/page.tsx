@@ -6,6 +6,7 @@ import { formatMoney, formatDate } from '@merkiai/i18n'
 import { sumByCurrency, getCustomerDetailByEmail, listOrdersByCustomerEmail } from '@merkiai/database'
 import { formatTotals, moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
+import CustomerPrivacy from './CustomerPrivacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -92,6 +93,7 @@ export default async function ClienteDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Sidebar info */}
         <div className="space-y-5">
+          {customer && <CustomerPrivacy email={email} />}
           {/* Datos de contacto */}
           <div className="bg-white rounded-2xl p-5 shadow-sm">
             <h3 className="font-brand font-semibold text-brand-primary mb-3"><T>Contacto</T></h3>

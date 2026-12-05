@@ -322,9 +322,43 @@ export async function listCollectionItems(
 export interface CollectionListOptions {
   collectionKey: string
   limit?: number
-  orderBy?: 'recent' | 'oldest' | 'title' | 'manual'
+  orderBy?: 'recent' | 'oldest' | 'title' | 'manual' | 'date_asc' | 'date_desc'
   filterField?: string | null
   filterValue?: string | null
+  /** HU-377 · campo fecha del registro (p. ej. `fecha` de eventos/noticias). */
+  dateField?: string | null
+  /** HU-377 · solo registros con fecha hoy o futura (próximos eventos). */
+  onlyUpcoming?: boolean
+  now?: Date
+}
+
+/** Fecha (YYYY-MM-DD…) de un campo del registro o null. PURO. */
+function itemDate(it: CollectionItem, field: string): string | null {
+  const v = it.data?.[field]
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null
+}
+
+/**
+ * HU-377 · ventana y orden por un campo fecha (agregadores «próximos eventos»,
+ * «últimas noticias»). Sin fecha válida el registro queda fuera de «próximos». PURO.
+ */
+export function applyDateWindow(items: CollectionItem[], opts: { dateField?: string | null; onlyUpcoming?: boolean; order?: 'asc' | 'desc' | null; now?: Date }): CollectionItem[] {
+  const field = opts.dateField?.trim()
+  if (!field) return items
+  const today = (opts.now ?? new Date()).toISOString().slice(0, 10)
+  let out = items
+  if (opts.onlyUpcoming) out = out.filter((it) => { const d = itemDate(it, field); return !!d && d >= today })
+  if (opts.order) {
+    const dir = opts.order === 'asc' ? 1 : -1
+    out = [...out].sort((a, b) => {
+      const da = itemDate(a, field), db = itemDate(b, field)
+      if (!da && !db) return 0
+      if (!da) return 1
+      if (!db) return -1
+      return da.localeCompare(db) * dir
+    })
+  }
+  return out
 }
 
 export async function resolveCollectionList(
@@ -342,9 +376,15 @@ export async function resolveCollectionList(
     case 'oldest': items = [...items].sort((a, b) => a.created_at.localeCompare(b.created_at)); break
     case 'title':  items = [...items].sort((a, b) => (a.title ?? a.slug).localeCompare(b.title ?? b.slug)); break
     case 'manual': items = [...items].sort((a, b) => a.order_index - b.order_index); break
+    case 'date_asc':
+    case 'date_desc': break // se ordena abajo por el campo fecha
     case 'recent':
     default:       items = [...items].sort((a, b) => b.created_at.localeCompare(a.created_at)); break
   }
+  items = applyDateWindow(items, {
+    dateField: opts.dateField, onlyUpcoming: opts.onlyUpcoming, now: opts.now,
+    order: opts.orderBy === 'date_asc' ? 'asc' : opts.orderBy === 'date_desc' ? 'desc' : null,
+  })
   const limit = Number(opts.limit) || 6
   return { collection, items: items.slice(0, Math.max(1, limit)) }
 }

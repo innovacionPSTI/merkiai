@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { trackBehavior } from '@/lib/behavior'
 
 export interface CartItem {
   /** Para líneas normales = id de variante. Para BUNDLES = sentinel negativo (-bundleId). */
@@ -122,6 +123,8 @@ export const useCartStore = create<CartState>()(
         })
         // Fire-and-forget sync
         pushToServer(get().items)
+        // HU-136 · agregar al carrito (con consentimiento de analítica).
+        if (item.productId) trackBehavior({ type: 'add_to_cart', productId: item.productId, quantity: item.qty })
       },
 
       removeItem: (variantId) => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { NewsletterSubscriber } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
@@ -8,11 +8,13 @@ import { useTx } from '@merkiai/ui'
 
 interface Props {
   initialSubscribers: NewsletterSubscriber[]
+  /** HU-141 · segmentos de clientes (manuales, por reglas o por afinidad). */
+  segments?: Array<{ id: number; name: string; type: string }>
 }
 
 type Tab = 'suscriptores' | 'enviar'
 
-export default function NewsletterClient({ initialSubscribers }: Props) {
+export default function NewsletterClient({ initialSubscribers, segments = [] }: Props) {
   const tx = useTx()
   const [tab, setTab] = useState<Tab>('suscriptores')
   const [subscribers] = useState<NewsletterSubscriber[]>(initialSubscribers)
@@ -23,7 +25,14 @@ export default function NewsletterClient({ initialSubscribers }: Props) {
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
 
-  const activeCount = subscribers.filter((s) => s.active).length
+  // HU-141 · destinatarios: todos los suscriptores o solo los de un segmento.
+  const [segmentId, setSegmentId] = useState<number | null>(null)
+  const [segmentCount, setSegmentCount] = useState<number | null>(null)
+  useEffect(() => {
+    if (!segmentId) { setSegmentCount(null); return }
+    fetch(`/api/admin/newsletter/send?segmentId=${segmentId}`).then((r) => r.json()).then((d) => setSegmentCount(Number(d.count) || 0)).catch(() => setSegmentCount(0))
+  }, [segmentId])
+  const activeCount = segmentId ? (segmentCount ?? 0) : subscribers.filter((s) => s.active).length
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
@@ -41,7 +50,7 @@ export default function NewsletterClient({ initialSubscribers }: Props) {
       const res = await fetch('/api/admin/newsletter/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, body }),
+        body: JSON.stringify({ subject, body, ...(segmentId ? { segmentId } : {}) }),
       })
       const data = await res.json()
 
@@ -192,6 +201,17 @@ export default function NewsletterClient({ initialSubscribers }: Props) {
           )}
 
           <form onSubmit={handleSend} className="space-y-4">
+            {segments.length > 0 && (
+              <div>
+                <label htmlFor="nl-segment" className="block font-brand text-sm text-brand-primary/70 mb-1.5"><T>Destinatarios</T></label>
+                <select id="nl-segment" value={segmentId ?? ''} onChange={(e) => setSegmentId(Number(e.target.value) || null)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-brand-primary/15 font-brand text-sm text-brand-primary bg-brand-cream/30">
+                  <option value="">{tx('Todos los suscriptores activos')}</option>
+                  {segments.map((sg) => <option key={sg.id} value={sg.id}>{tx('Segmento: {name}', { name: sg.name })}{sg.type === 'cluster' ? ` · ${tx('Por afinidad (IA)')}` : ''}</option>)}
+                </select>
+                <p className="mt-1 font-brand text-xs text-brand-primary/40"><T>Solo reciben quienes están suscritos al newsletter; el segmento no agrega personas que no se hayan suscrito.</T></p>
+              </div>
+            )}
             <div>
               <label className="block font-brand text-sm text-brand-primary/70 mb-1.5">
                 <T>Asunto</T>

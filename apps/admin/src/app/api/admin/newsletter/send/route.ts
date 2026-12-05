@@ -2,9 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
-import { getStoreEmailSettings, listActiveSubscriberEmails } from '@merkiai/database'
-
-const RESEND_API_URL = 'https://api.resend.com/emails'
+import { resolveEmailConfig, sendWithConfig, listActiveSubscriberEmails, listSegmentSubscriberEmails } from '@merkiai/database'
 
 function baseTemplate(content: string, storeName: string, siteUrl?: string): string {
   const url = (siteUrl ?? '').replace(/\/$/, '')
@@ -78,7 +76,8 @@ export async function POST(req: NextRequest) {
   if (error) return error
 
   const body = await req.json()
-  const { subject, body: emailBody } = body as { subject?: string; body?: string }
+  const { subject, body: emailBody, segmentId: rawSegment } = body as { subject?: string; body?: string; segmentId?: unknown }
+  const segmentId = Number(rawSegment) > 0 ? Number(rawSegment) : null
 
   if (!subject?.trim()) {
     return NextResponse.json({ error: 'El asunto es requerido' }, { status: 400 })
@@ -87,71 +86,67 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'El cuerpo del correo es requerido' }, { status: 400 })
   }
 
-  // Fetch store config for API key, fromEmail and store name
+  // HU-175 · configuración de correo de la tienda (Resend, SMTP…). Marketing: nunca
+  // se usa el respaldo de la plataforma.
   const supabase = getAdminDb(user!.tenantId)
-  const config = await getStoreEmailSettings(supabase)
-
-  if (!config?.resend_api_key || !config?.resend_from_email) {
+  const ec = await resolveEmailConfig(supabase, user!.tenantId, { purpose: 'marketing' }).catch(() => null)
+  if (!ec) {
     return NextResponse.json(
-      { error: 'Resend no está configurado. Ve a Configuración → Emails.' },
+      { error: 'El correo no está configurado. Ve a Configuración → Emails.' },
       { status: 422 },
     )
   }
 
-  // Fetch active subscribers
-  const { data: subscribers, error: dbError } = await listActiveSubscriberEmails(supabase)
-
-  if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
-  if (!subscribers?.length) {
+  // Suscriptores activos (todos o, HU-141, solo los del segmento elegido).
+  let subscribers: Array<{ email: string }>
+  if (segmentId) {
+    subscribers = (await listSegmentSubscriberEmails(supabase, segmentId)).map((email) => ({ email }))
+    if (!subscribers.length) return NextResponse.json({ error: 'Ningún cliente del segmento está suscrito al newsletter' }, { status: 422 })
+  } else {
+    const { data, error: dbError } = await listActiveSubscriberEmails(supabase)
+    if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
+    subscribers = data ?? []
+  }
+  if (!subscribers.length) {
     return NextResponse.json({ error: 'No hay suscriptores activos' }, { status: 422 })
   }
 
-  const storeName = config.store_name ?? 'Merkiai'
+  const storeName = ec.storeName ?? 'Merkiai'
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
   const htmlContent = markdownToEmailHtml(emailBody)
   const html = baseTemplate(htmlContent, storeName, siteUrl)
   const emails = subscribers.map((s) => s.email)
+  const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName, emailProvider: ec.provider, credentials: ec.credentials }
+  const from = `${storeName.replace(/[<>"\\\r\n]/g, '')} <${ec.fromEmail}>`
 
-  // Send in batches of 50 (Resend free tier limit per request)
-  const BATCH_SIZE = 50
-  const batches: string[][] = []
-  for (let i = 0; i < emails.length; i += BATCH_SIZE) {
-    batches.push(emails.slice(i, i + BATCH_SIZE))
-  }
-
+  // Un correo POR suscriptor (antes iban hasta 50 en el mismo «Para», y cada uno
+  // veía los correos de los demás). Concurrencia acotada.
   let sent = 0
   let failed = 0
-
-  for (const batch of batches) {
-    try {
-      const res = await fetch(RESEND_API_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.resend_api_key}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: `${storeName} <${config.resend_from_email}>`,
-          to: batch,
-          subject,
-          html,
-        }),
-      })
-
-      if (res.ok) {
-        sent += batch.length
-      } else {
-        failed += batch.length
-      }
-    } catch {
-      failed += batch.length
-    }
+  const CONCURRENCY = 5
+  for (let i = 0; i < emails.length; i += CONCURRENCY) {
+    const results = await Promise.allSettled(
+      emails.slice(i, i + CONCURRENCY).map((to) => sendWithConfig(config, { from, to: [to], subject, html })),
+    )
+    for (const r of results) r.status === 'fulfilled' ? sent++ : failed++
   }
 
   return NextResponse.json({
     ok: true,
+    segmentId,
     total: emails.length,
     sent,
     failed,
   })
+}
+
+/** GET ?segmentId= → cuántos suscriptores activos recibirían el envío (HU-141). */
+export async function GET(req: NextRequest) {
+  const { user, error } = await requireAdmin()
+  if (error) return error
+  const supabase = getAdminDb(user!.tenantId)
+  const segmentId = Number(req.nextUrl.searchParams.get('segmentId')) || null
+  if (segmentId) return NextResponse.json({ count: (await listSegmentSubscriberEmails(supabase, segmentId)).length })
+  const { data } = await listActiveSubscriberEmails(supabase)
+  return NextResponse.json({ count: data?.length ?? 0 })
 }

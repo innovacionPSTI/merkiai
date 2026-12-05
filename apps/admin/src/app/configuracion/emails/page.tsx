@@ -7,6 +7,7 @@ import { getAdminDb } from '@/lib/admin-db'
 import { userCanAccess } from '@/lib/roles'
 import { maskInstance, publicProviders } from '@/lib/mask-instance'
 import IntegrationInstancesForm from '../IntegrationInstancesForm'
+import EmailDomainCard from './EmailDomainCard'
 import { getAdminTx } from '@/lib/ui-locale'
 
 export const metadata: Metadata = { title: 'Emails · Configuración' }
@@ -27,17 +28,19 @@ export default async function ConfigEmailsPage() {
   return (
     <div>
       <div className="mb-8">
-        <PageHeader title={tx("Emails")} description={tx("Proveedor de correo para confirmaciones de pedido, newsletters y notificaciones transaccionales. Solo uno activo a la vez.")} />
+        <PageHeader title={tx("Emails")} description={tx("Tu cuenta de correo (Resend) o tu propio servidor SMTP para confirmaciones de pedido, newsletters y notificaciones. Solo uno activo a la vez.")} />
       </div>
       <IntegrationInstancesForm
         kind="email"
         apiBase="/api/admin/email-instances"
         addLabel="Agregar proveedor de correo"
-        emptyText="Aún no has configurado un proveedor de correo. Los emails transaccionales no se enviarán hasta configurarlo."
+        emptyText="Aún no has configurado tu correo. Conecta tu cuenta de Resend o tu servidor SMTP. Durante el periodo de prueba, los correos de pedidos salen con el remitente de la plataforma."
         instances={instances}
         providers={providers}
         showEnv={false}
       />
+      {/* HU-175 · ADR-013 · dominio remitente de cada configuración (cuenta o servidor de la tienda). */}
+      <EmailDomainCard instances={instances} />
     </div>
   )
 }

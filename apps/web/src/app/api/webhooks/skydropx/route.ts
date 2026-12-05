@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
       if (ec) {
         await sendShippingNotification(
           updatedOrder as unknown as Order & { tracking_number: string; carrier_name: string | null; label_url: string | null },
-          buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider),
+          buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials),
         )
       }
     } catch (emailErr) {

@@ -16,28 +16,17 @@ export type { EmailConfig } from '@merkiai/database'
 export { sendShippingNotification, sendStatusNotification } from '@merkiai/database'
 
 import type { EmailConfig } from '@merkiai/database'
+import { sendWithConfig } from '@merkiai/database'
 import { formatMoney, formatAddressInline, createTranslator, type Translator } from '@merkiai/i18n'
 
 // ── sendEmail helper (privado — solo para funciones web-only) ────────────────
 
-const RESEND_API_URL = 'https://api.resend.com/emails'
-
+// HU-175 · envía por el proveedor de la tienda (Resend, SMTP…), no solo Resend.
 async function sendEmail(
   config: EmailConfig,
   payload: { from: string; to: string[]; subject: string; html: string },
 ): Promise<void> {
-  const res = await fetch(RESEND_API_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  })
-  if (!res.ok) {
-    const err = await res.text()
-    throw new Error(`Resend error ${res.status}: ${err}`)
-  }
+  await sendWithConfig(config, payload)
 }
 
 // ── Helpers de plantilla (privados — solo usados en funciones web-only) ──────
@@ -127,6 +116,7 @@ export function buildEmailConfig(
   fromEmail: string,
   storeName?: string | null,
   emailProvider?: string | null,
+  credentials?: Record<string, string | undefined> | null,
 ): EmailConfig {
   return {
     apiKey,
@@ -134,6 +124,7 @@ export function buildEmailConfig(
     storeName: storeName ?? undefined,
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
     emailProvider: emailProvider ?? 'resend',
+    credentials: credentials ?? null,
   }
 }
 

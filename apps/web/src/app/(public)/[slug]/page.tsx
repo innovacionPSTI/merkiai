@@ -13,7 +13,10 @@
  */
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getPageWithSections } from '@merkiai/database'
+import { getPageWithSections, canViewPage, normalizePageAccess, hasActiveMembership } from '@merkiai/database'
+import Link from 'next/link'
+import { stackServerApp } from '@/stack'
+import { getT } from '@/lib/i18n-server'
 import { getStoreContext } from '@/lib/store-context'
 import { getMachineDb } from '@/lib/machine-db'
 import { isPreviewMode } from '@/lib/preview'
@@ -38,10 +41,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // HU-463/462 · título y descripción traducidos + canónica/hreflang por idioma.
   const page = (await localizeOne(db, 'page', raw)) ?? raw
 
+  const og = (raw as { og_image_url?: string | null }).og_image_url
+  // HU-343 · las páginas de intranet no se indexan.
+  if (normalizePageAccess((raw as { access?: unknown }).access) !== 'public') return { title: page.meta_title ?? page.label, robots: { index: false, follow: false } }
   return {
     title: page.meta_title ?? page.label,
     description: page.meta_description ?? undefined,
     alternates: await alternatesFor(`/${slug}`).catch(() => undefined),
+    // HU-324 · Open Graph por página (landing/campañas).
+    openGraph: {
+      title: page.meta_title ?? page.label,
+      description: page.meta_description ?? undefined,
+      ...(og ? { images: [{ url: og, width: 1200, height: 630 }] } : {}),
+    },
+    ...(og ? { twitter: { card: 'summary_large_image' as const, images: [og] } } : {}),
   }
 }
 
@@ -59,6 +72,28 @@ export default async function CmsPage({ params }: Props) {
   // HU-372 · las REGIONES de chrome (header/footer) son páginas reservadas: se
   // consumen desde StoreShell, nunca se enrutan por su slug (ni en preview).
   if ((pageData as { page_type?: string }).page_type === 'region') notFound()
+
+  // E23 · HU-343 · intranet: páginas solo con sesión o solo para miembros (E20).
+  const access = normalizePageAccess((pageData as { access?: unknown }).access)
+  if (access !== 'public' && !preview) {
+    const user = await stackServerApp.getUser().catch(() => null)
+    const email = user?.primaryEmail ?? null
+    const gate = canViewPage(access, { signedIn: !!email, activeMember: email && access === 'members' ? await hasActiveMembership(getMachineDb(ctx.tenantId), email) : false })
+    if (!gate.ok) {
+      const t = await getT('web.intranet')
+      return (
+        <div className="bg-brand-cream min-h-screen pt-24 pb-16">
+          <div role="status" className="max-w-md mx-auto px-4 sm:px-6 rounded-2xl bg-white p-8 shadow-sm text-center space-y-3">
+            <h1 className="font-display text-brand-primary text-2xl">{t(gate.reason === 'login' ? 'login_title' : 'members_title')}</h1>
+            <p className="font-brand text-sm text-brand-primary/70">{t(gate.reason === 'login' ? 'login_hint' : 'members_hint')}</p>
+            {gate.reason === 'login'
+              ? <Link href={`/login?returnTo=${encodeURIComponent(`/${slug}`)}`} className="inline-block rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream">{t('login_cta')}</Link>
+              : <Link href="/membresias" className="inline-block rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream">{t('members_cta')}</Link>}
+          </div>
+        </div>
+      )
+    }
+  }
 
   return (
     <div className="bg-brand-cream min-h-screen pt-16" style={pageStyleVars((pageData as { style?: unknown }).style)}>

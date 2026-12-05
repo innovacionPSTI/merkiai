@@ -7,6 +7,7 @@ import { listTemplates } from '@merkiai/database/blocks'
 import type { Theme } from '@merkiai/database'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import AIThemeButton, { type AIThemeProposal } from './AIThemeButton'
 
 // HU-121 · opciones de layout de la plantilla (del registro de templates).
 const LAYOUT_OPTIONS = listTemplates().map((t) => ({
@@ -591,6 +592,16 @@ export default function TemasClient({ initialThemes }: { initialThemes: Theme[] 
     setModalOpen(true)
   }
 
+  // HU-224b · propuesta de IA → editor de tema nuevo (vista previa + contraste); no guarda ni activa.
+  const [aiNote, setAiNote] = useState<string | null>(null)
+  function openProposal(p: AIThemeProposal) {
+    setEditingTheme(null)
+    setForm({ ...DEFAULT_FORM, ...p.colors, name: `IA · ${p.name}`.slice(0, 60), font_display: p.font_display, font_body: p.font_body, color_scheme: 'light' } as ThemeFormData)
+    setAiNote([p.rationale, p.adjusted.length ? tx('Ajustamos {n} colores para cumplir el contraste mínimo de lectura.', { n: p.adjusted.length }) : ''].filter(Boolean).join(' '))
+    setError(null)
+    setModalOpen(true)
+  }
+
   function openEdit(theme: Theme) {
     setEditingTheme(theme)
     setForm(themeToForm(theme))
@@ -599,6 +610,7 @@ export default function TemasClient({ initialThemes }: { initialThemes: Theme[] 
   }
 
   function closeModal() {
+    setAiNote(null)
     setModalOpen(false)
     setEditingTheme(null)
   }
@@ -700,6 +712,7 @@ export default function TemasClient({ initialThemes }: { initialThemes: Theme[] 
           {tx('{count, plural, one {# tema configurado} other {# temas configurados}}', { count: themes.length })}
         </div>
         <div className="flex items-center gap-2">
+          <AIThemeButton onProposal={openProposal} />
           <label className="flex items-center gap-2 border border-gray-200 text-gray-700 rounded-xl px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors cursor-pointer">
             <Icon name="external" size={15} /> <T>Importar plantilla</T>
             <input
@@ -751,6 +764,12 @@ export default function TemasClient({ initialThemes }: { initialThemes: Theme[] 
         <strong><T>Nota:</T></strong> <T>Los cambios de tema se reflejan en el sitio web en la próxima carga de página. El tema predeterminado no se puede eliminar.</T>
       </div>
 
+      {/* HU-224b · nota de la propuesta de IA (visible mientras se edita) */}
+      {modalOpen && aiNote && (
+        <div role="status" className="fixed top-4 left-1/2 z-[60] -translate-x-1/2 max-w-xl rounded-xl bg-indigo-600 px-4 py-2 text-sm text-white shadow-lg">
+          <T>Propuesta generada con IA:</T> {aiNote}
+        </div>
+      )}
       {/* Modal crear/editar */}
       {modalOpen && (
         <ThemeModal

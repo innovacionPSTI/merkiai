@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { resolveActivePayment, resolveEmailConfig, BoldGateway, applyStockForOrder, markWebhookEventProcessed, findOrderByNumber, updateOrderByNumber } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { handleReceivableWebhook, isReceivableReference } from '@/lib/receivable-payments'
+import { handleMembershipWebhook, isMembershipReference } from '@/lib/membership-payments'
+import { baseUrlFromRequest as membershipSite } from '@/lib/base-url'
 import { getMachineDb } from '@/lib/machine-db'
 import { amountCoversOrder } from '@/lib/payment-guards'
 import { sendOrderConfirmation, buildEmailConfig, deliverStorefrontEmail } from '@/lib/email'
@@ -66,6 +68,10 @@ export async function POST(req: NextRequest) {
   if (isReceivableReference(orderReference)) {
     return handleReceivableWebhook({ tenantId, provider: 'bold', reference: orderReference, approved: paymentStatus === 'approved', paymentId, amountCop })
   }
+  // E20 · HU-312/313 · cuota de membresía (MEM-…) o cobro de suscripción (MEMS-…), no un pedido.
+  if (isMembershipReference(orderReference)) {
+    return handleMembershipWebhook({ tenantId, provider: 'bold', reference: orderReference, approved: paymentStatus === 'approved', paymentId, amount: amountCop, site: membershipSite(req) })
+  }
 
   // Idempotencia por id de evento (no reprocesar reintentos del mismo evento).
   const { duplicate } = await markWebhookEventProcessed('bold', `${orderReference}:${rawStatus}:${paymentId ?? ''}`)
@@ -112,7 +118,7 @@ export async function POST(req: NextRequest) {
     await applyStockForOrder(orderReference)
 
     const ec = await resolveEmailConfig(supabase, tenantId).catch(() => null)
-    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider) : null
+    const emailConfig = ec ? buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials) : null
 
     if (emailConfig) {
       await deliverStorefrontEmail(supabase, { tenantId, type: 'order.confirmed', to: updatedOrder.customer_email, entity: orderReference, provider: ec?.provider }, () => sendOrderConfirmation(updatedOrder as unknown as Order, emailConfig))

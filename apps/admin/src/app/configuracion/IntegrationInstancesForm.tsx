@@ -8,7 +8,7 @@ import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
-  kind: 'payment' | 'shipping' | 'email'
+  kind: 'payment' | 'shipping' | 'email' | 'marketing'
   apiBase: string
   addLabel: string
   emptyText: string

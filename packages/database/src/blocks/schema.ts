@@ -163,6 +163,29 @@ const FAQ_ITEM: BlockItemSchema = {
   },
 }
 
+// HU-320 · campo de un bloque de formulario.
+const FORM_FIELD_ITEM: BlockItemSchema = {
+  itemType: 'form_field',
+  label: 'Campo',
+  labelPlural: 'Campos',
+  fields: {
+    title:       { label: 'Etiqueta', type: 'text', storage: 'column', required: true },
+    description: { label: 'Ayuda (opcional)', type: 'textarea', storage: 'column' },
+    field_type: {
+      label: 'Tipo de campo', type: 'select', storage: 'metadata', default: 'text',
+      options: [
+        { value: 'text', label: 'Texto corto' }, { value: 'email', label: 'Correo' },
+        { value: 'tel', label: 'Teléfono' }, { value: 'textarea', label: 'Texto largo' },
+        { value: 'number', label: 'Número' }, { value: 'select', label: 'Lista de opciones' },
+        { value: 'checkbox', label: 'Casilla (sí/no)' }, { value: 'date', label: 'Fecha' },
+      ],
+    },
+    required:    { label: 'Obligatorio', type: 'boolean', storage: 'metadata', default: false },
+    placeholder: { label: 'Texto de ejemplo', type: 'text', storage: 'metadata' },
+    options:     { label: 'Opciones (una por línea, solo para lista)', type: 'textarea', storage: 'metadata' },
+  },
+}
+
 // HU-252 · columna genérica para el bloque de Columnas/Grid.
 const COLUMN_ITEM: BlockItemSchema = {
   itemType: 'column',
@@ -268,8 +291,13 @@ export const blockSchemas: Record<string, BlockSchema> = {
           { value: 'oldest', label: 'Más antiguos' },
           { value: 'title',  label: 'Título (A-Z)' },
           { value: 'manual', label: 'Orden manual' },
+          { value: 'date_asc', label: 'Por fecha (más próxima primero)' },
+          { value: 'date_desc', label: 'Por fecha (más reciente primero)' },
         ],
       },
+      // HU-377 · agregadores por fecha (próximos eventos, últimas noticias).
+      date_field: { label: 'Campo fecha (clave)', type: 'text', storage: 'settings', help: 'Opcional. Ej: fecha. Se usa para ordenar por fecha y para «Solo próximos».' },
+      only_upcoming: { label: 'Solo próximos (fecha de hoy en adelante)', type: 'boolean', storage: 'settings', default: false },
       filter_field: { label: 'Filtrar por campo (clave)', type: 'text', storage: 'settings', help: 'Opcional. Clave de un campo del registro a filtrar.' },
       filter_value: { label: 'Valor del filtro', type: 'text', storage: 'settings', help: 'Opcional. Solo se muestran registros cuyo campo coincida.' },
       layout: {
@@ -390,6 +418,26 @@ export const blockSchemas: Record<string, BlockSchema> = {
         role:        { label: 'Rol/Cargo', type: 'text',    storage: 'metadata' },
       },
     },
+  },
+
+  // HU-320 · formulario configurable (contacto, cotización, inscripción, lead magnet).
+  form: {
+    type: 'form',
+    label: 'Formulario',
+    description: 'Formulario con campos configurables; los envíos llegan a Formularios en el panel y por correo.',
+    category: 'engagement',
+    fields: {
+      title: F.title('Título del formulario'),
+      subtitle: F.subtitle('Texto introductorio'),
+      cta_label: { ...F.ctaLabel('Texto del botón de envío'), default: 'Enviar' },
+      form_name: { label: 'Nombre interno del formulario', type: 'text', storage: 'settings', default: 'Contacto', translatable: false, help: 'Así lo verás en la bandeja de Formularios.' },
+      success_message: { label: 'Mensaje al enviar', type: 'textarea', storage: 'settings', default: '¡Gracias! Recibimos tu mensaje y te contactaremos pronto.' },
+      notify_email: { label: 'Avisar a este correo', type: 'text', storage: 'settings', translatable: false, help: 'Vacío = correo de la tienda.' },
+      consent_text: { label: 'Texto de autorización de datos', type: 'textarea', storage: 'settings', default: 'Autorizo el tratamiento de mis datos personales según la Política de privacidad.' },
+      // E22 · HU-332 · casilla opcional de novedades → contacto al email-marketing (Brevo).
+      marketing_opt_in: { label: 'Ofrecer suscripción a novedades', type: 'boolean', storage: 'settings', default: false, help: 'Muestra una casilla opcional; quien la marque se envía a tu email-marketing (Configuración → Marketing).' },
+    },
+    items: FORM_FIELD_ITEM,
   },
 
   // ── Bloques genéricos de layout (HU-252) ───────────────────────────────────

@@ -6,7 +6,7 @@ import { requireAdminDb } from '@/lib/admin-context'
 import type { NewsletterSubscriber } from '@merkiai/database'
 import NewsletterClient from './NewsletterClient'
 import { getAdminTx } from '@/lib/ui-locale'
-import { listNewsletterSubscribers } from '@merkiai/database'
+import { listNewsletterSubscribers, listSegments } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Newsletter' }
 export const dynamic = 'force-dynamic'
@@ -27,6 +27,8 @@ export default async function NewsletterPage() {
   const { data } = await listNewsletterSubscribers(supabase)
 
   const subscribers: NewsletterSubscriber[] = data ?? []
+  // HU-141 · segmentos para enviar solo a una parte de los suscriptores.
+  const segments = (await listSegments(supabase).catch(() => [])).map((s) => ({ id: s.id, name: s.name, type: s.type }))
 
   return (
     <div>
@@ -36,7 +38,7 @@ export default async function NewsletterPage() {
           description="Gestiona suscriptores y envía campañas de correo a tu audiencia."
         />
       </div>
-      <NewsletterClient initialSubscribers={subscribers} />
+      <NewsletterClient initialSubscribers={subscribers} segments={segments} />
     </div>
   )
 }

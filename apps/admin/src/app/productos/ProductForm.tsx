@@ -9,6 +9,7 @@ import { useDragReorder } from '@/lib/useDragReorder'
 import { formatNumber } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import AIProductCopyPanel from './AIProductCopyPanel'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -72,6 +73,8 @@ interface Props {
   product?: any
   categories: Category[]
   variantTypes: VariantType[]
+  /** IA-01 · muestra «Sugerir textos con IA» (hay IA configurada en el ambiente). */
+  aiEnabled?: boolean
 }
 
 // ── Estado vacío ──────────────────────────────────────────────────────────────
@@ -106,7 +109,7 @@ function parseExistingVariants(product: any): Variant[] {
 
 // ── Componente principal ──────────────────────────────────────────────────────
 
-export default function ProductForm({ product, categories, variantTypes }: Props) {
+export default function ProductForm({ product, categories, variantTypes, aiEnabled = false }: Props) {
   const tx = useTx()
   const router = useRouter()
   const isEdit = !!product?.id
@@ -397,6 +400,28 @@ export default function ProductForm({ product, categories, variantTypes }: Props
                 placeholder={tx("Descripción del producto...")}
               />
             </div>
+
+            {aiEnabled && (
+              <AIProductCopyPanel
+                getFacts={() => {
+                  const options: Record<string, string[]> = {}
+                  for (const v of form.variants) {
+                    if (v._delete) continue
+                    for (const [k, val] of Object.entries(v.attributes ?? {})) {
+                      if (!val) continue
+                      options[k] = Array.from(new Set([...(options[k] ?? []), val]))
+                    }
+                  }
+                  return {
+                    name: form.name,
+                    category: categories.find((c) => String(c.id) === String(form.category_id))?.name,
+                    options,
+                    notes: form.description,
+                  }
+                }}
+                onApply={(patch) => setForm((f) => ({ ...f, ...patch }))}
+              />
+            )}
           </section>
 
           {/* Tipos de variante */}

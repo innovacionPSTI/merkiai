@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { Page } from '@merkiai/database'
 import { getT } from '@/lib/i18n-server'
+import { CookieSettingsButton } from '@/components/consent/ConsentProvider'
 
 /* ── SVG brand icons ────────────────────────────────────────────────────── */
 
@@ -233,6 +234,9 @@ export default async function Footer({
                   <Link href="/privacy" className="font-brand text-xs text-brand-cream/50 hover:text-brand-cream transition-colors">
                     {t('privacy')}
                   </Link>
+                </li>
+                <li>
+                  <CookieSettingsButton label={t('cookies')} className="font-brand text-xs text-brand-cream/50 hover:text-brand-cream transition-colors" />
                 </li>
               </ul>
             </div>

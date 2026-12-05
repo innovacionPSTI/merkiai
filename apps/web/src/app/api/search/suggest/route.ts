@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getRequestCatalogDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getApiPricing } from '@/lib/request-pricing'
+import { semanticProductIds } from '@/lib/semantic-search'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,9 @@ export async function GET(req: NextRequest) {
     const db = await getRequestCatalogDb()
     // HU-467 · precio "desde" en la moneda de la visita.
     const { tenantId } = await resolveTenant()
-    const suggestions = localizeProductPrices(await suggestProducts(db, q, limit), await getApiPricing(tenantId))
+    // HU-119 · sugerencias semánticas primero (si hay embeddings), luego texto.
+    const semanticIds = await semanticProductIds(db, tenantId, q, { limit }).catch(() => [])
+    const suggestions = localizeProductPrices(await suggestProducts(db, q, limit, semanticIds), await getApiPricing(tenantId))
     return NextResponse.json({ suggestions })
   } catch {
     return NextResponse.json({ suggestions: [] })

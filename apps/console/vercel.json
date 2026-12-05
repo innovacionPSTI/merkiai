@@ -15,6 +15,10 @@
     {
       "path": "/api/internal/retention/sweep",
       "schedule": "30 8 * * *"
+    },
+    {
+      "path": "/api/internal/webhooks/sweep",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { stackServerApp } from '@/stack'
 import ConfiguracionForm from '@/components/account/ConfiguracionForm'
+import PrivacyPanel from '@/components/account/PrivacyPanel'
 
 export const metadata: Metadata = { title: 'Configuración de cuenta' }
 
@@ -29,6 +30,9 @@ export default async function ConfiguracionPage() {
       }>
         <ConfiguracionForm initialName={displayName} initialEmail={email} />
       </Suspense>
+
+      {/* HU-151 · derechos del titular: copia de los datos y eliminación de la cuenta. */}
+      <PrivacyPanel />
     </div>
   )
 }

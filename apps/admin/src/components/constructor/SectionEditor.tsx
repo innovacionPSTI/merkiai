@@ -12,6 +12,7 @@ import { Icon } from '@merkiai/ui'
 import { splitSectionFields } from '@/lib/section-fields'
 import FieldInput from './FieldInput'
 import ItemsEditor from './ItemsEditor'
+import AIBlockCopyPanel from './AIBlockCopyPanel'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -124,6 +125,13 @@ export default function SectionEditor({ section, onSaved, onChange }: SectionEdi
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             <Icon name="settings" size={13} /> <T>Ajustes del bloque</T>
           </div>
+          {/* HU-223 · redactar los textos del bloque con IA (no guarda: rellena el formulario). */}
+          <AIBlockCopyPanel
+            sectionType={section.section_type}
+            current={values}
+            labels={Object.fromEntries(fields.map(([k, f]) => [k, f.label]))}
+            onApply={(patch) => setValues((s) => ({ ...s, ...patch }))}
+          />
           {fields.map(([key, field]) => (
             <div key={key} className={field.type === 'boolean' ? 'flex items-center gap-2' : ''}>
               <label htmlFor={key} className="block text-xs font-medium text-slate-600 mb-1">{field.label}</label>
@@ -134,7 +142,7 @@ export default function SectionEditor({ section, onSaved, onChange }: SectionEdi
 
           {/* HU-253 · Estilo compartido (fondo / espaciado) */}
           <details className="rounded-lg border border-slate-200 bg-slate-50/50">
-            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-600 select-none"><T>Estilo de la sección</T></summary>
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-600 select-none"><T>Estilo y visibilidad</T></summary>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 pt-1">
               {STYLE_KEYS.map((key) => {
                 const field = STYLE_FIELDS[key]
