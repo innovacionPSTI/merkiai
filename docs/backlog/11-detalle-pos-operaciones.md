@@ -1,6 +1,7 @@
 # Detalle · POS y Operaciones (núcleo de inventario, producción y punto de venta)
 
 > **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…427). Todo 🔲 (roadmap).
+> **Arquitectura y despliegue del POS:** ver **ADR-015** (`docs/adr/ADR-015-pos-offline-first.md`, propuesto): app `apps/pos` en `pos.merkiai.com`, PWA offline-first, dispositivo emparejado + PIN, ventas como `orders` con `channel='pos'`.
 > **Secciones 0–9:** planteamiento y arquitectura (marco conceptual). **Secciones 10–11:** catálogo formal de HU con criterios de aceptación.
 > **Reconciliación con E18:** la fundación del inventario (`stock_item` + UoM + libro de movimientos, E24 · HU-400/401) **precede** a la multiubicación (E18), que se reexpresa como **proyección del ledger** (ver `07-detalle-e18-y-pci.md`, encabezado de E18).
 > **Naturaleza:** capa de **operaciones opt-in por plan** sobre el núcleo actual
