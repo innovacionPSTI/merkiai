@@ -5,6 +5,8 @@
  */
 import type { AITaskInput } from './pipeline'
 import type { OutputSpec } from './output'
+import { blockOutputSpec, validateBlockOutput } from './blocks'
+import { getBlockSchema } from '../../blocks/schema'
 
 // ── CU-IA-01 · Textos de producto (IA-01 / HU-223) ────────────────────────────
 
@@ -94,5 +96,49 @@ export function fitProductCopy(c: ProductCopy, limits = { seoTitle: 60, metaDesc
     description: c.description.trim(),
     seo_title: clampAtWord(c.seo_title, limits.seoTitle),
     meta_description: clampAtWord(c.meta_description, limits.metaDescription),
+  }
+}
+
+// ── CU-IA-02 · Textos de un bloque del Constructor (HU-223) ──────────────────
+
+
+export interface BlockCopyParams {
+  sectionType: string
+  /** Qué quiere comunicar el comerciante en este bloque (dato no confiable). */
+  brief: string
+  /** Textos actuales del bloque (para mejorar en vez de inventar desde cero). */
+  current?: Record<string, unknown>
+  tone?: string
+  locale: string
+  storeName?: string
+  /** Nombre de la página donde está el bloque. */
+  pageLabel?: string
+}
+
+/** null si el bloque no existe o no tiene campos de texto. */
+export function blockCopyTask(p: BlockCopyParams): AITaskInput<Record<string, string>> | null {
+  const schema = getBlockSchema(p.sectionType)
+  const spec = blockOutputSpec(p.sectionType, { textOnly: true })
+  if (!schema || !spec || Object.keys(spec).length === 0) return null
+  const current = Object.entries(p.current ?? {})
+    .filter(([k, v]) => k in spec && typeof v === 'string' && v.trim())
+    .map(([k, v]) => `${k}: ${String(v).slice(0, 600)}`)
+    .join('\n')
+  return {
+    task: 'block_copy',
+    instructions: [
+      `Tarea: redactar los textos de un bloque «${schema.label}» (${schema.description}) del sitio de la tienda${p.storeName ? ` «${p.storeName.slice(0, 80)}»` : ''}${p.pageLabel ? `, página «${p.pageLabel.slice(0, 60)}»` : ''}.`,
+      `Idioma de salida: ${p.locale}.`,
+      'Escribe solo los campos del contrato, breves y claros para la web. No inventes datos concretos (precios, cifras, direcciones, teléfonos, fechas, premios, certificaciones) que no estén en el encargo.',
+      'No incluyas enlaces, HTML, emojis ni datos de contacto.',
+      p.tone ? 'Ajusta el estilo al tono de marca indicado en los datos.' : 'Usa un tono claro y profesional.',
+    ].join('\n'),
+    data: [
+      { label: 'encargo', text: p.brief.slice(0, 2000) },
+      ...(current ? [{ label: 'textos_actuales', text: current }] : []),
+      ...(p.tone ? [{ label: 'tono_de_marca', text: p.tone.slice(0, 300) }] : []),
+    ],
+    output: { name: 'block_copy', description: `Textos del bloque ${schema.label}`, spec },
+    validate: (raw) => validateBlockOutput(p.sectionType, raw, { textOnly: true }) as never,
   }
 }

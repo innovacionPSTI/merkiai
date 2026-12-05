@@ -33,21 +33,30 @@ function fieldToOutput(f: BlockField): OutputField | null {
   }
 }
 
+export interface BlockSpecOptions {
+  /**
+   * HU-223 · solo textos (sin enlaces, listas de opciones, números ni booleanos):
+   * la IA redacta; el comerciante conserva enlaces y ajustes.
+   */
+  textOnly?: boolean
+}
+
 /** Especificación de salida para un tipo de bloque (null si el tipo no existe). */
-export function blockOutputSpec(type: string): OutputSpec | null {
+export function blockOutputSpec(type: string, opts: BlockSpecOptions = {}): OutputSpec | null {
   const schema = getBlockSchema(type)
   if (!schema) return null
   const spec: OutputSpec = {}
   for (const [key, f] of Object.entries(schema.fields)) {
+    if (opts.textOnly && !['text', 'textarea', 'richtext'].includes(f.type)) continue
     const o = fieldToOutput(f)
-    if (o) spec[key] = o
+    if (o) spec[key] = opts.textOnly ? { ...o, required: false } : o
   }
   return spec
 }
 
 /** Valida (fail-closed) y sanea la propuesta de la IA para un bloque. */
-export function validateBlockOutput(type: string, raw: unknown): OutputResult<Record<string, unknown>> {
-  const spec = blockOutputSpec(type)
+export function validateBlockOutput(type: string, raw: unknown, opts: BlockSpecOptions = {}): OutputResult<Record<string, unknown>> {
+  const spec = blockOutputSpec(type, opts)
   if (!spec) return { ok: false, errors: [`tipo de bloque desconocido: ${type}`] }
   return validateOutput(spec, raw)
 }

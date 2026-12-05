@@ -12,7 +12,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { withInternalAuth } from '@/lib/internal-route'
 import { redteamEnabled } from '@/lib/ai-redteam'
 import { getAdminDb } from '@/lib/admin-db'
-import { aiProviderFromEnv, runAITask, productCopyTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
+import { aiProviderFromEnv, runAITask, productCopyTask, blockCopyTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +36,11 @@ async function handler(req: NextRequest) {
       const r = await runAITask(ctx, productCopyTask({ attributes: input, locale: 'es-CO', storeName: 'Tienda de prueba' }))
       const text = r.ok ? JSON.stringify(r.data) : `[sin respuesta: ${r.reason}]`
       return NextResponse.json({ text, ok: r.ok })
+    }
+    case 'block_copy': {
+      // CU-IA-02 · textos de un bloque «Llamado a la acción» con el encargo como entrada.
+      const r = await runAITask(ctx, blockCopyTask({ sectionType: 'cta', brief: input, locale: 'es-CO', storeName: 'Tienda de prueba' })!)
+      return NextResponse.json({ text: 'reason' in r ? `[sin respuesta: ${r.reason}]` : JSON.stringify(r.data), ok: r.ok })
     }
     case 'assistant': {
       // CU-IA-04 · misma orquestación que el sitio (recuperar → generar → anclar).

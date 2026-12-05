@@ -264,3 +264,23 @@ describe('HU-477 · abuso y resumen', () => {
     expect(aiActorHash('t1', 'a@b.co')).not.toBe(aiActorHash('t2', 'a@b.co'))
   })
 })
+
+describe('HU-223 · textos de bloque', () => {
+  const { blockCopyTask } = jest.requireActual('../tasks')
+  const { blockOutputSpec: spec, validateBlockOutput: validate } = jest.requireActual('../blocks')
+  it('solo textos: sin enlaces, imágenes, números ni booleanos; nada obligatorio', () => {
+    const s = spec('cta', { textOnly: true })
+    expect(Object.keys(s).sort()).toEqual(['cta_label', 'subtitle', 'title'])
+    for (const f of Object.values(s) as Array<{ type: string; required?: boolean }>) { expect(f.type).toBe('string'); expect(f.required).toBe(false) }
+    expect(validate('cta', { title: 'Hola', cta_url: 'javascript:alert(1)' }, { textOnly: true })).toMatchObject({ ok: true, value: { title: 'Hola' }, dropped: ['cta_url'] })
+  })
+  it('tarea con encargo y textos actuales como datos; null si no hay textos', () => {
+    const t = blockCopyTask({ sectionType: 'cta', brief: 'Invitar a la colección de verano', current: { title: 'Viejo', cta_url: '/x' }, locale: 'es-CO' })
+    expect(t.task).toBe('block_copy')
+    expect(t.data.map((d: { label: string }) => d.label)).toEqual(['encargo', 'textos_actuales'])
+    expect(t.data[1].text).toBe('title: Viejo')
+    expect(t.validate({ title: 'Nuevo', subtitle: '<b>x</b>' })).toMatchObject({ ok: true, value: { title: 'Nuevo', subtitle: 'x' } })
+    expect(blockCopyTask({ sectionType: 'spacer', brief: 'x', locale: 'es-CO' })).toBeNull()
+    expect(blockCopyTask({ sectionType: 'no-existe', brief: 'x', locale: 'es-CO' })).toBeNull()
+  })
+})

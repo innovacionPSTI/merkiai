@@ -12,31 +12,14 @@ import { getAdminUser } from '@/lib/auth'
 import { userCanAccess } from '@/lib/roles'
 import { getAdminDb } from '@/lib/admin-db'
 import { aiConfigured, aiPlanLimit, buildAIContext } from '@/lib/ai-context'
+import { aiFail as fail } from '@/lib/ai-messages'
 import {
   runAITask, productCopyTask, buildProductAttributes, fitProductCopy,
-  PRODUCT_COPY_TONES, type ProductCopy, type ProductCopyTone, type AIFailure,
+  PRODUCT_COPY_TONES, type ProductCopy, type ProductCopyTone,
   listMarkets, storeDefaultLocale, getStoreEmailSettings,
 } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
-
-/** Mensaje para el comerciante por motivo (sin detalles internos). */
-const AI_FAILURE_MESSAGES: Record<AIFailure | 'plan' | 'store_disabled', { status: number; error: string }> = {
-  plan: { status: 403, error: 'Tu plan no incluye generación con IA.' },
-  store_disabled: { status: 403, error: 'La IA está desactivada en la configuración de la tienda.' },
-  disabled: { status: 503, error: 'La IA no está disponible en este momento.' },
-  not_approved: { status: 503, error: 'La IA no está disponible en este momento.' },
-  circuit_open: { status: 503, error: 'La IA no está disponible en este momento. Intenta en unos minutos.' },
-  provider_error: { status: 502, error: 'No se pudo generar la sugerencia. Intenta de nuevo.' },
-  invalid_output: { status: 502, error: 'La sugerencia no cumplió las reglas de calidad. Intenta de nuevo.' },
-  rate_limited: { status: 429, error: 'Demasiadas solicitudes seguidas. Espera un momento.' },
-  quota_exhausted: { status: 402, error: 'Se agotaron las generaciones con IA de tu plan este mes.' },
-  quota_unavailable: { status: 503, error: 'No se pudo verificar tu cupo de IA. Intenta más tarde.' },
-  blocked_input: { status: 422, error: 'Los datos del producto contienen instrucciones que no se pueden procesar. Revísalos.' },
-  too_large: { status: 413, error: 'Los datos del producto son demasiado largos.' },
-}
-
-const fail = (reason: AIFailure | 'plan' | 'store_disabled') => NextResponse.json({ ...{ error: AI_FAILURE_MESSAGES[reason].error }, reason }, { status: AI_FAILURE_MESSAGES[reason].status })
 
 export async function POST(req: NextRequest) {
   const adminUser = await getAdminUser()
@@ -67,6 +50,6 @@ export async function POST(req: NextRequest) {
     locale: storeDefaultLocale(markets),
     storeName: store?.store_name ?? undefined,
   }))
-  if (!r.ok) return fail(r.reason)
+  if ('reason' in r) return fail(r.reason)
   return NextResponse.json({ suggestion: fitProductCopy(r.data!), model: r.model, aiGenerated: true })
 }

@@ -2300,6 +2300,12 @@ const adminEn: Record<string, string> = {
   // HU-138a
   "Asistente de compras en el sitio": "Shopping assistant on the site",
   "Un chat que recomienda y compara productos de tu catálogo. Solo consulta: no crea pedidos ni cambia nada. Se identifica como asistente con IA y ofrece hablar con una persona por WhatsApp si lo configuraste.": "A chat that recommends and compares products from your catalog. Read-only: it does not create orders or change anything. It identifies itself as an AI assistant and offers to talk to a person on WhatsApp if you set it up.",
+  // HU-223
+  "Redactar con IA": "Write with AI",
+  "¿Qué quieres comunicar en este bloque?": "What do you want to say in this block?",
+  "Ej.: invitar a conocer la nueva colección de verano, con envíos a todo el país": "E.g.: invite visitors to the new summer collection, with nationwide shipping",
+  "La IA solo propone textos; enlaces, imágenes y ajustes no cambian. Revisa antes de guardar.": "AI only suggests text; links, images and settings stay the same. Review before saving.",
+  "Usar en el bloque": "Use in block",
 }
 
 export default adminEn
