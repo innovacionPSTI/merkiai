@@ -1,7 +1,7 @@
 # ADR-015 · Punto de venta (POS) offline-first en `pos.merkiai.com`
 
-> **Estado:** Propuesto (dic-2026) — para revisión; E25 sigue en pausa hasta su aprobación.
-> **HU:** E25 (HU-420…427). **Relacionado:** `backlog/11-detalle-pos-operaciones.md` (§3, §5, §8, §11), ADR-001 (RLS multi-tenant), ADR-002 (entitlements y presets), ADR-004 (instancias de integración), ADR-005 §4 (componentes con estado), E18 (multiubicación y ledger por sede), HU-107a (devoluciones), HU-165 (llaves con hash), HU-166 (facturación electrónica), HU-186 (PCI SAQ A).
+> **Estado:** Propuesto (dic-2026) — para revisión; E25 sigue en pausa hasta su aprobación. **v2:** cobro por caja y por sede, periféricos agnósticos (impresoras, cajones, lectores) y clientes en la caja con custodia (§2.10, §2.12, §2.13a).
+> **HU:** E25 (HU-420…429; HU-428 emparejamiento y cajeros, HU-429 clientes con custodia). **Relacionado:** `backlog/11-detalle-pos-operaciones.md` (§3, §5, §8, §11), ADR-001 (RLS multi-tenant), ADR-002 (entitlements y presets), ADR-004 (instancias de integración), ADR-005 §4 (componentes con estado), E18 (multiubicación y ledger por sede), HU-107a (devoluciones), HU-165 (llaves con hash), HU-166 (facturación electrónica), HU-186 (PCI SAQ A).
 
 ## 1. Contexto
 
@@ -27,7 +27,7 @@ Lo que ya existe y el POS debe reutilizar: ledger `stock_movements` con idempote
 
 - La interfaz de venta es una **aplicación cliente** (React) instalable como **PWA**. Todo lo de la venta funciona sin red; el servidor solo se usa para emparejar, sincronizar y descargar actualizaciones.
 - **Almacenamiento local en IndexedDB:**
-  - Réplica de lectura: catálogo vendible de la sede, precios efectivos, modificadores, medios de pago, cajeros (con PIN derivado, §2.3) y, si el plan lo incluye, un subconjunto mínimo de clientes.
+  - Réplica de lectura: catálogo vendible de la sede, precios efectivos, modificadores, medios de pago, cajeros (con PIN derivado, §2.3) y **clientes de la sede, cifrados** (§2.13a).
   - **Cola persistente** de eventos pendientes (ventas, devoluciones, aperturas/cierres de caja, movimientos de caja menor).
 - La réplica se descarga como **instantánea versionada** (`catalog_version`) y se actualiza por diferencias al sincronizar.
 - Next.js se mantiene para coherencia del monorepo (rutas de API, CSP, despliegue), pero la pantalla de venta **no** depende de render en servidor ni de llamadas al servidor.
@@ -98,9 +98,12 @@ Lo que ya existe y el POS debe reutilizar: ledger `stock_movements` con idempote
 
 ### 2.10 Periféricos
 
-- **Interfaz de dispositivo abstracta** (HU-425): `imprimirRecibo`, `imprimirComanda`, `abrirCajon`, `leerCodigo`, `mostrarEnPantalla`. El dominio nunca conoce marcas.
-- **Fase 1:** impresión del navegador, escáner como teclado (HID), y **agente de impresión local** opcional (servicio pequeño en el equipo de la caja) para ESC/POS y cajón.
-- **Fase 2, solo si un cliente lo exige:** envoltorio nativo (Tauri en escritorio, Capacitor en tablet) que implementa la misma interfaz. La lógica de venta no cambia.
+- **Agnóstico por diseño.** Tres familias de periféricos: **impresoras** (recibo y comanda), **cajones monederos** y **lectores de código de barras**; más adelante, pantallas de cocina y de cliente. El dominio pide acciones (`imprimirRecibo`, `imprimirComanda`, `abrirCajon`, `onCodigoLeido`, `mostrarEnPantalla`) y nunca conoce marcas, modelos ni protocolos.
+- **Registro de adaptadores.** Cada forma de hablar con el hardware es un **adaptador** con el mismo contrato, registrado como los proveedores de ADR-004: se declara qué familias cubre, qué parámetros pide (ancho de papel, puerto, código de apertura del cajón) y cómo se prueba. Integrar un equipo nuevo = agregar un adaptador, sin tocar la venta. No hay lista de hardware certificado al arrancar: los modelos se van integrando según la demanda de los clientes.
+- **Configuración por caja.** En el admin, cada caja elige su adaptador por familia y lo prueba («imprimir prueba», «abrir cajón», «leer un código»). La caja recuerda la configuración y funciona sin conexión.
+- **Adaptadores iniciales** (los que no dependen de un fabricante): impresión del navegador (recibo en ventana de impresión), **lector como teclado** (HID, la mayoría de lectores), cámara del dispositivo como lector de respaldo, y un **agente local** genérico (servicio pequeño en el equipo de la caja) para impresoras de recibos con comandos ESC/POS y cajones conectados a la impresora.
+- **Envoltorio nativo** (Tauri en escritorio, Capacitor en tablet) solo si un equipo no se puede manejar desde el navegador o el agente; implementa el mismo contrato.
+- **Degradación:** sin periférico disponible la venta sigue (recibo diferido o digital, apertura manual del cajón con registro), avisando en la pantalla.
 
 ### 2.11 Actualizaciones y versiones
 
@@ -110,15 +113,47 @@ Lo que ya existe y el POS debe reutilizar: ledger `stock_movements` con idempote
 
 ### 2.12 Plan y entitlements
 
-- **Features:** `pos` (venta, caja, devoluciones), `pos_dinein` (sala), `barcodes`, `cash_management`, y el límite `max_pos_devices` por plan. Sin la feature no se pueden emparejar cajas.
+- **Features:** `pos` (venta, caja, devoluciones), `pos_dinein` (sala), `barcodes`, `cash_management`.
+- **Cobro por caja y por sede.** Dos límites del plan: `max_pos_locations` (sedes con POS activo) y `max_pos_devices` (cajas emparejadas, en total). El precio combina un valor por sede y uno por caja; los valores se definen en el editor de planes de la consola (HU-239), no en código.
+- **Cumplimiento del límite:** se valida al **activar una sede** para POS y al **emparejar** una caja; nunca bloquea una caja ya emparejada en plena operación. Si el plan baja, las cajas sobrantes quedan marcadas y no pueden volver a abrir caja hasta que se desempareje alguna o se amplíe el plan.
+- Sin la feature `pos` no se pueden emparejar cajas.
 - **Prerrequisitos de datos:** al menos una sede (E18) y ledger activo (E24). El preset «Punto de venta» (HU-427) los siembra.
 
 ### 2.13 Seguridad y privacidad
 
-- **Datos en el dispositivo:** mínimos. Sin datos de tarjeta. Clientes solo con nombre, documento y contacto si el plan los incluye. Borrado por revocación (§2.3).
+- **Datos en el dispositivo:** mínimos y sin datos de tarjeta. Los clientes siguen las reglas de custodia de §2.13a. Borrado por revocación (§2.3).
 - **Credencial del dispositivo:** rotación desde el admin, último contacto visible y límite de peticiones por dispositivo (mismo mecanismo que la API pública).
 - **Auditoría (HU-146):** emparejamiento, revocación, alta/baja de cajeros, autorizaciones de supervisor, aperturas de cajón sin venta, arqueos con diferencia y `price_mismatch`.
 - **Cero service-role** en `apps/pos`: todo por cliente de máquina con RLS (guard `check-db-clients`).
+
+### 2.13a Clientes en la caja: custodia de datos personales
+
+La caja **sí guarda clientes** para vender y facturar sin conexión. Por ser datos personales, la custodia es obligatoria y verificable:
+
+- **Qué se guarda (minimización):**
+  - Solo clientes con **autorización de tratamiento de datos** vigente.
+  - Solo los de la **sede** de la caja: con compra en los últimos N meses, más los creados en esa caja.
+  - Solo los campos necesarios para vender y facturar: nombre, tipo y número de documento, correo o teléfono, y saldo de puntos o saldo a favor **solo para mostrar** (el canje sigue requiriendo conexión, §2.8).
+  - Nunca direcciones completas, historial de pedidos, notas internas ni datos de pago.
+- **Cifrado en reposo:**
+  - Cada registro se cifra (AES-GCM) con una **clave de datos de la caja** que entrega el servidor al emparejar.
+  - Esa clave se guarda **envuelta por cajero**, con una clave derivada de su PIN combinada con un **secreto del dispositivo no exportable** (WebCrypto).
+  - Sin una sesión de cajero abierta, los datos **no se pueden descifrar**. Copiar la base local a otro equipo no sirve: falta el secreto del dispositivo.
+- **Uso en la caja:**
+  - Búsqueda por documento o teléfono **exactos** mediante un índice ciego (HMAC). La búsqueda por nombre solo funciona con la sesión abierta, en memoria.
+  - Datos **enmascarados** en pantalla (documento y contacto parciales) salvo cuando se necesitan para facturar.
+  - **Sin exportación ni listados completos** en la interfaz.
+- **Al cerrar la sesión** (manual, por inactividad o al cerrar caja), la clave descifrada se descarta de memoria.
+- **Alta sin conexión:**
+  1. El cliente nuevo queda cifrado en la cola junto con la constancia de su autorización.
+  2. Al sincronizar, el servidor lo deduplica por documento o correo contra la base de la tienda.
+- **Ciclo de vida:**
+  - Purga automática local por antigüedad.
+  - **Borrado remoto** al revocar la caja (§2.3).
+  - Si un cliente pide la supresión de sus datos (HU-151), la siguiente sincronización lo elimina de **todas** las cajas.
+  - Rotación de la clave de datos al re-emparejar, y cuando la tienda lo pida.
+- **Trazabilidad:** cada consulta de un cliente queda como evento (cajero, caja, fecha) y se sincroniza a la auditoría (HU-146). Se alerta sobre volúmenes de consulta anómalos.
+- **Equipo recomendado:** caja en un perfil de navegador dedicado o modo quiosco, con bloqueo de pantalla del sistema operativo. Se documenta en la guía de puesta en marcha.
 
 ### 2.14 Observabilidad y alertas (HU-426)
 
@@ -144,7 +179,7 @@ Lo que ya existe y el POS debe reutilizar: ledger `stock_movements` con idempote
   - La parte difícil está en la cola persistente, la deduplicación, la numeración y la conciliación, no en la interfaz.
   - Se agrega un proyecto de Vercel y un dominio a operar.
   - La factura electrónica condiciona la salida en Colombia.
-- **Migraciones nuevas:** `orders.channel` + columnas POS, y las tablas de §2.4. Todas aditivas: sin la feature, el comercio online no cambia.
+- **Migraciones nuevas:** `orders.channel` + columnas POS, las tablas de §2.4, la configuración de periféricos por caja y la constancia de autorización de datos por cliente. Todas aditivas: sin la feature, el comercio online no cambia.
 - **Variables de entorno de `apps/pos`:** las de conexión a Supabase y firma de JWT de máquina (`SUPABASE_JWT_PRIVATE_KEY`/`SUPABASE_JWT_KID`), control plane para tenants dedicados y Sentry. No usa llaves de Stack Auth. Se documentan en la matriz y en la guía de ambientes al implementar.
 
 ## 5. Plan por fases
@@ -152,9 +187,9 @@ Lo que ya existe y el POS debe reutilizar: ledger `stock_movements` con idempote
 | Fase | Alcance | HU |
 |---|---|---|
 | 0 | Este ADR aprobado; decisiones de §6 cerradas | — |
-| 1 | `apps/pos` + emparejamiento + cajeros/PIN + contrato de sync v1 + réplica de catálogo | HU-421 (base) |
+| 1 | `apps/pos` + emparejamiento + cajeros/PIN + contrato de sync v1 + réplica de catálogo + clientes cifrados | HU-428, HU-421, HU-429 |
 | 2 | Caja (apertura, cierre, arqueo, caja menor) + venta rápida + tenders + numeración | HU-420, HU-422 |
-| 3 | Devoluciones en punto + periféricos fase 1 (navegador, HID, agente local) | HU-423, HU-425 |
+| 3 | Devoluciones en punto + periféricos: contrato, registro y adaptadores iniciales (navegador, lector como teclado, cámara, agente local) | HU-423, HU-425 |
 | 4 | Tableros y alertas + preset y plan | HU-426, HU-427 |
 | 5 | Factura electrónica sobre `integration_instances` (Colombia) | HU-166 |
 | 6 | Servicio en sala (mesas, comandas/KDS, propinas, división) | HU-424 |
@@ -164,7 +199,6 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 ## 6. Preguntas abiertas
 
 1. **Fiscal:** tipo de documento de la venta presencial, contingencia y manejo de rangos por caja (§2.9).
-2. **Clientes sin conexión:** ¿se replican (y cuántos, con qué campos) o la venta presencial es anónima salvo con conexión?
-3. **Umbrales:** tamaño de lote, tiempo máximo sin sincronizar antes de alertar e intentos de PIN.
-4. **Hardware de referencia:** impresoras y cajones a certificar para el agente local de la fase 1.
-5. **Precio comercial:** ¿por caja (`max_pos_devices`) o por sede?
+2. **Umbrales:** tamaño de lote, tiempo máximo sin sincronizar antes de alertar, intentos de PIN, meses de retención local de clientes (N) e inactividad que cierra la sesión.
+
+**Cerradas (v2):** los clientes se guardan en la caja con custodia (§2.13a); los periféricos son agnósticos y se integran por adaptadores según la demanda, sin lista certificada (§2.10); el POS se cobra **por caja y por sede** (§2.12).
