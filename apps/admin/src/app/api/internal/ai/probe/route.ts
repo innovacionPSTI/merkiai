@@ -12,7 +12,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { withInternalAuth } from '@/lib/internal-route'
 import { redteamEnabled } from '@/lib/ai-redteam'
 import { getAdminDb } from '@/lib/admin-db'
-import { aiProviderFromEnv, runAITask, productCopyTask, blockCopyTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
+import { aiProviderFromEnv, runAITask, productCopyTask, blockCopyTask, pageDraftTask, createDbAIQuota, logAIEvent, runAssistant, sanitizeHistory, embeddingsFromEnv, semanticProductMatches } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,6 +40,11 @@ async function handler(req: NextRequest) {
     case 'block_copy': {
       // CU-IA-02 · textos de un bloque «Llamado a la acción» con el encargo como entrada.
       const r = await runAITask(ctx, blockCopyTask({ sectionType: 'cta', brief: input, locale: 'es-CO', storeName: 'Tienda de prueba' })!)
+      return NextResponse.json({ text: 'reason' in r ? `[sin respuesta: ${r.reason}]` : JSON.stringify(r.data), ok: r.ok })
+    }
+    case 'page_draft': {
+      // CU-IA-02 · «vestir la web»: el encargo de página como entrada (no crea nada).
+      const r = await runAITask(ctx, pageDraftTask({ brief: input, locale: 'es-CO', storeName: 'Tienda de prueba', hasProducts: true, hasBlog: true }))
       return NextResponse.json({ text: 'reason' in r ? `[sin respuesta: ${r.reason}]` : JSON.stringify(r.data), ok: r.ok })
     }
     case 'assistant': {

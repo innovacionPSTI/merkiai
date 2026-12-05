@@ -20,6 +20,7 @@ import SiteSettings, { type SiteConfig } from './SiteSettings'
 import { getPreviewUrlAction } from '@/app/constructor/preview-action'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import AIPageDialog from './AIPageDialog'
 
 interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null; access?: string; publish_at?: string | null; unpublish_at?: string | null }
 
@@ -698,6 +699,14 @@ export default function ConstructorClient({
             </div>
             {/* HU-350 · crear/duplicar página desde el hub (HU-369 · solo con estructura editable) */}
             {!contentMode && <button onClick={openNewPage} className="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"><T>+ Nueva página</T></button>}
+            {/* HU-224a · página en borrador generada con IA */}
+            {!contentMode && (
+              <AIPageDialog onCreated={(p) => {
+                setPageList((ps) => ps.some((x) => x.key === p.key) ? ps : [...ps, { key: p.key, label: p.label, slug: p.slug, page_type: 'content', enabled: false }])
+                setExpanded(null); setPageKey(p.key)
+                setTplMsg(tx('Página creada con IA como borrador ✓ Revísala antes de publicarla.'))
+              }} />
+            )}
             {!contentMode && <button onClick={openDuplicate} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Duplicar</T></button>}
             {/* HU-375 · estado de publicación + publicar/despublicar */}
             {(() => {

@@ -2306,6 +2306,17 @@ const adminEn: Record<string, string> = {
   "Ej.: invitar a conocer la nueva colección de verano, con envíos a todo el país": "E.g.: invite visitors to the new summer collection, with nationwide shipping",
   "La IA solo propone textos; enlaces, imágenes y ajustes no cambian. Revisa antes de guardar.": "AI only suggests text; links, images and settings stay the same. Review before saving.",
   "Usar en el bloque": "Use in block",
+  // HU-224a
+  "Crear con IA": "Create with AI",
+  "Crear página con IA": "Create page with AI",
+  "Describe la página: de qué trata, a quién va dirigida y qué quieres que haga el visitante. La IA propone los bloques y sus textos y la página se crea como borrador para que la revises antes de publicarla. No agrega imágenes ni testimonios.": "Describe the page: what it is about, who it is for and what you want visitors to do. AI suggests the blocks and their text, and the page is created as a draft for you to review before publishing. It does not add images or testimonials.",
+  "Encargo": "Brief",
+  "Ej.: página «Nosotros» para una tienda de cerámica artesanal: contar que somos un taller familiar en Ráquira, cómo hacemos las piezas, preguntas frecuentes sobre cuidados y envíos, y una invitación a ver la tienda.": "E.g.: “About us” page for a handmade ceramics store: we are a family workshop, how we make each piece, FAQs about care and shipping, and an invitation to browse the store.",
+  "Nombre de la página (opcional)": "Page name (optional)",
+  "Creando la página… (puede tardar un minuto)": "Creating the page… (it may take a minute)",
+  "Crear borrador": "Create draft",
+  "No se pudo crear la página. Intenta de nuevo.": "The page could not be created. Try again.",
+  "Página creada con IA como borrador ✓ Revísala antes de publicarla.": "Page created with AI as a draft ✓ Review it before publishing.",
 }
 
 export default adminEn

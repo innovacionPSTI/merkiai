@@ -17,8 +17,10 @@ export type OutputField =
   | { type: 'number'; description: string; required?: boolean; min?: number; max?: number; integer?: boolean }
   | { type: 'boolean'; description: string; required?: boolean }
   | { type: 'string_list'; description: string; required?: boolean; maxItems: number; itemMaxLength: number }
+  /** Lista de objetos con su propio contrato (HU-224). Anidable. */
+  | { type: 'object_list'; description: string; required?: boolean; maxItems: number; item: OutputSpec }
 
-export type OutputSpec = Record<string, OutputField>
+export type OutputSpec = { [key: string]: OutputField }
 
 export function specToJsonSchema(spec: OutputSpec): JsonSchemaObject {
   const properties: Record<string, unknown> = {}
@@ -38,6 +40,9 @@ export function specToJsonSchema(spec: OutputSpec): JsonSchemaObject {
         break
       case 'string_list':
         properties[k] = { type: 'array', description: f.description, maxItems: f.maxItems, items: { type: 'string', maxLength: f.itemMaxLength } }
+        break
+      case 'object_list':
+        properties[k] = { type: 'array', description: f.description, maxItems: f.maxItems, items: specToJsonSchema(f.item) }
         break
     }
   }
@@ -126,6 +131,17 @@ export function validateOutput<T = Record<string, unknown>>(spec: OutputSpec, ra
         const items = v.map((x) => (typeof x === 'string' ? sanitizePlainText(x) : null))
         if (items.some((x) => x === null || x.length > f.itemMaxLength)) { errors.push(`${k}: elemento inválido`); break }
         out[k] = items
+        break
+      }
+      case 'object_list': {
+        if (!Array.isArray(v) || v.length > f.maxItems) { errors.push(`${k}: lista inválida`); break }
+        const list: unknown[] = []
+        v.forEach((el, i) => {
+          const r = validateOutput(f.item, el)
+          if ('errors' in r) errors.push(...r.errors.map((e) => `${k}[${i}].${e}`))
+          else { list.push(r.value); dropped.push(...r.dropped.map((d) => `${k}[${i}].${d}`)) }
+        })
+        out[k] = list
         break
       }
     }
