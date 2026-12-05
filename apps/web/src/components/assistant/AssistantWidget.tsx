@@ -9,11 +9,16 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useT, useFormat, useLocale } from '@/components/i18n/I18nProvider'
+import { useCartStore } from '@/store/cart'
 
 interface Card { id: number; slug: string; name: string; image_url: string | null; min_price: number | null; in_stock: boolean }
-interface Msg { role: 'user' | 'assistant'; text: string; products?: Card[]; searchUrl?: string }
+interface ActionVariant { id: number; label: string; price: number; stock: number; available: boolean; weight?: string | null; weight_kg?: number | null; length_cm?: number | null; width_cm?: number | null; height_cm?: number | null }
+type Action =
+  | { type: 'checkout' }
+  | { type: 'add_to_cart'; productId: number; slug: string; name: string; imageUrl: string | null; allowBackorder: boolean; variants: ActionVariant[]; suggestedVariantId: number | null; quantity: number; currency?: string }
+interface Msg { role: 'user' | 'assistant'; text: string; products?: Card[]; searchUrl?: string; action?: Action }
 
-export default function AssistantWidget({ whatsapp }: { whatsapp?: string | null }) {
+export default function AssistantWidget({ whatsapp, ecommerce = true }: { whatsapp?: string | null; ecommerce?: boolean }) {
   const t = useT('web.assistant')
   const { money } = useFormat()
   const locale = useLocale()
@@ -35,7 +40,7 @@ export default function AssistantWidget({ whatsapp }: { whatsapp?: string | null
       const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text, history, locale }) })
       const d = await r.json().catch(() => ({}))
       if (r.status === 429) setMsgs((m) => [...m, { role: 'assistant', text: t('limit') }])
-      else if (d.ok) setMsgs((m) => [...m, { role: 'assistant', text: [d.answer, d.followUp].filter(Boolean).join(' '), products: d.products }])
+      else if (d.ok) setMsgs((m) => [...m, { role: 'assistant', text: [d.answer, d.followUp].filter(Boolean).join(' '), products: d.products, action: ecommerce ? d.action : undefined }])
       else setMsgs((m) => [...m, { role: 'assistant', text: t('fallback'), products: d.products ?? [], searchUrl: d.searchUrl ?? `/shop?q=${encodeURIComponent(text)}` }])
     } catch {
       setMsgs((m) => [...m, { role: 'assistant', text: t('fallback'), products: [], searchUrl: `/shop?q=${encodeURIComponent(text)}` }])
@@ -82,6 +87,7 @@ export default function AssistantWidget({ whatsapp }: { whatsapp?: string | null
                     ))}
                   </ul>
                 )}
+                {m.action && <ActionCard action={m.action} />}
                 {m.searchUrl && <Link href={m.searchUrl} className="mt-2 inline-block font-brand text-xs underline">{t('see_search')}</Link>}
               </div>
             ))}
@@ -96,6 +102,59 @@ export default function AssistantWidget({ whatsapp }: { whatsapp?: string | null
           </form>
         </section>
       )}
+    </div>
+  )
+}
+
+/**
+ * HU-138b · acción propuesta por el asistente. NADA se ejecuta sin que el
+ * comprador pulse el botón: elige la opción y la cantidad (topada al stock) y
+ * confirma. El pago siempre pasa por el checkout del servidor.
+ */
+function ActionCard({ action }: { action: Action }) {
+  const t = useT('web.assistant')
+  const { money } = useFormat()
+  const addItem = useCartStore((s) => s.addItem)
+  const avail = action.type === 'add_to_cart' ? action.variants.filter((v) => v.available) : []
+  const [variantId, setVariantId] = useState<number | null>(action.type === 'add_to_cart' ? action.suggestedVariantId ?? (avail.length === 1 ? avail[0].id : null) : null)
+  const [qty, setQty] = useState(action.type === 'add_to_cart' ? action.quantity : 1)
+  const [done, setDone] = useState(false)
+
+  if (action.type === 'checkout') {
+    return <Link href="/checkout" className="mt-2 inline-block rounded-xl bg-brand-primary px-3 py-2 font-brand text-xs text-brand-cream">{t('go_checkout')}</Link>
+  }
+  const v = avail.find((x) => x.id === variantId)
+  const max = v ? (action.allowBackorder ? 5 : Math.max(1, Math.min(5, v.stock))) : 5
+  if (done) {
+    return (
+      <p className="mt-2 font-brand text-xs text-brand-primary">
+        {t('added')} <Link href="/cart" className="underline">{t('see_cart')}</Link> · <Link href="/checkout" className="underline">{t('go_checkout')}</Link>
+      </p>
+    )
+  }
+  return (
+    <div className="mt-2 space-y-2 rounded-xl border border-brand-primary/20 p-2">
+      <p className="font-brand text-xs text-brand-primary">{t('confirm_add', { name: action.name })}</p>
+      {avail.length > 1 && (
+        <select aria-label={t('choose_option')} value={variantId ?? ''} onChange={(e) => setVariantId(Number(e.target.value) || null)} className="w-full rounded-lg border border-gray-200 px-2 py-1 font-brand text-xs">
+          <option value="">{t('choose_option')}</option>
+          {avail.map((x) => <option key={x.id} value={x.id}>{x.label} · {money(x.price)}</option>)}
+        </select>
+      )}
+      <div className="flex items-center gap-2">
+        <label className="font-brand text-xs text-brand-primary/70" htmlFor={`qty-${action.productId}`}>{t('quantity')}</label>
+        <input id={`qty-${action.productId}`} type="number" min={1} max={max} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(max, Number(e.target.value) || 1)))} className="w-16 rounded-lg border border-gray-200 px-2 py-1 font-brand text-xs" />
+        <button type="button" disabled={!v} onClick={() => {
+          if (!v) return
+          addItem({
+            variantId: v.id, productId: action.productId, productSlug: action.slug, productName: action.name, variantLabel: v.label,
+            price: v.price, qty: Math.min(qty, max), stock: v.stock, allowBackorder: action.allowBackorder, imageUrl: action.imageUrl ?? undefined,
+            weight: v.weight ?? undefined, weight_kg: v.weight_kg ?? null, length_cm: v.length_cm ?? null, width_cm: v.width_cm ?? null, height_cm: v.height_cm ?? null,
+            ...(action.currency ? { currency: action.currency } : {}),
+          })
+          setDone(true)
+        }} className="ml-auto rounded-xl bg-brand-primary px-3 py-1.5 font-brand text-xs text-brand-cream disabled:opacity-50">{t('add_to_cart')}</button>
+      </div>
     </div>
   )
 }

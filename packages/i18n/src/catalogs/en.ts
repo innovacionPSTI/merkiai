@@ -74,6 +74,8 @@ const en = {
       see_search: 'See all results', human: 'Talk to a person',
       limit: 'We received many messages in a row. Please try again in a few minutes.',
       out_of_stock: 'Out of stock', from: 'From {price}',
+      confirm_add: 'Add “{name}” to your cart?', choose_option: 'Choose an option', quantity: 'Quantity', add_to_cart: 'Add to cart',
+      added: 'Added to cart ✓', see_cart: 'View cart', go_checkout: 'Go to checkout',
     },
     certificates: {
       title: 'Certificate verification', not_found: 'We could not find a certificate with that code. Check that it is typed correctly.',

@@ -78,6 +78,8 @@ const es = {
       see_search: 'Ver todos los resultados', human: 'Hablar con una persona',
       limit: 'Recibimos muchos mensajes seguidos. Intenta de nuevo en unos minutos.',
       out_of_stock: 'Agotado', from: 'Desde {price}',
+      confirm_add: '¿Agregar «{name}» al carrito?', choose_option: 'Elige una opción', quantity: 'Cantidad', add_to_cart: 'Agregar al carrito',
+      added: 'Agregado al carrito ✓', see_cart: 'Ver carrito', go_checkout: 'Ir a pagar',
     },
     certificates: {
       title: 'Verificación de certificado', not_found: 'No encontramos un certificado con ese código. Revisa que esté bien escrito.',

@@ -79,3 +79,41 @@ describe('HU-138a · runAssistant', () => {
     expect(r).toMatchObject({ ok: false, reason: 'disabled', products: [{ id: 10 }] })
   })
 })
+
+describe('HU-138b · acciones propuestas', () => {
+  const { buildCartActionDraft } = jest.requireActual('../assistant')
+  const product = { id: 7, slug: 'camiseta', name: 'Camiseta', allow_backorder: false, images: [{ url: '/c.jpg' }], variants: [
+    { id: 1, price: 50, stock: 0, active: true, attributes: { Talla: 'S', Color: 'Rojo' } },
+    { id: 2, price: 50, stock: 2, active: true, attributes: { Talla: 'M', Color: 'Rojo' } },
+    { id: 3, price: 55, stock: 9, active: true, attributes: { Talla: 'L', Color: 'Azul' } },
+    { id: 4, price: 55, stock: 9, active: false, attributes: { Talla: 'XL', Color: 'Azul' } },
+  ] }
+  it('variantes reales, coincidencia con lo pedido y cantidad topada al stock', () => {
+    const d = buildCartActionDraft(product, 'talla m, rojo', 5)
+    expect(d).toMatchObject({ type: 'add_to_cart', productId: 7, suggestedVariantId: 2, quantity: 2 })
+    expect(d.variants.map((v: { id: number }) => v.id)).toEqual([1, 2, 3])
+    expect(d.variants[0].available).toBe(false)
+  })
+  it('sin coincidencia el comprador elige; agotado total → null', () => {
+    expect(buildCartActionDraft(product, 'verde', 1).suggestedVariantId).toBeNull()
+    expect(buildCartActionDraft({ ...product, variants: [product.variants[0]] }, '', 1)).toBeNull()
+    expect(buildCartActionDraft({ ...product, allow_backorder: true, variants: [product.variants[0]] }, '', 3)).toMatchObject({ suggestedVariantId: 1, quantity: 3 })
+  })
+  it('runAssistant: acción anclada a fichas entregadas; ref inventada se ignora', async () => {
+    resetAIBreakers()
+    const prod = { id: 10, slug: 'chaqueta', name: 'Chaqueta', allow_backorder: false, variants: [{ id: 99, price: 200, stock: 3, active: true, attributes: { Talla: 'M' } }] }
+    const chain: Record<string, unknown> = {}
+    for (const k of ['select', 'eq', 'in', 'or', 'order', 'limit', 'range', 'gte', 'lte']) chain[k] = () => chain
+    chain.maybeSingle = async () => ({ data: prod, error: null })
+    ;(chain as { then: unknown }).then = (res: (v: unknown) => void) => res({ data: [prod], error: null, count: 1 })
+    const db = { from: () => chain } as never
+    const mk = (data: unknown) => ({ tenantId: 't1', environment: 'staging' as const, quota: { reserve: async () => 'ok' as const },
+      provider: { name: 'mock' as const, generate: jest.fn().mockResolvedValue({ data, usage: { inputTokens: 1, outputTokens: 1 } }) } })
+    const r = await runAssistant(mk({ answer: 'Listo para agregar.', product_refs: ['P1'], action: 'add_to_cart', action_ref: 'P1', action_variant: 'M', action_quantity: 1 }), { ...ctx, db }, { semanticIds: async () => [] }, { message: 'agrega la chaqueta talla M', history: [], locale: 'es-CO' })
+    expect(r).toMatchObject({ ok: true, action: { type: 'add_to_cart', productId: 10, suggestedVariantId: 99, quantity: 1 } })
+    const r2 = await runAssistant(mk({ answer: 'Ok.', product_refs: [], action: 'add_to_cart', action_ref: 'P9' }), { ...ctx, db }, { semanticIds: async () => [] }, { message: 'agrega algo', history: [], locale: 'es-CO' })
+    expect((r2 as { action?: unknown }).action).toBeUndefined()
+    const r3 = await runAssistant(mk({ answer: 'Vamos a pagar.', product_refs: [], action: 'checkout' }), { ...ctx, db }, { semanticIds: async () => [] }, { message: 'quiero pagar', history: [], locale: 'es-CO' })
+    expect(r3).toMatchObject({ action: { type: 'checkout' } })
+  })
+})

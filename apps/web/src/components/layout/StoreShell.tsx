@@ -106,7 +106,7 @@ export default async function StoreShell({ children }: { children: React.ReactNo
       />
       )}
       {/* HU-138a · asistente de compra (solo si la tienda lo activó y el plan lo incluye). */}
-      {assistantEnabled(config, entitlements) && <AssistantWidget whatsapp={config?.whatsapp_number} />}
+      {assistantEnabled(config, entitlements) && <AssistantWidget whatsapp={config?.whatsapp_number} ecommerce={ecommerceEnabled} />}
       {localeOptions.length > 1 && (
         <div className="bg-brand-dark text-brand-cream/80">
           <div className="mx-auto max-w-7xl px-4 py-3 flex justify-center">

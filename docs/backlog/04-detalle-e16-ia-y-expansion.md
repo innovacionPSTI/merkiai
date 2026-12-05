@@ -971,7 +971,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** capa de acciones acotadas sobre HU-138a, integración con carrito/checkout
-**Estado:** 🔲 Pendiente (roadmap v18) — depende de HU-138a
+**Estado:** ✅ (v339) — el modelo solo PROPONE (`action`: add_to_cart con etiqueta P1…, opción y cantidad 1–5, o checkout); el servidor ancla la etiqueta a las fichas entregadas y prepara la acción con la herramienta de solo lectura `prepare_cart_action` (variantes activas reales, precio en la moneda de la visita, disponibilidad, coincidencia con la opción pedida, cantidad topada al stock salvo backorder). AC-1 ✅ el comprador elige opción/cantidad y pulsa «Agregar al carrito» (nada se ejecuta sin ese clic; respeta stock). AC-2 ✅ «Ir a pagar» lleva al checkout normal; el asistente no toca pagos y el servidor recalcula precios (HU-092). AC-3 ✅ acciones acotadas (lista cerrada, topes del ejecutor HU-472), registradas como uso de IA (HU-477) y como evento add_to_cart (HU-136); nunca precios ni datos de otros usuarios. En modo vitrina no se ofrecen acciones de carrito.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

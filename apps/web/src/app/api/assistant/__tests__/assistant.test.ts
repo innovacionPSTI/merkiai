@@ -10,7 +10,7 @@ const mockRate = jest.fn()
 jest.mock('@/lib/machine-db', () => ({ getMachineDb: () => ({}) }))
 jest.mock('@/lib/tenant-db', () => ({ getRequestCatalogDb: async () => ({}) }))
 jest.mock('@/lib/tenant-context', () => ({ resolveTenant: async () => ({ tenantId: 't1', entitlements: null }) }))
-jest.mock('@/lib/request-pricing', () => ({ getApiPricing: async () => ({ converting: false }) }))
+jest.mock('@/lib/request-pricing', () => ({ getApiPricing: async () => ({ converting: true, currency: 'USD' }) }))
 jest.mock('@/lib/semantic-search', () => ({ semanticProductIds: async () => [] }))
 jest.mock('@merkiai/database', () => ({
   runAssistant: (...a: unknown[]) => mockRun(...a),
@@ -21,6 +21,7 @@ jest.mock('@merkiai/database', () => ({
   recentViewedProductIds: async () => [],
   isValidSessionId: () => false,
   localizeProductPrices: (rows: unknown[]) => rows,
+  priceIn: (_c: unknown, i: { basePrice: number; variantId?: number }) => (i.variantId === 3 ? null : i.basePrice * 2),
   aiProviderFromEnv: () => ({ name: 'mock' }), createDbAIQuota: () => ({}), logAIEvent: () => undefined,
   insertAIEvent: async () => undefined, listRecentAIEvents: async () => [], assessAIAbuse: () => null, safeLog: () => undefined,
   AI_ABUSE_RULES: { windowMs: 600000, volume: 40 },
@@ -68,4 +69,13 @@ it('respaldo: si la IA falla devuelve productos y enlace al buscador', async () 
   mockRun.mockResolvedValueOnce({ ok: false, reason: 'provider_error', products: [card] })
   const d = await (await POST(req({ message: 'chaqueta roja' }))).json()
   expect(d).toMatchObject({ ok: false, fallback: true, reason: 'unavailable', searchUrl: '/shop?q=chaqueta%20roja' })
+})
+
+it('HU-138b · acción de carrito con precios de la moneda de la visita; variantes sin precio se quitan', async () => {
+  mockRun.mockResolvedValueOnce({ ok: true, answer: 'Listo.', followUp: null, products: [card], action: {
+    type: 'add_to_cart', productId: 10, slug: 'chaqueta', name: 'Chaqueta', imageUrl: null, allowBackorder: false, quantity: 1, suggestedVariantId: 3,
+    variants: [{ id: 2, label: 'M', price: 100, stock: 2, available: true }, { id: 3, label: 'L', price: 100, stock: 2, available: true }] } })
+  const d = await (await POST(req({ message: 'agrega la chaqueta' }))).json()
+  expect(d.action).toMatchObject({ type: 'add_to_cart', currency: 'USD', suggestedVariantId: null, variants: [{ id: 2, price: 200 }] })
+  expect(d.action.variants).toHaveLength(1)
 })

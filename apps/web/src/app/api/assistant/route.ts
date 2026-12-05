@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   runAssistant, sanitizeHistory, aiActorHash, checkRateLimit, getStoreConfig, recentViewedProductIds,
-  isValidSessionId, localizeProductPrices, type CatalogCard,
+  isValidSessionId, localizeProductPrices, priceIn, type CatalogCard, type AssistantAction,
 } from '@merkiai/database'
 import { normalizeLocale } from '@merkiai/i18n'
 import { getMachineDb } from '@/lib/machine-db'
@@ -60,5 +60,18 @@ export async function POST(req: NextRequest) {
   if (!result.ok) {
     return NextResponse.json({ ok: false, fallback: true, reason: result.reason === 'quota_exhausted' || result.reason === 'rate_limited' ? result.reason : 'unavailable', products: cards(result.products), searchUrl: `/shop?q=${encodeURIComponent(message.slice(0, 100))}` })
   }
-  return NextResponse.json({ ok: true, ai: true, answer: result.answer, followUp: result.followUp, products: cards(result.products) })
+  // HU-138b · acción propuesta: precios en la moneda de la visita; nada se ejecuta aquí
+  // (el comprador confirma en la interfaz y el checkout recalcula todo en el servidor).
+  const action = localizeAction(result.action, pricing)
+  return NextResponse.json({ ok: true, ai: true, answer: result.answer, followUp: result.followUp, products: cards(result.products), ...(action ? { action } : {}) })
+}
+
+function localizeAction(a: AssistantAction | undefined, pricing: Awaited<ReturnType<typeof getApiPricing>>) {
+  if (!a) return null
+  if (a.type === 'checkout') return a
+  const variants = a.variants
+    .map((v) => ({ ...v, price: priceIn(pricing, { basePrice: v.price, variantId: v.id, productId: a.productId }) }))
+    .filter((v): v is typeof v & { price: number } => v.price != null)
+  if (!variants.some((v) => v.available)) return null
+  return { ...a, variants, currency: pricing.currency, suggestedVariantId: variants.some((v) => v.id === a.suggestedVariantId) ? a.suggestedVariantId : null }
 }
