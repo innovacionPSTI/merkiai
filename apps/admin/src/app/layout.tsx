@@ -134,6 +134,7 @@ export default async function AdminRootLayout({ children }: { children: React.Re
   const quotesEnabled = adminUser ? resolveFeature(layoutEntitlements, FEATURES.QUOTES) : false
   const multiLocationEnabled = adminUser ? resolveFeature(layoutEntitlements, FEATURES.MULTI_LOCATION) : false
   const receivablesEnabled = adminUser ? resolveFeature(layoutEntitlements, FEATURES.RECEIVABLES) : false
+  const posEnabled = adminUser ? resolveFeature(layoutEntitlements, FEATURES.POS) : false
   // HU-359 · biblioteca de medios (permitida salvo que el plan la apague).
   const adminFeatures = { mediaLibrary: featureAllowed(layoutEntitlements, FEATURES.MEDIA_LIBRARY) }
 
@@ -165,7 +166,7 @@ export default async function AdminRootLayout({ children }: { children: React.Re
               <TenantSuspended canPay={billingAllowed} />
             ) : isProtectedRoute && adminUser ? (
               <div className="flex min-h-screen">
-                <AdminSidebar role={adminUser.role} allowedSections={adminUser.allowedSections} pageBuilder={pageBuilderEnabled} collections={collectionsEnabled} inventory={inventoryEnabled} priceLists={priceListsEnabled} quotes={quotesEnabled} multiLocation={multiLocationEnabled} receivables={receivablesEnabled} />
+                <AdminSidebar role={adminUser.role} allowedSections={adminUser.allowedSections} pageBuilder={pageBuilderEnabled} collections={collectionsEnabled} inventory={inventoryEnabled} priceLists={priceListsEnabled} quotes={quotesEnabled} multiLocation={multiLocationEnabled} receivables={receivablesEnabled} pos={posEnabled} />
                 <div className="flex-1 flex flex-col min-w-0">
                   {/* Topbar */}
                   <header className="bg-white border-b border-gray-100 pl-14 pr-6 md:px-6 py-4 flex items-center justify-between shadow-sm sticky top-0 z-10">

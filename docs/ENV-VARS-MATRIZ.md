@@ -84,6 +84,7 @@
 | `NEXT_PUBLIC_STACK_API_URL` | URL base de la API de Hexclave | igual en los 3 | igual | igual |
 | `NEXT_PUBLIC_SITE_URL` | Storefront del ambiente | prod | dev | test |
 | `NEXT_PUBLIC_ADMIN_URL` | URL del admin del ambiente (links de invitación) | admin prod | admin dev | admin test |
+| `NEXT_PUBLIC_POS_URL` | URL de la app de cajas (E25, enlaces de emparejamiento; opcional) | pos prod | pos dev | pos test |
 | `NEXT_PUBLIC_FEATURE_PAGE_BUILDER` | Flag build-time Constructor | según negocio | `true` | `true` |
 | `NEXT_PUBLIC_FEATURE_COLLECTIONS` | Flag build-time Colecciones | según negocio | `true` | `true` |
 | `NEXT_PUBLIC_FEATURE_INVENTORY` | Flag build-time Inventario/Operaciones | según negocio | `true` | `true` |

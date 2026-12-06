@@ -129,6 +129,15 @@ const NAV: NavNode[] = [
   },
   {
     kind: 'group',
+    label: 'Punto de venta',
+    icon: <Icon name="money" />,
+    sections: ['pedidos'],
+    children: [
+      { kind: 'leaf', href: '/pos', icon: <Icon name="money" />, label: 'Cajas y ventas', section: 'pedidos' },
+    ],
+  },
+  {
+    kind: 'group',
     icon: <Icon name="content" />,
     label: 'Contenido',
     sections: ['contenido', 'blog', 'newsletter'],
@@ -210,7 +219,7 @@ function navKey(node: { label: string; href?: string }): string {
   return GROUP_KEYS[node.label] ?? node.label
 }
 
-function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, priceLists: boolean, quotes: boolean, multiLocation: boolean, receivables = false): NavNode[] {
+function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, priceLists: boolean, quotes: boolean, multiLocation: boolean, receivables = false, pos = false): NavNode[] {
   const hidden = new Set<string>()
   // HU-368 · con el Constructor disponible, "Páginas" (/contenido) se retira; sin
   // él, se conserva "Páginas" como editor de respaldo (cero regresión por plan).
@@ -228,6 +237,8 @@ function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, 
   if (!multiLocation) hidden.add('/ubicaciones')
   // E27 · "Cartera" se gatea por `receivables` (funciona aun sin el módulo de inventario).
   if (!receivables) hidden.add('/cartera')
+  // E25 · «Punto de venta» se gatea por la feature `pos`.
+  if (!pos) hidden.add('/pos')
   if (hidden.size === 0) return NAV
   return NAV.map((node) => {
     if (node.kind === 'group') {
@@ -268,9 +279,9 @@ function getActiveGroupId(nodes: NavNode[], pathname: string): string | null {
 
 // ── Componente principal ─────────────────────────────────────────────────────
 
-interface Props { role: AdminRole; allowedSections?: AdminSection[]; pageBuilder?: boolean; collections?: boolean; inventory?: boolean; priceLists?: boolean; quotes?: boolean; multiLocation?: boolean; receivables?: boolean }
+interface Props { role: AdminRole; allowedSections?: AdminSection[]; pageBuilder?: boolean; collections?: boolean; inventory?: boolean; priceLists?: boolean; quotes?: boolean; multiLocation?: boolean; receivables?: boolean; pos?: boolean }
 
-export default function AdminSidebar({ role, allowedSections: allowedSectionsProp, pageBuilder, collections, inventory, priceLists, quotes, multiLocation, receivables }: Props) {
+export default function AdminSidebar({ role, allowedSections: allowedSectionsProp, pageBuilder, collections, inventory, priceLists, quotes, multiLocation, receivables, pos }: Props) {
   const tx = useTx()
   const pathname = usePathname()
   const app = useStackApp()
@@ -287,7 +298,8 @@ export default function AdminSidebar({ role, allowedSections: allowedSectionsPro
   const quEnabled = quotes ?? false
   const mlEnabled = multiLocation ?? false
   const rcEnabled = receivables ?? false
-  const nav = useMemo(() => navFor(pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled), [pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled])
+  const posEnabled = pos ?? false
+  const nav = useMemo(() => navFor(pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled), [pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled])
 
   // Drawer móvil
   const [drawerOpen, setDrawerOpen] = useState(false)
