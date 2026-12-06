@@ -13,6 +13,7 @@ import type { Db } from '../client'
 import { sealCredentials, openCredentials } from '../lib/secret-box'
 import { applyStockForOrder, restoreStockForOrder, restoreStockForLines, getStockForVariants } from '../lib/stock'
 import { resolveVariantConsumptions } from './sale-ledger'
+import { appendMovement } from './stock-movements'
 import { listMarkets, defaultMarket } from './markets'
 import { getStoreEmailSettings } from './store-config'
 import { listPriceLists, getPriceListItems, selectApplicableLists, resolveEffectivePrice } from './price-lists'
@@ -31,7 +32,7 @@ import {
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
-  type OperatorRole, type PosAlert, type PosSettings, type PosReportRow,
+  type OperatorRole, type PosAlert, type PosSettings, type PosReportRow, type PosModifierGroup,
 } from '../pos/domain'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -174,12 +175,18 @@ export async function listPosOperators(db: Db, tenantId: string): Promise<PosOpe
 export async function createPosOperator(db: Db, tenantId: string, input: { name: string; role: OperatorRole; pin: string; locationIds?: number[] | null }): Promise<PosOperatorRow> {
   const name = input.name.trim().slice(0, 60)
   if (name.length < 2) throw new Error('Escribe el nombre del cajero.')
-  const bad = validatePin(input.pin)
-  if (bad) throw new Error(bad)
-  const salt = randomBytes(16).toString('base64')
+  // HU-490 · el asesor no entra a la caja: no lleva PIN.
+  const role: OperatorRole = input.role === 'supervisor' ? 'supervisor' : input.role === 'seller' ? 'seller' : 'cashier'
+  let pin: { pin_salt: string | null; pin_hash: string | null } = { pin_salt: null, pin_hash: null }
+  if (role !== 'seller') {
+    const bad = validatePin(input.pin)
+    if (bad) throw new Error(bad)
+    const salt = randomBytes(16).toString('base64')
+    pin = { pin_salt: salt, pin_hash: hashPin(input.pin, salt) }
+  }
   const { data, error } = await t(db).from('pos_operators').insert({
-    tenant_id: tenantId, name, role: input.role === 'supervisor' ? 'supervisor' : 'cashier',
-    pin_salt: salt, pin_hash: hashPin(input.pin, salt), pin_iterations: PIN_ITERATIONS, location_ids: input.locationIds?.length ? input.locationIds : null,
+    tenant_id: tenantId, name, role,
+    ...pin, pin_iterations: PIN_ITERATIONS, location_ids: input.locationIds?.length ? input.locationIds : null,
   }).select('id, name, role, location_ids, active, created_at').single()
   if (error) throw new Error('No se pudo crear el cajero.')
   return data as PosOperatorRow
@@ -188,7 +195,7 @@ export async function createPosOperator(db: Db, tenantId: string, input: { name:
 export async function updatePosOperator(db: Db, tenantId: string, id: number, patch: { name?: string; role?: OperatorRole; pin?: string; active?: boolean; locationIds?: number[] | null }): Promise<void> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
   if (patch.name !== undefined) { const n = patch.name.trim().slice(0, 60); if (n.length < 2) throw new Error('Nombre inválido.'); row.name = n }
-  if (patch.role !== undefined) row.role = patch.role === 'supervisor' ? 'supervisor' : 'cashier'
+  if (patch.role !== undefined) row.role = patch.role === 'supervisor' ? 'supervisor' : patch.role === 'seller' ? 'seller' : 'cashier'
   if (patch.active !== undefined) row.active = !!patch.active
   if (patch.locationIds !== undefined) row.location_ids = patch.locationIds?.length ? patch.locationIds : null
   if (patch.pin !== undefined) {
@@ -379,11 +386,28 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       })
     }
   }
+  // HU-491 · modificadores activos de los productos del catálogo.
+  const modifierGroups: Record<number, PosModifierGroup[]> = {}
+  const productIds = [...new Set(catalog.map((c) => c.productId))]
+  if (productIds.length) {
+    const { data: groups } = await t(db).from('modifier_groups').select('id, product_id, name, min_select, max_select, required, order_index').eq('tenant_id', tenantId).eq('active', true).in('product_id', productIds).order('order_index')
+    const g = (groups ?? []) as Array<{ id: number; product_id: number; name: string; min_select: number; max_select: number; required: boolean }>
+    if (g.length) {
+      const { data: opts } = await t(db).from('modifier_options').select('id, group_id, name, price_delta, order_index').eq('tenant_id', tenantId).eq('active', true).in('group_id', g.map((x) => x.id)).order('order_index')
+      const byGroup = new Map<number, Array<{ id: number; name: string; priceDelta: number }>>()
+      for (const o of (opts ?? []) as Array<{ id: number; group_id: number; name: string; price_delta: number }>) byGroup.set(o.group_id, [...(byGroup.get(o.group_id) ?? []), { id: o.id, name: o.name, priceDelta: Number(o.price_delta) }])
+      for (const x of g) {
+        const options = byGroup.get(x.id) ?? []
+        if (!options.length) continue
+        ;(modifierGroups[x.product_id] ??= []).push({ id: x.id, name: x.name, min: x.min_select, max: x.max_select, required: x.required, options })
+      }
+    }
+  }
   const catalogVersion = sha256(JSON.stringify(catalog.map((c) => [c.variantId, c.price]))).slice(0, 16)
 
   const operators: PosOperator[] = ((ops ?? []) as Array<{ id: number; name: string; role: OperatorRole; pin_salt: string; pin_hash: string; pin_iterations: number; location_ids: number[] | null }>)
     .filter((o) => !o.location_ids?.length || o.location_ids.includes(device.locationId))
-    .map((o) => ({ id: o.id, name: o.name, role: o.role, pinSalt: o.pin_salt, pinHash: o.pin_hash, pinIterations: o.pin_iterations }))
+    .map((o) => ({ id: o.id, name: o.name, role: o.role, pinSalt: o.pin_salt ?? '', pinHash: o.pin_hash ?? '', pinIterations: o.pin_iterations }))
 
   const tables = opts.dineIn ? (await listPosTables(db, tenantId, device.locationId)).filter((x) => x.active).map(({ id, label, seats }) => ({ id, label, seats })) : []
 
@@ -406,7 +430,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   return {
     config: {
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
-      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader,
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups,
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
@@ -480,6 +504,15 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   const prio = new Map(lists.map((l) => [l.id, l.priority]))
   const serverPrices = new Map(((vrows ?? []) as Array<{ id: number; price: number; product_id: number }>).map((v) => [v.id, resolveEffectivePrice(Number(v.price), { productId: v.product_id, variantId: v.id, items: lItems, listPriority: prio })]))
   if (priceMismatches(p.lines, serverPrices).length && !authorized) flags.push('price_mismatch')
+  // HU-491 · modificadores: el ajuste de precio debe coincidir con el de la opción.
+  const modIds = [...new Set(p.lines.flatMap((l) => (l.modifiers ?? []).map((m) => m.id).filter((x): x is number => Number.isInteger(x))))]
+  let modRows: Array<{ id: number; price_delta: number; consume_stock_item_id: number | null; consume_qty: number | null }> = []
+  if (modIds.length) {
+    const { data } = await t(db).from('modifier_options').select('id, price_delta, consume_stock_item_id, consume_qty').eq('tenant_id', tenantId).in('id', modIds)
+    modRows = (data ?? []) as typeof modRows
+    const delta = new Map(modRows.map((m) => [m.id, Number(m.price_delta)]))
+    if (!authorized && p.lines.some((l) => (l.modifiers ?? []).some((m) => m.id && Math.abs((delta.get(m.id) ?? m.priceDelta) - m.priceDelta) > 0.01))) flags.push('price_mismatch')
+  }
   // Sobreventa: se vende igual (sin conexión no hay forma de saber) y se marca.
   const stock = await getStockForVariants(variantIds).catch(() => [])
   const need = new Map<number, number>()
@@ -563,6 +596,14 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     return { tenant_id: tenantId, order_id: o.id, method: x.method, amount: roundMoney(x.amount, decimals), change: roundMoney(c, decimals), reference: x.reference?.slice(0, 60) ?? null }
   }))
   await applyStockForOrder(o.order_number).catch(() => undefined)
+  // HU-491 · inventario de los modificadores (p. ej. «extra queso»), idempotente por evento.
+  for (const [i, l] of p.lines.entries()) {
+    for (const m of l.modifiers ?? []) {
+      const row = modRows.find((r) => r.id === m.id)
+      if (!row?.consume_stock_item_id || !row.consume_qty) continue
+      await appendMovement(db, { tenant_id: tenantId, stock_item_id: row.consume_stock_item_id, location_id: device.locationId, movement_type: 'sale', qty: Number(row.consume_qty) * l.qty, uom_factor: 1, reason: `Modificador ${m.name}`, ref_type: 'order', ref_id: o.order_number, op_key: `pos-mod:${ev.eventId}:${i}:${row.id}` }, { allowNegative: true }).catch(() => undefined)
+    }
+  }
   const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, o, creditAmount) : null
   return { orderId: o.id, orderNumber: o.order_number, flags, ...(credit ? { receivable: credit } : {}) }
 }
@@ -857,7 +898,7 @@ async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, u
       const decimals = currencyDecimals(defaultMarket(markets).currency)
       const expected = await sessionSummary(ctx, s!.id, Number(s!.opening_float), decimals)
       const diff = cashDifference(expected, p.counted ?? {}, decimals)
-      await t(db).from('cash_sessions').update({ status: 'closed', closed_at: ev.occurredAt, closed_by: p.operatorId, expected, counted: p.counted ?? {}, difference: diff.total, note: p.note?.slice(0, 300) ?? null }).eq('id', s!.id)
+      await t(db).from('cash_sessions').update({ status: 'closed', closed_at: ev.occurredAt, closed_by: p.operatorId, close_supervisor_id: p.supervisorId ?? null, expected, counted: p.counted ?? {}, difference: diff.total, note: p.note?.slice(0, 300) ?? null }).eq('id', s!.id)
       return { sessionId: s!.id, expected, difference: diff.total }
     }
     case 'customer_create': {
@@ -1016,7 +1057,7 @@ export async function getPosDashboard(db: Db, tenantId: string, opts: { since: s
 
 // ── HU-486 · Configuración de la caja ────────────────────────────────────────
 
-const SETTINGS_COLS = 'max_discount_pct, lock_after_minutes, max_pin_attempts, customer_retention_months, receipt_header, receipt_footer, tip_percents, alert_offline_minutes, alert_session_hours'
+const SETTINGS_COLS = 'max_discount_pct, lock_after_minutes, max_pin_attempts, customer_retention_months, receipt_header, receipt_footer, tip_percents, alert_offline_minutes, alert_session_hours, blind_count, close_requires_supervisor'
 
 export async function getPosSettings(db: Db, tenantId: string): Promise<PosSettings> {
   const { data } = await t(db).from('pos_settings').select(SETTINGS_COLS).eq('tenant_id', tenantId).maybeSingle()
@@ -1026,6 +1067,7 @@ export async function getPosSettings(db: Db, tenantId: string): Promise<PosSetti
     maxDiscountPct: Number(r.max_discount_pct), lockAfterMinutes: Number(r.lock_after_minutes), maxPinAttempts: Number(r.max_pin_attempts),
     customerRetentionMonths: Number(r.customer_retention_months), receiptHeader: (r.receipt_header as string | null) ?? null, receiptFooter: String(r.receipt_footer ?? ''),
     tipPercents: (r.tip_percents as number[] | null) ?? undefined, alertOfflineMinutes: Number(r.alert_offline_minutes), alertSessionHours: Number(r.alert_session_hours),
+    blindCount: r.blind_count === true, closeRequiresSupervisor: r.close_requires_supervisor === true,
   })
 }
 
@@ -1034,7 +1076,7 @@ export async function savePosSettings(db: Db, tenantId: string, input: Partial<P
   const { error } = await t(db).from('pos_settings').upsert({
     tenant_id: tenantId, max_discount_pct: s.maxDiscountPct, lock_after_minutes: s.lockAfterMinutes, max_pin_attempts: s.maxPinAttempts,
     customer_retention_months: s.customerRetentionMonths, receipt_header: s.receiptHeader, receipt_footer: s.receiptFooter, tip_percents: s.tipPercents,
-    alert_offline_minutes: s.alertOfflineMinutes, alert_session_hours: s.alertSessionHours, updated_at: new Date().toISOString(),
+    alert_offline_minutes: s.alertOfflineMinutes, alert_session_hours: s.alertSessionHours, blind_count: s.blindCount, close_requires_supervisor: s.closeRequiresSupervisor, updated_at: new Date().toISOString(),
   }, { onConflict: 'tenant_id' })
   if (error) throw new Error(error.message)
   return s

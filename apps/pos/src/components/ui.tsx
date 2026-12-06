@@ -25,6 +25,8 @@ export interface PosCtx {
   /** Pide PIN de un supervisor; null si se cancela. */
   supervisor: (reason: string) => Promise<PosOperator | null>
   goTo: (tab: string) => void
+  /** Bloquea la caja (vuelve a pedir PIN). */
+  lock: () => void
   /** HU-483 · asesor elegido (se conserva entre ventas hasta bloquear). */
   salesperson: PosOperator | null
   setSalesperson: (op: PosOperator | null) => void

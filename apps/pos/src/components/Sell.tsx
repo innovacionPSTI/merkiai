@@ -8,8 +8,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   TENDER_METHODS, CASHIER_TENDERS, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
-  ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck,
-  type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload,
+  ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
+  type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
@@ -22,13 +22,19 @@ import { LayawayModal } from './Receivables'
 export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean }
 export interface Printable { receipt: string[]; gift: string[] }
 
-export const lineFromItem = (i: PosCatalogItem): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty: 1, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder })
+export type Modifiers = Array<{ id?: number; name: string; priceDelta: number }>
+export const lineFromItem = (i: PosCatalogItem, modifiers?: Modifiers): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty: 1, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder, ...(modifiers?.length ? { modifiers } : {}) })
 
-export function addToCart(lines: CartLine[], item: PosCatalogItem): CartLine[] {
-  const idx = lines.findIndex((l) => l.variantId === item.variantId && l.unitPrice === item.price && !l.note)
+/** Agrega una unidad; une con una línea igual (misma variante, precio y modificadores, sin nota). */
+export function addToCart(lines: CartLine[], item: PosCatalogItem, modifiers?: Modifiers): CartLine[] {
+  const key = modifiersKey(modifiers)
+  const idx = lines.findIndex((l) => l.variantId === item.variantId && l.unitPrice === item.price && !l.note && modifiersKey(l.modifiers) === key)
   if (idx >= 0) return lines.map((l, i) => (i === idx ? { ...l, qty: l.qty + 1 } : l))
-  return [...lines, lineFromItem(item)]
+  return [...lines, lineFromItem(item, modifiers)]
 }
+
+const modsLabel = (m?: Modifiers) => (m?.length ? ` (${m.map((x) => x.name).join(', ')})` : '')
+const modsDelta = (m?: Modifiers) => (m ?? []).reduce((n, x) => n + x.priceDelta, 0)
 
 const labelOf = (l: { name: string; variantLabel?: string }) => (l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name)
 
@@ -90,7 +96,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   }
   const sale: LocalSale = {
     eventId, ticket: payload.ticket, sessionRef: payload.sessionRef, at: occurredAt, total: totals.total, change: totals.change, tip: totals.tip,
-    lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l), qty: l.qty, price: l.unitPrice })),
+    lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l) + modsLabel(l.modifiers), qty: l.qty, price: l.unitPrice + modsDelta(l.modifiers) })),
     tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0,
   }
   await engine.addHistory(sale)
@@ -340,11 +346,14 @@ function VariantPicker({ variants, onPick, onClose }: { variants: PosCatalogItem
   )
 }
 
-export function CatalogPicker({ onPick }: { onPick: (i: PosCatalogItem) => void }) {
+export function CatalogPicker({ onPick: emit }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers) => void }) {
   const { engine, money, notify, devices } = usePos()
   const [q, setQ] = useState('')
   const [camera, setCamera] = useState(false)
   const [picking, setPicking] = useState<PosCatalogItem[] | null>(null)
+  const [modFor, setModFor] = useState<PosCatalogItem | null>(null)
+  // HU-491 · productos con modificadores abren la selección antes de agregarse.
+  const onPick = useCallback((i: PosCatalogItem) => { if (engine.replica?.config.modifierGroups?.[i.productId]?.length) setModFor(i); else emit(i) }, [engine, emit])
   const catalog = engine.replica?.catalog ?? []
   const results = useMemo(() => searchCatalog(catalog, q, 400), [catalog, q])
   const groups = useMemo(() => {
@@ -386,7 +395,36 @@ export function CatalogPicker({ onPick }: { onPick: (i: PosCatalogItem) => void 
       </div>
       {picking && <VariantPicker variants={picking} onClose={() => setPicking(null)} onPick={(v) => { onPick(v); setPicking(null) }} />}
       {camera && <CameraScan onCode={(c) => { setCamera(false); byCode(c) }} onClose={() => setCamera(false)} />}
+      {modFor && <ModifierPicker item={modFor} groups={engine.replica?.config.modifierGroups?.[modFor.productId] ?? []} onClose={() => setModFor(null)} onDone={(m) => { emit(modFor, m); setModFor(null) }} />}
     </div>
+  )
+}
+
+/** HU-491 · Elegir modificadores (reglas mín./máx./obligatorio del grupo). */
+function ModifierPicker({ item, groups, onClose, onDone }: { item: PosCatalogItem; groups: PosModifierGroup[]; onClose: () => void; onDone: (m: Modifiers) => void }) {
+  const { money } = usePos()
+  const [sel, setSel] = useState<number[]>(() => groups.filter((g) => g.required && g.max === 1 && g.options.length === 1).map((g) => g.options[0].id))
+  const [error, setError] = useState('')
+  const toggle = (g: PosModifierGroup, id: number) => {
+    const inGroup = g.options.map((o) => o.id)
+    if (g.max === 1) setSel([...sel.filter((x) => !inGroup.includes(x)), ...(sel.includes(id) ? [] : [id])])
+    else setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id])
+  }
+  const r = applyModifierSelection(groups, sel)
+  const total = item.price + modsDelta(r.modifiers)
+  return (
+    <Modal title={labelOf(item)} onClose={onClose}>
+      {groups.map((g) => (
+        <fieldset key={g.id} style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="muted">{g.name}{g.required ? ' · obligatorio' : ''}{g.max > 1 ? ` · hasta ${g.max}` : ''}</legend>
+          <div className="row" style={{ marginTop: 6 }}>
+            {g.options.map((o) => <button key={o.id} className={`btn ${sel.includes(o.id) ? 'primary' : ''}`} aria-pressed={sel.includes(o.id)} onClick={() => toggle(g, o.id)}>{o.name}{o.priceDelta ? ` ${o.priceDelta > 0 ? '+' : ''}${money(o.priceDelta)}` : ''}</button>)}
+          </div>
+        </fieldset>
+      ))}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" onClick={() => { const x = applyModifierSelection(groups, sel); if (x.error) setError(x.error); else onDone(x.modifiers) }}>Agregar · {money(total)}</button>
+    </Modal>
   )
 }
 
@@ -406,11 +444,12 @@ export function CartLines({ lines, onChange, editable = true }: { lines: CartLin
               <button className="muted" style={{ background: 'none', border: 0, padding: 0, textDecoration: l.unitPrice !== l.listPrice ? 'underline' : 'none' }} onClick={() => editable && setEdit(i)} aria-label={`Cambiar precio de ${l.name}`}>
                 {money(l.unitPrice)} c/u{l.unitPrice !== l.listPrice ? ` (lista ${money(l.listPrice)})` : ''}
               </button>
+              {l.modifiers?.length ? <div className="muted">{l.modifiers.map((m) => `${m.name}${m.priceDelta ? ` ${m.priceDelta > 0 ? '+' : ''}${money(m.priceDelta)}` : ''}`).join(' · ')}</div> : null}
               {l.note && <div className="muted">Nota: {l.note}</div>}
               {oversold && <div className="muted" style={{ color: 'var(--warn)' }}>Supera lo disponible en la sede ({l.stock}).</div>}
             </div>
             <div className="col" style={{ alignItems: 'flex-end', gap: 4 }}>
-              <strong>{money(l.qty * l.unitPrice)}</strong>
+              <strong>{money(l.qty * (l.unitPrice + modsDelta(l.modifiers)))}</strong>
               {editable && (
                 <div className="qty">
                   <button onClick={() => (l.qty <= 1 ? onChange(lines.filter((_, j) => j !== i)) : set(i, { qty: l.qty - 1 }))} aria-label={`Quitar uno de ${l.name}`}>−</button>
@@ -443,6 +482,7 @@ function LineEditor({ line, onClose, onSave }: { line: CartLine; onClose: () => 
 /** HU-483 · Asesor de la venta (se conserva entre ventas). */
 function SalespersonSelect() {
   const { engine, operator, salesperson, setSalesperson } = usePos()
+  // HU-490 · incluye asesores (sin acceso a la caja)
   const ops = engine.replica?.operators ?? []
   if (ops.length < 2) return null
   return (
@@ -521,7 +561,7 @@ export default function Sell() {
 
   return (
     <div className="sell">
-      <CatalogPicker onPick={(i) => setLines((l) => addToCart(l, i))} />
+      <CatalogPicker onPick={(i, m) => setLines((l) => addToCart(l, i, m))} />
       <aside className="cart">
         {exchange && (
           <div className="row" style={{ padding: 10, background: 'var(--card)', borderBottom: '1px solid var(--line)' }} role="status">

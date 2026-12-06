@@ -1,6 +1,6 @@
 import {
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
-  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, normalizePosSettings, posSalesByDayAndMethod, DEFAULT_POS_SETTINGS, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
+  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, applyModifierSelection, modifiersKey, canLogIn, normalizePosSettings, posSalesByDayAndMethod, DEFAULT_POS_SETTINGS, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
 } from '../domain'
 
@@ -166,5 +166,29 @@ describe('administración del POS (HU-486/487)', () => {
       { date: '2026-12-01', method: 'cash', amount: 55000, tickets: 2 },
       { date: '2026-12-02', method: 'cash', amount: 20000, tickets: 1 },
     ])
+  })
+})
+
+describe('caja: turnos, asesores y modificadores (HU-489…491)', () => {
+  const groups = [
+    { id: 1, name: 'Tamaño', min: 1, max: 1, required: true, options: [{ id: 10, name: 'Pequeño', priceDelta: 0 }, { id: 11, name: 'Grande', priceDelta: 2000 }] },
+    { id: 2, name: 'Adiciones', min: 0, max: 2, required: false, options: [{ id: 20, name: 'Queso', priceDelta: 1500 }, { id: 21, name: 'Tocineta', priceDelta: 2500 }, { id: 22, name: 'Huevo', priceDelta: 1000 }] },
+  ]
+  it('valida obligatorios y máximos y devuelve los modificadores en orden', () => {
+    expect(applyModifierSelection(groups, [20]).error).toMatch(/Tamaño/)
+    expect(applyModifierSelection(groups, [11, 20, 21, 22]).error).toMatch(/máximo 2/)
+    expect(applyModifierSelection(groups, [21, 11]).modifiers).toEqual([{ id: 11, name: 'Grande', priceDelta: 2000 }, { id: 21, name: 'Tocineta', priceDelta: 2500 }])
+  })
+  it('líneas con los mismos modificadores se agrupan sin importar el orden', () => {
+    expect(modifiersKey([{ id: 2, name: 'b' }, { id: 1, name: 'a' }])).toBe(modifiersKey([{ id: 1, name: 'a' }, { id: 2, name: 'b' }]))
+    expect(modifiersKey(undefined)).toBe('')
+  })
+  it('los asesores no entran a la caja', () => {
+    expect(canLogIn({ role: 'seller' })).toBe(false)
+    expect(canLogIn({ role: 'cashier' })).toBe(true)
+  })
+  it('configuración: conteo a ciegas y cierre con supervisor', () => {
+    expect(normalizePosSettings({ blindCount: true, closeRequiresSupervisor: true })).toMatchObject({ blindCount: true, closeRequiresSupervisor: true })
+    expect(normalizePosSettings({})).toMatchObject({ blindCount: false, closeRequiresSupervisor: false })
   })
 })

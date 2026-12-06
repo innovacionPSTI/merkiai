@@ -17,7 +17,7 @@ export interface CashSession { ref: string; openedAt: string; operatorId: number
 export interface LocalSale { eventId: string; ticket: string; sessionRef: string; at: string; total: number; change: number; tip?: number; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; tenders: Array<{ method: string; amount: number }>; customerId?: string | null; returned: number }
 export interface StoredCustomer { id: string; idxDoc: string | null; idxPhone: string | null; blob: Sealed; updatedAt: string }
 export interface CashMove { sessionRef: string; kind: 'in' | 'out'; amount: number; reason: string; at: string; method?: 'cash' | 'card_terminal' | 'transfer' }
-export interface Tab { tableLabel: string; lines: Array<{ variantId: number; name: string; variantLabel: string; qty: number; unitPrice: number; listPrice: number; note?: string; sentQty?: number }>; openedAt: string }
+export interface Tab { tableLabel: string; lines: Array<{ variantId: number; name: string; variantLabel: string; qty: number; unitPrice: number; listPrice: number; note?: string; sentQty?: number; modifiers?: Array<{ id?: number; name: string; priceDelta: number }> }>; openedAt: string }
 
 export type SyncOutcome = { ok: true; sent: number; pending: number } | { ok: false; reason: 'offline' | 'revoked' | 'update_required' | 'error'; pending: number }
 

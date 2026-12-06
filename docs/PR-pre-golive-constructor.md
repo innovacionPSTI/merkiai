@@ -41,6 +41,7 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 17 | `e17/112_pos_receivables.sql` | Cartera en la caja: medio «a crédito», medio en movimientos de caja, `client_ref`/`order_id` en documentos de cartera | después de la 76 y la 111 |
 | 18 | `e17/113_pos_store_value.sql` | Medios «saldo a favor» y «tarjeta de regalo» en la caja | después de la 52 y la 112 |
 | 19 | `e17/114_pos_settings.sql` | Configuración del punto de venta por tienda | después de la 110 |
+| 20 | `e17/115_pos_shift_seller.sql` | Conteo a ciegas, cierre con supervisor y asesores sin PIN | después de la 114 |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -91,3 +92,4 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - **PWA de la caja:** abrir pos en Chrome → «Instalar app» → Ajustes muestra «Datos protegidos» → cortar la red y recargar (abre igual) → desplegar una versión nueva con caja abierta (aparece «Actualización lista») → cerrar caja (recarga con la versión nueva y la cola intacta).
 - **Saldo y tarjetas (HU-485):** emitir una tarjeta de regalo en el panel → en la caja, cobrar con «Saldo a favor o tarjeta de regalo» por código → cancelar un cobro con tarjeta aplicada y verificar que el saldo vuelve → cliente con saldo a favor (de un cambio) → usarlo al cobrar.
 - **Administración del POS (HU-486…488):** Punto de venta → Configuración: subir el descuento máximo a 15 % y cambiar el pie del recibo → en la caja, Ajustes → Actualizar catálogo y vender con 12 % (no pide supervisor) → Reportes del POS y CSV → Arqueos → «Ver detalle» → Pedidos → filtro «Punto de venta» y búsqueda por tiquete.
+- **Turnos, asesores y modificadores (HU-489…491):** activar conteo a ciegas y cierre con supervisor → en la caja, «Cambio de turno» (pide supervisor, oculta el esperado, abre el siguiente turno y bloquea) → crear un asesor sin PIN y elegirlo en una venta → producto con modificadores (Operaciones) → venderlo con «Grande + queso» y ver el recibo, la comanda y el kardex del ítem del modificador.
