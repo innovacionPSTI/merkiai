@@ -11,9 +11,14 @@
 import { formatMessage, type MessageValues } from '../icu'
 import { baseLanguage } from '../locales'
 import adminEn from './admin.en'
+import posEn from './pos.en'
+
+/** HU-492 · frases propias de la caja (tienen prioridad dentro de la caja ante un choque con el panel). */
+export const POS_PHRASES: Record<string, Record<string, string>> = { en: posEn }
 
 export const PHRASES: Record<string, Record<string, string>> = {
-  en: adminEn,
+  // HU-492 · la caja comparte el diccionario; ante la misma frase rige la del panel.
+  en: { ...posEn, ...adminEn },
 }
 
 /** Normaliza espacios como JSX (para que la clave coincida con el texto renderizado). */

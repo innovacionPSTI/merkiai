@@ -69,7 +69,7 @@ function walk(dir, out = []) {
   }
   return out
 }
-const dirs = ['apps/web/src', 'apps/admin/src', 'apps/console/src', 'packages/database/src', 'packages/ui/src']
+const dirs = ['apps/web/src', 'apps/admin/src', 'apps/console/src', 'apps/pos/src', 'packages/database/src', 'packages/ui/src']
 const DECL = /(?:const|let)\s+(\w+)\s*=\s*(?:await\s+)?(?:createTranslator|getTranslator|useT)\(([^)]*)\)/g
 let usages = 0
 for (const file of dirs.flatMap((d) => walk(join(ROOT, d)))) {
@@ -92,8 +92,9 @@ for (const file of dirs.flatMap((d) => walk(join(ROOT, d)))) {
 // Frases (clave = texto en español, HU-466): cobertura del diccionario por idioma.
 const phraseDicts = {}
 for (const name of readdirSync(join(I18N, 'phrases'))) {
-  const m = /^admin\.(\w+)\.ts$/.exec(name)
-  if (m) phraseDicts[m[1]] = loadTs(join(I18N, 'phrases', name)).default
+  // admin.<lang>.ts + pos.<lang>.ts (HU-492) forman un solo diccionario por idioma.
+  const m = /^(?:admin|pos)\.(\w+)\.ts$/.exec(name)
+  if (m) phraseDicts[m[1]] = { ...(phraseDicts[m[1]] ?? {}), ...loadTs(join(I18N, 'phrases', name)).default }
 }
 const phraseUses = new Set()
 const T_RE = /<T(?:\s[^>]*)?>([^<{}]+)<\/T>|\btx\(\s*'([^']+)'|\btx\(\s*"((?:[^"\\]|\\.)+)"/g

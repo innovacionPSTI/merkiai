@@ -9,6 +9,7 @@ import type { PosEngine } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { Modal, num, usePos } from './ui'
 import { applyUpdate } from '@/lib/client/pwa'
+import { tx, getLocale } from '@/lib/client/i18n'
 
 /** Resumen local de la sesión (ventas y movimientos de este equipo). */
 export function sessionSummary(engine: PosEngine, decimals: number): CashSessionSummary & { sales: number; count: number } {
@@ -45,24 +46,24 @@ export default function CashPanel() {
     const ref = uuid()
     await engine.enqueue('cash_open', { sessionRef: ref, operatorId: operator.id, openingFloat: amount })
     await engine.setSession({ ref, openedAt: new Date().toISOString(), operatorId: operator.id, openingFloat: amount })
-    setFloat(''); sync(); bump(); notify('Caja abierta')
+    setFloat(''); sync(); bump(); notify(tx("Caja abierta"))
   }
 
   const drawer = async () => {
-    const sup = operator.role === 'supervisor' ? operator : await supervisor('Abrir el cajón sin venta.')
+    const sup = operator.role === 'supervisor' ? operator : await supervisor(tx("Abrir el cajón sin venta."))
     if (!sup) return
-    await engine.enqueue('drawer_open', { operatorId: operator.id, supervisorId: sup.id, reason: 'Apertura manual' })
+    await engine.enqueue('drawer_open', { operatorId: operator.id, supervisorId: sup.id, reason: tx('Apertura manual') })
     const ok = await devices.drawer.open()
-    sync(); notify(ok ? 'Cajón abierto' : 'No hay cajón conectado (quedó registrado).', ok ? 'ok' : 'error')
+    sync(); notify(ok ? tx('Cajón abierto') : tx('No hay cajón conectado (quedó registrado).'), ok ? 'ok' : 'error')
   }
 
   if (!engine.session) {
     return (
       <div className="center" style={{ minHeight: 'auto', width: '100%' }}>
         <div className="card narrow col">
-          <h2 style={{ margin: 0 }}>Abrir caja</h2>
-          <label className="field">Base de efectivo<input className="input" inputMode="decimal" placeholder={money(0)} value={float} onChange={(e) => setFloat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void open() }} /></label>
-          <button className="btn primary big" onClick={() => void open()}>Abrir caja</button>
+          <h2 style={{ margin: 0 }}>{tx("Abrir caja")}</h2>
+          <label className="field">{tx("Base de efectivo")}<input className="input" inputMode="decimal" placeholder={money(0)} value={float} onChange={(e) => setFloat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void open() }} /></label>
+          <button className="btn primary big" onClick={() => void open()}>{tx("Abrir caja")}</button>
         </div>
       </div>
     )
@@ -74,30 +75,30 @@ export default function CashPanel() {
     <div className="scroll" style={{ padding: 14, width: '100%' }}>
       <div className="col" style={{ width: 'min(720px, 100%)' }}>
         <div className="card col">
-          <div className="row"><strong style={{ flex: 1 }}>Caja abierta</strong><span className="muted">{new Date(engine.session.openedAt).toLocaleString('es-CO')}</span></div>
+          <div className="row"><strong style={{ flex: 1 }}>{tx("Caja abierta")}</strong><span className="muted">{new Date(engine.session.openedAt).toLocaleString(getLocale())}</span></div>
           <div className="totals" style={{ padding: 0, border: 0 }}>
-            <div className="line"><span>Ventas ({sum.count})</span><strong>{money(sum.sales)}</strong></div>
-            <div className="line"><span>Base</span><span>{money(sum.openingFloat)}</span></div>
-            <div className="line"><span>Entradas / salidas</span><span>{money(sum.cashIn)} / −{money(sum.cashOut)}</span></div>
+            <div className="line"><span>{tx('Ventas ({n})', { n: sum.count })}</span><strong>{money(sum.sales)}</strong></div>
+            <div className="line"><span>{tx("Base")}</span><span>{money(sum.openingFloat)}</span></div>
+            <div className="line"><span>{tx("Entradas / salidas")}</span><span>{money(sum.cashIn)} / −{money(sum.cashOut)}</span></div>
             {/* HU-489 · con conteo a ciegas el cajero no ve el esperado antes de contar. */}
-            {!blind && <div className="line"><span>Efectivo esperado</span><strong>{money(expected.cash ?? 0)}</strong></div>}
-            {!blind && (Object.keys(sum.byMethod) as TenderMethod[]).map((m) => <div key={m} className="line"><span>{TENDER_METHODS[m]}</span><span>{money(sum.byMethod[m] ?? 0)}</span></div>)}
-            {blind && <p className="muted" style={{ margin: 0 }}>Conteo a ciegas: el esperado se muestra al cerrar.</p>}
+            {!blind && <div className="line"><span>{tx("Efectivo esperado")}</span><strong>{money(expected.cash ?? 0)}</strong></div>}
+            {!blind && (Object.keys(sum.byMethod) as TenderMethod[]).map((m) => <div key={m} className="line"><span>{tx(TENDER_METHODS[m])}</span><span>{money(sum.byMethod[m] ?? 0)}</span></div>)}
+            {blind && <p className="muted" style={{ margin: 0 }}>{tx("Conteo a ciegas: el esperado se muestra al cerrar.")}</p>}
           </div>
         </div>
         <div className="row">
-          <button className="btn big" style={{ flex: 1 }} onClick={() => setMove('in')}>Entrada de efectivo</button>
-          <button className="btn big" style={{ flex: 1 }} onClick={() => setMove('out')}>Salida de efectivo</button>
+          <button className="btn big" style={{ flex: 1 }} onClick={() => setMove('in')}>{tx("Entrada de efectivo")}</button>
+          <button className="btn big" style={{ flex: 1 }} onClick={() => setMove('out')}>{tx("Salida de efectivo")}</button>
         </div>
-        <button className="btn" onClick={() => void drawer()}>Abrir cajón</button>
+        <button className="btn" onClick={() => void drawer()}>{tx("Abrir cajón")}</button>
         <div className="row">
-          <button className="btn big" style={{ flex: 1 }} onClick={() => setClosing('shift')}>Cambio de turno</button>
-          <button className="btn danger big" style={{ flex: 1 }} onClick={() => setClosing('close')}>Cerrar caja (arqueo)</button>
+          <button className="btn big" style={{ flex: 1 }} onClick={() => setClosing('shift')}>{tx("Cambio de turno")}</button>
+          <button className="btn danger big" style={{ flex: 1 }} onClick={() => setClosing('close')}>{tx("Cerrar caja (arqueo)")}</button>
         </div>
-        <h2 style={{ fontSize: 16, margin: '8px 0 0' }}>Movimientos</h2>
+        <h2 style={{ fontSize: 16, margin: '8px 0 0' }}>{tx("Movimientos")}</h2>
         <div className="list">
           {engine.movements.filter((m) => m.sessionRef === engine.session!.ref).map((m, i) => (
-            <div key={i} className="row"><span style={{ flex: 1 }}>{m.reason} <span className="muted">· {new Date(m.at).toLocaleTimeString('es-CO')}</span></span><strong>{m.kind === 'out' ? '−' : '+'}{money(m.amount)}</strong></div>
+            <div key={i} className="row"><span style={{ flex: 1 }}>{m.reason} <span className="muted">· {new Date(m.at).toLocaleTimeString(getLocale())}</span></span><strong>{m.kind === 'out' ? '−' : '+'}{money(m.amount)}</strong></div>
           ))}
         </div>
       </div>
@@ -114,26 +115,26 @@ function MoveModal({ kind, onClose }: { kind: 'in' | 'out'; onClose: () => void 
   const [error, setError] = useState('')
   const save = async () => {
     const v = num(amount)
-    if (!(v > 0)) return setError('Monto inválido.')
-    if (reason.trim().length < 3) return setError('Escribe el motivo.')
+    if (!(v > 0)) return setError(tx("Monto inválido."))
+    if (reason.trim().length < 3) return setError(tx("Escribe el motivo."))
     let supervisorId: number | null = null
     if (kind === 'out' && operator.role !== 'supervisor') {
-      const sup = await supervisor('Las salidas de efectivo requieren supervisor.')
-      if (!sup) return setError('Salida no autorizada.')
+      const sup = await supervisor(tx("Las salidas de efectivo requieren supervisor."))
+      if (!sup) return setError(tx("Salida no autorizada."))
       supervisorId = sup.id
     }
     const s = engine.session!
     await engine.enqueue('cash_movement', { sessionRef: s.ref, operatorId: operator.id, supervisorId, kind, amount: v, reason: reason.trim().slice(0, 200) })
     await engine.addMovement({ sessionRef: s.ref, kind, amount: v, reason: reason.trim().slice(0, 200), at: new Date().toISOString() })
     void devices.drawer.open()
-    sync(); bump(); notify('Movimiento registrado'); onClose()
+    sync(); bump(); notify(tx("Movimiento registrado")); onClose()
   }
   return (
-    <Modal title={kind === 'in' ? 'Entrada de efectivo' : 'Salida de efectivo'} onClose={onClose}>
-      <label className="field">Monto<input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-      <label className="field">Motivo<input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+    <Modal title={kind === 'in' ? tx('Entrada de efectivo') : tx('Salida de efectivo')} onClose={onClose}>
+      <label className="field">{tx("Monto")}<input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <label className="field">{tx("Motivo")}<input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" onClick={() => void save()}>Registrar</button>
+      <button className="btn primary" onClick={() => void save()}>{tx("Registrar")}</button>
     </Modal>
   )
 }
@@ -158,15 +159,15 @@ function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Rec
     const cfg = engine.replica!.config
     let supervisorId: number | null = null
     if (cfg.closeRequiresSupervisor && operator.role !== 'supervisor') {
-      const sup = await supervisor(shift ? 'El cambio de turno requiere supervisor.' : 'El cierre de caja requiere supervisor.')
-      if (!sup) return setError('Cierre no autorizado.')
+      const sup = await supervisor(shift ? tx('El cambio de turno requiere supervisor.') : tx('El cierre de caja requiere supervisor.'))
+      if (!sup) return setError(tx("Cierre no autorizado."))
       supervisorId = sup.id
     } else if (cfg.closeRequiresSupervisor) supervisorId = operator.id
     const s = engine.session!
-    await engine.enqueue('cash_close', { sessionRef: s.ref, operatorId: operator.id, counted: values, supervisorId, ...(note.trim() ? { note: `${shift ? 'Cambio de turno. ' : ''}${note.trim()}`.slice(0, 300) } : shift ? { note: 'Cambio de turno' } : {}) })
-    const lines = [cfg.storeName, cfg.locationName, shift ? 'CAMBIO DE TURNO' : 'CIERRE DE CAJA', `Cajero: ${operator.name}`, new Date().toLocaleString('es-CO'), '-'.repeat(devices.width),
-      ...methods.map((m) => `${TENDER_METHODS[m]}: esperado ${money(expected[m] ?? 0)} / contado ${money(values[m] ?? 0)} / dif ${money(diff.byMethod[m] ?? 0)}`),
-      '-'.repeat(devices.width), `Diferencia total: ${money(diff.total)}`, ...(note.trim() ? [`Nota: ${note.trim()}`] : [])]
+    await engine.enqueue('cash_close', { sessionRef: s.ref, operatorId: operator.id, counted: values, supervisorId, ...(note.trim() ? { note: `${shift ? 'Cambio de turno. ' : ''}${note.trim()}`.slice(0, 300) } : shift ? { note: tx('Cambio de turno') } : {}) })
+    const lines = [cfg.storeName, cfg.locationName, shift ? tx('CAMBIO DE TURNO') : tx('CIERRE DE CAJA'), tx(`Cajero: ${operator.name}`), new Date().toLocaleString(getLocale()), '-'.repeat(devices.width),
+      ...methods.map((m) => tx(`${tx(TENDER_METHODS[m])}: esperado ${money(expected[m] ?? 0)} / contado ${money(values[m] ?? 0)} / dif ${money(diff.byMethod[m] ?? 0)}`)),
+      '-'.repeat(devices.width), tx(`Diferencia total: ${money(diff.total)}`), ...(note.trim() ? [tx(`Nota: ${note.trim()}`)] : [])]
     void devices.printer.print(lines)
     await engine.setSession(null)
     if (shift) {
@@ -177,7 +178,7 @@ function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Rec
       await engine.setSession({ ref, openedAt: new Date().toISOString(), operatorId: operator.id, openingFloat: base })
     }
     sync(); bump()
-    notify(diff.total === 0 ? (shift ? 'Turno cerrado y cuadrado' : 'Caja cerrada y cuadrada') : `${shift ? 'Turno cerrado' : 'Caja cerrada'} con diferencia de ${money(diff.total)}`, diff.total === 0 ? 'ok' : 'error')
+    notify(diff.total === 0 ? (shift ? tx('Turno cerrado y cuadrado') : tx('Caja cerrada y cuadrada')) : tx(`${shift ? 'Turno cerrado' : 'Caja cerrada'} con diferencia de ${money(diff.total)}`), diff.total === 0 ? 'ok' : 'error')
     if (blind) { setResult(diff); return }
     finish()
   }
@@ -189,27 +190,27 @@ function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Rec
   }
   if (result) {
     return (
-      <Modal title={shift ? 'Turno cerrado' : 'Caja cerrada'} onClose={finish}>
-        {methods.map((m) => <div key={m} className="line row"><span style={{ flex: 1 }}>{TENDER_METHODS[m]}</span><span className="muted">esperado {money(expected[m] ?? 0)} · contado {money(values[m] ?? 0)}</span><strong className={result.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 110, textAlign: 'right' }}>{money(result.byMethod[m] ?? 0)}</strong></div>)}
-        <div className="line row"><strong style={{ flex: 1 }}>Diferencia total</strong><strong className={result.total ? 'error' : 'success'}>{money(result.total)}</strong></div>
-        <button className="btn primary big" onClick={finish}>{shift ? 'Entregar la caja' : 'Listo'}</button>
+      <Modal title={shift ? tx('Turno cerrado') : tx('Caja cerrada')} onClose={finish}>
+        {methods.map((m) => <div key={m} className="line row"><span style={{ flex: 1 }}>{tx(TENDER_METHODS[m])}</span><span className="muted">{tx('esperado {e} · contado {c}', { e: money(expected[m] ?? 0), c: money(values[m] ?? 0) })}</span><strong className={result.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 110, textAlign: 'right' }}>{money(result.byMethod[m] ?? 0)}</strong></div>)}
+        <div className="line row"><strong style={{ flex: 1 }}>{tx("Diferencia total")}</strong><strong className={result.total ? 'error' : 'success'}>{money(result.total)}</strong></div>
+        <button className="btn primary big" onClick={finish}>{shift ? tx('Entregar la caja') : tx('Listo')}</button>
       </Modal>
     )
   }
   return (
-    <Modal title={shift ? 'Cambio de turno' : 'Cerrar caja'} onClose={onClose}>
-      <p className="muted" style={{ margin: 0 }}>{shift ? 'Cuenta la caja para cerrar tu turno; el siguiente cajero recibe la base que quede.' : 'Cuenta lo que hay en caja por cada medio de pago.'}</p>
+    <Modal title={shift ? tx('Cambio de turno') : tx('Cerrar caja')} onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{shift ? tx('Cuenta la caja para cerrar tu turno; el siguiente cajero recibe la base que quede.') : tx('Cuenta lo que hay en caja por cada medio de pago.')}</p>
       {methods.map((m) => (
         <div key={m} className="row">
-          <label className="field" style={{ flex: 1 }}>{TENDER_METHODS[m]}<input className="input" inputMode="decimal" value={counted[m] ?? ''} onChange={(e) => setCounted({ ...counted, [m]: e.target.value })} /></label>
-          {show && counted[m] !== undefined && counted[m] !== '' && <span className={diff.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 140, textAlign: 'right' }}>esperado {money(expected[m] ?? 0)}<br />dif {money(diff.byMethod[m] ?? 0)}</span>}
+          <label className="field" style={{ flex: 1 }}>{tx(TENDER_METHODS[m])}<input className="input" inputMode="decimal" value={counted[m] ?? ''} onChange={(e) => setCounted({ ...counted, [m]: e.target.value })} /></label>
+          {show && counted[m] !== undefined && counted[m] !== '' && <span className={diff.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 140, textAlign: 'right' }}>{tx('esperado {e}', { e: money(expected[m] ?? 0) })}<br />{tx('dif {d}', { d: money(diff.byMethod[m] ?? 0) })}</span>}
         </div>
       ))}
-      {shift && <label className="field">Base para el siguiente turno<input className="input" inputMode="decimal" placeholder={money(values.cash ?? 0)} value={nextFloat} onChange={(e) => setNextFloat(e.target.value)} /></label>}
-      <label className="field">Nota (opcional)<input className="input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      {show && <div className="line row"><strong style={{ flex: 1 }}>Diferencia total</strong><strong className={diff.total ? 'error' : 'success'}>{money(diff.total)}</strong></div>}
+      {shift && <label className="field">{tx("Base para el siguiente turno")}<input className="input" inputMode="decimal" placeholder={money(values.cash ?? 0)} value={nextFloat} onChange={(e) => setNextFloat(e.target.value)} /></label>}
+      <label className="field">{tx("Nota (opcional)")}<input className="input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      {show && <div className="line row"><strong style={{ flex: 1 }}>{tx("Diferencia total")}</strong><strong className={diff.total ? 'error' : 'success'}>{money(diff.total)}</strong></div>}
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn danger big" onClick={() => void close()}>{shift ? 'Cerrar turno' : 'Cerrar caja'}</button>
+      <button className="btn danger big" onClick={() => void close()}>{shift ? tx('Cerrar turno') : tx('Cerrar caja')}</button>
     </Modal>
   )
 }

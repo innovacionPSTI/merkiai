@@ -83,6 +83,8 @@ export interface PosConfig {
   /** HU-489 · el cierre no muestra el esperado hasta registrar el conteo; y pide supervisor. */
   blindCount?: boolean
   closeRequiresSupervisor?: boolean
+  /** HU-492 · idioma por defecto de la tienda (la caja puede elegir otro en Ajustes). */
+  locale?: string
   /** HU-491 · grupos de modificadores por producto (opciones con ajuste de precio). */
   modifierGroups?: Record<number, PosModifierGroup[]>
 }
@@ -350,6 +352,8 @@ export interface ReceiptInput {
   customer?: string | null
   fiscalNote?: string | null
   money: (n: number) => string
+  /** HU-492 · traductor de etiquetas del recibo (por defecto, español). */
+  t?: (s: string) => string
 }
 
 const pad = (left: string, right: string, width: number) => {
@@ -361,16 +365,17 @@ const center = (s: string, width: number) => { const t = s.slice(0, width); retu
 /** Recibo en líneas de texto de ancho fijo (impresora térmica o vista). PURA. */
 export function receiptLines(r: ReceiptInput, width: 32 | 42 | 48 = 42): string[] {
   const hr = '-'.repeat(width)
-  const out = [center(r.storeName, width), ...(r.header ? r.header.split('\n').filter(Boolean).map((h) => center(h, width)) : []), center(r.locationName, width), hr, pad(`Tiquete ${r.ticket}`, r.date, width), `Cajero: ${r.operator}`.slice(0, width)]
-  if (r.customer) out.push(`Cliente: ${r.customer}`.slice(0, width))
+  const t = r.t ?? ((x: string) => x)
+  const out = [center(r.storeName, width), ...(r.header ? r.header.split('\n').filter(Boolean).map((h) => center(h, width)) : []), center(r.locationName, width), hr, pad(`${t('Tiquete')} ${r.ticket}`, r.date, width), `${t('Cajero')}: ${r.operator}`.slice(0, width)]
+  if (r.customer) out.push(`${t('Cliente')}: ${r.customer}`.slice(0, width))
   out.push(hr)
   for (const l of r.lines) out.push(pad(`${l.qty} x ${l.name}`, r.money(l.amount), width))
-  out.push(hr, pad('Subtotal', r.money(r.totals.subtotal), width))
-  if (r.totals.discount) out.push(pad('Descuento', `-${r.money(r.totals.discount)}`, width))
-  if (r.totals.tip) out.push(pad('Propina', r.money(r.totals.tip), width))
-  out.push(pad('TOTAL', r.money(r.totals.total), width))
-  for (const t of r.tenders) out.push(pad(TENDER_METHODS[t.method] ?? t.method, r.money(t.amount), width))
-  if (r.totals.change) out.push(pad('Cambio', r.money(r.totals.change), width))
+  out.push(hr, pad(t('Subtotal'), r.money(r.totals.subtotal), width))
+  if (r.totals.discount) out.push(pad(t('Descuento'), `-${r.money(r.totals.discount)}`, width))
+  if (r.totals.tip) out.push(pad(t('Propina'), r.money(r.totals.tip), width))
+  out.push(pad(t('TOTAL'), r.money(r.totals.total), width))
+  for (const x of r.tenders) out.push(pad(t(TENDER_METHODS[x.method] ?? x.method), r.money(x.amount), width))
+  if (r.totals.change) out.push(pad(t('Cambio'), r.money(r.totals.change), width))
   if (r.fiscalNote) out.push(hr, ...wrap(r.fiscalNote, width))
   if (r.footer) out.push(hr, ...wrap(r.footer, width))
   return out
@@ -523,13 +528,14 @@ export function groupByProduct(items: PosCatalogItem[]): Array<{ productId: numb
 }
 
 /** HU-484 · Recibo de regalo: productos y cantidades, sin precios ni pagos. PURA. */
-export function giftReceiptLines(r: { storeName: string; locationName: string; ticket: string; date: string; lines: Array<{ name: string; qty: number }>; footer?: string }, width: 32 | 42 | 48 = 42): string[] {
+export function giftReceiptLines(r: { storeName: string; locationName: string; ticket: string; date: string; lines: Array<{ name: string; qty: number }>; footer?: string; t?: (s: string) => string }, width: 32 | 42 | 48 = 42): string[] {
+  const t = r.t ?? ((x: string) => x)
   const hr = '-'.repeat(width)
   const c = (s: string) => { const t = s.slice(0, width); return ' '.repeat(Math.floor((width - t.length) / 2)) + t }
   return [
-    c(r.storeName), c(r.locationName), hr, c('RECIBO DE REGALO'), `Tiquete ${r.ticket}`.slice(0, width), r.date.slice(0, width), hr,
+    c(r.storeName), c(r.locationName), hr, c(t('RECIBO DE REGALO')), `${t('Tiquete')} ${r.ticket}`.slice(0, width), r.date.slice(0, width), hr,
     ...r.lines.map((l) => `${l.qty} x ${l.name}`.slice(0, width)), hr,
-    ...wrap('Presenta este recibo para cambiar el producto. Sujeto a la política de cambios de la tienda.', width),
+    ...wrap(t('Presenta este recibo para cambiar el producto. Sujeto a la política de cambios de la tienda.'), width),
     ...(r.footer ? [hr, ...wrap(r.footer, width)] : []),
   ]
 }

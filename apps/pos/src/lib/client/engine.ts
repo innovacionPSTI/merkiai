@@ -178,6 +178,10 @@ export class PosEngine {
     return this.http(`${this.base}${path}`, { ...init, headers: { ...this.headers(), ...(init.headers as Record<string, string> | undefined) } })
   }
 
+  /** HU-492 · idioma elegido en este equipo (null = el de la tienda). */
+  async deviceLocale(): Promise<string | null> { return (await this.store.get<string>('locale')) ?? null }
+  async setDeviceLocale(locale: string | null): Promise<void> { if (locale) await this.store.set('locale', locale); else await this.store.del('locale') }
+
   /** Operadores guardados tras una revocación (para autorizar la exportación). */
   async revokedOperators(): Promise<PosOperator[]> { return (await this.store.get<PosOperator[]>('revokedOperators')) ?? [] }
 
