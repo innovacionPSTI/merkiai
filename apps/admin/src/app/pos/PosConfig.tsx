@@ -1,0 +1,76 @@
+'use client'
+/** E25 · HU-486 · Configuración de la caja (descuentos, bloqueo, PIN, clientes, recibo, propinas, alertas). */
+import { useEffect, useState } from 'react'
+import { T, useTx } from '@merkiai/ui'
+
+interface Settings {
+  maxDiscountPct: number; lockAfterMinutes: number; maxPinAttempts: number; customerRetentionMonths: number
+  receiptHeader: string | null; receiptFooter: string; tipPercents: number[]; alertOfflineMinutes: number; alertSessionHours: number
+}
+
+const input = 'mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
+const field = 'block text-xs font-medium text-gray-600'
+
+export default function PosConfig({ canEdit }: { canEdit: boolean }) {
+  const tx = useTx()
+  const [s, setS] = useState<Settings | null>(null)
+  const [tips, setTips] = useState('')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { void fetch('/api/admin/pos/settings').then((r) => r.json()).then((d) => { if (d.settings) { setS(d.settings); setTips(d.settings.tipPercents.join(', ')) } }) }, [])
+  if (!s) return <p className="text-sm text-gray-500"><T>Cargando…</T></p>
+  const set = (k: keyof Settings, v: unknown) => setS({ ...s, [k]: v })
+  const save = async () => {
+    setBusy(true); setMsg(null)
+    const body = { ...s, tipPercents: tips.split(/[,\s]+/).filter(Boolean).map(Number) }
+    const r = await fetch('/api/admin/pos/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const d = await r.json().catch(() => ({}))
+    setBusy(false)
+    if (!r.ok) return setMsg({ ok: false, text: d.error ?? tx('Error al guardar') })
+    setS(d.settings); setTips(d.settings.tipPercents.join(', '))
+    setMsg({ ok: true, text: tx('Guardado. Las cajas lo reciben en su próxima actualización (máx. 5 min con conexión).') })
+  }
+  const num = (k: keyof Settings, label: string, help: string, min: number, max: number, step = 1) => (
+    <label className={field}>{label}
+      <input type="number" className={input} min={min} max={max} step={step} value={Number(s[k])} disabled={!canEdit} onChange={(e) => set(k, Number(e.target.value))} />
+      <span className="mt-1 block font-normal text-gray-500">{help}</span>
+    </label>
+  )
+  return (
+    <section className="space-y-6 rounded-2xl bg-white p-6 shadow-sm">
+      <div>
+        <h2 className="font-semibold text-gray-800"><T>Venta y seguridad</T></h2>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          {num('maxDiscountPct', tx('Descuento máximo sin supervisor (%)'), tx('Por encima, la caja pide el PIN de un supervisor. Un precio por debajo del de lista siempre lo pide.'), 0, 100, 0.5)}
+          {num('lockAfterMinutes', tx('Bloqueo por inactividad (minutos)'), tx('La caja vuelve a pedir el PIN del cajero tras este tiempo sin uso.'), 1, 240)}
+          {num('maxPinAttempts', tx('Intentos de PIN'), tx('Al agotarlos, la caja espera antes de permitir otro intento.'), 3, 20)}
+          {num('customerRetentionMonths', tx('Meses de clientes en la caja'), tx('Clientes con actividad en este periodo que se guardan cifrados en cada caja.'), 1, 60)}
+        </div>
+      </div>
+      <div>
+        <h2 className="font-semibold text-gray-800"><T>Recibo y propinas</T></h2>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <label className={field}><T>Encabezado del recibo</T>
+            <textarea className={input} rows={3} maxLength={200} value={s.receiptHeader ?? ''} disabled={!canEdit} onChange={(e) => set('receiptHeader', e.target.value)} placeholder={tx('NIT, dirección, teléfono… (una línea por dato)')} />
+          </label>
+          <label className={field}><T>Pie del recibo</T>
+            <textarea className={input} rows={3} maxLength={300} value={s.receiptFooter} disabled={!canEdit} onChange={(e) => set('receiptFooter', e.target.value)} />
+          </label>
+          <label className={field}><T>Propinas sugeridas (%)</T>
+            <input className={input} value={tips} disabled={!canEdit} onChange={(e) => setTips(e.target.value)} placeholder="0, 5, 10" />
+            <span className="mt-1 block font-normal text-gray-500"><T>Hasta 5 valores separados por coma (servicio en sala).</T></span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <h2 className="font-semibold text-gray-800"><T>Alertas del tablero</T></h2>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          {num('alertOfflineMinutes', tx('Caja sin sincronizar (minutos)'), tx('Avisa si una caja con ventas pendientes no se conecta en este tiempo.'), 10, 2880)}
+          {num('alertSessionHours', tx('Caja abierta demasiado tiempo (horas)'), tx('Avisa si una caja lleva más de este tiempo sin cerrar.'), 1, 72)}
+        </div>
+      </div>
+      {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
+      {canEdit && <button type="button" disabled={busy} onClick={() => void save()} className="rounded-full bg-brand-primary px-5 py-2 text-sm text-white disabled:opacity-50"><T>Guardar configuración</T></button>}
+    </section>
+  )
+}

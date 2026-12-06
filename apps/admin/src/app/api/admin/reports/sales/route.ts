@@ -31,7 +31,8 @@ export async function GET(req: NextRequest) {
   const db = getAdminDb(user.tenantId)
   // HU-467 AC-5 · un reporte por moneda (por defecto, la base de la tienda).
   const currency = /^[A-Za-z]{3}$/.test(sp.get('currency') ?? '') ? sp.get('currency') : null
-  const report = await getSalesReport(db, { from, to, currency, baseCurrency: await getStoreBaseCurrency(db, user.tenantId) })
+  const channel = sp.get('channel') === 'pos' ? 'pos' : sp.get('channel') === 'web' ? 'web' : null
+  const report = await getSalesReport(db, { from, to, currency, channel, baseCurrency: await getStoreBaseCurrency(db, user.tenantId) })
 
   if (sp.get('format') === 'csv') {
     const csv = salesReportToCsv(report)

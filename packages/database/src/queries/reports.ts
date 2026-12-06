@@ -51,7 +51,7 @@ function dayKey(iso: string): string {
  */
 export async function getSalesReport(
   db: Db,
-  opts: { from: string; to: string; topLimit?: number; currency?: string | null; baseCurrency?: string },
+  opts: { from: string; to: string; topLimit?: number; currency?: string | null; baseCurrency?: string; channel?: 'web' | 'pos' | null },
 ): Promise<SalesReport> {
   const from = opts.from
   const to = opts.to
@@ -61,12 +61,16 @@ export async function getSalesReport(
   const toExclusive = new Date(`${to}T00:00:00.000Z`)
   toExclusive.setUTCDate(toExclusive.getUTCDate() + 1)
 
-  const { data } = await db
+  let query = db
     .from('orders')
     .select('created_at, total, status, items, currency, tax_amount, tax_breakdown')
     .gte('created_at', `${from}T00:00:00.000Z`)
     .lt('created_at', toExclusive.toISOString())
     .order('created_at', { ascending: true })
+  // E25 · HU-487 · reporte por canal (tienda en línea / punto de venta).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (opts.channel) query = (query as any).eq('channel', opts.channel)
+  const { data } = await query
 
   const rows = (data ?? []) as OrderRow[]
   // HU-467 AC-5 · un reporte por moneda: los totales nunca mezclan COP con USD.

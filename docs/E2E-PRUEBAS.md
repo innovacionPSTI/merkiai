@@ -113,6 +113,7 @@ Copiadas de `.env.example`. Las clave:
 | Variable | Para qué |
 |---|---|
 | `E2E_WEB_URL` / `E2E_ADMIN_URL` / `E2E_CONSOLE_URL` | URLs de las apps corriendo |
+| `E2E_POS_URL` *(opcional)* | App de cajas (E25). Activa `pos-sync.admin.spec.ts` (reenvío idempotente, dos cajas sin conexión, arqueo, revocación) y `pos-offline.pos.spec.ts` (venta sin red en el navegador y sincronización). Requiere el plan de prueba con `pos` y al menos una sede |
 | `E2E_TENANT_ID` / `E2E_TENANT_HOST` | tenant de prueba (A) |
 | `E2E_TENANT_B_ID` / `E2E_TENANT_B_HOST` | tenant para aislamiento RLS |
 | `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | usuario admin de prueba (Stack Auth) |

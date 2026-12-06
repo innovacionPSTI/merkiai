@@ -44,7 +44,9 @@ export default async function PedidosAdminPage({
   const uncovered = sp.sin_sede === '1'
   // HU-145 · filtro «Por revisar» (riesgo medio/alto sin resolver o retenidos).
   const riskReview = sp.riesgo === '1'
-  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered, riskReview })
+  // E25 · HU-487 · canal (tienda en línea / punto de venta).
+  const channel = sp.canal === 'pos' ? 'pos' : sp.canal === 'web' ? 'web' : undefined
+  const { orders, count } = await listAdminOrders(supabase, { status, q, offset, limit: PAGE_SIZE, uncovered, riskReview, channel })
   // HU-145 · riesgo de fraude/anomalía (se calcula una vez por pedido; solo señala).
   const risk = await ensureOrderRisk(supabase, adminUser.tenantId, (orders as Array<{ id: number }>).map((o) => o.id))
   // HU-179 · aviso de pedidos que ninguna sede cubría completo.
@@ -56,7 +58,7 @@ export default async function PedidosAdminPage({
 
   // Construye URL para los filtros conservando los demás params
   function filterHref(params: Record<string, string | undefined>) {
-    const merged = { status, q: q || undefined, riesgo: riskReview ? '1' : undefined, ...params }
+    const merged = { status, q: q || undefined, riesgo: riskReview ? '1' : undefined, canal: channel, ...params }
     const qs = Object.entries(merged)
       .filter(([, v]) => v !== undefined && v !== '')
       .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
@@ -98,6 +100,12 @@ export default async function PedidosAdminPage({
         >
           <T>Por revisar (riesgo)</T>
         </Link>
+        {(['web', 'pos'] as const).map((c) => (
+          <Link key={c} href={filterHref({ canal: channel === c ? undefined : c, page: undefined })}
+            className={`font-brand text-sm rounded-full px-4 py-1.5 border transition-colors ${channel === c ? 'bg-brand-primary text-brand-cream border-brand-primary' : 'border-gray-200 text-brand-primary/60 hover:border-brand-primary'}`}>
+            {c === 'pos' ? <T>Punto de venta</T> : <T>Tienda en línea</T>}
+          </Link>
+        ))}
         {Object.entries(STATUS_LABELS).map(([key, { label }]) => (
           <Link
             key={key}
@@ -137,6 +145,7 @@ export default async function PedidosAdminPage({
                       <Link href={`/pedidos/${order.id}`} className="font-brand font-semibold text-brand-primary text-sm hover:underline">
                         {order.order_number}
                       </Link>
+                      {order.channel === 'pos' && <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 font-brand text-[11px] text-indigo-700" title={tx('Venta del punto de venta')}>POS{order.pos_ticket ? ` · ${order.pos_ticket}` : ''}</span>}
                       {(() => {
                         const r = risk.get(order.id)
                         if (!r || r.level === 'low' || r.review_status === 'legit') return null

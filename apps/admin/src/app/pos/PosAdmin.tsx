@@ -7,8 +7,11 @@
 import { useEffect, useState } from 'react'
 import { T, useTx } from '@merkiai/ui'
 import { formatMoney, formatDate } from '@merkiai/i18n'
+import PosConfig from './PosConfig'
+import PosReport from './PosReport'
+import SessionDetail from './SessionDetail'
 
-type Tab = 'tablero' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas'
+type Tab = 'tablero' | 'reportes' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
 interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string } }
 interface Operator { id: number; name: string; role: 'cashier' | 'supervisor'; active: boolean; location_ids: number[] | null }
@@ -17,7 +20,7 @@ interface Dashboard { sales: number; tickets: number; avgTicket: number; openSes
 
 const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
 const btn = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50'
-const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio', credit: 'A crédito' }
+const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio', credit: 'A crédito', gift_card: 'Tarjeta de regalo', store_credit: 'Saldo a favor' }
 
 export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl: string }) {
   const tx = useTx()
@@ -38,6 +41,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
   const [newOp, setNewOp] = useState({ name: '', role: 'cashier', pin: '' })
   const [newTable, setNewTable] = useState({ label: '', seats: '4', locationId: '' })
   const [editing, setEditing] = useState<Device | null>(null)
+  const [detail, setDetail] = useState<number | null>(null)
 
   const get = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null))
   async function load() {
@@ -65,7 +69,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
 
   const devName = (id: number) => devices.find((d) => d.id === id)?.name ?? `#${id}`
   const money = (n: number | null | undefined) => formatMoney(Number(n ?? 0))
-  const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : [])]
+  const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['reportes', tx('Reportes')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : []), ['config', tx('Configuración')]]
 
   return (
     <div className="space-y-5">
@@ -210,7 +214,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
       {tab === 'sesiones' && (
         <section className="rounded-2xl bg-white p-6 shadow-sm">
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Caja</T></th><th><T>Apertura</T></th><th><T>Cierre</T></th><th><T>Base</T></th><th><T>Esperado</T></th><th><T>Contado</T></th><th><T>Diferencia</T></th></tr></thead>
+            <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Caja</T></th><th><T>Apertura</T></th><th><T>Cierre</T></th><th><T>Base</T></th><th><T>Esperado</T></th><th><T>Contado</T></th><th><T>Diferencia</T></th><th><span className="sr-only"><T>Detalle</T></span></th></tr></thead>
             <tbody>
               {sessions.map((s) => (
                 <tr key={s.id} className="border-t border-gray-100 align-top">
@@ -221,12 +225,17 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
                   <td>{s.expected ? Object.entries(s.expected).map(([k, v]) => `${tx(METHOD[k] ?? k)} ${money(v)}`).join(' · ') : '—'}</td>
                   <td>{s.counted ? Object.entries(s.counted).map(([k, v]) => `${tx(METHOD[k] ?? k)} ${money(v)}`).join(' · ') : '—'}</td>
                   <td className={s.difference ? 'text-red-700' : 'text-green-700'}>{s.difference == null ? '—' : money(s.difference)}</td>
+                  <td><button type="button" className={btn} onClick={() => setDetail(s.id)}><T>Ver detalle</T></button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </section>
       )}
+
+      {detail !== null && <SessionDetail id={detail} methods={METHOD} onClose={() => setDetail(null)} />}
+      {tab === 'reportes' && <PosReport methods={METHOD} />}
+      {tab === 'config' && <PosConfig canEdit={canEdit} />}
 
       {tab === 'mesas' && dineIn && (
         <section className="space-y-4 rounded-2xl bg-white p-6 shadow-sm">

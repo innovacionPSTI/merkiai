@@ -98,7 +98,7 @@ export default function Tables() {
       </aside>
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}
       {paying && (
-        <PayModal total={totals.total} allowTip onClose={() => setPaying(false)} onPay={async (tenders, tip) => {
+        <PayModal total={totals.total} allowTip customer={customer} onClose={() => setPaying(false)} onPay={async (tenders, tip) => {
           const r = await finalizeSale(ctx, { lines: cart, discount: 0, tip, tenders, customer, tableLabel: tab.tableLabel })
           if (!r.ok) return r.message
           await save(tab.tableLabel, null)

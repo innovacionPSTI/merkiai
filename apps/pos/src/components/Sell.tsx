@@ -113,7 +113,7 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
   const totals = computeSaleTotals(sale.lines.map((l) => ({ qty: l.qty, unitPrice: l.price })), Math.max(0, sale.lines.reduce((n, l) => n + l.qty * l.price, 0) + (sale.tip ?? 0) - sale.total), sale.tip ?? 0, sale.tenders as SaleTender[], ctx.decimals)
   return {
     receipt: receiptLines({
-      storeName: cfg.storeName, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
+      storeName: cfg.storeName, header: cfg.receiptHeader ?? null, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
       lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, amount: l.qty * l.price })), totals, tenders: sale.tenders as SaleTender[], footer: cfg.receiptFooter, money: ctx.money,
       fiscalNote: 'Documento equivalente POS. Si necesitas factura electrónica, solicítala con este tiquete.',
     }, ctx.devices.width),
@@ -121,8 +121,9 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
   }
 }
 
-export function PayModal({ total, allowTip, title, credit, onClose, onPay }: { total: number; allowTip?: boolean; title?: string; credit?: { available: number | null } | null; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
-  const { money, decimals } = usePos()
+export function PayModal({ total, allowTip, title, credit, customer, onClose, onPay }: { total: number; allowTip?: boolean; title?: string; credit?: { available: number | null } | null; customer?: PosCustomer | null; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
+  const { money, decimals, engine, operator, notify, sync } = usePos()
+  const [redeemed, setRedeemed] = useState<Array<{ key: string; giftCardId: number | null; gift: number; credit: number }>>([])
   const [tip, setTip] = useState(0)
   const [tenders, setTenders] = useState<SaleTender[]>([])
   const [method, setMethod] = useState<TenderMethod>('cash')
@@ -145,13 +146,32 @@ export function PayModal({ total, allowTip, title, credit, onClose, onPay }: { t
     setBusy(false)
     if (msg) setError(msg)
   }
+  // HU-485 · anula canjes cuya venta no se completa (evento idempotente; funciona sin conexión).
+  const voidRedemption = async (key: string) => {
+    const r = redeemed.find((x) => x.key === key)
+    if (!r) return
+    await engine.enqueue('value_void', { key, giftCardId: r.giftCardId, giftAmount: r.gift, customerId: PosEngine.customerRef(customer?.id), creditAmount: r.credit, operatorId: operator.id })
+    setRedeemed((all) => all.filter((x) => x.key !== key))
+    sync()
+  }
+  const cancel = () => { void Promise.all(redeemed.map((r) => voidRedemption(r.key))).finally(onClose) }
+  const removeTender = (i: number) => {
+    const x = tenders[i]
+    if ((x.method === 'gift_card' || x.method === 'store_credit') && x.reference) void voidRedemption(x.reference)
+    setTenders(tenders.filter((_, j) => j !== i))
+  }
+  const onRedeemed = (r: { key: string; giftCardId: number | null; gift: number; credit: number }) => {
+    setRedeemed((all) => [...all, r])
+    setTenders((all) => [...all, ...(r.gift > 0 ? [{ method: 'gift_card' as TenderMethod, amount: r.gift, reference: r.key }] : []), ...(r.credit > 0 ? [{ method: 'store_credit' as TenderMethod, amount: r.credit, reference: r.key }] : [])])
+    notify(`Aplicado ${money(r.gift + r.credit)}`)
+  }
   const quick = [t.due, ...[10000, 20000, 50000, 100000].filter((q) => q > t.due)].slice(0, 4)
   return (
-    <Modal title={title ?? `Cobrar ${money(t.total)}`} onClose={onClose}>
+    <Modal title={title ?? `Cobrar ${money(t.total)}`} onClose={cancel}>
       {allowTip && (
         <div className="row">
           <span className="muted">Propina</span>
-          {[0, 0.05, 0.1].map((p) => <button key={p} className="btn" aria-pressed={tip === Math.round(total * p)} onClick={() => setTip(Math.round(total * p))}>{p ? `${p * 100}%` : 'Sin'}</button>)}
+          {(engine.replica?.config.tipPercents ?? [0, 5, 10]).map((pc) => <button key={pc} className="btn" aria-pressed={tip === Math.round(total * pc / 100)} onClick={() => setTip(Math.round(total * pc / 100))}>{pc ? `${pc}%` : 'Sin'}</button>)}
           <input className="input" style={{ width: 120 }} inputMode="decimal" aria-label="Propina" value={tip || ''} onChange={(e) => setTip(num(e.target.value))} />
         </div>
       )}
@@ -177,10 +197,11 @@ export function PayModal({ total, allowTip, title, credit, onClose, onPay }: { t
       {tenders.length > 0 && (
         <div className="list">
           {tenders.map((x, i) => (
-            <div key={i} className="row"><span style={{ flex: 1 }}>{TENDER_METHODS[x.method]}{x.reference ? ` · ${x.reference}` : ''}</span><strong>{money(x.amount)}</strong><button className="btn" aria-label="Quitar pago" onClick={() => setTenders(tenders.filter((_, j) => j !== i))}>✕</button></div>
+            <div key={i} className="row"><span style={{ flex: 1 }}>{TENDER_METHODS[x.method]}{x.reference && x.method !== 'gift_card' && x.method !== 'store_credit' ? ` · ${x.reference}` : ''}</span><strong>{money(x.amount)}</strong><button className="btn" aria-label="Quitar pago" onClick={() => removeTender(i)}>✕</button></div>
           ))}
         </div>
       )}
+      {t.due > 0 && <StoreValuePanel due={t.due} customer={customer ?? null} onRedeemed={onRedeemed} />}
       <div className="totals" style={{ padding: 0, border: 0 }}>
         <div className="line"><span>Pagado</span><strong>{money(t.paid)}</strong></div>
         {t.due > 0 && <div className="line"><span>Falta</span><strong className="error">{money(t.due)}</strong></div>}
@@ -189,6 +210,64 @@ export function PayModal({ total, allowTip, title, credit, onClose, onPay }: { t
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary big block" disabled={busy || t.due > 0 || !tenders.length} onClick={pay}>Registrar venta</button>
     </Modal>
+  )
+}
+
+/** HU-485 · Saldo a favor del cliente y tarjeta de regalo (consulta y canje en línea). */
+function StoreValuePanel({ due, customer, onRedeemed }: { due: number; customer: PosCustomer | null; onRedeemed: (r: { key: string; giftCardId: number | null; gift: number; credit: number }) => void }) {
+  const { engine, money } = usePos()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [info, setInfo] = useState<{ storeCredit: number | null; giftCard: { id: number; balance: number; redeemable: boolean; reason: string | null } | null } | null>(null)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const cur = engine.replica?.config.currency ?? ''
+  const lookup = async () => {
+    setBusy(true); setMsg('')
+    try {
+      const q = new URLSearchParams({ currency: cur, ...(customer ? { customer: PosEngine.customerRef(customer.id)! } : {}), ...(code.trim() ? { code: code.trim() } : {}) })
+      const r = await engine.request(`/api/pos/value?${q}`)
+      const d = await r.json()
+      if (!r.ok) setMsg(d.error?.message ?? 'No se pudo consultar.')
+      else { setInfo(d); if (code.trim() && !d.giftCard) setMsg('Tarjeta no encontrada.') }
+    } catch { setMsg('Sin conexión: el saldo y las tarjetas solo se usan en línea.') }
+    setBusy(false)
+  }
+  const redeem = async (kind: 'gift' | 'credit') => {
+    const available = kind === 'gift' ? info?.giftCard?.balance ?? 0 : info?.storeCredit ?? 0
+    const amount = Math.min(available, due)
+    if (!(amount > 0)) return
+    setBusy(true); setMsg('')
+    const key = uuid()
+    try {
+      const r = await engine.request('/api/pos/value/redeem', { method: 'POST', body: JSON.stringify({ key, customerId: kind === 'credit' ? PosEngine.customerRef(customer?.id) : null, giftCardId: kind === 'gift' ? info?.giftCard?.id : null, giftAmount: kind === 'gift' ? amount : 0, creditAmount: kind === 'credit' ? amount : 0 }) })
+      const d = await r.json()
+      if (!r.ok) setMsg(d.error?.message ?? 'No se pudo aplicar.')
+      else {
+        const gift = Number(d.giftCardApplied ?? 0), credit = Number(d.storeCreditApplied ?? 0)
+        if (gift + credit > 0) onRedeemed({ key, giftCardId: kind === 'gift' ? info?.giftCard?.id ?? null : null, gift, credit })
+        else setMsg('No había saldo disponible.')
+        setInfo(null)
+      }
+    } catch { setMsg('Sin conexión: no se aplicó nada.') }
+    setBusy(false)
+  }
+  if (!open) return <button className="btn" onClick={() => setOpen(true)}>Saldo a favor o tarjeta de regalo</button>
+  return (
+    <div className="card col" style={{ padding: 10 }}>
+      <div className="row">
+        <input className="input" style={{ flex: 1 }} placeholder="Código de tarjeta de regalo (opcional)" aria-label="Código de tarjeta de regalo" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="btn" disabled={busy || (!customer && !code.trim())} onClick={() => void lookup()}>Consultar</button>
+      </div>
+      {!customer && <p className="muted" style={{ margin: 0 }}>Para usar saldo a favor, elige primero el cliente de la venta.</p>}
+      {info?.storeCredit != null && (
+        <div className="row"><span style={{ flex: 1 }}>Saldo a favor: <strong>{money(info.storeCredit)}</strong></span><button className="btn primary" disabled={busy || !(info.storeCredit > 0)} onClick={() => void redeem('credit')}>Usar {money(Math.min(info.storeCredit, due))}</button></div>
+      )}
+      {info?.giftCard && (
+        <div className="row"><span style={{ flex: 1 }}>Tarjeta: <strong>{money(info.giftCard.balance)}</strong>{!info.giftCard.redeemable && <span className="error"> · {info.giftCard.reason}</span>}</span><button className="btn primary" disabled={busy || !info.giftCard.redeemable} onClick={() => void redeem('gift')}>Usar {money(Math.min(info.giftCard.balance, due))}</button></div>
+      )}
+      {msg && <p className="error" role="alert" style={{ margin: 0 }}>{msg}</p>}
+    </div>
   )
 }
 
@@ -475,7 +554,7 @@ export default function Sell() {
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}
       {paying && (!settle || settle.due > 0) && (
         <PayModal total={settle ? settle.due : totals.total} title={settle ? `Cobrar diferencia ${money(settle.due)}` : undefined}
-          credit={creditOn && customer && !exchange ? { available: creditCheck(customer.debt ?? 0, 0, customer.creditLimit).available } : null} onClose={() => setPaying(false)} onPay={(tenders) => finish(tenders)} />
+          credit={creditOn && customer && !exchange ? { available: creditCheck(customer.debt ?? 0, 0, customer.creditLimit).available } : null} customer={customer} onClose={() => setPaying(false)} onPay={(tenders) => finish(tenders)} />
       )}
       {paying && settle && settle.due === 0 && (
         <ExchangeSettleModal leftover={settle.leftover} canStoreCredit={!!exchange?.customerId} onClose={() => setPaying(false)} onConfirm={(m) => finish([], m)} />

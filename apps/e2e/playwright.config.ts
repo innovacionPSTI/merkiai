@@ -6,6 +6,7 @@ dotenv.config({ path: path.resolve(__dirname, '.env') })
 
 const ADMIN_URL = process.env.E2E_ADMIN_URL ?? 'http://localhost:3001'
 const WEB_URL = process.env.E2E_WEB_URL ?? 'http://tienda-test.localhost:3000'
+const POS_URL = process.env.E2E_POS_URL ?? 'http://localhost:3003'
 
 /** Estado de sesión admin (lo genera global-setup.ts). */
 export const ADMIN_STORAGE = path.resolve(__dirname, '.auth/admin.json')
@@ -32,6 +33,12 @@ export default defineConfig({
       name: 'admin',
       testMatch: /.*\.admin\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: ADMIN_URL, storageState: ADMIN_STORAGE },
+    },
+    {
+      // E25 · app de cajas (anónima; empareja con un código creado desde el panel).
+      name: 'pos',
+      testMatch: /.*\.pos\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: POS_URL },
     },
     {
       // Flujos del storefront (anónimos).
