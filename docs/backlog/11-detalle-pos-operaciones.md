@@ -1,6 +1,7 @@
 # Detalle · POS y Operaciones (núcleo de inventario, producción y punto de venta)
 
-> **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…427). Todo 🔲 (roadmap).
+> **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…429). Todo 🔲 (roadmap).
+> **Arquitectura y despliegue del POS:** ver **ADR-015** (`docs/adr/ADR-015-pos-offline-first.md`, propuesto): app `apps/pos` en `pos.merkiai.com`, PWA offline-first, dispositivo emparejado + PIN, ventas como `orders` con `channel='pos'`.
 > **Secciones 0–9:** planteamiento y arquitectura (marco conceptual). **Secciones 10–11:** catálogo formal de HU con criterios de aceptación.
 > **Reconciliación con E18:** la fundación del inventario (`stock_item` + UoM + libro de movimientos, E24 · HU-400/401) **precede** a la multiubicación (E18), que se reexpresa como **proyección del ledger** (ver `07-detalle-e18-y-pci.md`, encabezado de E18).
 > **Naturaleza:** capa de **operaciones opt-in por plan** sobre el núcleo actual
@@ -503,7 +504,8 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > **Épica.** Superficie de venta presencial **offline-first con sincronización**,
 > sobre el catálogo, el ledger (E24) y la multiubicación (E18). Todo **🔲 (roadmap)**.
-> Features abstractas: `pos`, `cash_management`, `pos_dinein`, `barcodes`.
+> Features abstractas: `pos`, `cash_management`, `pos_dinein`, `barcodes`; límites `max_pos_locations` y `max_pos_devices`.
+> Arquitectura y decisiones de despliegue, identidad, sincronización, periféricos y custodia de datos: **ADR-015**.
 
 ### HU-420 — Caja: apertura/cierre + medios de pago locales · E25
 
@@ -525,11 +527,13 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Operación local | Vende sobre réplica local (catálogo/precios/modificadores/clientes) y **encola** eventos (ventas, aperturas/cierres, movimientos) de forma persistente |
+| AC-1 | Operación local | Vende sobre réplica local (catálogo/precios/modificadores; clientes cifrados según HU-429) y **encola** eventos (ventas, aperturas/cierres, movimientos, altas de clientes) de forma persistente |
 | AC-2 | Idempotencia | Cada operación lleva una **clave única de cliente**; el servidor deduplica y aplica en orden; reintentos no duplican |
 | AC-3 | Numeración | Consecutivos con **rangos/prefijos por dispositivo o sesión** para no colisionar al sincronizar; el identificador canónico es el del cliente |
 | AC-4 | Conflictos | El stock se concilia al sincronizar; **sobreventa** marcada para gestión por excepción; consistencia eventual entre sedes, fuerte por operación en el servidor |
 | AC-5 | Límites | Cobro con pasarela en línea, factura externa y disponibilidad entre-sedes **requieren conexión**; sin ella se registra con tender local y se posterga, **comunicándolo** en la UI |
+| AC-6 | Contrato | Un endpoint por lotes con versión de contrato; respuesta por evento `applied`/`duplicate`/`rejected`; la versión anterior sigue aceptada; nunca se descartan eventos por versión |
+| AC-7 | Precio | Cada venta lleva la versión de catálogo; una diferencia de precio sin autorización de supervisor se acepta y se marca `price_mismatch` para revisión |
 
 ### HU-422 — Venta rápida en punto de venta · E25
 
@@ -570,13 +574,15 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como plataforma, quiero una interfaz de dispositivo intercambiable, para imprimir, abrir cajón o mostrar comandas sin acoplar el dominio a un hardware concreto.
 
-**Estimación:** L (8 puntos) · **Módulo:** contrato de dispositivo (impresión recibo/comanda, cajón, escáner, KDS) con adaptadores intercambiables · **Estado:** 🔲 Pendiente — feature `pos`
+**Estimación:** L (8 puntos) · **Módulo:** contrato de dispositivo + **registro de adaptadores** para **impresoras** (recibo/comanda), **cajones monederos** y **lectores de código de barras** (luego KDS y pantalla de cliente); configuración y prueba por caja · **Estado:** 🔲 Pendiente — features `pos`, `barcodes`
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Contrato | El dominio pide acciones abstractas ("imprimir comanda", "abrir cajón"); el adaptador decide cómo |
-| AC-2 | Intercambiable | Implementaciones por agente local / API del navegador, **sin marcas** en el dominio |
-| AC-3 | Degradación | Sin periférico disponible, la venta continúa (impresión diferida/omitida), avisando en la UI |
+| AC-1 | Contrato | El dominio pide acciones abstractas (`imprimirRecibo`, `imprimirComanda`, `abrirCajon`, `onCodigoLeido`); el adaptador decide cómo. **Sin marcas, modelos ni protocolos** en el dominio |
+| AC-2 | Registro de adaptadores | Cada adaptador declara qué familias cubre (impresora, cajón, lector), sus parámetros y su prueba; integrar un equipo nuevo = agregar un adaptador, **sin tocar la venta**. Sin lista certificada al arrancar: los modelos se integran según la demanda |
+| AC-3 | Adaptadores iniciales | Impresión del navegador, **lector como teclado** (HID), cámara del dispositivo como lector de respaldo y **agente local** genérico (impresoras de recibos con comandos ESC/POS y cajón conectado a la impresora) |
+| AC-4 | Configuración por caja | En el admin, cada caja elige adaptador por familia y lo prueba («imprimir prueba», «abrir cajón», «leer un código»); la configuración funciona sin conexión |
+| AC-5 | Degradación | Sin periférico disponible, la venta continúa (recibo diferido o digital, apertura manual del cajón **registrada**), avisando en la UI |
 
 ### HU-426 — Tableros y alertas del POS · E25
 
@@ -599,10 +605,42 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 |---|-----------|-------------------|
 | AC-1 | Preset | Arranque de POS (medios de pago locales, ubicación por defecto) y, opcional, servicio en sala (mesas) |
 | AC-2 | Plan | `pos`/`pos_dinein`/`cash_management` se activan por plan; sin ellas, nada del POS aparece |
+| AC-3 | Cobro por caja y por sede | Límites `max_pos_locations` (sedes con POS activo) y `max_pos_devices` (cajas emparejadas), con precio por sede y por caja definidos en el editor de planes (config, no código) |
+| AC-4 | Cumplimiento | El límite se valida al activar una sede para POS y al emparejar una caja; **nunca** bloquea una caja en plena operación. Si el plan baja, las cajas sobrantes no pueden abrir caja hasta desemparejar o ampliar el plan, con aviso en el admin |
+
+### HU-428 — Emparejamiento de cajas y cajeros con PIN · E25
+
+> Como dueño de la tienda, quiero emparejar cada caja desde el admin y que los cajeros entren con PIN, para operar sin conexión y poder revocar un equipo perdido.
+
+**Estimación:** M (5 puntos) · **Módulo:** `pos_devices` + código de emparejamiento + credencial de dispositivo (hash) + `pos_operators` con PIN derivado · **Estado:** 🔲 Pendiente — feature `pos` (ADR-015 §2.3)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Emparejar | El admin crea la caja (sede + nombre) y obtiene un código de un solo uso y corta vida; el equipo lo canjea y recibe una credencial propia; la plataforma guarda solo su hash. Respeta `max_pos_devices` (HU-427) |
+| AC-2 | Revocar | Revocar desde el admin invalida la credencial; el equipo borra su réplica y lo ya sincronizado; los eventos pendientes se conservan cifrados y solo un supervisor puede exportarlos |
+| AC-3 | Cajeros | Alta/baja de cajeros con rol cajero o supervisor; al equipo baja solo la derivación lenta del PIN; validación sin conexión; bloqueo tras N intentos |
+| AC-4 | Supervisor | Descuentos sobre umbral, anulaciones, devoluciones y apertura del cajón sin venta exigen PIN de supervisor, también sin conexión, y quedan en el evento |
+| AC-5 | Auditoría | Emparejamiento, revocación, cambios de cajeros y autorizaciones quedan en la auditoría (HU-146) |
+
+### HU-429 — Clientes en la caja con custodia de datos personales · E25
+
+> Como cajero, quiero buscar y crear clientes en la caja aun sin conexión, para facturar y fidelizar; y como tienda, quiero que esos datos estén protegidos y bajo control.
+
+**Estimación:** L (8 puntos) · **Módulo:** réplica de clientes cifrada (AES-GCM, clave por caja envuelta por cajero con secreto no exportable del equipo) + índice ciego + ciclo de vida · **Estado:** 🔲 Pendiente — feature `pos` (ADR-015 §2.13a)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Minimización | Solo clientes con **autorización de tratamiento de datos** vigente, de la **sede** (con compra en los últimos N meses o creados en la caja), y solo nombre, documento, correo o teléfono y saldos para mostrar. Nunca direcciones completas, historial, notas ni datos de pago |
+| AC-2 | Cifrado en reposo | Cada registro cifrado con la clave de datos de la caja; sin sesión de cajero abierta no se puede descifrar; copiar la base local a otro equipo no sirve |
+| AC-3 | Uso controlado | Búsqueda por documento o teléfono exactos (índice ciego); por nombre solo con sesión abierta; datos **enmascarados** en pantalla salvo al facturar; **sin exportación ni listados completos** |
+| AC-4 | Alta sin conexión | El cliente nuevo queda cifrado en la cola junto con la constancia de su autorización; al sincronizar se deduplica por documento o correo |
+| AC-5 | Ciclo de vida | Purga local por antigüedad; borrado remoto al revocar la caja; una solicitud de supresión (HU-151) lo elimina de **todas** las cajas en la siguiente sincronización; rotación de la clave al re-emparejar o a pedido |
+| AC-6 | Trazabilidad | Cada consulta de un cliente queda como evento (cajero, caja, fecha) en la auditoría; alerta por volumen de consultas anómalo |
+| AC-7 | Puesta en marcha | La guía de instalación recomienda perfil de navegador dedicado o modo quiosco y bloqueo de pantalla del sistema operativo |
 
 ---
 
-*Detalle formal de las épicas **E24** (HU-400…410) y **E25** (HU-420…427). No crea
+*Detalle formal de las épicas **E24** (HU-400…410) y **E25** (HU-420…429). No crea
 código ni migraciones: fija alcance, abstracción, criterios de aceptación y la
 reconciliación con E18. Las claves de feature son **nombres abstractos de
 capacidad**; su alta en el catálogo de entitlements se define al priorizar. Sin
