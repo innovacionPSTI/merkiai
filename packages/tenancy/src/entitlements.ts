@@ -165,6 +165,10 @@ export const FEATURES = {
   MARKETING: 'marketing',
   /** HU-167 · programa de puntos (acumulación por compra y canje a saldo a favor). */
   LOYALTY: 'fidelizacion',
+  /** E25 · ADR-015 · punto de venta (venta, caja, devoluciones, periféricos). */
+  POS: 'pos',
+  /** E25 · HU-424 · servicio en sala (mesas, comandas, propinas, división). */
+  POS_DINEIN: 'pos_sala',
 } as const
 
 /** Claves de límite (cuantitativas; null = ilimitado). */
@@ -175,6 +179,10 @@ export const LIMITS = {
   LOCATIONS: 'locations',
   ORDERS_MONTH: 'orders_month',
   AI_GENERATIONS_MONTH: 'ai_generations_month',
+  /** E25 · HU-427 · sedes con POS activo (cobro por sede). */
+  POS_LOCATIONS: 'pos_sedes',
+  /** E25 · HU-427 · cajas emparejadas (cobro por caja). */
+  POS_DEVICES: 'pos_cajas',
   // ── Constructor v2 (HU-359) ────────────────────────────────────────────────
   MAX_PAGES: 'max_paginas',
   MAX_COLLECTIONS: 'max_colecciones',
@@ -200,6 +208,8 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: FEATURES.MEMBERSHIPS,    kind: 'feature', label: 'Membresías y matrículas',    description: 'Planes con cobro recurrente, estado de membresía y portal del cliente.', default: false },
   { key: FEATURES.MARKETING,      kind: 'feature', label: 'Marketing',                  description: 'Píxeles de medición, atribución de campañas y email-marketing.', default: false },
   { key: FEATURES.LOYALTY,        kind: 'feature', label: 'Fidelización (puntos)',      description: 'Puntos por compra, canjeables como saldo a favor en el checkout.', default: false },
+  { key: FEATURES.POS,            kind: 'feature', label: 'Punto de venta (POS)',       description: 'Cajas en pos.merkiai.com: venta sin conexión, caja y arqueo, devoluciones, clientes y periféricos.', default: false },
+  { key: FEATURES.POS_DINEIN,     kind: 'feature', label: 'Servicio en sala',           description: 'Mesas, comandas a cocina (pantalla o impresa), propinas y división de cuentas (requiere POS).', default: false },
   { key: FEATURES.CONSIGNMENT,    kind: 'feature', label: 'Consignación',               description: 'Dejar mercancía a aliados que la venden y pagan de a poco, con devolución de lo no vendido (requiere multiubicación).', default: false },
   { key: FEATURES.QUOTES,         kind: 'feature', label: 'Cotizaciones y apartado',    description: 'Pedidos en borrador (cotización) convertibles a orden y apartado con abonos parciales.', default: false },
   { key: FEATURES.VIP_EARLY_ACCESS, kind: 'feature', label: 'Club VIP / acceso anticipado', description: 'Segmentos de clientes y campañas de venta exclusiva por tiempo limitado.', default: false },
@@ -225,6 +235,8 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: LIMITS.LOCATIONS,            kind: 'limit', label: 'Sucursales',           description: 'Máximo de ubicaciones (requiere multi_location).', default: null },
   { key: LIMITS.ORDERS_MONTH,         kind: 'limit', label: 'Pedidos por mes',      description: 'Máximo de pedidos mensuales.',            default: null },
   { key: LIMITS.AI_GENERATIONS_MONTH, kind: 'limit', label: 'Generaciones IA/mes',  description: 'Máximo de generaciones con IA al mes (textos de producto, diseño…). 0 = el plan no incluye IA.', default: null },
+  { key: LIMITS.POS_LOCATIONS,        kind: 'limit', label: 'Sedes con POS',        description: 'Máximo de sedes con cajas activas (cobro por sede).', default: null },
+  { key: LIMITS.POS_DEVICES,          kind: 'limit', label: 'Cajas POS',            description: 'Máximo de cajas emparejadas (cobro por caja).', default: null },
   { key: LIMITS.MAX_PAGES,            kind: 'limit', label: 'Páginas',              description: 'Máximo de páginas del sitio (Constructor/Contenido).', default: null },
   { key: LIMITS.MAX_COLLECTIONS,      kind: 'limit', label: 'Colecciones',          description: 'Máximo de colecciones (tipos de contenido).', default: null },
   { key: LIMITS.MAX_COLLECTION_RECORDS, kind: 'limit', label: 'Registros por colección', description: 'Máximo de registros por colección.', default: null },
