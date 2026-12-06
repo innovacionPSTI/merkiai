@@ -271,6 +271,11 @@ export interface CreateDocumentInput {
   notes?: string | null
   created_by?: string | null
   op_key?: string | null
+  /** HU-457 · UUID del evento de la caja (idempotencia) y venta POS de origen. */
+  client_ref?: string | null
+  order_id?: number | null
+  /** HU-457 · la venta ya ocurrió en la caja (sin conexión): se registra aunque supere el cupo. */
+  allow_over_limit?: boolean
 }
 
 async function nextNumber(db: Db): Promise<string> {
@@ -279,6 +284,10 @@ async function nextNumber(db: Db): Promise<string> {
 }
 
 export async function createReceivableDocument(db: Db, tenantId: string, input: CreateDocumentInput, now = new Date()): Promise<ReceivableDocument> {
+  if (input.client_ref) {
+    const { data: prev } = await t(db).from('receivable_documents').select('*').eq('tenant_id', tenantId).eq('client_ref', input.client_ref).maybeSingle()
+    if (prev) return prev as ReceivableDocument
+  }
   const party = await getParty(db, input.party_id)
   if (!party) throw new Error('Contraparte no encontrada.')
   const { lines, total } = normalizeLines(input.lines)
@@ -291,7 +300,7 @@ export async function createReceivableDocument(db: Db, tenantId: string, input: 
 
   // Cupo: la deuda que queda abierta no puede superar el cupo de la contraparte.
   const partyBalance = await getPartyBalance(db, party.id)
-  if (!withinCreditLimit(partyBalance, total - advance, party.credit_limit)) {
+  if (!input.allow_over_limit && !withinCreditLimit(partyBalance, total - advance, party.credit_limit)) {
     throw new Error(`La operación supera el cupo de crédito de ${party.name ?? 'la contraparte'} (${party.credit_limit}).`)
   }
 
@@ -328,6 +337,7 @@ export async function createReceivableDocument(db: Db, tenantId: string, input: 
       min_advance: minAdvance, delivery_policy: input.delivery_policy ?? null,
       location_id: input.modality === 'consignment' ? input.consignee_location_id : (input.location_id ?? null),
       reservation_expires_at, notes: input.notes?.trim() || null, created_by: input.created_by ?? null,
+      ...(input.client_ref ? { client_ref: input.client_ref } : {}), ...(input.order_id ? { order_id: input.order_id } : {}),
     }).select('*').single()
     if (error?.code === '23505') continue
     fail('crear documento', error)

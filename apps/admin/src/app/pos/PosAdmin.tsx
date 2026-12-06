@@ -17,7 +17,7 @@ interface Dashboard { sales: number; tickets: number; avgTicket: number; openSes
 
 const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
 const btn = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50'
-const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio' }
+const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio', credit: 'A crédito' }
 
 export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl: string }) {
   const tx = useTx()

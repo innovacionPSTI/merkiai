@@ -4,7 +4,7 @@
  * apertura del cajón auditada y cierre con arqueo por medio de pago.
  */
 import { useState } from 'react'
-import { TENDER_METHODS, expectedByMethod, cashDifference, roundMoney, type TenderMethod, type CashSessionSummary } from '@merkiai/database/pos'
+import { TENDER_METHODS, NON_CASH_TENDERS, expectedByMethod, cashDifference, roundMoney, type TenderMethod, type CashSessionSummary } from '@merkiai/database/pos'
 import type { PosEngine } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { Modal, num, usePos } from './ui'
@@ -19,13 +19,15 @@ export function sessionSummary(engine: PosEngine, decimals: number): CashSession
     total += h.total
     changeGiven += h.change
     for (const t of h.tenders) {
-      if (t.method === 'exchange_credit') continue
+      if (NON_CASH_TENDERS.includes(t.method as TenderMethod)) continue
       if (t.method === 'cash') cashSales += t.amount
       else byMethod[t.method as TenderMethod] = roundMoney((byMethod[t.method as TenderMethod] ?? 0) + t.amount, decimals)
     }
   }
   const moves = engine.movements.filter((m) => m.sessionRef === s.ref)
-  const cashIn = moves.filter((m) => m.kind === 'in').reduce((n, m) => n + m.amount, 0)
+  // HU-457 · abonos/anticipos con datáfono o transferencia suman al esperado de su medio.
+  for (const m of moves) if (m.kind === 'in' && m.method && m.method !== 'cash') byMethod[m.method] = roundMoney((byMethod[m.method] ?? 0) + m.amount, decimals)
+  const cashIn = moves.filter((m) => m.kind === 'in' && (!m.method || m.method === 'cash')).reduce((n, m) => n + m.amount, 0)
   const cashOut = moves.filter((m) => m.kind === 'out').reduce((n, m) => n + m.amount, 0)
   return { openingFloat: s.openingFloat, cashSales, changeGiven, cashIn, cashOut, cashRefunds: 0, byMethod, sales: roundMoney(total, decimals), count: sales.length }
 }

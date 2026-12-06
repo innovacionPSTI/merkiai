@@ -137,5 +137,30 @@ describe('E25 · sincronización idempotente', () => {
     })
   })
 
+  describe('HU-457 · cartera en la caja', () => {
+    const base = { ticket: 'C01-000003', sessionRef: 's1', operatorId: 1, lines: [{ variantId: 2, name: 'Tenis', qty: 1, unitPrice: 100, listPrice: 100 }], discount: 0, tip: 0, tenders: [{ method: 'credit', amount: 100 }], catalogVersion: 'v' }
+    const db = () => fakeDb({ events: [], sessions: [{ client_ref: 's1', id: 5, status: 'open', opening_float: 0 }], operators: [{ id: 1, name: 'Ana', role: 'cashier' }] }).db
+    it('sin cartera en el plan, la venta a crédito se rechaza', async () => {
+      const [r] = await processPosEvents(db(), device, [ev('00000000-0000-4000-8000-0000000000c1', 'sale', base)])
+      expect(r).toMatchObject({ status: 'rejected', reason: 'el plan no incluye ventas a crédito' })
+    })
+    it('a crédito exige cliente', async () => {
+      const [r] = await processPosEvents(db(), device, [ev('00000000-0000-4000-8000-0000000000c2', 'sale', base)], { credit: true })
+      expect(r).toMatchObject({ status: 'rejected', reason: 'la venta a crédito requiere un cliente' })
+    })
+    it('abonos y apartados exigen cartera en el plan', async () => {
+      const [a, b] = await processPosEvents(db(), device, [
+        ev('00000000-0000-4000-8000-0000000000c3', 'receivable_payment', { customerId: 'c', amount: 10, method: 'cash', sessionRef: 's1', operatorId: 1 }),
+        ev('00000000-0000-4000-8000-0000000000c4', 'layaway', { customerId: 'c', lines: [{ variantId: 1, name: 'x', qty: 1, unitPrice: 10 }], advance: 0, method: 'cash', sessionRef: 's1', operatorId: 1 }),
+      ])
+      expect(a).toMatchObject({ status: 'rejected', reason: 'el plan no incluye cartera' })
+      expect(b).toMatchObject({ status: 'rejected', reason: 'el plan no incluye apartados' })
+    })
+    it('abono: monto inválido se rechaza', async () => {
+      const [r] = await processPosEvents(db(), device, [ev('00000000-0000-4000-8000-0000000000c5', 'receivable_payment', { customerId: 'c', amount: 0, method: 'cash', sessionRef: 's1', operatorId: 1 })], { credit: true })
+      expect(r).toMatchObject({ status: 'rejected', reason: 'monto inválido' })
+    })
+  })
+
   it('hash estable', () => { expect(sha256('a')).toHaveLength(64) })
 })

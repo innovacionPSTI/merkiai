@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import type { PosCustomer } from '@merkiai/database/pos'
 import { Modal, usePos } from './ui'
+import { PaymentModal } from './Receivables'
 
 const DOC_TYPES: Array<[string, string]> = [['CC', 'Cédula de ciudadanía'], ['NIT', 'NIT'], ['CE', 'Cédula de extranjería'], ['PAS', 'Pasaporte'], ['TI', 'Tarjeta de identidad']]
 const mask = (s: string | null) => (s ? s.replace(/.(?=.{3})/g, '•') : '—')
@@ -80,6 +81,7 @@ export default function Customers() {
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<PosCustomer | null>(null)
+  const [paying, setPaying] = useState<PosCustomer | null>(null)
   const results = useCustomerSearch(q)
   const view = async (c: PosCustomer) => {
     setOpen(c)
@@ -98,6 +100,7 @@ export default function Customers() {
         </div>
       </div>
       {creating && <Modal title="Nuevo cliente" onClose={() => setCreating(false)}><NewCustomerForm initial={q} onCreated={() => setCreating(false)} /></Modal>}
+      {paying && <PaymentModal customer={paying} onClose={() => setPaying(null)} onDone={() => setPaying(null)} />}
       {open && (
         <Modal title={open.name ?? 'Cliente'} onClose={() => setOpen(null)}>
           <dl className="col" style={{ margin: 0 }}>
@@ -106,7 +109,9 @@ export default function Customers() {
             <div><dt className="muted">Teléfono</dt><dd style={{ margin: 0 }}>{open.phone ?? '—'}</dd></div>
             <div><dt className="muted">Saldo a favor</dt><dd style={{ margin: 0 }}>{money(open.storeCredit)}</dd></div>
             <div><dt className="muted">Puntos</dt><dd style={{ margin: 0 }}>{open.points}</dd></div>
+            {engine.replica?.config.credit && <div><dt className="muted">Deuda en cartera</dt><dd style={{ margin: 0 }}>{money(open.debt ?? 0)}{open.creditLimit != null ? ` · cupo ${money(open.creditLimit)}` : ''}</dd></div>}
           </dl>
+          {engine.replica?.config.credit && <button className="btn primary" disabled={!engine.session} onClick={() => { setPaying(open); setOpen(null) }}>{engine.session ? 'Registrar abono' : 'Abre la caja para recibir abonos'}</button>}
         </Modal>
       )}
     </div>

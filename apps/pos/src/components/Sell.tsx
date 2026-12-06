@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   TENDER_METHODS, CASHIER_TENDERS, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
-  ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement,
+  ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck,
   type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
@@ -17,6 +17,7 @@ import { listenKeyboardScanner } from '@/lib/client/peripherals'
 import { Modal, num, usePos, type PosCtx, type ExchangeDraft } from './ui'
 import { CustomerPicker } from './Customers'
 import { CameraScan } from './CameraScan'
+import { LayawayModal } from './Receivables'
 
 export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean }
 export interface Printable { receipt: string[]; gift: string[] }
@@ -57,11 +58,17 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   const invalid = validateSalePayload(draft, ctx.decimals)
   if (invalid) return { ok: false, message: `No se puede registrar: ${invalid}.` }
   const reasons = saleNeedsSupervisor(draft, replica.config.maxDiscountPct)
+  // HU-457 · parte a crédito: requiere cliente; si supera el cupo, pide supervisor.
+  const creditPart = tenders.filter((t) => t.method === 'credit').reduce((n, t) => n + t.amount, 0)
+  if (creditPart > 0) {
+    if (!input.customer) return { ok: false, message: 'Elige el cliente para vender a crédito.' }
+    if (!creditCheck(input.customer.debt ?? 0, creditPart, input.customer.creditLimit).ok) reasons.push('credit_limit')
+  }
   const moneyOut = !!settle && settle.leftover > 0 && input.exchange?.leftoverMethod !== 'store_credit'
   if (moneyOut) reasons.push('refund')
   let supervisor: PosOperator | null = null
   if (reasons.length && operator.role !== 'supervisor') {
-    const why = reasons.includes('refund') ? `Devolver ${ctx.money(settle!.leftover)} al cliente en el cambio.` : reasons.includes('discount') ? `El descuento supera el ${replica.config.maxDiscountPct}% permitido.` : 'Hay precios por debajo del precio de lista.'
+    const why = reasons.includes('credit_limit') ? `La venta a crédito supera el cupo de ${input.customer?.name ?? 'el cliente'}.` : reasons.includes('refund') ? `Devolver ${ctx.money(settle!.leftover)} al cliente en el cambio.` : reasons.includes('discount') ? `El descuento supera el ${replica.config.maxDiscountPct}% permitido.` : 'Hay precios por debajo del precio de lista.'
     supervisor = await ctx.supervisor(why)
     if (!supervisor) return { ok: false, message: 'Operación no autorizada.' }
   }
@@ -87,6 +94,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
     tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0,
   }
   await engine.addHistory(sale)
+  if (creditPart > 0 && input.customer) await engine.adjustCustomerDebt(ctx.keys, input.customer.id, creditPart)
   const print = printableFor(ctx, sale, input.customer?.name ?? null)
   if (settle && settle.leftover > 0) print.receipt.push(`Saldo a favor (${input.exchange!.leftoverMethod === 'store_credit' ? 'saldo en la tienda' : input.exchange!.leftoverMethod === 'card_terminal' ? 'datáfono' : 'efectivo'}): ${ctx.money(settle.leftover)}`)
   if (input.exchange) print.receipt.push(`Cambio del tiquete ${input.exchange.draft.originalTicket}`)
@@ -113,7 +121,7 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
   }
 }
 
-export function PayModal({ total, allowTip, title, onClose, onPay }: { total: number; allowTip?: boolean; title?: string; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
+export function PayModal({ total, allowTip, title, credit, onClose, onPay }: { total: number; allowTip?: boolean; title?: string; credit?: { available: number | null } | null; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
   const { money, decimals } = usePos()
   const [tip, setTip] = useState(0)
   const [tenders, setTenders] = useState<SaleTender[]>([])
@@ -157,8 +165,9 @@ export function PayModal({ total, allowTip, title, onClose, onPay }: { total: nu
         </div>
       )}
       <div className="row" role="radiogroup" aria-label="Medio de pago">
-        {CASHIER_TENDERS.map((m) => <button key={m} role="radio" aria-checked={method === m} className={`btn ${method === m ? 'primary' : ''}`} onClick={() => setMethod(m)}>{TENDER_METHODS[m]}</button>)}
+        {[...CASHIER_TENDERS, ...(credit ? ['credit' as TenderMethod] : [])].map((m) => <button key={m} role="radio" aria-checked={method === m} className={`btn ${method === m ? 'primary' : ''}`} onClick={() => setMethod(m)}>{TENDER_METHODS[m]}</button>)}
       </div>
+      {method === 'credit' && credit && <p className="muted" style={{ margin: 0 }}>Queda en la cartera del cliente.{credit.available != null ? ` Cupo disponible: ${money(credit.available)} (si lo supera, pide supervisor).` : ''}</p>}
       <div className="row">
         <input className="input" style={{ flex: 1 }} inputMode="decimal" placeholder={money(parts ? parts[tenders.length] ?? t.due : t.due)} aria-label="Monto recibido" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         <button className="btn" onClick={() => add(parts ? parts[tenders.length] ?? t.due : undefined)}>Agregar</button>
@@ -405,6 +414,8 @@ export default function Sell() {
   const [picking, setPicking] = useState(false)
   const [paying, setPaying] = useState(false)
   const [print, setPrint] = useState<Printable | null>(null)
+  const [layaway, setLayaway] = useState(false)
+  const creditOn = !!engine.replica?.config.credit
   const totals = computeSaleTotals(lines, discount, 0, [], decimals)
   const settle = exchange ? exchangeSettlement(exchange.credit, totals.total, decimals) : null
   const applyDiscount = () => {
@@ -456,14 +467,26 @@ export default function Sell() {
           {settle && <div className="line"><span>Crédito por cambio</span><span>−{money(settle.applied)}</span></div>}
           <div className="line grand"><span>{settle ? (settle.due > 0 ? 'A cobrar' : 'Saldo a favor') : 'Total'}</span><span>{money(settle ? (settle.due > 0 ? settle.due : settle.leftover) : totals.total)}</span></div>
           <button className="btn primary big block" disabled={!lines.length} onClick={() => setPaying(true)}>{settle ? (settle.due > 0 ? 'Cobrar diferencia' : 'Registrar cambio') : 'Cobrar'}</button>
+          {creditOn && !exchange && (
+            <button className="btn block" disabled={!lines.length} onClick={() => (customer ? setLayaway(true) : (ctx.notify('Elige el cliente para apartar.', 'error'), setPicking(true)))}>Apartar con anticipo</button>
+          )}
         </div>
       </aside>
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}
       {paying && (!settle || settle.due > 0) && (
-        <PayModal total={settle ? settle.due : totals.total} title={settle ? `Cobrar diferencia ${money(settle.due)}` : undefined} onClose={() => setPaying(false)} onPay={(tenders) => finish(tenders)} />
+        <PayModal total={settle ? settle.due : totals.total} title={settle ? `Cobrar diferencia ${money(settle.due)}` : undefined}
+          credit={creditOn && customer && !exchange ? { available: creditCheck(customer.debt ?? 0, 0, customer.creditLimit).available } : null} onClose={() => setPaying(false)} onPay={(tenders) => finish(tenders)} />
       )}
       {paying && settle && settle.due === 0 && (
         <ExchangeSettleModal leftover={settle.leftover} canStoreCredit={!!exchange?.customerId} onClose={() => setPaying(false)} onConfirm={(m) => finish([], m)} />
+      )}
+      {layaway && customer && (
+        <LayawayModal customer={customer} total={totals.total} onClose={() => setLayaway(false)} onDone={() => { setLayaway(false); clear(); ctx.bump() }}
+          lines={lines.map((l) => {
+            // El descuento global se prorratea en el precio de cada línea del apartado.
+            const f = totals.subtotal > 0 ? totals.total / totals.subtotal : 1
+            return { variantId: l.variantId, name: labelOf(l), qty: l.qty, unitPrice: Math.round(l.unitPrice * f * 10 ** decimals) / 10 ** decimals }
+          })} />
       )}
       {print && <ReceiptModal print={print} onClose={() => setPrint(null)} />}
     </div>

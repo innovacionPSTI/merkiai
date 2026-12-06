@@ -1,6 +1,6 @@
 # Detalle · E27 — Cartera operativa (crédito, encargos, apartados y consignación)
 
-> **Épica:** **E27 · Cartera operativa** (HU-450…457). **v268:** HU-450…456 ✅ en código · HU-457 🔲 (con E25). **Diseño:** **ADR-010**.
+> **Épica:** **E27 · Cartera operativa** (HU-450…457). **v268:** HU-450…456 ✅ en código · **v353:** HU-457 ✅ (cartera en la caja). **Diseño:** **ADR-010**.
 > **Construye sobre:** E24 (libro de movimientos, producción, listas de precio HU-407, cotizaciones HU-408), E18 (ubicaciones HU-176, transferencias con estados HU-180), crédito en tienda (HU-148), pasarelas por tenant (ADR-004/009). **Habilita:** E25 POS (tender a crédito, abonos en caja).
 >
 > **Principio:** una sola primitiva (documento + libro de cartera, el saldo es proyección) y **modalidades como datos**: `credit_sale`, `special_order`, `layaway`, `consignment`. Opt-in por plan (`receivables`, `consignment`). Cartera **operativa**, no contable (lo fiscal/contable por integración).
@@ -103,7 +103,7 @@
 
 > Como cajero, quiero vender a crédito y recibir abonos en caja, para atender clientes con cuenta sin salir del POS.
 
-**Módulo:** tender **"a crédito"** que crea el documento; **abonos en caja** a cualquier documento abierto (entran a la sesión de caja); verificación de **cupo**; funcionamiento **offline** con la cola idempotente del POS. **Estado:** 🔲 Siguiente: E25 ya está en código (v351); falta el tender «a crédito» y los abonos en la caja sobre la cola de eventos del POS.
+**Módulo:** tender **"a crédito"** que crea el documento; **abonos en caja** a cualquier documento abierto (entran a la sesión de caja); verificación de **cupo**; funcionamiento **offline** con la cola idempotente del POS. **Estado:** ✅ Hecho (v353, rama `feature/pos-retail`, migración e17/112). Medio **«A crédito»** en el cobro (con cliente; crea un documento `credit_sale` de línea libre enlazado a la venta, que ya descontó el inventario); **abonos** desde Clientes (evento `receivable_payment` → `registerPayment` idempotente por `op_key`; sobrante a saldo a favor); **apartados con anticipo** desde Vender (evento `layaway` → documento `layaway` que reserva las variantes con inventario por sede); el dinero recibido entra al arqueo **por su medio**; **cupo** advertido en la caja con autorización de supervisor y marcado `credit_limit` en el pedido si se supera (la venta sin conexión nunca se pierde); réplica con cupo y deuda del cliente.
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

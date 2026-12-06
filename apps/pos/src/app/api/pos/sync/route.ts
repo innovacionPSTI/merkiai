@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { events?: unknown } | null
   if (!body || !Array.isArray(body.events)) return posError(400, 'invalid', 'Lote inválido.')
   if (body.events.length > 200) return posError(413, 'too_large', 'Máximo 200 eventos por lote.')
-  const results = await processPosEvents(a.db, a.device, body.events as never)
+  const results = await processPosEvents(a.db, a.device, body.events as never, { credit: a.credit })
   const pendingAfter = Math.max(0, Number(req.headers.get('merkiai-pos-pending') ?? 0) - results.filter((r) => r.status !== 'error').length)
   await touchPosDevice(a.db, a.device.id, { pending: pendingAfter, appVersion: req.headers.get('merkiai-pos-app'), contract: a.contract }).catch(() => undefined)
   return NextResponse.json({ results }, { headers: { 'cache-control': 'no-store' } })

@@ -1,6 +1,6 @@
 import {
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
-  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
+  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
 } from '../domain'
 
@@ -130,5 +130,18 @@ describe('retail (HU-480…484)', () => {
 
   it('el crédito por cambio no se ofrece al cajero', () => {
     expect(CASHIER_TENDERS).not.toContain('exchange_credit')
+  })
+})
+
+describe('cartera en la caja (HU-457)', () => {
+  it('cupo: sin cupo no limita; con cupo compara contra lo disponible', () => {
+    expect(creditCheck(500, 10_000, null)).toEqual({ ok: true, available: null })
+    expect(creditCheck(600, 400, 1000)).toEqual({ ok: true, available: 400 })
+    expect(creditCheck(600, 401, 1000)).toEqual({ ok: false, available: 400 })
+    expect(creditCheck(1500, 1, 1000).available).toBe(0)
+  })
+  it('crédito y crédito por cambio no son dinero del arqueo', () => {
+    expect(NON_CASH_TENDERS).toEqual(expect.arrayContaining(['credit', 'exchange_credit']))
+    expect(CASHIER_TENDERS).not.toContain('credit')
   })
 })

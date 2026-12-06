@@ -16,7 +16,7 @@ export interface Replica { config: PosConfig; catalog: PosCatalogItem[]; catalog
 export interface CashSession { ref: string; openedAt: string; operatorId: number; openingFloat: number }
 export interface LocalSale { eventId: string; ticket: string; sessionRef: string; at: string; total: number; change: number; tip?: number; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; tenders: Array<{ method: string; amount: number }>; customerId?: string | null; returned: number }
 export interface StoredCustomer { id: string; idxDoc: string | null; idxPhone: string | null; blob: Sealed; updatedAt: string }
-export interface CashMove { sessionRef: string; kind: 'in' | 'out'; amount: number; reason: string; at: string }
+export interface CashMove { sessionRef: string; kind: 'in' | 'out'; amount: number; reason: string; at: string; method?: 'cash' | 'card_terminal' | 'transfer' }
 export interface Tab { tableLabel: string; lines: Array<{ variantId: number; name: string; variantLabel: string; qty: number; unitPrice: number; listPrice: number; note?: string; sentQty?: number }>; openedAt: string }
 
 export type SyncOutcome = { ok: true; sent: number; pending: number } | { ok: false; reason: 'offline' | 'revoked' | 'update_required' | 'error'; pending: number }
@@ -236,6 +236,16 @@ export class PosEngine {
     let changed = false
     for (const r of rows) if (r.id === `local:${eventId}`) { r.id = serverId; changed = true }
     if (changed) await this.store.set('customers', rows)
+  }
+
+  /** HU-457 · Ajusta la deuda del cliente en la réplica cifrada (venta a crédito, abono). */
+  async adjustCustomerDebt(keys: DataKeys, id: string, delta: number): Promise<void> {
+    const rows = (await this.store.get<StoredCustomer[]>('customers')) ?? []
+    const i = rows.findIndex((r) => r.id === id || r.id === `local:${id}`)
+    if (i < 0) return
+    const c = await openJson<PosCustomer>(keys.aes, rows[i].blob)
+    rows[i] = { ...rows[i], blob: await sealJson(keys.aes, { ...c, debt: Math.max(0, (c.debt ?? 0) + delta) }), updatedAt: new Date().toISOString() }
+    await this.store.set('customers', rows)
   }
 
   /** Ids de clientes: los locales viajan con su eventId (el servidor lo resuelve). */

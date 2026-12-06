@@ -8,7 +8,7 @@ export const POS_CONTRACT_VERSION = 1
 /** Versiones de contrato que el servidor acepta (actual y anterior). */
 export const POS_SUPPORTED_CONTRACTS = [1]
 
-export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other' | 'exchange_credit'
+export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other' | 'exchange_credit' | 'credit'
 export const TENDER_METHODS: Record<TenderMethod, string> = {
   cash: 'Efectivo',
   card_terminal: 'Tarjeta (datáfono)',
@@ -16,7 +16,11 @@ export const TENDER_METHODS: Record<TenderMethod, string> = {
   other: 'Otro',
   /** HU-480 · valor de lo devuelto en un cambio (no lo elige el cajero). */
   exchange_credit: 'Crédito por cambio',
+  /** HU-457 · parte de la venta que queda en la cartera del cliente. */
+  credit: 'A crédito',
 }
+/** Medios que no son dinero recibido: no se cuentan en el arqueo. */
+export const NON_CASH_TENDERS: TenderMethod[] = ['exchange_credit', 'credit']
 /** Medios que el cajero puede elegir al cobrar. */
 export const CASHIER_TENDERS: TenderMethod[] = ['cash', 'card_terminal', 'transfer', 'other']
 
@@ -42,7 +46,12 @@ export interface PosCatalogItem {
 
 export interface PosOperator { id: number; name: string; role: OperatorRole; pinSalt: string; pinHash: string; pinIterations: number }
 export interface PosTable { id: number; label: string; seats: number }
-export interface PosCustomer { id: string; name: string | null; documentType: string | null; documentNumber: string | null; email: string | null; phone: string | null; storeCredit: number; points: number }
+export interface PosCustomer {
+  id: string; name: string | null; documentType: string | null; documentNumber: string | null; email: string | null; phone: string | null; storeCredit: number; points: number
+  /** HU-457 · cupo de crédito (null = sin cupo definido) y deuda abierta en cartera. */
+  creditLimit?: number | null
+  debt?: number
+}
 
 export interface PosConfig {
   storeName: string
@@ -54,6 +63,8 @@ export interface PosConfig {
   /** Descuento máximo (%) sin autorización de supervisor. */
   maxDiscountPct: number
   dineIn: boolean
+  /** HU-457 · el plan incluye cartera (venta a crédito, abonos y apartados). */
+  credit?: boolean
   /** Inactividad (min) que cierra la sesión del cajero. */
   lockAfterMinutes: number
   /** Intentos de PIN antes de bloquear. */
@@ -144,8 +155,22 @@ export interface KitchenTicketPayload { tableLabel?: string | null; items: Array
 export interface KitchenStatusPayload { ticketRef: string; status: 'preparing' | 'ready' | 'served' }
 export interface CustomerLookupPayload { customerId: string; operatorId: number }
 export interface DrawerOpenPayload { operatorId: number; supervisorId: number; reason: string }
+/** HU-457 · medios con que la caja recibe abonos y anticipos. */
+export type CashInMethod = 'cash' | 'card_terminal' | 'transfer'
+/** HU-457 · abono a la cartera de un cliente recibido en caja. */
+export interface ReceivablePaymentPayload { customerId: string; amount: number; method: CashInMethod; reference?: string | null; sessionRef: string; operatorId: number }
+/** HU-457 · apartado: reserva productos con un anticipo; se entrega al quedar pagado. */
+export interface LayawayPayload {
+  customerId: string
+  lines: Array<{ variantId: number; name: string; qty: number; unitPrice: number }>
+  advance: number
+  method: CashInMethod
+  sessionRef: string
+  operatorId: number
+  note?: string | null
+}
 
-export type PosEventType = 'sale' | 'exchange' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
+export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
 
 export interface PosEvent<T = unknown> {
   eventId: string
@@ -488,4 +513,13 @@ export function giftReceiptLines(r: { storeName: string; locationName: string; t
     ...wrap('Presenta este recibo para cambiar el producto. Sujeto a la política de cambios de la tienda.', width),
     ...(r.footer ? [hr, ...wrap(r.footer, width)] : []),
   ]
+}
+
+// ── Cartera en la caja (HU-457) ──────────────────────────────────────────────
+
+/** ¿La nueva deuda cabe en el cupo? Sin cupo definido no se limita. PURA. */
+export function creditCheck(debt: number, amount: number, limit: number | null | undefined): { ok: boolean; available: number | null } {
+  if (limit == null) return { ok: true, available: null }
+  const available = Math.max(0, limit - Math.max(0, debt))
+  return { ok: amount <= available, available }
 }

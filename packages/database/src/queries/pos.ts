@@ -21,11 +21,12 @@ import { computeTax } from './market-pricing'
 import { createReturn, setReturnStatus } from './returns'
 import { registerRefund, completeRefund } from './refunds'
 import { logAudit } from './audit'
+import { createReceivableDocument, registerPayment } from './receivables'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, exchangeCredit,
-  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
+  posAlerts, roundMoney, exchangeCredit, creditCheck, NON_CASH_TENDERS,
+  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
   type OperatorRole, type PosAlert,
@@ -340,7 +341,7 @@ export interface PosBootstrap {
   dataKey: string
 }
 
-export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { dineIn: boolean; customerMonths?: number } = { dineIn: false }): Promise<PosBootstrap> {
+export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { dineIn: boolean; credit?: boolean; customerMonths?: number } = { dineIn: false }): Promise<PosBootstrap> {
   const tenantId = device.tenantId
   const [markets, store, { data: loc }, { data: products }, lists, { data: ops }] = await Promise.all([
     listMarkets(db, tenantId).catch(() => []),
@@ -386,15 +387,23 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   // HU-429 · solo clientes con autorización vigente y actividad reciente; campos mínimos.
   const months = opts.customerMonths ?? 12
   const since = new Date(Date.now() - months * 30 * 86400_000).toISOString()
-  const { data: cust } = await t(db).from('customers').select('id, name, email, phone, document_type, document_number, updated_at').eq('tenant_id', tenantId).not('data_consent_at', 'is', null).gte('updated_at', since).order('updated_at', { ascending: false }).limit(3000)
-  const customers: PosCustomer[] = ((cust ?? []) as Array<{ id: string; name: string | null; email: string; phone: string | null; document_type: string | null; document_number: string | null }>).map((c) => ({
+  const { data: cust } = await t(db).from('customers').select('id, name, email, phone, document_type, document_number, credit_limit, updated_at').eq('tenant_id', tenantId).not('data_consent_at', 'is', null).gte('updated_at', since).order('updated_at', { ascending: false }).limit(3000)
+  const custRows = (cust ?? []) as Array<{ id: string; name: string | null; email: string; phone: string | null; document_type: string | null; document_number: string | null; credit_limit: number | null }>
+  // HU-457 · cupo y deuda abierta (solo si el plan incluye cartera).
+  const debts = new Map<string, number>()
+  if (opts.credit && custRows.length) {
+    const { data: bal } = await t(db).from('receivable_party_balances').select('party_id, balance').in('party_id', custRows.map((c) => c.id)).gt('balance', 0)
+    for (const b of (bal ?? []) as Array<{ party_id: string; balance: number }>) debts.set(b.party_id, Number(b.balance))
+  }
+  const customers: PosCustomer[] = custRows.map((c) => ({
     id: c.id, name: c.name, documentType: c.document_type, documentNumber: c.document_number, email: c.email.endsWith('.invalid') ? null : c.email, phone: c.phone, storeCredit: 0, points: 0,
+    ...(opts.credit ? { creditLimit: c.credit_limit == null ? null : Number(c.credit_limit), debt: debts.get(c.id) ?? 0 } : {}),
   }))
 
   return {
     config: {
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
-      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: 10, dineIn: opts.dineIn,
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: 10, dineIn: opts.dineIn, credit: !!opts.credit,
       lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: 'Gracias por tu compra',
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
@@ -403,7 +412,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
 
 // ── Sincronización ───────────────────────────────────────────────────────────
 
-interface SyncCtx { db: Db; device: AuthedDevice; actor: string }
+interface SyncCtx { db: Db; device: AuthedDevice; actor: string; credit: boolean }
 
 class Reject extends Error {}
 const reject = (reason: string): never => { throw new Reject(reason) }
@@ -446,8 +455,17 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   const authorized = supervisor?.role === 'supervisor'
   const salesperson = p.salespersonId ? await operatorById(ctx, p.salespersonId) : null
 
+  // HU-457 · parte a crédito: requiere cartera en el plan y un cliente.
+  const creditAmount = roundMoney(p.tenders.filter((x) => x.method === 'credit').reduce((n, x) => n + x.amount, 0), decimals)
+  if (creditAmount > 0 && !ctx.credit) reject('el plan no incluye ventas a crédito')
+  if (creditAmount > 0 && !p.customerId) reject('la venta a crédito requiere un cliente')
+
   const { data: existing } = await t(db).from('orders').select('id, order_number').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
-  if (existing) return { orderId: (existing as { id: number }).id, orderNumber: (existing as { order_number: string }).order_number, duplicate: true }
+  if (existing) {
+    const ex = existing as { id: number; order_number: string }
+    const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, ex, creditAmount) : null
+    return { orderId: ex.id, orderNumber: ex.order_number, duplicate: true, ...(credit ? { receivable: credit } : {}) }
+  }
 
   const flags: string[] = []
   // Precio contra el catálogo del servidor (ADR-015 §2.7): se acepta, pero se marca.
@@ -485,6 +503,14 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   if (!(market.tax_included ?? true) && tax.total !== goods) flags.push('tax_added')
 
   const customer = await resolveCustomerId(ctx, p.customerId)
+  if (creditAmount > 0 && !customer) reject('cliente de la venta a crédito no encontrado')
+  if (creditAmount > 0) {
+    const { data: party } = await t(db).from('customers').select('credit_limit').eq('id', customer!.id).maybeSingle()
+    const { data: bal } = await t(db).from('receivable_party_balances').select('balance').eq('party_id', customer!.id).maybeSingle()
+    const limit = (party as { credit_limit: number | null } | null)?.credit_limit
+    // La venta ya ocurrió en la caja: si supera el cupo se registra igual y se marca (la caja pide supervisor).
+    if (!creditCheck(Number((bal as { balance?: number } | null)?.balance ?? 0), creditAmount, limit == null ? null : Number(limit)).ok) flags.push('credit_limit')
+  }
   const { data: loc } = await t(db).from('locations').select('name').eq('id', device.locationId).maybeSingle()
   const { data: num, error: numErr } = await t(db).rpc('generate_order_number')
   if (numErr || !num) throw new Error('No se pudo generar el número de pedido')
@@ -521,7 +547,80 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     return { tenant_id: tenantId, order_id: o.id, method: x.method, amount: roundMoney(x.amount, decimals), change: roundMoney(c, decimals), reference: x.reference?.slice(0, 60) ?? null }
   }))
   await applyStockForOrder(o.order_number).catch(() => undefined)
-  return { orderId: o.id, orderNumber: o.order_number, flags }
+  const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, o, creditAmount) : null
+  return { orderId: o.id, orderNumber: o.order_number, flags, ...(credit ? { receivable: credit } : {}) }
+}
+
+/**
+ * HU-457 · Documento de cartera por la parte a crédito de una venta POS. Una
+ * línea libre (el inventario ya lo descontó la venta) y sin bloqueo por cupo:
+ * la venta ya ocurrió. Idempotente por el eventId.
+ */
+async function ensureCreditDocument(ctx: SyncCtx, ev: PosEvent<SalePayload>, order: { id: number; order_number: string }, amount: number): Promise<string> {
+  const customer = await resolveCustomerId(ctx, ev.payload.customerId)
+  if (!customer) reject('cliente de la venta a crédito no encontrado')
+  const doc = await createReceivableDocument(ctx.db, ctx.device.tenantId, {
+    party_id: customer!.id, modality: 'credit_sale', client_ref: ev.eventId, order_id: order.id, allow_over_limit: true,
+    lines: [{ kind: 'free', description: `Venta POS ${ev.payload.ticket} (${order.order_number})`, qty: 1, unit_price: amount }],
+    location_id: ctx.device.locationId, notes: `Caja ${ctx.device.prefix} · tiquete ${ev.payload.ticket}`, created_by: ctx.actor,
+  }, new Date(ev.occurredAt))
+  return doc.number
+}
+
+const receivableMethod = (m: CashInMethod) => (m === 'card_terminal' ? 'card' : m === 'transfer' ? 'transfer' : 'cash') as 'cash' | 'card' | 'transfer'
+
+/** HU-457 · Ingreso de caja (abono o anticipo) que suma al arqueo, por medio. */
+async function recordCashIn(ctx: SyncCtx, ev: PosEvent, sessionRef: string, amount: number, method: CashInMethod, reason: string, operatorId: number) {
+  const session = await sessionByRef(ctx, sessionRef)
+  if (!session) reject('sesión de caja desconocida')
+  const { data: mv } = await t(ctx.db).from('cash_movements').select('id').eq('tenant_id', ctx.device.tenantId).eq('client_ref', ev.eventId).maybeSingle()
+  if (mv) return
+  const { error } = await t(ctx.db).from('cash_movements').insert({ tenant_id: ctx.device.tenantId, session_id: session!.id, client_ref: ev.eventId, kind: 'in', method, amount, reason: reason.slice(0, 200), operator_id: operatorId, created_at: ev.occurredAt })
+  if (error && !String(error.message).includes('duplicate')) throw new Error(error.message)
+}
+
+async function handleReceivablePayment(ctx: SyncCtx, ev: PosEvent<ReceivablePaymentPayload>): Promise<Record<string, unknown>> {
+  const p = ev.payload
+  if (!ctx.credit) reject('el plan no incluye cartera')
+  if (!(p.amount > 0)) reject('monto inválido')
+  if (!['cash', 'card_terminal', 'transfer'].includes(p.method)) reject('medio de pago inválido')
+  if (!(await sessionByRef(ctx, p.sessionRef))) reject('sesión de caja desconocida')
+  const customer = await resolveCustomerId(ctx, p.customerId)
+  if (!customer) reject('cliente no encontrado')
+  const r = await registerPayment(ctx.db, ctx.device.tenantId, {
+    party_id: customer!.id, amount: p.amount, method: receivableMethod(p.method), reference: p.reference?.slice(0, 60) || `Caja ${ctx.device.prefix}`,
+    note: 'Abono en caja', op_key: `pos:${ev.eventId}`, created_by: ctx.actor,
+  }, new Date(ev.occurredAt))
+  await recordCashIn(ctx, ev, p.sessionRef, p.amount, p.method, `Abono cartera · ${customer!.name ?? 'cliente'}`, p.operatorId)
+  return { applied: r.applied, surplus: r.surplus }
+}
+
+async function handleLayaway(ctx: SyncCtx, ev: PosEvent<LayawayPayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const p = ev.payload
+  if (!ctx.credit) reject('el plan no incluye apartados')
+  if (!Array.isArray(p.lines) || !p.lines.length) reject('apartado sin productos')
+  if (!(p.advance >= 0)) reject('anticipo inválido')
+  if (!(await sessionByRef(ctx, p.sessionRef))) reject('sesión de caja desconocida')
+  const customer = await resolveCustomerId(ctx, p.customerId)
+  if (!customer) reject('el apartado requiere un cliente')
+  // Variantes enlazadas a inventario se reservan; las demás quedan como línea libre.
+  const { data: vrows } = await t(db).from('product_variants').select('id, stock_item_id').in('id', [...new Set(p.lines.map((l) => l.variantId))])
+  const itemOf = new Map(((vrows ?? []) as Array<{ id: number; stock_item_id: number | null }>).map((v) => [v.id, v.stock_item_id]))
+  let doc
+  try {
+    doc = await createReceivableDocument(db, device.tenantId, {
+      party_id: customer!.id, modality: 'layaway', client_ref: ev.eventId, location_id: device.locationId, created_by: ctx.actor, allow_over_limit: true,
+      lines: p.lines.map((l) => {
+        const sid = itemOf.get(l.variantId) ?? null
+        return { kind: sid ? 'item' as const : 'free' as const, stock_item_id: sid, variant_id: l.variantId, description: l.name.slice(0, 200), qty: l.qty, unit_price: l.unitPrice }
+      }),
+      advance: p.advance > 0 ? { amount: p.advance, method: receivableMethod(p.method), reference: `Caja ${device.prefix}` } : null,
+      notes: `Apartado en caja ${device.prefix}${p.note ? ` · ${p.note}` : ''}`.slice(0, 300),
+    }, new Date(ev.occurredAt))
+  } catch (e) { reject((e as Error).message) }
+  if (p.advance > 0) await recordCashIn(ctx, ev, p.sessionRef, p.advance, p.method, `Anticipo apartado ${doc!.number}`, p.operatorId)
+  return { document: doc!.number, expiresAt: doc!.reservation_expires_at }
 }
 
 async function handleReturn(ctx: SyncCtx, ev: PosEvent<ReturnPayload>): Promise<Record<string, unknown>> {
@@ -636,15 +735,19 @@ async function sessionSummary(ctx: SyncCtx, sessionId: number, openingFloat: num
   const { data: orders } = await t(db).from('orders').select('id').eq('tenant_id', device.tenantId).eq('cash_session_id', sessionId)
   const ids = ((orders ?? []) as Array<{ id: number }>).map((o) => o.id)
   const { data: tenders } = ids.length ? await t(db).from('pos_tenders').select('method, amount, change').eq('tenant_id', device.tenantId).in('order_id', ids) : { data: [] }
-  const { data: moves } = await t(db).from('cash_movements').select('kind, amount, reason').eq('tenant_id', device.tenantId).eq('session_id', sessionId)
+  const { data: moves } = await t(db).from('cash_movements').select('kind, amount, reason, method').eq('tenant_id', device.tenantId).eq('session_id', sessionId)
   const byMethod: Partial<Record<TenderMethod, number>> = {}
   let cashSales = 0, changeGiven = 0
   for (const x of (tenders ?? []) as Array<{ method: TenderMethod; amount: number; change: number }>) {
-    if (x.method === 'exchange_credit') continue
+    if (NON_CASH_TENDERS.includes(x.method)) continue
     if (x.method === 'cash') { cashSales += Number(x.amount); changeGiven += Number(x.change) } else byMethod[x.method] = roundMoney((byMethod[x.method] ?? 0) + Number(x.amount), decimals)
   }
   let cashIn = 0, cashOut = 0
-  for (const m of (moves ?? []) as Array<{ kind: 'in' | 'out'; amount: number }>) { if (m.kind === 'in') cashIn += Number(m.amount); else cashOut += Number(m.amount) }
+  for (const m of (moves ?? []) as Array<{ kind: 'in' | 'out'; amount: number; method?: TenderMethod | null }>) {
+    // HU-457 · abonos/anticipos con datáfono o transferencia van al esperado de su medio.
+    if (m.kind === 'in' && m.method && m.method !== 'cash') { byMethod[m.method] = roundMoney((byMethod[m.method] ?? 0) + Number(m.amount), decimals); continue }
+    if (m.kind === 'in') cashIn += Number(m.amount); else cashOut += Number(m.amount)
+  }
   return expectedByMethod({ openingFloat, cashSales, changeGiven, cashIn, cashOut, cashRefunds: 0, byMethod }, decimals)
 }
 
@@ -654,6 +757,8 @@ async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, u
   switch (ev.type) {
     case 'sale': return handleSale(ctx, ev as PosEvent<SalePayload>)
     case 'exchange': return handleExchange(ctx, ev as PosEvent<ExchangePayload>)
+    case 'receivable_payment': return handleReceivablePayment(ctx, ev as PosEvent<ReceivablePaymentPayload>)
+    case 'layaway': return handleLayaway(ctx, ev as PosEvent<LayawayPayload>)
     case 'return': return handleReturn(ctx, ev as PosEvent<ReturnPayload>)
     case 'cash_open': {
       const p = ev.payload as CashOpenPayload
@@ -737,8 +842,8 @@ async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, u
  * se guarda (`rejected`, no se reintenta); una falla transitoria NO se guarda
  * (`error`, la caja lo reintenta).
  */
-export async function processPosEvents(db: Db, device: AuthedDevice, events: PosEvent[]): Promise<PosEventResult[]> {
-  const ctx: SyncCtx = { db, device, actor: `pos:${device.prefix}` }
+export async function processPosEvents(db: Db, device: AuthedDevice, events: PosEvent[], opts: { credit?: boolean } = {}): Promise<PosEventResult[]> {
+  const ctx: SyncCtx = { db, device, actor: `pos:${device.prefix}`, credit: !!opts.credit }
   const out: PosEventResult[] = []
   for (const ev of events.slice(0, 200)) {
     if (!ev || typeof ev.eventId !== 'string' || !/^[0-9a-f-]{36}$/i.test(ev.eventId)) { out.push({ eventId: String(ev?.eventId ?? ''), status: 'rejected', reason: 'evento inválido' }); continue }

@@ -240,6 +240,13 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
 
+### 7.5 Cartera en la caja (v353 · HU-457, ADR-010)
+
+- **Venta a crédito:** medio `credit` en la venta; el servidor crea un documento de cartera `credit_sale` con **una línea libre** por el monto a crédito (el inventario ya lo descontó la venta) enlazado al pedido (`receivable_documents.order_id`). Idempotencia por `client_ref` = eventId.
+- **Cupo:** la caja lo verifica con la réplica (cupo y deuda del cliente) y pide supervisor si se supera; el servidor **no rechaza** una venta ya ocurrida: la registra con `allow_over_limit` y marca el pedido `credit_limit`.
+- **Abonos y anticipos:** eventos `receivable_payment` y `layaway`; el dinero entra a `cash_movements` con su medio (`method`), así el arqueo los espera en efectivo, datáfono o transferencia. `credit` y `exchange_credit` no cuentan en el arqueo.
+- **Apartado:** documento `layaway` con reserva en el libro para variantes con inventario por sede; las demás quedan como línea libre (sin reserva). Se entrega al quedar pagado (flujo de E27).
+
 ### 7.4 Retail (v352 · HU-480…484)
 
 - **Cambio en un solo paso:** evento `exchange` = venta nueva (el crédito entra como medio `exchange_credit`, que no cuenta en el arqueo) + devolución aprobada sobre el tiquete original con reposición solo de las unidades devueltas + reembolsos con llave idempotente (crédito aplicado y saldo). El crédito prorratea el descuento global de la venta original y el servidor lo recalcula; devolver dinero exige supervisor. `orders.exchange_of` enlaza la venta nueva con la original.

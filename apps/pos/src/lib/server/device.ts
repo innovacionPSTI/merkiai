@@ -8,7 +8,7 @@ import { tenantFromPosToken, authenticatePosDevice, isSupportedPosContract, chec
 import { POS_CONTRACT_VERSION } from '@merkiai/database/pos'
 import { getPosDb, tenantPosFeatures } from './db'
 
-export type DeviceCtx = { device: AuthedDevice; db: ReturnType<typeof getPosDb>; dineIn: boolean; contract: number }
+export type DeviceCtx = { device: AuthedDevice; db: ReturnType<typeof getPosDb>; dineIn: boolean; credit: boolean; contract: number }
 
 export const posError = (status: number, code: string, message: string) =>
   NextResponse.json({ error: { code, message } }, { status, headers: { 'cache-control': 'no-store' } })
@@ -28,5 +28,5 @@ export async function authDevice(req: Request): Promise<DeviceCtx | { res: NextR
   if (!rl.allowed) return { res: posError(429, 'rate_limited', 'Demasiadas solicitudes; espera un momento.') }
   const plan = await tenantPosFeatures(tenantId)
   if (!plan.pos) return { res: posError(403, 'plan', 'El plan de la tienda no incluye el punto de venta.') }
-  return { device, db, dineIn: plan.dineIn, contract }
+  return { device, db, dineIn: plan.dineIn, credit: plan.credit, contract }
 }

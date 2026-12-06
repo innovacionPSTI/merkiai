@@ -38,6 +38,7 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 14 | `e17/109_tax_rules.sql` | Impuestos por clase y región (HU-149) | |
 | 15 | `e17/110_pos.sql` | Punto de venta (E25): cajas, cajeros, sesiones, eventos, mesas, comandas | reemplaza `trg_orders_einvoicing` (POS bajo tope UVT → tiquete); después de la 107 y 109 |
 | 16 | `e17/111_pos_retail.sql` | Retail del POS: medio «crédito por cambio», `orders.exchange_of`, `orders.salesperson_id` | después de la 110 |
+| 17 | `e17/112_pos_receivables.sql` | Cartera en la caja: medio «a crédito», medio en movimientos de caja, `client_ref`/`order_id` en documentos de cartera | después de la 76 y la 111 |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -84,3 +85,4 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - Ventas → Patrones de compra (+ resumen con IA) · Clientes → Segmentos por afinidad · Newsletter por segmento · Pedidos → riesgo y filtro.
 - **Punto de venta (E25):** activar `pos` (y `pos_sala`) en el plan → Punto de venta → Cajas: crear caja y abrir el enlace de emparejamiento en otro navegador → crear cajero y supervisor → en la caja: abrir caja, vender (incluye descuento > 10 % para pedir supervisor), cortar la red y vender de nuevo, reconectar y ver el pedido en Pedidos → devolución con supervisor → cerrar con arqueo → revocar la caja y comprobar el borrado. Sala: mesa → enviar a cocina → ver en `/kds` → cobrar con propina dividida.
 - **Retail (HU-480…484):** producto con talla × color → tocarlo y elegir en la matriz → «Ver en otras sedes» → elegir asesor → vender → «Recibo de regalo». Luego Devoluciones → tiquete → elegir la prenda → «Cambiar por otro producto» → agregar otra talla → cobrar la diferencia (y el caso inverso con saldo a favor). Revisar en el panel el pedido nuevo, la devolución aprobada del original y el inventario repuesto.
+- **Cartera en la caja (HU-457, plan con «Cartera»):** cliente con cupo → venta con medio «A crédito» (probar por encima del cupo: pide supervisor) → ver el documento en Cartera → Clientes → abono con datáfono → cierre de caja (el datáfono espera el abono) → Vender → «Apartar con anticipo» → ver el apartado y la reserva en Cartera.
