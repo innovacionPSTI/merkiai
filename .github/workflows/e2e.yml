@@ -65,6 +65,8 @@ jobs:
         env:
           E2E_WEB_URL: ${{ vars.E2E_WEB_URL }}
           E2E_ADMIN_URL: ${{ vars.E2E_ADMIN_URL }}
+          # E25 · opcional: sin la URL de la caja, las specs del POS se saltan.
+          E2E_POS_URL: ${{ vars.E2E_POS_URL }}
           E2E_CONSOLE_URL: ${{ vars.E2E_CONSOLE_URL }}
           E2E_TENANT_ID: ${{ vars.E2E_TENANT_ID }}
           E2E_TENANT_HOST: ${{ vars.E2E_TENANT_HOST }}
