@@ -14,7 +14,7 @@ import { CustomerPicker } from './Customers'
 type TabCartLine = CartLine & { sentQty?: number }
 const toCart = (t: Tab): TabCartLine[] => t.lines.map((l) => ({ ...l, stock: null, allowBackorder: true }))
 const fromCart = (lines: TabCartLine[]): Tab['lines'] =>
-  lines.map((l) => ({ variantId: l.variantId, name: l.name, variantLabel: l.variantLabel ?? '', qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice, ...(l.note ? { note: l.note } : {}), ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) }))
+  lines.map((l) => ({ variantId: l.variantId, name: l.name, variantLabel: l.variantLabel ?? '', qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice, ...(l.note ? { note: l.note } : {}), ...(l.modifiers?.length ? { modifiers: l.modifiers } : {}), ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) }))
 const unsentQty = (l: Tab['lines'][number]) => Math.max(0, l.qty - (l.sentQty ?? 0))
 
 export default function Tables() {
@@ -40,7 +40,7 @@ export default function Tables() {
   const sendToKitchen = async (t: Tab) => {
     const pending = t.lines.filter((l) => unsentQty(l) > 0)
     if (!pending.length) return notify('No hay productos nuevos para cocina.', 'error')
-    await engine.enqueue('kitchen_ticket', { tableLabel: t.tableLabel, items: pending.map((l) => ({ name: l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name, qty: unsentQty(l), ...(l.note ? { note: l.note } : {}) })), note: null })
+    await engine.enqueue('kitchen_ticket', { tableLabel: t.tableLabel, items: pending.map((l) => ({ name: l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name, qty: unsentQty(l), ...(l.modifiers?.length ? { modifiers: l.modifiers.map((m) => m.name) } : {}), ...(l.note ? { note: l.note } : {}) })), note: null })
     await save(t.tableLabel, { ...t, lines: t.lines.map((l) => ({ ...l, sentQty: l.qty })) })
     sync(); notify('Comanda enviada a cocina')
   }
@@ -55,7 +55,7 @@ export default function Tables() {
         <div className="table-grid">
           {tables.map((t) => {
             const busy = tabs[t.label]
-            const total = busy ? busy.lines.reduce((n, l) => n + l.qty * l.unitPrice, 0) : 0
+            const total = busy ? busy.lines.reduce((n, l) => n + l.qty * (l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0)), 0) : 0
             return (
               <button key={t.id} className={`table-btn ${busy ? 'busy' : ''}`} onClick={() => setOpen(t.label)} aria-label={`Mesa ${t.label}${busy ? `, cuenta abierta ${money(total)}` : ', libre'}`}>
                 <div>{t.label}</div>
@@ -79,7 +79,7 @@ export default function Tables() {
         {adding ? (
           <>
             <button className="btn" onClick={() => setAdding(false)}>Listo</button>
-            <CatalogPicker onPick={(i) => void save(tab.tableLabel, { ...tab, lines: fromCart(addToCart(cart, i)) })} />
+            <CatalogPicker onPick={(i, m) => void save(tab.tableLabel, { ...tab, lines: fromCart(addToCart(cart, i, m)) })} />
           </>
         ) : (
           <div className="col">

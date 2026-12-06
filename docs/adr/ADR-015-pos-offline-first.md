@@ -240,6 +240,12 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
 
+### 7.9 Turnos, asesores y modificadores (v357 · HU-489…491)
+
+- Conteo a ciegas y cierre con supervisor son opciones de `pos_settings`; el cambio de turno es cierre + apertura en la caja (dos eventos ya existentes) y bloqueo.
+- Rol `seller` sin PIN (restricción: PIN obligatorio para los demás roles); la caja lo excluye del inicio de sesión.
+- La réplica lleva `modifierGroups` por producto; la línea de venta lleva `modifiers[{id, name, priceDelta}]`. El servidor contrasta el ajuste y descuenta el inventario de la opción con `op_key = pos-mod:<evento>:<línea>:<opción>` (cantidad en unidad base del ítem).
+
 ### 7.8 Administración (v356 · HU-486…488)
 
 Los valores de §7.2 dejan de estar fijos: viven en `pos_settings` (una fila por tenant; sin fila rigen los valores por defecto) y se editan en el panel. La réplica los lleva a cada caja. Reporte del POS por día × medio de pago (`pos_tenders`, efectivo neto de cambio) con CSV, filtros de canal en Pedidos y Reportes, y detalle de cada arqueo.

@@ -14,7 +14,7 @@ import SessionDetail from './SessionDetail'
 type Tab = 'tablero' | 'reportes' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
 interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string } }
-interface Operator { id: number; name: string; role: 'cashier' | 'supervisor'; active: boolean; location_ids: number[] | null }
+interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null }
 interface Session { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string }
 interface Dashboard { sales: number; tickets: number; avgTicket: number; openSessions: number; byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>; byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; bySalesperson?: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; alerts: Array<{ kind: string; severity: string; message: string }> }
 
@@ -192,9 +192,9 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
             <form onSubmit={async (e) => { e.preventDefault(); if (await call('/api/admin/pos/operators', 'POST', newOp, tx('Cajero creado. Comunícale su PIN en persona.'))) setNewOp({ name: '', role: 'cashier', pin: '' }) }} className="flex flex-wrap items-end gap-2">
               <label className="block flex-1 text-xs font-medium text-gray-600"><T>Nombre</T><input className={input} required value={newOp.name} onChange={(e) => setNewOp({ ...newOp, name: e.target.value })} /></label>
               <label className="block text-xs font-medium text-gray-600"><T>Rol</T>
-                <select className={input} value={newOp.role} onChange={(e) => setNewOp({ ...newOp, role: e.target.value })}><option value="cashier">{tx('Cajero')}</option><option value="supervisor">{tx('Supervisor')}</option></select>
+                <select className={input} value={newOp.role} onChange={(e) => setNewOp({ ...newOp, role: e.target.value })}><option value="cashier">{tx('Cajero')}</option><option value="supervisor">{tx('Supervisor')}</option><option value="seller">{tx('Asesor (sin acceso a la caja)')}</option></select>
               </label>
-              <label className="block text-xs font-medium text-gray-600"><T>PIN (4 a 8 dígitos)</T><input className={input} type="password" inputMode="numeric" autoComplete="off" required pattern="\d{4,8}" value={newOp.pin} onChange={(e) => setNewOp({ ...newOp, pin: e.target.value })} /></label>
+              <label className="block text-xs font-medium text-gray-600"><T>PIN (4 a 8 dígitos)</T><input className={input} type="password" inputMode="numeric" autoComplete="off" required={newOp.role !== 'seller'} disabled={newOp.role === 'seller'} pattern="\d{4,8}" value={newOp.role === 'seller' ? '' : newOp.pin} onChange={(e) => setNewOp({ ...newOp, pin: e.target.value })} /></label>
               <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Crear</T></button>
             </form>
           )}
@@ -202,7 +202,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
           <ul className="divide-y divide-gray-100 text-sm">
             {operators.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="flex-1 text-gray-800">{o.name} · {o.role === 'supervisor' ? tx('Supervisor') : tx('Cajero')}{!o.active ? ` · ${tx('inactivo')}` : ''}</span>
+                <span className="flex-1 text-gray-800">{o.name} · {o.role === 'supervisor' ? tx('Supervisor') : o.role === 'seller' ? tx('Asesor') : tx('Cajero')}{!o.active ? ` · ${tx('inactivo')}` : ''}</span>
                 {canEdit && <button type="button" className={btn} disabled={busy} onClick={() => { const pin = window.prompt(tx('Nuevo PIN (4 a 8 dígitos)')); if (pin) void call(`/api/admin/pos/operators/${o.id}`, 'PATCH', { pin }, tx('PIN restablecido.')) }}><T>Restablecer PIN</T></button>}
                 {canEdit && <button type="button" className={btn} disabled={busy} onClick={() => void call(`/api/admin/pos/operators/${o.id}`, 'PATCH', { active: !o.active })}>{o.active ? tx('Desactivar') : tx('Activar')}</button>}
               </li>

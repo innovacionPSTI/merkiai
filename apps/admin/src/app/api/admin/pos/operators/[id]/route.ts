@@ -13,7 +13,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     await updatePosOperator(g.db, g.user.tenantId, id, {
       ...(typeof b.name === 'string' ? { name: b.name } : {}),
-      ...(b.role === 'supervisor' || b.role === 'cashier' ? { role: b.role } : {}),
+      ...(b.role === 'supervisor' || b.role === 'cashier' || b.role === 'seller' ? { role: b.role } : {}),
       ...(typeof b.pin === 'string' && b.pin ? { pin: b.pin } : {}),
       ...(typeof b.active === 'boolean' ? { active: b.active } : {}),
       ...(Array.isArray(b.locationIds) ? { locationIds: b.locationIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) } : {}),

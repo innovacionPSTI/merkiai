@@ -562,7 +562,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como restaurante/cafetería, quiero tomar pedidos por mesa, enviar comandas a cocina y dividir cuentas, para operar el servicio en local.
 
-**Estimación:** XL (13 puntos) · **Módulo:** mesas, comanda (impresa/pantalla), modificadores (HU-406), división, propina, resumen de consumo · **Estado:** ✅ Hecho (v351) — mesas, cuentas por mesa en el equipo, comandas solo de lo nuevo, KDS en `/kds`, propina y cuenta dividida. Feature `pos_sala`. Modificadores en la caja: pendiente (el contrato ya los admite)
+**Estimación:** XL (13 puntos) · **Módulo:** mesas, comanda (impresa/pantalla), modificadores (HU-406), división, propina, resumen de consumo · **Estado:** ✅ Hecho (v351) — mesas, cuentas por mesa en el equipo, comandas solo de lo nuevo, KDS en `/kds`, propina y cuenta dividida. Feature `pos_sala`. Modificadores en la caja: ✅ HU-491 (v357)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -756,6 +756,41 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-1 | Resumen | Caja, quién abrió y cerró, base, ventas, esperado/contado/diferencia por medio y nota del cierre |
 | AC-2 | Ventas | Cada venta con hora, tiquete (enlace al pedido), cajero, medios de pago con cambio, devoluciones y marcas de revisión |
 | AC-3 | Movimientos | Entradas, salidas, abonos y anticipos con su medio, motivo y cajero |
+
+### HU-489 — Conteo a ciegas, cierre con supervisor y cambio de turno · E25
+
+> Como dueño, quiero que el cajero cuente sin ver lo esperado, que un supervisor avale el cierre y que cada turno tenga su propio arqueo.
+
+**Estimación:** M (5 puntos) · **Módulo:** `pos_settings.blind_count` / `close_requires_supervisor` + cierre de turno en la caja · **Estado:** ✅ Hecho (v357, migración e17/115)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Conteo a ciegas | Con la opción activa, la caja no muestra el efectivo esperado; tras registrar el conteo muestra la diferencia por medio |
+| AC-2 | Supervisor | Con la opción activa, cerrar o cambiar de turno pide el PIN de un supervisor y queda en el arqueo (`close_supervisor_id`) |
+| AC-3 | Cambio de turno | Cierra el arqueo del turno y abre otro con la base que queda (sugerida: el efectivo contado); la caja se bloquea para que entre el siguiente cajero |
+
+### HU-490 — Asesores sin acceso a la caja · E25
+
+> Como dueño de un almacén, quiero registrar asesores que atienden pero no cobran, sin darles PIN.
+
+**Estimación:** S (2 puntos) · **Módulo:** rol `seller` en `pos_operators` (sin PIN) · **Estado:** ✅ Hecho (v357)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Alta | En Cajeros se elige «Asesor (sin acceso a la caja)»; no pide PIN |
+| AC-2 | Uso | Aparece en el selector «Asesor» de la venta y en el reporte por asesor; no aparece en la pantalla de PIN |
+
+### HU-491 — Modificadores en la venta de la caja · E25
+
+> Como cajero de un restaurante o cafetería, quiero elegir tamaño, adiciones o variaciones al agregar un producto.
+
+**Estimación:** M (5 puntos) · **Módulo:** grupos de modificadores (HU-406) en la réplica + selección en la caja + inventario de la opción en el servidor · **Estado:** ✅ Hecho (v357)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Selección | Un producto con modificadores abre la selección (obligatorio, mínimo y máximo por grupo) y muestra el precio resultante |
+| AC-2 | Venta | La línea lleva los modificadores con su ajuste de precio; líneas con los mismos modificadores se agrupan; el recibo y la comanda a cocina los muestran |
+| AC-3 | Servidor | El ajuste se contrasta con la opción (marca `price_mismatch` si difiere) y el inventario de la opción (p. ej. «extra queso») se descuenta en la sede, idempotente por evento |
 
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 

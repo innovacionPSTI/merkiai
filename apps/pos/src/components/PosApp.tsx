@@ -5,7 +5,7 @@
  * réplica local y la cola; la red solo sincroniza.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PosOperator } from '@merkiai/database/pos'
+import { canLogIn, type PosOperator } from '@merkiai/database/pos'
 import { PosEngine, APP_VERSION } from '@/lib/client/engine'
 import { startPwa, usePwa, applyUpdate } from '@/lib/client/pwa'
 import { kv } from '@/lib/client/kv'
@@ -115,7 +115,7 @@ export default function PosApp() {
   const config = engine.replica!.config
   const ctx: PosCtx = {
     engine, operator, keys, money: moneyFormatter(config.currency, config.decimals), decimals: config.decimals, devices: peripheralsFor(config.peripherals),
-    bump, sync, notify, supervisor, goTo: setTab, salesperson, setSalesperson, exchange, setExchange,
+    bump, sync, notify, supervisor, goTo: setTab, lock, salesperson, setSalesperson, exchange, setExchange,
   }
   const tabs: Array<[string, string]> = [['sell', 'Vender'], ...(config.dineIn ? [['tables', 'Mesas'] as [string, string]] : []), ['returns', 'Devoluciones'], ['customers', 'Clientes'], ['cash', 'Caja'], ['settings', 'Ajustes']]
 
@@ -184,7 +184,7 @@ function PairScreen({ engine, onPaired }: { engine: PosEngine; onPaired: () => v
 }
 
 function LockScreen({ engine, onUnlock }: { engine: PosEngine; onUnlock: (op: PosOperator, keys: DataKeys) => void }) {
-  const operators = engine.replica?.operators ?? []
+  const operators = (engine.replica?.operators ?? []).filter(canLogIn)
   const max = engine.replica?.config.maxPinAttempts ?? 5
   const [who, setWho] = useState<PosOperator | null>(null)
   const [error, setError] = useState('')

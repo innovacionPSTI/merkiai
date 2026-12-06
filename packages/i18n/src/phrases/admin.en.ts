@@ -2754,6 +2754,14 @@ const adminEn: Record<string, string> = {
   "Crédito por cambio": "Exchange credit",
   "A crédito": "On credit",
   "Tarjeta de regalo": "Gift card",
+  // E25 · HU-489/490
+  "Asesor (sin acceso a la caja)": "Salesperson (no register access)",
+  "Asesor": "Salesperson",
+  "Cierre de caja": "Register closing",
+  "Conteo a ciegas": "Blind count",
+  "El cajero no ve el efectivo esperado: cuenta, registra y solo después ve la diferencia.": "The cashier does not see the expected cash: they count, record and only then see the difference.",
+  "El cierre requiere supervisor": "Closing requires a supervisor",
+  "Cerrar la caja o cambiar de turno pide el PIN de un supervisor, que queda registrado en el arqueo.": "Closing the register or changing shifts asks for a supervisor PIN, recorded in the cash count.",
 }
 
 export default adminEn

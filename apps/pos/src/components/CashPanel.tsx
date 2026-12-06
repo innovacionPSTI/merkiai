@@ -37,7 +37,8 @@ export default function CashPanel() {
   const { engine, operator, money, decimals, supervisor, sync, notify, bump, devices } = usePos()
   const [float, setFloat] = useState('')
   const [move, setMove] = useState<'in' | 'out' | null>(null)
-  const [closing, setClosing] = useState(false)
+  const [closing, setClosing] = useState<null | 'close' | 'shift'>(null)
+  const blind = !!engine.replica?.config.blindCount
 
   const open = async () => {
     const amount = Math.max(0, num(float))
@@ -78,8 +79,10 @@ export default function CashPanel() {
             <div className="line"><span>Ventas ({sum.count})</span><strong>{money(sum.sales)}</strong></div>
             <div className="line"><span>Base</span><span>{money(sum.openingFloat)}</span></div>
             <div className="line"><span>Entradas / salidas</span><span>{money(sum.cashIn)} / −{money(sum.cashOut)}</span></div>
-            <div className="line"><span>Efectivo esperado</span><strong>{money(expected.cash ?? 0)}</strong></div>
-            {(Object.keys(sum.byMethod) as TenderMethod[]).map((m) => <div key={m} className="line"><span>{TENDER_METHODS[m]}</span><span>{money(sum.byMethod[m] ?? 0)}</span></div>)}
+            {/* HU-489 · con conteo a ciegas el cajero no ve el esperado antes de contar. */}
+            {!blind && <div className="line"><span>Efectivo esperado</span><strong>{money(expected.cash ?? 0)}</strong></div>}
+            {!blind && (Object.keys(sum.byMethod) as TenderMethod[]).map((m) => <div key={m} className="line"><span>{TENDER_METHODS[m]}</span><span>{money(sum.byMethod[m] ?? 0)}</span></div>)}
+            {blind && <p className="muted" style={{ margin: 0 }}>Conteo a ciegas: el esperado se muestra al cerrar.</p>}
           </div>
         </div>
         <div className="row">
@@ -87,7 +90,10 @@ export default function CashPanel() {
           <button className="btn big" style={{ flex: 1 }} onClick={() => setMove('out')}>Salida de efectivo</button>
         </div>
         <button className="btn" onClick={() => void drawer()}>Abrir cajón</button>
-        <button className="btn danger big" onClick={() => setClosing(true)}>Cerrar caja (arqueo)</button>
+        <div className="row">
+          <button className="btn big" style={{ flex: 1 }} onClick={() => setClosing('shift')}>Cambio de turno</button>
+          <button className="btn danger big" style={{ flex: 1 }} onClick={() => setClosing('close')}>Cerrar caja (arqueo)</button>
+        </div>
         <h2 style={{ fontSize: 16, margin: '8px 0 0' }}>Movimientos</h2>
         <div className="list">
           {engine.movements.filter((m) => m.sessionRef === engine.session!.ref).map((m, i) => (
@@ -96,7 +102,7 @@ export default function CashPanel() {
         </div>
       </div>
       {move && <MoveModal kind={move} onClose={() => setMove(null)} />}
-      {closing && <CloseModal expected={expected} onClose={() => setClosing(false)} />}
+      {closing && <CloseModal expected={expected} shift={closing === 'shift'} blind={blind} onClose={() => setClosing(null)} />}
     </div>
   )
 }
@@ -132,40 +138,78 @@ function MoveModal({ kind, onClose }: { kind: 'in' | 'out'; onClose: () => void 
   )
 }
 
-function CloseModal({ expected, onClose }: { expected: Partial<Record<TenderMethod, number>>; onClose: () => void }) {
-  const { engine, operator, money, decimals, sync, notify, bump, devices } = usePos()
+/**
+ * Cierre con arqueo (HU-420/489). `shift` = cambio de turno: cierra este arqueo y
+ * abre otro para el siguiente cajero (la base sugerida es el efectivo contado) y
+ * bloquea la caja. Con conteo a ciegas el esperado se ve solo después de registrar.
+ */
+function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Record<TenderMethod, number>>; shift: boolean; blind: boolean; onClose: () => void }) {
+  const { engine, operator, money, decimals, sync, notify, bump, devices, supervisor, lock } = usePos()
   const methods: TenderMethod[] = ['cash', ...(Object.keys(expected) as TenderMethod[]).filter((m) => m !== 'cash')]
   const [counted, setCounted] = useState<Record<string, string>>({})
   const [note, setNote] = useState('')
+  const [nextFloat, setNextFloat] = useState('')
+  const [result, setResult] = useState<{ total: number; byMethod: Partial<Record<TenderMethod, number>> } | null>(null)
+  const [error, setError] = useState('')
   const values = Object.fromEntries(methods.map((m) => [m, num(counted[m] ?? '')])) as Partial<Record<TenderMethod, number>>
   const diff = cashDifference(expected, values, decimals)
+  const show = !blind || !!result
   const close = async () => {
+    const cfg = engine.replica!.config
+    let supervisorId: number | null = null
+    if (cfg.closeRequiresSupervisor && operator.role !== 'supervisor') {
+      const sup = await supervisor(shift ? 'El cambio de turno requiere supervisor.' : 'El cierre de caja requiere supervisor.')
+      if (!sup) return setError('Cierre no autorizado.')
+      supervisorId = sup.id
+    } else if (cfg.closeRequiresSupervisor) supervisorId = operator.id
     const s = engine.session!
-    await engine.enqueue('cash_close', { sessionRef: s.ref, operatorId: operator.id, counted: values, ...(note.trim() ? { note: note.trim().slice(0, 300) } : {}) })
-    const r = engine.replica!.config
-    const lines = [r.storeName, r.locationName, 'CIERRE DE CAJA', `Cajero: ${operator.name}`, new Date().toLocaleString('es-CO'), '-'.repeat(devices.width),
+    await engine.enqueue('cash_close', { sessionRef: s.ref, operatorId: operator.id, counted: values, supervisorId, ...(note.trim() ? { note: `${shift ? 'Cambio de turno. ' : ''}${note.trim()}`.slice(0, 300) } : shift ? { note: 'Cambio de turno' } : {}) })
+    const lines = [cfg.storeName, cfg.locationName, shift ? 'CAMBIO DE TURNO' : 'CIERRE DE CAJA', `Cajero: ${operator.name}`, new Date().toLocaleString('es-CO'), '-'.repeat(devices.width),
       ...methods.map((m) => `${TENDER_METHODS[m]}: esperado ${money(expected[m] ?? 0)} / contado ${money(values[m] ?? 0)} / dif ${money(diff.byMethod[m] ?? 0)}`),
       '-'.repeat(devices.width), `Diferencia total: ${money(diff.total)}`, ...(note.trim() ? [`Nota: ${note.trim()}`] : [])]
     void devices.printer.print(lines)
     await engine.setSession(null)
+    if (shift) {
+      // Nuevo arqueo con la base que queda en caja; lo recibe el siguiente cajero.
+      const base = Math.max(0, nextFloat.trim() ? num(nextFloat) : values.cash ?? 0)
+      const ref = uuid()
+      await engine.enqueue('cash_open', { sessionRef: ref, operatorId: operator.id, openingFloat: base })
+      await engine.setSession({ ref, openedAt: new Date().toISOString(), operatorId: operator.id, openingFloat: base })
+    }
     sync(); bump()
-    // ADR-015 §2.11 · una versión nueva en espera se activa al cerrar caja (la cola queda guardada).
-    setTimeout(() => { if (!engine.session) applyUpdate() }, 2500)
-    notify(diff.total === 0 ? 'Caja cerrada y cuadrada' : `Caja cerrada con diferencia de ${money(diff.total)}`, diff.total === 0 ? 'ok' : 'error')
+    notify(diff.total === 0 ? (shift ? 'Turno cerrado y cuadrado' : 'Caja cerrada y cuadrada') : `${shift ? 'Turno cerrado' : 'Caja cerrada'} con diferencia de ${money(diff.total)}`, diff.total === 0 ? 'ok' : 'error')
+    if (blind) { setResult(diff); return }
+    finish()
+  }
+  const finish = () => {
     onClose()
+    if (shift) lock()
+    // ADR-015 §2.11 · una versión nueva en espera se activa al cerrar caja (la cola queda guardada).
+    else setTimeout(() => { if (!engine.session) applyUpdate() }, 2500)
+  }
+  if (result) {
+    return (
+      <Modal title={shift ? 'Turno cerrado' : 'Caja cerrada'} onClose={finish}>
+        {methods.map((m) => <div key={m} className="line row"><span style={{ flex: 1 }}>{TENDER_METHODS[m]}</span><span className="muted">esperado {money(expected[m] ?? 0)} · contado {money(values[m] ?? 0)}</span><strong className={result.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 110, textAlign: 'right' }}>{money(result.byMethod[m] ?? 0)}</strong></div>)}
+        <div className="line row"><strong style={{ flex: 1 }}>Diferencia total</strong><strong className={result.total ? 'error' : 'success'}>{money(result.total)}</strong></div>
+        <button className="btn primary big" onClick={finish}>{shift ? 'Entregar la caja' : 'Listo'}</button>
+      </Modal>
+    )
   }
   return (
-    <Modal title="Cerrar caja" onClose={onClose}>
-      <p className="muted" style={{ margin: 0 }}>Cuenta lo que hay en caja por cada medio de pago.</p>
+    <Modal title={shift ? 'Cambio de turno' : 'Cerrar caja'} onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{shift ? 'Cuenta la caja para cerrar tu turno; el siguiente cajero recibe la base que quede.' : 'Cuenta lo que hay en caja por cada medio de pago.'}</p>
       {methods.map((m) => (
         <div key={m} className="row">
           <label className="field" style={{ flex: 1 }}>{TENDER_METHODS[m]}<input className="input" inputMode="decimal" value={counted[m] ?? ''} onChange={(e) => setCounted({ ...counted, [m]: e.target.value })} /></label>
-          {counted[m] !== undefined && counted[m] !== '' && <span className={diff.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 140, textAlign: 'right' }}>esperado {money(expected[m] ?? 0)}<br />dif {money(diff.byMethod[m] ?? 0)}</span>}
+          {show && counted[m] !== undefined && counted[m] !== '' && <span className={diff.byMethod[m] ? 'error' : 'success'} style={{ minWidth: 140, textAlign: 'right' }}>esperado {money(expected[m] ?? 0)}<br />dif {money(diff.byMethod[m] ?? 0)}</span>}
         </div>
       ))}
+      {shift && <label className="field">Base para el siguiente turno<input className="input" inputMode="decimal" placeholder={money(values.cash ?? 0)} value={nextFloat} onChange={(e) => setNextFloat(e.target.value)} /></label>}
       <label className="field">Nota (opcional)<input className="input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <div className="line row"><strong style={{ flex: 1 }}>Diferencia total</strong><strong className={diff.total ? 'error' : 'success'}>{money(diff.total)}</strong></div>
-      <button className="btn danger big" onClick={() => void close()}>Cerrar caja</button>
+      {show && <div className="line row"><strong style={{ flex: 1 }}>Diferencia total</strong><strong className={diff.total ? 'error' : 'success'}>{money(diff.total)}</strong></div>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn danger big" onClick={() => void close()}>{shift ? 'Cerrar turno' : 'Cerrar caja'}</button>
     </Modal>
   )
 }

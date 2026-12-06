@@ -27,7 +27,8 @@ export const NON_CASH_TENDERS: TenderMethod[] = ['exchange_credit', 'credit', 'g
 /** Medios que el cajero puede elegir al cobrar. */
 export const CASHIER_TENDERS: TenderMethod[] = ['cash', 'card_terminal', 'transfer', 'other']
 
-export type OperatorRole = 'cashier' | 'supervisor'
+/** HU-490 · `seller` = asesor: atiende y se registra en la venta, pero no entra a la caja. */
+export type OperatorRole = 'cashier' | 'supervisor' | 'seller'
 
 // ── Réplica que baja a la caja ───────────────────────────────────────────────
 
@@ -79,7 +80,14 @@ export interface PosConfig {
   /** HU-486 · encabezado opcional del recibo (NIT, dirección…) y propinas sugeridas (%). */
   receiptHeader?: string | null
   tipPercents?: number[]
+  /** HU-489 · el cierre no muestra el esperado hasta registrar el conteo; y pide supervisor. */
+  blindCount?: boolean
+  closeRequiresSupervisor?: boolean
+  /** HU-491 · grupos de modificadores por producto (opciones con ajuste de precio). */
+  modifierGroups?: Record<number, PosModifierGroup[]>
 }
+
+export interface PosModifierGroup { id: number; name: string; min: number; max: number; required: boolean; options: Array<{ id: number; name: string; priceDelta: number }> }
 
 export interface PeripheralConfig {
   printer?: { adapter: 'browser' | 'agent' | 'none'; width?: 32 | 42 | 48; agentUrl?: string }
@@ -98,7 +106,8 @@ export interface PosSaleLine {
   unitPrice: number
   /** Precio de lista en la réplica al momento de la venta. */
   listPrice: number
-  modifiers?: Array<{ name: string; priceDelta: number }>
+  /** HU-491 · `id` = opción de modificador (para descontar su inventario en el servidor). */
+  modifiers?: Array<{ id?: number; name: string; priceDelta: number }>
   note?: string
 }
 
@@ -154,7 +163,7 @@ export interface ReturnPayload {
 }
 
 export interface CashOpenPayload { sessionRef: string; operatorId: number; openingFloat: number }
-export interface CashClosePayload { sessionRef: string; operatorId: number; counted: Partial<Record<TenderMethod, number>>; note?: string }
+export interface CashClosePayload { sessionRef: string; operatorId: number; counted: Partial<Record<TenderMethod, number>>; note?: string; supervisorId?: number | null }
 export interface CashMovementPayload { sessionRef: string; operatorId: number; supervisorId?: number | null; kind: 'in' | 'out'; amount: number; reason: string }
 export interface CustomerCreatePayload { name: string; documentType: string; documentNumber: string; email?: string | null; phone?: string | null; consentAt: string; operatorId: number }
 export interface KitchenTicketPayload { tableLabel?: string | null; items: Array<{ name: string; qty: number; modifiers?: string[]; note?: string }>; note?: string | null }
@@ -546,11 +555,13 @@ export interface PosSettings {
   tipPercents: number[]
   alertOfflineMinutes: number
   alertSessionHours: number
+  blindCount: boolean
+  closeRequiresSupervisor: boolean
 }
 
 export const DEFAULT_POS_SETTINGS: PosSettings = {
   maxDiscountPct: 10, lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: 12,
-  receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16,
+  receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16, blindCount: false, closeRequiresSupervisor: false,
 }
 
 /** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
@@ -571,6 +582,8 @@ export function normalizePosSettings(input: Partial<PosSettings> | null | undefi
     tipPercents: tips.length ? tips : d.tipPercents,
     alertOfflineMinutes: int(i.alertOfflineMinutes, d.alertOfflineMinutes, 10, 2880),
     alertSessionHours: int(i.alertSessionHours, d.alertSessionHours, 1, 72),
+    blindCount: typeof i.blindCount === 'boolean' ? i.blindCount : d.blindCount,
+    closeRequiresSupervisor: typeof i.closeRequiresSupervisor === 'boolean' ? i.closeRequiresSupervisor : d.closeRequiresSupervisor,
   }
 }
 
@@ -594,3 +607,28 @@ export function posSalesByDayAndMethod(tenders: Array<{ createdAt: string; metho
   return [...map].map(([k, e]) => { const [date, method] = k.split('|'); return { date, method: method as TenderMethod, amount: roundMoney(e.amount, decimals), tickets: e.orders.size } })
     .sort((a, b) => a.date.localeCompare(b.date) || a.method.localeCompare(b.method))
 }
+
+// ── Modificadores en la caja (HU-491) ────────────────────────────────────────
+
+/**
+ * Valida la selección de opciones contra los grupos del producto y devuelve los
+ * modificadores de la línea (en el orden de los grupos). PURA.
+ */
+export function applyModifierSelection(groups: PosModifierGroup[], selected: number[]): { error: string | null; modifiers: Array<{ id: number; name: string; priceDelta: number }> } {
+  const set = new Set(selected)
+  const modifiers: Array<{ id: number; name: string; priceDelta: number }> = []
+  for (const g of groups) {
+    const picked = g.options.filter((o) => set.has(o.id))
+    if (g.required && picked.length < 1) return { error: `Elige una opción de «${g.name}»`, modifiers: [] }
+    if (picked.length < g.min) return { error: `«${g.name}» requiere al menos ${g.min}`, modifiers: [] }
+    if (g.max > 0 && picked.length > g.max) return { error: `«${g.name}» permite máximo ${g.max}`, modifiers: [] }
+    modifiers.push(...picked.map((o) => ({ id: o.id, name: o.name, priceDelta: o.priceDelta })))
+  }
+  return { error: null, modifiers }
+}
+
+/** Clave para agrupar líneas iguales (misma variante y mismos modificadores). PURA. */
+export const modifiersKey = (m?: Array<{ id?: number; name: string }>) => (m ?? []).map((x) => x.id ?? x.name).sort().join(',')
+
+/** Operadores que pueden entrar a la caja (los asesores no). PURA. */
+export const canLogIn = (o: Pick<PosOperator, 'role'>) => o.role === 'cashier' || o.role === 'supervisor'
