@@ -254,7 +254,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `loyalty_points` por cliente, reglas de acumulación/redención, checkout
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** ✅ v347 (rama `feature/fidelizacion`) — migración `e17/106_loyalty` (`loyalty_programs` + libro `loyalty_ledger` con RLS: panel y lectura propia del cliente), feature `fidelizacion`. **AC-1:** acumulación en la base (trigger en `orders`) al aprobarse el pago: 1 punto por cada «monto por punto» pagado sin envío, en moneda base; reverso automático al cancelar o reembolsar; idempotente por pedido. **AC-2:** canje en Mi cuenta con la RPC atómica `redeem_loyalty_points` (bloqueo por cliente + clave de intento) que convierte puntos en **saldo a favor**; el checkout lo aplica server-side con su canje atómico (HU-148/298), así el descuento pasa por el mismo pipeline de valor almacenado. **AC-3:** saldo, equivalencia y movimientos en Mi cuenta; canje, cambios de reglas y ajustes en la auditoría; los puntos se incluyen en la exportación de datos del cliente (HU-151). **AC-4:** Clientes → Fidelización: reglas (activo, monto por punto, valor del punto, mínimo de canje), resumen (emitidos, canjeados, vigentes, saldo potencial), clientes con más puntos y consulta/ajuste por cliente. Pendiente: vencimiento de puntos y mostrar «ganarás X puntos» en el checkout.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

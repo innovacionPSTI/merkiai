@@ -8,6 +8,7 @@ import { getMachineDb } from '@/lib/machine-db'
 import { getT } from '@/lib/i18n-server'
 import { headers } from 'next/headers'
 import MembershipsPanel from '@/components/account/MembershipsPanel'
+import LoyaltyPanel from '@/components/account/LoyaltyPanel'
 import { membershipsForAccount } from '@/lib/account-memberships'
 
 export const metadata: Metadata = { title: 'Mi perfil' }
@@ -126,6 +127,8 @@ export default async function MiCuentaPage() {
           </div>
         </Link>
       </div>
+
+      <LoyaltyPanel />
 
       <MembershipsPanel initial={memberships} />
 

@@ -95,6 +95,15 @@ const en = {
       login_title: 'Content for registered users', login_hint: 'Sign in to see this page.', login_cta: 'Sign in',
       members_title: 'Members-only content', members_hint: 'This page is available to people with an active membership.', members_cta: 'See memberships',
     },
+    loyalty: {
+      title: 'My points', balance: '{points} points', value: 'Worth {amount} in store credit',
+      rule: 'You earn 1 point for every {amount} paid.', min: 'You can redeem from {min} points.',
+      redeem_label: 'Points to redeem', redeem: 'Redeem for store credit', redeeming: 'Redeeming…',
+      redeemed: 'Done! We added {amount} to your store credit. Use it at checkout on your next purchase.',
+      credit: 'Available store credit: {amount}', history: 'Activity', empty: 'No activity yet.',
+      r_earn: 'Purchase', r_reversal: 'Order cancelled or refunded', r_redeem: 'Redemption', r_adjust: 'Store adjustment',
+      error: 'We could not redeem your points. Please try again.', err_min: 'The minimum to redeem is {min} points.', err_balance: 'You do not have enough points.', err_disabled: 'The points program is not active.',
+    },
     memberships: {
       index_title: 'Plans and memberships', index_intro: 'Choose your plan and enroll online.', empty: 'No plans are available yet.', view: 'View plan',
       trial: '{days}-day free trial', installments: '{n} installments', indefinite: 'Until you cancel',

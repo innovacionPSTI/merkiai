@@ -99,6 +99,15 @@ const es = {
       login_title: 'Contenido para usuarios registrados', login_hint: 'Inicia sesión para ver esta página.', login_cta: 'Iniciar sesión',
       members_title: 'Contenido exclusivo para miembros', members_hint: 'Esta página está disponible para quienes tienen una membresía activa.', members_cta: 'Ver membresías',
     },
+    loyalty: {
+      title: 'Mis puntos', balance: '{points} puntos', value: 'Equivalen a {amount} en saldo a favor',
+      rule: 'Ganas 1 punto por cada {amount} pagados.', min: 'Puedes canjear desde {min} puntos.',
+      redeem_label: 'Puntos a canjear', redeem: 'Canjear por saldo a favor', redeeming: 'Canjeando…',
+      redeemed: '¡Listo! Sumamos {amount} a tu saldo a favor. Úsalo al pagar tu próxima compra.',
+      credit: 'Saldo a favor disponible: {amount}', history: 'Movimientos', empty: 'Aún no tienes movimientos.',
+      r_earn: 'Compra', r_reversal: 'Pedido cancelado o reembolsado', r_redeem: 'Canje', r_adjust: 'Ajuste de la tienda',
+      error: 'No pudimos canjear tus puntos. Inténtalo de nuevo.', err_min: 'El mínimo para canjear es {min} puntos.', err_balance: 'No tienes puntos suficientes.', err_disabled: 'El programa de puntos no está activo.',
+    },
     memberships: {
       index_title: 'Planes y membresías', index_intro: 'Elige tu plan e inscríbete en línea.', empty: 'Aún no hay planes disponibles.', view: 'Ver plan',
       trial: '{days} días de prueba gratis', installments: '{n} cuotas', indefinite: 'Hasta que canceles',

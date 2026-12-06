@@ -163,6 +163,8 @@ export const FEATURES = {
   MEMBERSHIPS: 'membresias',
   /** HU-330…332 · píxeles, atribución y email-marketing. */
   MARKETING: 'marketing',
+  /** HU-167 · programa de puntos (acumulación por compra y canje a saldo a favor). */
+  LOYALTY: 'fidelizacion',
 } as const
 
 /** Claves de límite (cuantitativas; null = ilimitado). */
@@ -197,6 +199,7 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: FEATURES.CERTIFICATES,   kind: 'feature', label: 'Certificados',               description: 'Certificados PDF con código de verificación pública.', default: false },
   { key: FEATURES.MEMBERSHIPS,    kind: 'feature', label: 'Membresías y matrículas',    description: 'Planes con cobro recurrente, estado de membresía y portal del cliente.', default: false },
   { key: FEATURES.MARKETING,      kind: 'feature', label: 'Marketing',                  description: 'Píxeles de medición, atribución de campañas y email-marketing.', default: false },
+  { key: FEATURES.LOYALTY,        kind: 'feature', label: 'Fidelización (puntos)',      description: 'Puntos por compra, canjeables como saldo a favor en el checkout.', default: false },
   { key: FEATURES.CONSIGNMENT,    kind: 'feature', label: 'Consignación',               description: 'Dejar mercancía a aliados que la venden y pagan de a poco, con devolución de lo no vendido (requiere multiubicación).', default: false },
   { key: FEATURES.QUOTES,         kind: 'feature', label: 'Cotizaciones y apartado',    description: 'Pedidos en borrador (cotización) convertibles a orden y apartado con abonos parciales.', default: false },
   { key: FEATURES.VIP_EARLY_ACCESS, kind: 'feature', label: 'Club VIP / acceso anticipado', description: 'Segmentos de clientes y campañas de venta exclusiva por tiempo limitado.', default: false },
