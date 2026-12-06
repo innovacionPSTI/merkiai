@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const APPS = ['web', 'admin', 'console']
+const APPS = ['web', 'admin', 'console', 'pos']
 // Inyectadas por la plataforma/runtime o solo de test: no se documentan.
 const IGNORE = new Set(['NODE_ENV', 'NEXT_RUNTIME', 'VERCEL_ENV', 'VERCEL_URL', 'CI', 'JEST_WORKER_ID'])
 // Alias retrocompatible en retiro (HU-364): documentado como CONSOLE_URL.

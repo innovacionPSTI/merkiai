@@ -39,6 +39,7 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
     allowMultiLocation?: boolean
     allowBlueprint?: boolean
     allowInventory?: boolean
+    allowPosDineIn?: boolean
   }
   const tenantId = String(body.tenantId ?? '').trim()
   if (!tenantId) {
@@ -60,7 +61,7 @@ export const POST = withInternalAuth(async (req: NextRequest) => {
     // HU-235: copiar el resto del preset (Tema/Template/categorías/productos).
     if (preset) {
       const applied = await applyPresetToStore(
-        tenantId, preset, { limits: body.limits, allowMultiLocation: body.allowMultiLocation, allowBlueprint: body.allowBlueprint, allowInventory: body.allowInventory }, db,
+        tenantId, preset, { limits: body.limits, allowMultiLocation: body.allowMultiLocation, allowBlueprint: body.allowBlueprint, allowInventory: body.allowInventory, allowPosDineIn: body.allowPosDineIn }, db,
       )
       results.preset = applied.results
     }

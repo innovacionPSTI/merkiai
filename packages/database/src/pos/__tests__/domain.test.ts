@@ -1,0 +1,147 @@
+import {
+  computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
+  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
+  type SalePayload, type PosCatalogItem,
+} from '../domain'
+
+const sale = (over: Partial<SalePayload> = {}): SalePayload => ({
+  ticket: 'C01-000001', sessionRef: 's1', operatorId: 1, lines: [{ variantId: 1, name: 'Café', qty: 2, unitPrice: 5000, listPrice: 5000 }],
+  discount: 0, tip: 0, tenders: [{ method: 'cash', amount: 20000 }], catalogVersion: 'v1', ...over,
+})
+
+describe('E25 · venta', () => {
+  it('totales con cambio solo del efectivo, descuento topado y propina', () => {
+    expect(computeSaleTotals(sale().lines, 0, 0, [{ method: 'cash', amount: 20000 }])).toMatchObject({ subtotal: 10000, total: 10000, change: 10000, due: 0 })
+    expect(computeSaleTotals(sale().lines, 99999, 1000, [{ method: 'card_terminal', amount: 1000 }])).toMatchObject({ discount: 10000, total: 1000, change: 0 })
+    expect(computeSaleTotals([{ qty: 1, unitPrice: 100, modifiers: [{ name: 'Extra', priceDelta: 20 }] }], 0, 0, [{ method: 'card_terminal', amount: 50 }, { method: 'cash', amount: 100 }])).toMatchObject({ total: 120, change: 30 })
+  })
+  it('valida la forma: líneas, medios, tiquete y pago completo', () => {
+    expect(validateSalePayload(sale())).toBeNull()
+    expect(validateSalePayload(sale({ lines: [] }))).toMatch(/líneas/)
+    expect(validateSalePayload(sale({ ticket: 'x' }))).toMatch(/tiquete/)
+    expect(validateSalePayload(sale({ tenders: [{ method: 'cash', amount: 5000 }] }))).toMatch(/incompleto/)
+    expect(validateSalePayload(sale({ tenders: [{ method: 'bitcoin' as never, amount: 20000 }] }))).toMatch(/medio/)
+  })
+  it('supervisor: descuento sobre el umbral o precio por debajo de lista', () => {
+    expect(saleNeedsSupervisor(sale({ discount: 500 }), 10)).toEqual([])
+    expect(saleNeedsSupervisor(sale({ discount: 2000 }), 10)).toEqual(['discount'])
+    expect(saleNeedsSupervisor(sale({ lines: [{ variantId: 1, name: 'x', qty: 1, unitPrice: 10, listPrice: 20 }] }), 10)).toEqual(['price_override'])
+  })
+  it('diferencias de precio contra el servidor', () => {
+    expect(priceMismatches(sale().lines, new Map([[1, 5000]]))).toEqual([])
+    expect(priceMismatches(sale().lines, new Map([[1, 5500]]))).toEqual([1])
+    expect(priceMismatches(sale().lines, new Map())).toEqual([1])
+  })
+  it('numeración y prefijos', () => {
+    expect(ticketNumber('C02', 15)).toBe('C02-000015')
+    expect(nextDevicePrefix(['C01', 'c03'])).toBe('C02')
+  })
+})
+
+describe('E25 · caja y alertas', () => {
+  it('esperado y diferencia por medio', () => {
+    const exp = expectedByMethod({ openingFloat: 100000, cashSales: 50000, changeGiven: 5000, cashIn: 0, cashOut: 10000, cashRefunds: 0, byMethod: { card_terminal: 80000 } })
+    expect(exp).toEqual({ card_terminal: 80000, cash: 135000 })
+    expect(cashDifference(exp, { cash: 134000, card_terminal: 80000 })).toEqual({ byMethod: { card_terminal: 0, cash: -1000 }, total: -1000 })
+  })
+  it('alertas: cola sin drenar, caja abierta, descuadre, sobreventa, precio y revocada con pendientes', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z')
+    const a = posAlerts({
+      now,
+      devices: [
+        { id: 1, name: 'C01', status: 'active', lastSeenAt: '2026-12-05T08:00:00Z', pendingEvents: 3 },
+        { id: 2, name: 'C02', status: 'active', lastSeenAt: '2026-12-05T11:59:00Z', pendingEvents: 3 },
+        { id: 3, name: 'C03', status: 'revoked', lastSeenAt: null, pendingEvents: 2 },
+      ],
+      openSessions: [{ id: 9, deviceName: 'C01', openedAt: '2026-12-04T10:00:00Z' }],
+      closedSessions: [{ id: 8, deviceName: 'C02', closedAt: '2026-12-05T10:00:00Z', difference: -500 }, { id: 7, deviceName: 'C02', closedAt: '2026-12-05T10:00:00Z', difference: 0 }],
+      flaggedOrders: [{ id: 5, ticket: 'C01-000009', flags: ['oversold', 'price_mismatch'] }],
+    })
+    expect(a.map((x) => x.kind).sort()).toEqual(['cash_difference', 'offline_queue', 'oversold', 'price_mismatch', 'revoked_pending', 'session_open'])
+  })
+})
+
+describe('E25 · recibo y periféricos', () => {
+  it('recibo de ancho fijo y bytes ESC/POS con cajón', () => {
+    const lines = receiptLines({ storeName: 'Tienda Ñandú', locationName: 'Centro', ticket: 'C01-000001', date: '2026-12-05 10:00', operator: 'Ana',
+      lines: [{ name: 'Café de origen especial', qty: 2, amount: 10000 }], totals: computeSaleTotals(sale().lines, 0, 0, sale().tenders), tenders: sale().tenders, footer: 'Gracias', money: (n) => `$${n}` }, 32)
+    expect(lines.every((l) => l.length <= 32)).toBe(true)
+    expect(lines.some((l) => l.startsWith('TOTAL'))).toBe(true)
+    expect(lines.some((l) => l.startsWith('Cambio'))).toBe(true)
+    const bytes = escposReceipt(lines, { openDrawer: true })
+    expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40])
+    expect([...bytes.slice(-5)]).toEqual(ESCPOS_OPEN_DRAWER)
+    expect([...bytes].every((b) => b < 256)).toBe(true)
+  })
+  it('detecta lecturas del escáner (rápidas y con Enter) y no el tecleo humano', () => {
+    const fast = [...'7701234567890'].map((k, i) => ({ key: k, t: i * 10 })).concat({ key: 'Enter', t: 140 })
+    expect(isScannerBurst(fast)).toBe('7701234567890')
+    const slow = [...'7701234'].map((k, i) => ({ key: k, t: i * 150 })).concat({ key: 'Enter', t: 1200 })
+    expect(isScannerBurst(slow)).toBeNull()
+  })
+  it('búsqueda: código exacto o términos sin tildes', () => {
+    const items = [{ variantId: 1, productId: 1, name: 'Café Tostado', variantLabel: '500 g', sku: 'CAF500', barcode: '770001', price: 1, stock: 1, allowBackorder: false, category: 'Café', image: null }] as PosCatalogItem[]
+    expect(searchCatalog(items, '770001')).toHaveLength(1)
+    expect(searchCatalog(items, 'cafe 500')).toHaveLength(1)
+    expect(searchCatalog(items, 'té')).toHaveLength(0)
+  })
+  it('división de cuenta', () => {
+    expect(splitEvenly(100, 3)).toEqual([33.33, 33.33, 33.34])
+    expect(splitEvenly(10000, 4, 0)).toEqual([2500, 2500, 2500, 2500])
+  })
+})
+
+describe('retail (HU-480…484)', () => {
+  const item = (variantId: number, options: Record<string, string> | null, stock = 1) => ({ variantId, productId: 7, name: 'Tenis', variantLabel: Object.values(options ?? {}).join(' / '), sku: `S${variantId}`, barcode: `S${variantId}`, price: 100, stock, allowBackorder: false, category: null, image: null, options })
+
+  it('crédito de cambio: prorratea el descuento global y topa a lo disponible', () => {
+    const sale = { lines: [{ variantId: 1, qty: 2, price: 100 }, { variantId: 2, qty: 1, price: 50 }], total: 225 } // 10 % de descuento
+    expect(exchangeCredit(sale, [{ variantId: 1, qty: 1 }], 0)).toBe(90)
+    expect(exchangeCredit(sale, [{ variantId: 1, qty: 5 }], 0)).toBe(180) // no más de lo vendido
+    expect(exchangeCredit({ ...sale, refunded: 200 }, [{ variantId: 1, qty: 2 }], 0)).toBe(25) // lo que queda
+    expect(exchangeCredit({ ...sale, tip: 25, total: 250 }, [{ variantId: 2, qty: 1 }], 0)).toBe(45) // la propina no cuenta como crédito
+  })
+
+  it('liquidación: cobra la diferencia o deja saldo a favor', () => {
+    expect(exchangeSettlement(90, 150, 0)).toEqual({ applied: 90, due: 60, leftover: 0 })
+    expect(exchangeSettlement(90, 60, 0)).toEqual({ applied: 60, due: 0, leftover: 30 })
+  })
+
+  it('matriz talla × color; con un atributo, una fila; sin atributos, por etiqueta', () => {
+    const vs = [item(1, { Talla: '40', Color: 'Negro' }), item(2, { Talla: '38', Color: 'Negro' }), item(3, { Talla: '40', Color: 'Blanco' }), item(4, { Talla: '39', Color: 'Blanco' })]
+    const m = variantMatrix(vs)
+    expect(m.rowKey).toBe('Talla')
+    expect(m.rows).toEqual(['38', '39', '40'])
+    expect(m.cols).toEqual(['Negro', 'Blanco'])
+    expect(m.cell.get('40||Blanco')?.variantId).toBe(3)
+    expect(m.cell.get('38||Blanco')).toBeUndefined()
+    const one = variantMatrix([item(1, { Talla: 'S' }), item(2, { Talla: 'M' })])
+    expect(one.colKey).toBeNull()
+    expect(one.cell.get('M||')?.variantId).toBe(2)
+    expect(variantMatrix([item(9, null)]).rows).toEqual([''].map(() => 'Tenis'))
+  })
+
+  it('agrupa por producto y arma el recibo de regalo sin precios', () => {
+    expect(groupByProduct([item(1, null), item(2, null)])).toHaveLength(1)
+    const g = giftReceiptLines({ storeName: 'Tienda', locationName: 'Centro', ticket: 'C01-000009', date: '1/1/2027', lines: [{ name: 'Tenis 40', qty: 1 }] }, 32)
+    expect(g.join('\n')).toContain('RECIBO DE REGALO')
+    expect(g.join('\n')).not.toMatch(/\$|100/)
+  })
+
+  it('el crédito por cambio no se ofrece al cajero', () => {
+    expect(CASHIER_TENDERS).not.toContain('exchange_credit')
+  })
+})
+
+describe('cartera en la caja (HU-457)', () => {
+  it('cupo: sin cupo no limita; con cupo compara contra lo disponible', () => {
+    expect(creditCheck(500, 10_000, null)).toEqual({ ok: true, available: null })
+    expect(creditCheck(600, 400, 1000)).toEqual({ ok: true, available: 400 })
+    expect(creditCheck(600, 401, 1000)).toEqual({ ok: false, available: 400 })
+    expect(creditCheck(1500, 1, 1000).available).toBe(0)
+  })
+  it('crédito y crédito por cambio no son dinero del arqueo', () => {
+    expect(NON_CASH_TENDERS).toEqual(expect.arrayContaining(['credit', 'exchange_credit']))
+    expect(CASHIER_TENDERS).not.toContain('credit')
+  })
+})

@@ -30,6 +30,8 @@ export async function seedTenantConfigViaAdmin(
     allowBlueprint?: boolean
     // HU-410: si el plan habilita el vertical de Operaciones.
     allowInventory?: boolean
+    // HU-427: si el plan habilita el servicio en sala del POS.
+    allowPosDineIn?: boolean
   },
 ): Promise<{ ok: boolean; error?: string }> {
   const base = (process.env.ADMIN_APP_URL ?? 'https://admin.merkiai.com').replace(/\/$/, '')
@@ -49,6 +51,7 @@ export async function seedTenantConfigViaAdmin(
         allowMultiLocation: input.allowMultiLocation,
         allowBlueprint: input.allowBlueprint,
         allowInventory: input.allowInventory,
+        allowPosDineIn: input.allowPosDineIn,
       }),
     })
     if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {

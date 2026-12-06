@@ -1,0 +1,945 @@
+/**
+ * E25 · ADR-015 · POS en el servidor: credenciales de caja, emparejamiento,
+ * cajeros con PIN derivado, réplica para la caja (catálogo, cajeros, mesas,
+ * clientes con autorización), procesamiento idempotente de eventos de
+ * sincronización y datos del panel (cajas, sesiones, tablero y alertas).
+ *
+ * Todo con el cliente RLS del tenant (máquina para la caja, panel para el admin).
+ * Las ventas son pedidos (`channel = 'pos'`): heredan ledger, reportes, webhooks,
+ * fidelización y facturación electrónica.
+ */
+import { createHash, pbkdf2Sync, randomBytes, randomInt } from 'crypto'
+import type { Db } from '../client'
+import { sealCredentials, openCredentials } from '../lib/secret-box'
+import { applyStockForOrder, restoreStockForOrder, restoreStockForLines, getStockForVariants } from '../lib/stock'
+import { resolveVariantConsumptions } from './sale-ledger'
+import { listMarkets, defaultMarket } from './markets'
+import { getStoreEmailSettings } from './store-config'
+import { listPriceLists, getPriceListItems, selectApplicableLists, resolveEffectivePrice } from './price-lists'
+import { getTaxSetup, getVariantTaxClasses, computeOrderTaxes } from './taxes'
+import { computeTax } from './market-pricing'
+import { createReturn, setReturnStatus } from './returns'
+import { registerRefund, completeRefund } from './refunds'
+import { logAudit } from './audit'
+import { createReceivableDocument, registerPayment } from './receivables'
+import { currencyDecimals } from '@merkiai/i18n'
+import {
+  POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
+  posAlerts, roundMoney, exchangeCredit, creditCheck, NON_CASH_TENDERS,
+  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
+  type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
+  type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
+  type OperatorRole, type PosAlert,
+} from '../pos/domain'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const t = (db: Db) => db as any
+
+// ── Credenciales ─────────────────────────────────────────────────────────────
+
+export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
+const hexTenant = (tenantId: string) => tenantId.replace(/-/g, '').toLowerCase()
+const uuidFromHex = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+
+/** Credencial de caja: `pos_<tenant>_<secreto>` (solo se guarda su hash). */
+export function newPosDeviceToken(tenantId: string): string {
+  return `pos_${hexTenant(tenantId)}_${randomBytes(24).toString('base64url')}`
+}
+
+export function tenantFromPosToken(token: string): string | null {
+  const m = /^pos_([0-9a-f]{32})_[A-Za-z0-9_-]{20,}$/.exec(token)
+  return m ? uuidFromHex(m[1]) : null
+}
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+/** Código de emparejamiento de un solo uso: `MKP-<tenant>-<8 caracteres>`. */
+export function newPairingCode(tenantId: string): string {
+  let s = ''
+  for (let i = 0; i < 8; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]
+  return `MKP-${hexTenant(tenantId)}-${s}`
+}
+
+export function tenantFromPairingCode(code: string): string | null {
+  const m = /^MKP-([0-9a-f]{32})-[A-Z2-9]{8}$/.exec(code.trim())
+  return m ? uuidFromHex(m[1]) : null
+}
+
+export const PIN_ITERATIONS = 120_000
+
+/** Valida el formato del PIN (4 a 8 dígitos, no triviales). PURA. */
+export function validatePin(pin: string): string | null {
+  if (!/^\d{4,8}$/.test(pin)) return 'El PIN debe tener entre 4 y 8 dígitos.'
+  if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) return 'El PIN es demasiado fácil de adivinar.'
+  return null
+}
+
+/** Derivación lenta del PIN (la caja la recalcula con WebCrypto para validarlo sin conexión). */
+export function hashPin(pin: string, saltB64: string, iterations = PIN_ITERATIONS): string {
+  return pbkdf2Sync(pin, Buffer.from(saltB64, 'base64'), iterations, 32, 'sha256').toString('base64')
+}
+
+// ── Panel: cajas ─────────────────────────────────────────────────────────────
+
+export interface PosDeviceRow {
+  id: number; location_id: number; name: string; prefix: string; status: 'pending' | 'active' | 'revoked' | 'blocked'
+  peripherals: PeripheralConfig; app_version: string | null; contract_version: number | null; pending_events: number
+  last_seen_at: string | null; paired_at: string | null; revoked_at: string | null; created_at: string
+  location_name?: string | null
+}
+
+const DEVICE_COLS = 'id, location_id, name, prefix, status, peripherals, app_version, contract_version, pending_events, last_seen_at, paired_at, revoked_at, created_at'
+
+export async function listPosDevices(db: Db, tenantId: string): Promise<PosDeviceRow[]> {
+  const { data } = await t(db).from('pos_devices').select(DEVICE_COLS).eq('tenant_id', tenantId).order('id')
+  const rows = (data ?? []) as PosDeviceRow[]
+  const ids = [...new Set(rows.map((r) => r.location_id))]
+  if (ids.length) {
+    const { data: locs } = await t(db).from('locations').select('id, name').in('id', ids)
+    const m = new Map(((locs ?? []) as Array<{ id: number; name: string }>).map((l) => [l.id, l.name]))
+    for (const r of rows) r.location_name = m.get(r.location_id) ?? null
+  }
+  return rows
+}
+
+/** Límites del plan (HU-427): cajas emparejadas y sedes con POS. PURA. */
+export function posLimitCheck(devices: Array<Pick<PosDeviceRow, 'status' | 'location_id'>>, newLocationId: number, limits: { maxDevices: number | null; maxLocations: number | null }): string | null {
+  const live = devices.filter((d) => d.status !== 'revoked')
+  if (limits.maxDevices != null && live.length >= limits.maxDevices) return `Tu plan permite ${limits.maxDevices} caja(s). Revoca una o amplía el plan.`
+  const locs = new Set(live.map((d) => d.location_id))
+  if (limits.maxLocations != null && !locs.has(newLocationId) && locs.size >= limits.maxLocations) return `Tu plan permite POS en ${limits.maxLocations} sede(s). Amplía el plan para activar otra sede.`
+  return null
+}
+
+export async function createPosDevice(db: Db, tenantId: string, input: { locationId: number; name: string }): Promise<PosDeviceRow> {
+  const name = input.name.trim().slice(0, 60)
+  if (name.length < 2) throw new Error('Escribe el nombre de la caja.')
+  const { data: existing } = await t(db).from('pos_devices').select('prefix').eq('tenant_id', tenantId)
+  const prefix = nextDevicePrefix(((existing ?? []) as Array<{ prefix: string }>).map((r) => r.prefix))
+  const { data, error } = await t(db).from('pos_devices').insert({
+    tenant_id: tenantId, location_id: input.locationId, name, prefix, data_key: sealCredentials({ dek: randomBytes(32).toString('base64') }),
+  }).select(DEVICE_COLS).single()
+  if (error) throw new Error('No se pudo crear la caja.')
+  return data as PosDeviceRow
+}
+
+/** Emite un código de emparejamiento (15 min, un solo uso); anula los anteriores. */
+export async function issuePairingCode(db: Db, tenantId: string, deviceId: number, ttlMinutes = 15): Promise<{ code: string; expiresAt: string }> {
+  const { data: dev } = await t(db).from('pos_devices').select('id, status').eq('tenant_id', tenantId).eq('id', deviceId).maybeSingle()
+  if (!dev) throw new Error('Caja no encontrada.')
+  if ((dev as { status: string }).status === 'revoked') throw new Error('La caja está revocada; crea una nueva.')
+  await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
+  const code = newPairingCode(tenantId)
+  const expiresAt = new Date(Date.now() + ttlMinutes * 60_000).toISOString()
+  const { error } = await t(db).from('pos_pairing_codes').insert({ tenant_id: tenantId, device_id: deviceId, code_hash: sha256(code), expires_at: expiresAt })
+  if (error) throw new Error('No se pudo generar el código.')
+  return { code, expiresAt }
+}
+
+export async function revokePosDevice(db: Db, tenantId: string, deviceId: number): Promise<void> {
+  const { error } = await t(db).from('pos_devices').update({ status: 'revoked', revoked_at: new Date().toISOString() }).eq('tenant_id', tenantId).eq('id', deviceId)
+  if (error) throw new Error('No se pudo revocar la caja.')
+  await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
+}
+
+export function normalizePeripherals(input: Record<string, unknown>): PeripheralConfig {
+  const p = (input.printer ?? {}) as Record<string, unknown>
+  const d = (input.drawer ?? {}) as Record<string, unknown>
+  const s = (input.scanner ?? {}) as Record<string, unknown>
+  const url = (v: unknown) => (typeof v === 'string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?(\/[\w\-./]*)?$/.test(v) ? v : undefined)
+  const width = [32, 42, 48].includes(Number(p.width)) ? (Number(p.width) as 32 | 42 | 48) : 42
+  return {
+    printer: { adapter: (['browser', 'agent', 'none'] as const).find((x) => x === p.adapter) ?? 'browser', width, agentUrl: url(p.agentUrl) },
+    drawer: { adapter: (['agent', 'none'] as const).find((x) => x === d.adapter) ?? 'none', agentUrl: url(d.agentUrl) },
+    scanner: { adapter: (['keyboard', 'camera', 'none'] as const).find((x) => x === s.adapter) ?? 'keyboard' },
+  }
+}
+
+export async function setPosDevicePeripherals(db: Db, tenantId: string, deviceId: number, peripherals: PeripheralConfig): Promise<void> {
+  const { error } = await t(db).from('pos_devices').update({ peripherals }).eq('tenant_id', tenantId).eq('id', deviceId)
+  if (error) throw new Error('No se pudo guardar la configuración.')
+}
+
+// ── Panel: cajeros ───────────────────────────────────────────────────────────
+
+export interface PosOperatorRow { id: number; name: string; role: OperatorRole; location_ids: number[] | null; active: boolean; created_at: string }
+
+export async function listPosOperators(db: Db, tenantId: string): Promise<PosOperatorRow[]> {
+  const { data } = await t(db).from('pos_operators').select('id, name, role, location_ids, active, created_at').eq('tenant_id', tenantId).order('name')
+  return (data ?? []) as PosOperatorRow[]
+}
+
+export async function createPosOperator(db: Db, tenantId: string, input: { name: string; role: OperatorRole; pin: string; locationIds?: number[] | null }): Promise<PosOperatorRow> {
+  const name = input.name.trim().slice(0, 60)
+  if (name.length < 2) throw new Error('Escribe el nombre del cajero.')
+  const bad = validatePin(input.pin)
+  if (bad) throw new Error(bad)
+  const salt = randomBytes(16).toString('base64')
+  const { data, error } = await t(db).from('pos_operators').insert({
+    tenant_id: tenantId, name, role: input.role === 'supervisor' ? 'supervisor' : 'cashier',
+    pin_salt: salt, pin_hash: hashPin(input.pin, salt), pin_iterations: PIN_ITERATIONS, location_ids: input.locationIds?.length ? input.locationIds : null,
+  }).select('id, name, role, location_ids, active, created_at').single()
+  if (error) throw new Error('No se pudo crear el cajero.')
+  return data as PosOperatorRow
+}
+
+export async function updatePosOperator(db: Db, tenantId: string, id: number, patch: { name?: string; role?: OperatorRole; pin?: string; active?: boolean; locationIds?: number[] | null }): Promise<void> {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  if (patch.name !== undefined) { const n = patch.name.trim().slice(0, 60); if (n.length < 2) throw new Error('Nombre inválido.'); row.name = n }
+  if (patch.role !== undefined) row.role = patch.role === 'supervisor' ? 'supervisor' : 'cashier'
+  if (patch.active !== undefined) row.active = !!patch.active
+  if (patch.locationIds !== undefined) row.location_ids = patch.locationIds?.length ? patch.locationIds : null
+  if (patch.pin !== undefined) {
+    const bad = validatePin(patch.pin)
+    if (bad) throw new Error(bad)
+    const salt = randomBytes(16).toString('base64')
+    Object.assign(row, { pin_salt: salt, pin_hash: hashPin(patch.pin, salt), pin_iterations: PIN_ITERATIONS })
+  }
+  const { error } = await t(db).from('pos_operators').update(row).eq('tenant_id', tenantId).eq('id', id)
+  if (error) throw new Error('No se pudo actualizar el cajero.')
+}
+
+// ── Panel: mesas ─────────────────────────────────────────────────────────────
+
+export async function listPosTables(db: Db, tenantId: string, locationId?: number): Promise<Array<PosTable & { location_id: number; active: boolean }>> {
+  let q = t(db).from('pos_tables').select('id, label, seats, location_id, active').eq('tenant_id', tenantId).order('label')
+  if (locationId) q = q.eq('location_id', locationId)
+  const { data } = await q
+  return (data ?? []) as Array<PosTable & { location_id: number; active: boolean }>
+}
+
+export async function createPosTable(db: Db, tenantId: string, input: { locationId: number; label: string; seats: number }): Promise<void> {
+  const label = input.label.trim().slice(0, 20)
+  if (!label) throw new Error('Escribe el nombre de la mesa.')
+  const { error } = await t(db).from('pos_tables').insert({ tenant_id: tenantId, location_id: input.locationId, label, seats: Math.max(1, Math.min(50, Math.trunc(input.seats) || 4)) })
+  if (error) throw new Error(String(error.message ?? '').includes('duplicate') ? 'Ya existe una mesa con ese nombre en la sede.' : 'No se pudo crear la mesa.')
+}
+
+export async function deletePosTable(db: Db, tenantId: string, id: number): Promise<void> {
+  await t(db).from('pos_tables').update({ active: false }).eq('tenant_id', tenantId).eq('id', id)
+}
+
+/** Siembra mesas por defecto para una sede (preset «Punto de venta», HU-427). Idempotente. */
+export async function seedPosTables(db: Db, tenantId: string, locationId: number, count: number): Promise<number> {
+  const existing = await listPosTables(db, tenantId, locationId)
+  const have = new Set(existing.map((x) => x.label))
+  let created = 0
+  for (let i = 1; i <= Math.min(Math.max(0, count), 60); i++) {
+    const label = `Mesa ${i}`
+    if (have.has(label)) continue
+    await createPosTable(db, tenantId, { locationId, label, seats: 4 }).then(() => { created++ }, () => undefined)
+  }
+  return created
+}
+
+// ── Caja: emparejar, autenticar, réplica ─────────────────────────────────────
+
+export type PairResult =
+  | { ok: true; token: string; device: { id: number; name: string; prefix: string; locationId: number; tenantId: string }; dataKey: string }
+  | { ok: false; reason: 'invalid' | 'expired' | 'used' | 'revoked' }
+
+export async function pairPosDevice(db: Db, tenantId: string, code: string, info: { appVersion?: string | null; contract?: number | null }): Promise<PairResult> {
+  const { data: pc } = await t(db).from('pos_pairing_codes').select('id, device_id, expires_at, used_at').eq('tenant_id', tenantId).eq('code_hash', sha256(code.trim())).maybeSingle()
+  if (!pc) return { ok: false, reason: 'invalid' }
+  const p = pc as { id: number; device_id: number; expires_at: string; used_at: string | null }
+  if (p.used_at) return { ok: false, reason: 'used' }
+  if (Date.parse(p.expires_at) < Date.now()) return { ok: false, reason: 'expired' }
+  const { data: dev } = await t(db).from('pos_devices').select('id, name, prefix, location_id, status, data_key').eq('tenant_id', tenantId).eq('id', p.device_id).maybeSingle()
+  if (!dev) return { ok: false, reason: 'invalid' }
+  const d = dev as { id: number; name: string; prefix: string; location_id: number; status: string; data_key: unknown }
+  if (d.status === 'revoked') return { ok: false, reason: 'revoked' }
+  const { data: claimed } = await t(db).from('pos_pairing_codes').update({ used_at: new Date().toISOString() }).eq('id', p.id).is('used_at', null).select('id')
+  if (!claimed?.length) return { ok: false, reason: 'used' }
+  const token = newPosDeviceToken(tenantId)
+  await t(db).from('pos_devices').update({ token_hash: sha256(token), status: 'active', paired_at: new Date().toISOString(), app_version: info.appVersion?.slice(0, 40) ?? null, contract_version: info.contract ?? null }).eq('id', d.id)
+  const dek = String(openCredentials(d.data_key).dek ?? '')
+  return { ok: true, token, device: { id: d.id, name: d.name, prefix: d.prefix, locationId: d.location_id, tenantId }, dataKey: dek }
+}
+
+export interface AuthedDevice { id: number; name: string; prefix: string; locationId: number; tenantId: string; status: string; peripherals: PeripheralConfig; dataKey: string }
+
+export async function authenticatePosDevice(db: Db, tenantId: string, token: string): Promise<AuthedDevice | { revoked: true } | null> {
+  const { data } = await t(db).from('pos_devices').select('id, name, prefix, location_id, status, peripherals, data_key').eq('tenant_id', tenantId).eq('token_hash', sha256(token)).maybeSingle()
+  if (!data) return null
+  const d = data as { id: number; name: string; prefix: string; location_id: number; status: string; peripherals: PeripheralConfig; data_key: unknown }
+  if (d.status === 'revoked' || d.status === 'blocked') return { revoked: true }
+  return { id: d.id, name: d.name, prefix: d.prefix, locationId: d.location_id, tenantId, status: d.status, peripherals: d.peripherals ?? {}, dataKey: String(openCredentials(d.data_key).dek ?? '') }
+}
+
+/** Registra el contacto de la caja (último contacto, pendientes que reporta, versión). */
+export async function touchPosDevice(db: Db, deviceId: number, info: { pending?: number; appVersion?: string | null; contract?: number | null }): Promise<void> {
+  await t(db).from('pos_devices').update({
+    last_seen_at: new Date().toISOString(),
+    ...(info.pending != null ? { pending_events: Math.max(0, Math.trunc(info.pending)) } : {}),
+    ...(info.appVersion ? { app_version: info.appVersion.slice(0, 40) } : {}),
+    ...(info.contract ? { contract_version: info.contract } : {}),
+  }).eq('id', deviceId)
+}
+
+export const isSupportedPosContract = (v: number) => POS_SUPPORTED_CONTRACTS.includes(v)
+
+const optionsOf = (attrs: unknown): Record<string, string> | null => {
+  if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) return null
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(attrs as Record<string, unknown>)) if (v != null && v !== '' && typeof v !== 'object') out[k] = String(v)
+  return Object.keys(out).length ? out : null
+}
+
+/**
+ * E25 · HU-481 · Disponible en una sede para variantes con inventario por sede
+ * (E18): variante → disponible. Solo incluye las que tienen presencia en el libro.
+ */
+async function locationAvailability(db: Db, variantIds: number[], locationId: number): Promise<Map<number, number>> {
+  const out = new Map<number, number>()
+  if (!variantIds.length) return out
+  const cons = await resolveVariantConsumptions(db, variantIds).catch(() => [])
+  const byItem = new Map<number, number[]>()
+  for (const c of cons) if (c.finished_stock_item_id != null) byItem.set(c.finished_stock_item_id, [...(byItem.get(c.finished_stock_item_id) ?? []), c.variant_id])
+  if (!byItem.size) return out
+  const { data } = await t(db).from('stock_item_available').select('stock_item_id, location_id, available').in('stock_item_id', [...byItem.keys()]).eq('location_id', locationId)
+  for (const r of (data ?? []) as Array<{ stock_item_id: number; available: number | string }>) {
+    for (const v of byItem.get(r.stock_item_id) ?? []) out.set(v, (out.get(v) ?? 0) + Number(r.available ?? 0))
+  }
+  return out
+}
+
+/** E25 · HU-482 · Disponible por sede de unas variantes (consulta en línea desde la caja). */
+export async function posStockByLocation(db: Db, tenantId: string, variantIds: number[]): Promise<Array<{ variantId: number; total: number | null; byLocation: Array<{ locationId: number; name: string; available: number }> }>> {
+  const ids = [...new Set(variantIds.filter((v) => Number.isInteger(v) && v > 0))].slice(0, 50)
+  if (!ids.length) return []
+  const [{ data: vrows }, cons, { data: locs }] = await Promise.all([
+    t(db).from('product_variants').select('id, stock').in('id', ids),
+    resolveVariantConsumptions(db, ids).catch(() => []),
+    t(db).from('locations').select('id, name').eq('tenant_id', tenantId).eq('active', true),
+  ])
+  const names = new Map(((locs ?? []) as Array<{ id: number; name: string }>).map((l) => [l.id, l.name]))
+  const itemOf = new Map<number, number>()
+  for (const c of cons) if (c.finished_stock_item_id != null) itemOf.set(c.variant_id, c.finished_stock_item_id)
+  const { data: avail } = itemOf.size ? await t(db).from('stock_item_available').select('stock_item_id, location_id, available').in('stock_item_id', [...new Set(itemOf.values())]) : { data: [] }
+  const rows = (avail ?? []) as Array<{ stock_item_id: number; location_id: number | null; available: number | string }>
+  return ((vrows ?? []) as Array<{ id: number; stock: number | null }>).map((v) => {
+    const item = itemOf.get(v.id)
+    const per = new Map<number, number>()
+    for (const r of rows) if (r.stock_item_id === item && r.location_id != null) per.set(r.location_id, (per.get(r.location_id) ?? 0) + Number(r.available ?? 0))
+    const byLocation = [...per].filter(([id]) => names.has(id)).map(([locationId, available]) => ({ locationId, name: names.get(locationId)!, available })).sort((a, b) => b.available - a.available)
+    return { variantId: v.id, total: byLocation.length ? byLocation.reduce((n, x) => n + x.available, 0) : v.stock, byLocation }
+  })
+}
+
+const variantLabelOf = (attrs: unknown, weight: string | null) => {
+  if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) return Object.values(attrs as Record<string, unknown>).filter(Boolean).join(' / ')
+  return weight ?? ''
+}
+
+export interface PosBootstrap {
+  config: PosConfig
+  catalog: PosCatalogItem[]
+  catalogVersion: string
+  operators: PosOperator[]
+  tables: PosTable[]
+  customers: PosCustomer[]
+  dataKey: string
+}
+
+export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { dineIn: boolean; credit?: boolean; customerMonths?: number } = { dineIn: false }): Promise<PosBootstrap> {
+  const tenantId = device.tenantId
+  const [markets, store, { data: loc }, { data: products }, lists, { data: ops }] = await Promise.all([
+    listMarkets(db, tenantId).catch(() => []),
+    getStoreEmailSettings(db).catch(() => null),
+    t(db).from('locations').select('id, name').eq('id', device.locationId).maybeSingle(),
+    t(db).from('products').select('id, name, active, images, category:categories(name), variants:product_variants(id, price, stock, sku, active, attributes, weight, image_url)').eq('tenant_id', tenantId).eq('active', true).limit(5000),
+    listPriceLists(db, { activeOnly: true }).catch(() => []),
+    t(db).from('pos_operators').select('id, name, role, pin_salt, pin_hash, pin_iterations, location_ids').eq('tenant_id', tenantId).eq('active', true),
+  ])
+  const market = defaultMarket(markets)
+  const currency = (market.currency || 'COP').toUpperCase()
+
+  // Listas de precio por canal «pos» o por la sede (HU-407).
+  const applicable = selectApplicableLists(lists, { channel: 'pos', location: String(device.locationId) })
+  const items = (await Promise.all(applicable.map((l) => getPriceListItems(db, l.id).catch(() => [])))).flat()
+  const priority = new Map(applicable.map((l) => [l.id, l.priority]))
+  const { data: stockRows } = await t(db).from('products').select('id, allow_backorder').eq('tenant_id', tenantId)
+  const backorder = new Map(((stockRows ?? []) as Array<{ id: number; allow_backorder: boolean }>).map((r) => [r.id, !!r.allow_backorder]))
+
+  const allVariantIds = ((products ?? []) as Array<{ variants: Array<{ id: number }> }>).flatMap((p) => (p.variants ?? []).map((v) => v.id))
+  const atLocation = await locationAvailability(db, allVariantIds, device.locationId).catch(() => new Map<number, number>())
+  const catalog: PosCatalogItem[] = []
+  for (const p of (products ?? []) as Array<{ id: number; name: string; images: unknown; category: { name: string } | null; variants: Array<{ id: number; price: number; stock: number | null; sku: string | null; active: boolean; attributes: unknown; weight: string | null; image_url: string | null }> }>) {
+    const img = Array.isArray(p.images) && typeof p.images[0] === 'string' ? (p.images[0] as string) : null
+    for (const v of p.variants ?? []) {
+      if (v.active === false) continue
+      catalog.push({
+        variantId: v.id, productId: p.id, name: p.name, variantLabel: variantLabelOf(v.attributes, v.weight), sku: v.sku, barcode: v.sku,
+        price: resolveEffectivePrice(Number(v.price), { productId: p.id, variantId: v.id, items, listPriority: priority }),
+        stock: atLocation.get(v.id) ?? v.stock, allowBackorder: backorder.get(p.id) ?? false, category: p.category?.name ?? null, image: v.image_url ?? img,
+        options: optionsOf(v.attributes),
+      })
+    }
+  }
+  const catalogVersion = sha256(JSON.stringify(catalog.map((c) => [c.variantId, c.price]))).slice(0, 16)
+
+  const operators: PosOperator[] = ((ops ?? []) as Array<{ id: number; name: string; role: OperatorRole; pin_salt: string; pin_hash: string; pin_iterations: number; location_ids: number[] | null }>)
+    .filter((o) => !o.location_ids?.length || o.location_ids.includes(device.locationId))
+    .map((o) => ({ id: o.id, name: o.name, role: o.role, pinSalt: o.pin_salt, pinHash: o.pin_hash, pinIterations: o.pin_iterations }))
+
+  const tables = opts.dineIn ? (await listPosTables(db, tenantId, device.locationId)).filter((x) => x.active).map(({ id, label, seats }) => ({ id, label, seats })) : []
+
+  // HU-429 · solo clientes con autorización vigente y actividad reciente; campos mínimos.
+  const months = opts.customerMonths ?? 12
+  const since = new Date(Date.now() - months * 30 * 86400_000).toISOString()
+  const { data: cust } = await t(db).from('customers').select('id, name, email, phone, document_type, document_number, credit_limit, updated_at').eq('tenant_id', tenantId).not('data_consent_at', 'is', null).gte('updated_at', since).order('updated_at', { ascending: false }).limit(3000)
+  const custRows = (cust ?? []) as Array<{ id: string; name: string | null; email: string; phone: string | null; document_type: string | null; document_number: string | null; credit_limit: number | null }>
+  // HU-457 · cupo y deuda abierta (solo si el plan incluye cartera).
+  const debts = new Map<string, number>()
+  if (opts.credit && custRows.length) {
+    const { data: bal } = await t(db).from('receivable_party_balances').select('party_id, balance').in('party_id', custRows.map((c) => c.id)).gt('balance', 0)
+    for (const b of (bal ?? []) as Array<{ party_id: string; balance: number }>) debts.set(b.party_id, Number(b.balance))
+  }
+  const customers: PosCustomer[] = custRows.map((c) => ({
+    id: c.id, name: c.name, documentType: c.document_type, documentNumber: c.document_number, email: c.email.endsWith('.invalid') ? null : c.email, phone: c.phone, storeCredit: 0, points: 0,
+    ...(opts.credit ? { creditLimit: c.credit_limit == null ? null : Number(c.credit_limit), debt: debts.get(c.id) ?? 0 } : {}),
+  }))
+
+  return {
+    config: {
+      storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: 10, dineIn: opts.dineIn, credit: !!opts.credit,
+      lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: 'Gracias por tu compra',
+    },
+    catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
+  }
+}
+
+// ── Sincronización ───────────────────────────────────────────────────────────
+
+interface SyncCtx { db: Db; device: AuthedDevice; actor: string; credit: boolean }
+
+class Reject extends Error {}
+const reject = (reason: string): never => { throw new Reject(reason) }
+
+async function sessionByRef(ctx: SyncCtx, ref: string): Promise<{ id: number; status: string; opening_float: number } | null> {
+  const { data } = await t(ctx.db).from('cash_sessions').select('id, status, opening_float').eq('tenant_id', ctx.device.tenantId).eq('client_ref', ref).maybeSingle()
+  return (data as { id: number; status: string; opening_float: number } | null) ?? null
+}
+
+async function operatorById(ctx: SyncCtx, id: number | null | undefined): Promise<{ id: number; name: string; role: OperatorRole } | null> {
+  if (!id) return null
+  const { data } = await t(ctx.db).from('pos_operators').select('id, name, role').eq('tenant_id', ctx.device.tenantId).eq('id', id).maybeSingle()
+  return (data as { id: number; name: string; role: OperatorRole } | null) ?? null
+}
+
+async function resolveCustomerId(ctx: SyncCtx, ref: string | null | undefined): Promise<{ id: string; name: string | null; email: string; phone: string | null } | null> {
+  if (!ref) return null
+  // Cliente creado sin conexión: su referencia es el eventId del alta.
+  const { data: ev } = await t(ctx.db).from('pos_sync_events').select('result').eq('tenant_id', ctx.device.tenantId).eq('event_id', ref).maybeSingle()
+  const id = (ev as { result?: { customerId?: string } } | null)?.result?.customerId ?? ref
+  const { data } = await t(ctx.db).from('customers').select('id, name, email, phone').eq('tenant_id', ctx.device.tenantId).eq('id', id).maybeSingle()
+  return (data as { id: string; name: string | null; email: string; phone: string | null } | null) ?? null
+}
+
+async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exchangeOf?: number } = {}): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const tenantId = device.tenantId
+  const p = ev.payload
+  const markets = await listMarkets(db, tenantId).catch(() => [])
+  const market = defaultMarket(markets)
+  const currency = (market.currency || 'COP').toUpperCase()
+  const decimals = currencyDecimals(currency)
+  const bad = validateSalePayload(p, decimals)
+  if (bad) reject(bad)
+  const session = await sessionByRef(ctx, p.sessionRef)
+  if (!session) reject('sesión de caja desconocida')
+  const operator = await operatorById(ctx, p.operatorId)
+  if (!operator) reject('cajero desconocido')
+  const supervisor = p.supervisorId ? await operatorById(ctx, p.supervisorId) : null
+  const authorized = supervisor?.role === 'supervisor'
+  const salesperson = p.salespersonId ? await operatorById(ctx, p.salespersonId) : null
+
+  // HU-457 · parte a crédito: requiere cartera en el plan y un cliente.
+  const creditAmount = roundMoney(p.tenders.filter((x) => x.method === 'credit').reduce((n, x) => n + x.amount, 0), decimals)
+  if (creditAmount > 0 && !ctx.credit) reject('el plan no incluye ventas a crédito')
+  if (creditAmount > 0 && !p.customerId) reject('la venta a crédito requiere un cliente')
+
+  const { data: existing } = await t(db).from('orders').select('id, order_number').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
+  if (existing) {
+    const ex = existing as { id: number; order_number: string }
+    const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, ex, creditAmount) : null
+    return { orderId: ex.id, orderNumber: ex.order_number, duplicate: true, ...(credit ? { receivable: credit } : {}) }
+  }
+
+  const flags: string[] = []
+  // Precio contra el catálogo del servidor (ADR-015 §2.7): se acepta, pero se marca.
+  const variantIds = [...new Set(p.lines.map((l) => l.variantId))]
+  const { data: vrows } = await t(db).from('product_variants').select('id, price, product_id').in('id', variantIds)
+  const lists = selectApplicableLists(await listPriceLists(db, { activeOnly: true }).catch(() => []), { channel: 'pos', location: String(device.locationId) })
+  const lItems = (await Promise.all(lists.map((l) => getPriceListItems(db, l.id).catch(() => [])))).flat()
+  const prio = new Map(lists.map((l) => [l.id, l.priority]))
+  const serverPrices = new Map(((vrows ?? []) as Array<{ id: number; price: number; product_id: number }>).map((v) => [v.id, resolveEffectivePrice(Number(v.price), { productId: v.product_id, variantId: v.id, items: lItems, listPriority: prio })]))
+  if (priceMismatches(p.lines, serverPrices).length && !authorized) flags.push('price_mismatch')
+  // Sobreventa: se vende igual (sin conexión no hay forma de saber) y se marca.
+  const stock = await getStockForVariants(variantIds).catch(() => [])
+  const need = new Map<number, number>()
+  for (const l of p.lines) need.set(l.variantId, (need.get(l.variantId) ?? 0) + l.qty)
+  if (stock.some((s) => !s.allow_backorder && s.stock < (need.get(s.variant_id) ?? 0))) flags.push('oversold')
+
+  const totals = computeSaleTotals(p.lines, p.discount ?? 0, p.tip ?? 0, p.tenders, decimals)
+  const goods = roundMoney(totals.subtotal - totals.discount, decimals)
+  // Impuestos: reglas por clase y sede (HU-149) o tarifa del mercado.
+  let tax = { tax: 0, total: goods }
+  let breakdown: unknown = null
+  let lineRates: number[] = []
+  const setup = await getTaxSetup(db, tenantId).catch(() => ({ active: false, rules: [], defaultClassId: null, classes: [] }))
+  if (setup.active) {
+    const classes = await getVariantTaxClasses(db, variantIds).catch(() => new Map<number, number | null>())
+    const r = computeOrderTaxes({
+      lines: p.lines.map((l) => ({ amount: l.qty * (l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0)), taxClassId: classes.get(l.variantId) ?? null })),
+      shipping: 0, discount: totals.discount, destination: { country: market.countries?.[0] ?? 'CO' }, rules: setup.rules, defaultClassId: setup.defaultClassId,
+      pricesIncludeTax: market.tax_included ?? true, decimals,
+    })
+    tax = { tax: r.tax, total: r.total }; breakdown = r.breakdown; lineRates = r.lineRates
+  } else if (market.tax_rate) {
+    tax = computeTax(goods, { tax_rate: market.tax_rate, tax_included: market.tax_included, currency })
+  }
+  if (!(market.tax_included ?? true) && tax.total !== goods) flags.push('tax_added')
+
+  const customer = await resolveCustomerId(ctx, p.customerId)
+  if (creditAmount > 0 && !customer) reject('cliente de la venta a crédito no encontrado')
+  if (creditAmount > 0) {
+    const { data: party } = await t(db).from('customers').select('credit_limit').eq('id', customer!.id).maybeSingle()
+    const { data: bal } = await t(db).from('receivable_party_balances').select('balance').eq('party_id', customer!.id).maybeSingle()
+    const limit = (party as { credit_limit: number | null } | null)?.credit_limit
+    // La venta ya ocurrió en la caja: si supera el cupo se registra igual y se marca (la caja pide supervisor).
+    if (!creditCheck(Number((bal as { balance?: number } | null)?.balance ?? 0), creditAmount, limit == null ? null : Number(limit)).ok) flags.push('credit_limit')
+  }
+  const { data: loc } = await t(db).from('locations').select('name').eq('id', device.locationId).maybeSingle()
+  const { data: num, error: numErr } = await t(db).rpc('generate_order_number')
+  if (numErr || !num) throw new Error('No se pudo generar el número de pedido')
+  const items = p.lines.map((l, i) => ({
+    variant_id: l.variantId, product_name: l.name, variant_label: [l.variantLabel, ...(l.modifiers ?? []).map((m) => m.name)].filter(Boolean).join(' · '),
+    qty: l.qty, price: roundMoney(l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0), decimals),
+    ...(lineRates[i] != null ? { tax_rate: lineRates[i] } : {}), ...(l.note ? { note: l.note.slice(0, 200) } : {}),
+  }))
+  const { data: order, error } = await t(db).from('orders').insert({
+    tenant_id: tenantId, order_number: num, client_ref: ev.eventId, channel: 'pos', pos_device_id: device.id, cash_session_id: session!.id,
+    pos_operator_id: operator!.id, salesperson_id: salesperson?.id ?? operator!.id, pos_ticket: p.ticket, customer_id: customer?.id ?? null,
+    ...(extra.exchangeOf ? { exchange_of: extra.exchangeOf } : {}),
+    customer_name: customer?.name ?? 'Cliente de mostrador', customer_email: customer?.email ?? 'mostrador@pos.invalid', customer_phone: customer?.phone ?? null,
+    shipping_addr: { address: (loc as { name?: string } | null)?.name ?? 'Punto de venta', city: '', department: '' },
+    items, subtotal: totals.subtotal, shipping_cost: 0, discount: totals.discount, total: roundMoney(tax.total + totals.tip, decimals), tip_amount: totals.tip,
+    currency, tax_amount: tax.tax, ...(breakdown ? { tax_breakdown: breakdown } : {}),
+    payment_method: 'manual', payment_status: 'approved', status: 'delivered', fulfillment_method: 'pickup', fulfillment_location_id: device.locationId,
+    pickup_location_id: device.locationId, billing: p.billing ?? null, table_label: p.tableLabel?.slice(0, 20) ?? null, pos_flags: flags,
+    created_at: ev.occurredAt,
+  }).select('id, order_number').single()
+  if (error) {
+    if (String(error.message ?? '').includes('duplicate')) {
+      const { data: again } = await t(db).from('orders').select('id, order_number').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
+      if (again) return { orderId: (again as { id: number }).id, orderNumber: (again as { order_number: string }).order_number, duplicate: true }
+    }
+    throw new Error(`No se pudo registrar la venta: ${error.message}`)
+  }
+  const o = order as { id: number; order_number: string }
+  const change = totals.change
+  let changeLeft = change
+  await t(db).from('pos_tenders').insert(p.tenders.map((x) => {
+    const c = x.method === 'cash' && changeLeft > 0 ? Math.min(changeLeft, x.amount) : 0
+    changeLeft -= c
+    return { tenant_id: tenantId, order_id: o.id, method: x.method, amount: roundMoney(x.amount, decimals), change: roundMoney(c, decimals), reference: x.reference?.slice(0, 60) ?? null }
+  }))
+  await applyStockForOrder(o.order_number).catch(() => undefined)
+  const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, o, creditAmount) : null
+  return { orderId: o.id, orderNumber: o.order_number, flags, ...(credit ? { receivable: credit } : {}) }
+}
+
+/**
+ * HU-457 · Documento de cartera por la parte a crédito de una venta POS. Una
+ * línea libre (el inventario ya lo descontó la venta) y sin bloqueo por cupo:
+ * la venta ya ocurrió. Idempotente por el eventId.
+ */
+async function ensureCreditDocument(ctx: SyncCtx, ev: PosEvent<SalePayload>, order: { id: number; order_number: string }, amount: number): Promise<string> {
+  const customer = await resolveCustomerId(ctx, ev.payload.customerId)
+  if (!customer) reject('cliente de la venta a crédito no encontrado')
+  const doc = await createReceivableDocument(ctx.db, ctx.device.tenantId, {
+    party_id: customer!.id, modality: 'credit_sale', client_ref: ev.eventId, order_id: order.id, allow_over_limit: true,
+    lines: [{ kind: 'free', description: `Venta POS ${ev.payload.ticket} (${order.order_number})`, qty: 1, unit_price: amount }],
+    location_id: ctx.device.locationId, notes: `Caja ${ctx.device.prefix} · tiquete ${ev.payload.ticket}`, created_by: ctx.actor,
+  }, new Date(ev.occurredAt))
+  return doc.number
+}
+
+const receivableMethod = (m: CashInMethod) => (m === 'card_terminal' ? 'card' : m === 'transfer' ? 'transfer' : 'cash') as 'cash' | 'card' | 'transfer'
+
+/** HU-457 · Ingreso de caja (abono o anticipo) que suma al arqueo, por medio. */
+async function recordCashIn(ctx: SyncCtx, ev: PosEvent, sessionRef: string, amount: number, method: CashInMethod, reason: string, operatorId: number) {
+  const session = await sessionByRef(ctx, sessionRef)
+  if (!session) reject('sesión de caja desconocida')
+  const { data: mv } = await t(ctx.db).from('cash_movements').select('id').eq('tenant_id', ctx.device.tenantId).eq('client_ref', ev.eventId).maybeSingle()
+  if (mv) return
+  const { error } = await t(ctx.db).from('cash_movements').insert({ tenant_id: ctx.device.tenantId, session_id: session!.id, client_ref: ev.eventId, kind: 'in', method, amount, reason: reason.slice(0, 200), operator_id: operatorId, created_at: ev.occurredAt })
+  if (error && !String(error.message).includes('duplicate')) throw new Error(error.message)
+}
+
+async function handleReceivablePayment(ctx: SyncCtx, ev: PosEvent<ReceivablePaymentPayload>): Promise<Record<string, unknown>> {
+  const p = ev.payload
+  if (!ctx.credit) reject('el plan no incluye cartera')
+  if (!(p.amount > 0)) reject('monto inválido')
+  if (!['cash', 'card_terminal', 'transfer'].includes(p.method)) reject('medio de pago inválido')
+  if (!(await sessionByRef(ctx, p.sessionRef))) reject('sesión de caja desconocida')
+  const customer = await resolveCustomerId(ctx, p.customerId)
+  if (!customer) reject('cliente no encontrado')
+  const r = await registerPayment(ctx.db, ctx.device.tenantId, {
+    party_id: customer!.id, amount: p.amount, method: receivableMethod(p.method), reference: p.reference?.slice(0, 60) || `Caja ${ctx.device.prefix}`,
+    note: 'Abono en caja', op_key: `pos:${ev.eventId}`, created_by: ctx.actor,
+  }, new Date(ev.occurredAt))
+  await recordCashIn(ctx, ev, p.sessionRef, p.amount, p.method, `Abono cartera · ${customer!.name ?? 'cliente'}`, p.operatorId)
+  return { applied: r.applied, surplus: r.surplus }
+}
+
+async function handleLayaway(ctx: SyncCtx, ev: PosEvent<LayawayPayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const p = ev.payload
+  if (!ctx.credit) reject('el plan no incluye apartados')
+  if (!Array.isArray(p.lines) || !p.lines.length) reject('apartado sin productos')
+  if (!(p.advance >= 0)) reject('anticipo inválido')
+  if (!(await sessionByRef(ctx, p.sessionRef))) reject('sesión de caja desconocida')
+  const customer = await resolveCustomerId(ctx, p.customerId)
+  if (!customer) reject('el apartado requiere un cliente')
+  // Variantes enlazadas a inventario se reservan; las demás quedan como línea libre.
+  const { data: vrows } = await t(db).from('product_variants').select('id, stock_item_id').in('id', [...new Set(p.lines.map((l) => l.variantId))])
+  const itemOf = new Map(((vrows ?? []) as Array<{ id: number; stock_item_id: number | null }>).map((v) => [v.id, v.stock_item_id]))
+  let doc
+  try {
+    doc = await createReceivableDocument(db, device.tenantId, {
+      party_id: customer!.id, modality: 'layaway', client_ref: ev.eventId, location_id: device.locationId, created_by: ctx.actor, allow_over_limit: true,
+      lines: p.lines.map((l) => {
+        const sid = itemOf.get(l.variantId) ?? null
+        return { kind: sid ? 'item' as const : 'free' as const, stock_item_id: sid, variant_id: l.variantId, description: l.name.slice(0, 200), qty: l.qty, unit_price: l.unitPrice }
+      }),
+      advance: p.advance > 0 ? { amount: p.advance, method: receivableMethod(p.method), reference: `Caja ${device.prefix}` } : null,
+      notes: `Apartado en caja ${device.prefix}${p.note ? ` · ${p.note}` : ''}`.slice(0, 300),
+    }, new Date(ev.occurredAt))
+  } catch (e) { reject((e as Error).message) }
+  if (p.advance > 0) await recordCashIn(ctx, ev, p.sessionRef, p.advance, p.method, `Anticipo apartado ${doc!.number}`, p.operatorId)
+  return { document: doc!.number, expiresAt: doc!.reservation_expires_at }
+}
+
+async function handleReturn(ctx: SyncCtx, ev: PosEvent<ReturnPayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const tenantId = device.tenantId
+  const p = ev.payload
+  const supervisor = await operatorById(ctx, p.supervisorId)
+  if (supervisor?.role !== 'supervisor') reject('la devolución requiere autorización de un supervisor')
+  if (!(p.amount > 0)) reject('monto inválido')
+  if (!p.reason || p.reason.trim().length < 3) reject('falta el motivo')
+  let q = t(db).from('orders').select('id, order_number, total, items, customer_id, refunded_amount').eq('tenant_id', tenantId)
+  q = p.saleRef ? q.eq('client_ref', p.saleRef) : q.eq('pos_ticket', p.ticket ?? '')
+  const { data: order } = await q.maybeSingle()
+  if (!order) reject('venta no encontrada')
+  const o = order as { id: number; order_number: string; total: number; items: Array<{ variant_id: number; qty: number }>; customer_id: string | null; refunded_amount: number }
+  const session = await sessionByRef(ctx, p.sessionRef)
+  if (!session) reject('sesión de caja desconocida')
+
+  const note = `POS ${device.prefix} · evento ${ev.eventId}`
+  const { data: prevRet } = await t(db).from('order_returns').select('id').eq('tenant_id', tenantId).eq('order_id', o.id).eq('note', note).maybeSingle()
+  const ret = prevRet ? { ok: true, id: (prevRet as { id: number }).id, existed: true } : { ...(await createReturn(db, { order_id: o.id, order_number: o.order_number, reason: p.reason.slice(0, 200), note }, tenantId)), existed: false }
+  // Reposición: la total repone todo el pedido (idempotente); la parcial, solo las unidades devueltas (HU-480).
+  const full = !p.lines?.length || (o.items ?? []).every((it) => (p.lines ?? []).some((l) => l.variantId === it.variant_id && l.qty >= it.qty))
+  if (ret.ok && ret.id && !ret.existed) {
+    if (full) await restoreStockForOrder(o.order_number).catch(() => undefined)
+    else await restoreStockForLines(o.order_number, (p.lines ?? []).map((l) => ({ variant_id: l.variantId, qty: Math.min(l.qty, (o.items ?? []).find((it) => it.variant_id === l.variantId)?.qty ?? 0) })), ev.eventId).catch(() => undefined)
+    await setReturnStatus(db, ret.id, 'approved', { restocked: true })
+  }
+  const method = p.method === 'store_credit' ? 'store_credit' : 'manual'
+  const reg = await registerRefund(db, { tenantId, orderId: o.id, amount: p.amount, method, idempotencyKey: `pos-${ev.eventId}`, returnId: ret.id ?? null, reason: p.reason, note: `POS ${device.prefix}`, actor: ctx.actor })
+  if ('reason' in reg) reject(reg.reason === 'amount' ? 'el monto supera lo disponible para devolver' : reg.reason === 'no_customer' ? 'la venta no tiene cliente para saldo a favor' : 'no se pudo registrar el reembolso')
+  if ('id' in reg && method === 'manual' && reg.status === 'pending') await completeRefund(db, { tenantId, refundId: reg.id, status: 'succeeded', provider: p.method === 'cash' ? 'pos_efectivo' : 'pos_datafono' })
+  if (p.method === 'cash') {
+    await t(db).from('cash_movements').insert({ tenant_id: tenantId, session_id: session!.id, client_ref: ev.eventId, kind: 'out', amount: p.amount, reason: `Devolución ${o.order_number}`, operator_id: p.operatorId, created_at: ev.occurredAt })
+  }
+  return { orderNumber: o.order_number, returnId: ret.id ?? null, restocked: full }
+}
+
+/**
+ * HU-480 · Cambio: venta nueva (pagada en parte con el crédito) + devolución de
+ * las unidades sobre el tiquete original + reembolsos que registran el crédito
+ * aplicado y el saldo a favor. Idempotente por eventId.
+ */
+async function handleExchange(ctx: SyncCtx, ev: PosEvent<ExchangePayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const tenantId = device.tenantId
+  const p = ev.payload
+  if (!p?.sale || !Array.isArray(p.returnLines) || !p.returnLines.some((l) => l.qty > 0)) reject('cambio sin unidades devueltas')
+  if (!p.reason || p.reason.trim().length < 3) reject('falta el motivo')
+  const market = defaultMarket(await listMarkets(db, tenantId).catch(() => []))
+  const decimals = currencyDecimals((market.currency || 'COP').toUpperCase())
+  let q = t(db).from('orders').select('id, order_number, total, tip_amount, items, refunded_amount').eq('tenant_id', tenantId)
+  q = p.originalRef ? q.eq('client_ref', p.originalRef) : q.eq('pos_ticket', p.originalTicket ?? '')
+  const { data: orig } = await q.maybeSingle()
+  if (!orig) reject('venta original no encontrada')
+  const o = orig as { id: number; order_number: string; total: number; tip_amount: number | null; items: Array<{ variant_id: number; qty: number; price: number }>; refunded_amount: number | null }
+
+  // Si ya se aplicó (reintento), el crédito ya consumido no debe volver a contar.
+  const { data: done } = await t(db).from('orders').select('id').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
+  const credit = exchangeCredit({ lines: (o.items ?? []).map((i) => ({ variantId: i.variant_id, qty: i.qty, price: Number(i.price) })), total: Number(o.total), tip: Number(o.tip_amount ?? 0), refunded: done ? 0 : Number(o.refunded_amount ?? 0) }, p.returnLines, decimals)
+  const applied = roundMoney(p.sale.tenders.filter((x) => x.method === 'exchange_credit').reduce((n, x) => n + x.amount, 0), decimals)
+  const leftover = roundMoney(Math.max(0, p.leftover ?? 0), decimals)
+  const tol = 1 / 10 ** decimals
+  if (!(credit > 0)) reject('no queda saldo por devolver en el tiquete original')
+  if (applied + leftover > credit + tol) reject('el crédito supera el valor de lo devuelto')
+  if (leftover > 0 && p.leftoverMethod !== 'store_credit') {
+    const sup = await operatorById(ctx, p.sale.supervisorId)
+    if (sup?.role !== 'supervisor') reject('devolver dinero en un cambio requiere supervisor')
+  }
+
+  // 1) Venta nueva (idempotente por client_ref).
+  const sale = await handleSale(ctx, { ...ev, type: 'sale', payload: p.sale }, { exchangeOf: o.id })
+
+  // 2) Devolución sobre el original + reposición de las unidades (una sola vez).
+  const note = `POS ${device.prefix} · cambio ${ev.eventId}`
+  const { data: prevRet } = await t(db).from('order_returns').select('id').eq('tenant_id', tenantId).eq('order_id', o.id).eq('note', note).maybeSingle()
+  let returnId = (prevRet as { id: number } | null)?.id ?? null
+  if (!returnId) {
+    const ret = await createReturn(db, { order_id: o.id, order_number: o.order_number, reason: `Cambio: ${p.reason}`.slice(0, 200), note }, tenantId)
+    returnId = ret.id ?? null
+    if (returnId) {
+      const lines = p.returnLines.map((l) => ({ variant_id: l.variantId, qty: Math.min(l.qty, (o.items ?? []).find((it) => it.variant_id === l.variantId)?.qty ?? 0) }))
+      await restoreStockForLines(o.order_number, lines, ev.eventId).catch(() => undefined)
+      await setReturnStatus(db, returnId, 'approved', { restocked: true })
+    }
+  }
+
+  // 3) Reembolsos: el crédito usado en la venta nueva y el saldo que sobra.
+  const refund = async (amount: number, method: 'manual' | 'store_credit', key: string, provider: string) => {
+    if (!(amount > 0)) return
+    const reg = await registerRefund(db, { tenantId, orderId: o.id, amount, method, idempotencyKey: key, returnId, reason: `Cambio · ${p.reason}`.slice(0, 200), note: `POS ${device.prefix}`, actor: ctx.actor })
+    if ('reason' in reg) reject(reg.reason === 'amount' ? 'el crédito supera lo disponible para devolver' : reg.reason === 'no_customer' ? 'el saldo a favor requiere un cliente en la venta original' : 'no se pudo registrar el reembolso del cambio')
+    if ('id' in reg && method === 'manual' && reg.status === 'pending') await completeRefund(db, { tenantId, refundId: reg.id, status: 'succeeded', provider })
+  }
+  await refund(applied, 'manual', `pos-x-${ev.eventId}`, 'pos_cambio')
+  if (leftover > 0) {
+    const m = p.leftoverMethod ?? 'cash'
+    await refund(leftover, m === 'store_credit' ? 'store_credit' : 'manual', `pos-x-${ev.eventId}-saldo`, m === 'cash' ? 'pos_efectivo' : 'pos_datafono')
+    if (m === 'cash') {
+      const session = await sessionByRef(ctx, p.sale.sessionRef)
+      if (session) {
+        const { data: mv } = await t(db).from('cash_movements').select('id').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
+        if (!mv) await t(db).from('cash_movements').insert({ tenant_id: tenantId, session_id: session.id, client_ref: ev.eventId, kind: 'out', amount: leftover, reason: `Cambio ${o.order_number}`, operator_id: p.sale.operatorId, created_at: ev.occurredAt })
+      }
+    }
+  }
+  return { ...sale, originalOrder: o.order_number, credit, applied, leftover, returnId }
+}
+
+async function sessionSummary(ctx: SyncCtx, sessionId: number, openingFloat: number, decimals: number) {
+  const { db, device } = ctx
+  const { data: orders } = await t(db).from('orders').select('id').eq('tenant_id', device.tenantId).eq('cash_session_id', sessionId)
+  const ids = ((orders ?? []) as Array<{ id: number }>).map((o) => o.id)
+  const { data: tenders } = ids.length ? await t(db).from('pos_tenders').select('method, amount, change').eq('tenant_id', device.tenantId).in('order_id', ids) : { data: [] }
+  const { data: moves } = await t(db).from('cash_movements').select('kind, amount, reason, method').eq('tenant_id', device.tenantId).eq('session_id', sessionId)
+  const byMethod: Partial<Record<TenderMethod, number>> = {}
+  let cashSales = 0, changeGiven = 0
+  for (const x of (tenders ?? []) as Array<{ method: TenderMethod; amount: number; change: number }>) {
+    if (NON_CASH_TENDERS.includes(x.method)) continue
+    if (x.method === 'cash') { cashSales += Number(x.amount); changeGiven += Number(x.change) } else byMethod[x.method] = roundMoney((byMethod[x.method] ?? 0) + Number(x.amount), decimals)
+  }
+  let cashIn = 0, cashOut = 0
+  for (const m of (moves ?? []) as Array<{ kind: 'in' | 'out'; amount: number; method?: TenderMethod | null }>) {
+    // HU-457 · abonos/anticipos con datáfono o transferencia van al esperado de su medio.
+    if (m.kind === 'in' && m.method && m.method !== 'cash') { byMethod[m.method] = roundMoney((byMethod[m.method] ?? 0) + Number(m.amount), decimals); continue }
+    if (m.kind === 'in') cashIn += Number(m.amount); else cashOut += Number(m.amount)
+  }
+  return expectedByMethod({ openingFloat, cashSales, changeGiven, cashIn, cashOut, cashRefunds: 0, byMethod }, decimals)
+}
+
+async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const tenantId = device.tenantId
+  switch (ev.type) {
+    case 'sale': return handleSale(ctx, ev as PosEvent<SalePayload>)
+    case 'exchange': return handleExchange(ctx, ev as PosEvent<ExchangePayload>)
+    case 'receivable_payment': return handleReceivablePayment(ctx, ev as PosEvent<ReceivablePaymentPayload>)
+    case 'layaway': return handleLayaway(ctx, ev as PosEvent<LayawayPayload>)
+    case 'return': return handleReturn(ctx, ev as PosEvent<ReturnPayload>)
+    case 'cash_open': {
+      const p = ev.payload as CashOpenPayload
+      if (!(await operatorById(ctx, p.operatorId))) reject('cajero desconocido')
+      if (!(p.openingFloat >= 0)) reject('base inválida')
+      const existing = await sessionByRef(ctx, p.sessionRef)
+      if (existing) return { sessionId: existing.id }
+      const { data, error } = await t(db).from('cash_sessions').insert({ tenant_id: tenantId, device_id: device.id, location_id: device.locationId, client_ref: p.sessionRef, opened_by: p.operatorId, opening_float: p.openingFloat, opened_at: ev.occurredAt }).select('id').single()
+      if (error) throw new Error(error.message)
+      return { sessionId: (data as { id: number }).id }
+    }
+    case 'cash_movement': {
+      const p = ev.payload as CashMovementPayload
+      const s = await sessionByRef(ctx, p.sessionRef)
+      if (!s) reject('sesión de caja desconocida')
+      if (!(p.amount > 0) || !p.reason?.trim()) reject('movimiento inválido')
+      const { error } = await t(db).from('cash_movements').insert({ tenant_id: tenantId, session_id: s!.id, client_ref: ev.eventId, kind: p.kind === 'in' ? 'in' : 'out', amount: p.amount, reason: p.reason.slice(0, 200), operator_id: p.operatorId, created_at: ev.occurredAt })
+      if (error && !String(error.message).includes('duplicate')) throw new Error(error.message)
+      return { sessionId: s!.id }
+    }
+    case 'cash_close': {
+      const p = ev.payload as CashClosePayload
+      const s = await sessionByRef(ctx, p.sessionRef)
+      if (!s) reject('sesión de caja desconocida')
+      if (s!.status === 'closed') return { sessionId: s!.id }
+      const markets = await listMarkets(db, tenantId).catch(() => [])
+      const decimals = currencyDecimals(defaultMarket(markets).currency)
+      const expected = await sessionSummary(ctx, s!.id, Number(s!.opening_float), decimals)
+      const diff = cashDifference(expected, p.counted ?? {}, decimals)
+      await t(db).from('cash_sessions').update({ status: 'closed', closed_at: ev.occurredAt, closed_by: p.operatorId, expected, counted: p.counted ?? {}, difference: diff.total, note: p.note?.slice(0, 300) ?? null }).eq('id', s!.id)
+      return { sessionId: s!.id, expected, difference: diff.total }
+    }
+    case 'customer_create': {
+      const p = ev.payload as CustomerCreatePayload
+      if (!p.consentAt) reject('falta la autorización de tratamiento de datos')
+      const docNumber = String(p.documentNumber ?? '').replace(/[^\dA-Za-z]/g, '').slice(0, 20)
+      if (docNumber.length < 3 || !p.name?.trim()) reject('datos del cliente incompletos')
+      const email = p.email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email) ? p.email.trim().toLowerCase() : null
+      let { data: found } = await t(db).from('customers').select('id').eq('tenant_id', tenantId).eq('document_number', docNumber).limit(1)
+      if (!found?.length && email) ({ data: found } = await t(db).from('customers').select('id').eq('tenant_id', tenantId).eq('email', email).limit(1))
+      const row = { name: p.name.trim().slice(0, 120), phone: p.phone?.slice(0, 30) ?? null, document_type: p.documentType?.slice(0, 10) ?? 'CC', document_number: docNumber, data_consent_at: p.consentAt, updated_at: new Date().toISOString() }
+      if (found?.length) {
+        const id = (found[0] as { id: string }).id
+        await t(db).from('customers').update(row).eq('tenant_id', tenantId).eq('id', id)
+        return { customerId: id, merged: true }
+      }
+      const { data, error } = await t(db).from('customers').insert({ tenant_id: tenantId, email: email ?? `doc-${docNumber.toLowerCase()}@clientes.invalid`, ...row }).select('id').single()
+      if (error) throw new Error(error.message)
+      return { customerId: (data as { id: string }).id }
+    }
+    case 'kitchen_ticket': {
+      const p = ev.payload as KitchenTicketPayload
+      if (!Array.isArray(p.items) || !p.items.length) reject('comanda vacía')
+      const { error } = await t(db).from('pos_kitchen_tickets').insert({ tenant_id: tenantId, location_id: device.locationId, device_id: device.id, client_ref: ev.eventId, table_label: p.tableLabel?.slice(0, 20) ?? null, items: p.items.slice(0, 100), note: p.note?.slice(0, 300) ?? null, created_at: ev.occurredAt })
+      if (error && !String(error.message).includes('duplicate')) throw new Error(error.message)
+      return {}
+    }
+    case 'kitchen_status': {
+      const p = ev.payload as KitchenStatusPayload
+      if (!['preparing', 'ready', 'served'].includes(p.status)) reject('estado inválido')
+      await t(db).from('pos_kitchen_tickets').update({ status: p.status, updated_at: new Date().toISOString() }).eq('tenant_id', tenantId).eq('client_ref', p.ticketRef)
+      return {}
+    }
+    case 'customer_lookup':
+      return {}
+    case 'drawer_open': {
+      const p = ev.payload as { operatorId: number; supervisorId: number; reason: string }
+      const sup = await operatorById(ctx, p.supervisorId)
+      await logAudit(db, { tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'pos.drawer_open', entity: 'pos_device', entityId: device.id, summary: `Cajón abierto sin venta (${p.reason?.slice(0, 80) ?? ''})`, metadata: { operatorId: p.operatorId, supervisor: sup?.name ?? null, authorized: sup?.role === 'supervisor' } })
+      return {}
+    }
+    default:
+      reject('tipo de evento desconocido')
+  }
+  return {}
+}
+
+/**
+ * Aplica un lote de eventos en orden. Idempotente por `eventId`: un evento ya
+ * aplicado devuelve `duplicate` con el resultado guardado. Un rechazo de negocio
+ * se guarda (`rejected`, no se reintenta); una falla transitoria NO se guarda
+ * (`error`, la caja lo reintenta).
+ */
+export async function processPosEvents(db: Db, device: AuthedDevice, events: PosEvent[], opts: { credit?: boolean } = {}): Promise<PosEventResult[]> {
+  const ctx: SyncCtx = { db, device, actor: `pos:${device.prefix}`, credit: !!opts.credit }
+  const out: PosEventResult[] = []
+  for (const ev of events.slice(0, 200)) {
+    if (!ev || typeof ev.eventId !== 'string' || !/^[0-9a-f-]{36}$/i.test(ev.eventId)) { out.push({ eventId: String(ev?.eventId ?? ''), status: 'rejected', reason: 'evento inválido' }); continue }
+    const { data: prev } = await t(db).from('pos_sync_events').select('status, result').eq('tenant_id', device.tenantId).eq('event_id', ev.eventId).maybeSingle()
+    if (prev) {
+      const pr = prev as { status: string; result: Record<string, unknown> | null }
+      out.push(pr.status === 'applied' ? { eventId: ev.eventId, status: 'duplicate', data: pr.result ?? {} } : { eventId: ev.eventId, status: 'rejected', reason: String(pr.result?.reason ?? 'rechazado') })
+      continue
+    }
+    try {
+      const data = await handleEvent(ctx, ev)
+      await t(db).from('pos_sync_events').insert({ tenant_id: device.tenantId, device_id: device.id, event_id: ev.eventId, type: ev.type, status: 'applied', result: data, occurred_at: ev.occurredAt })
+      out.push({ eventId: ev.eventId, status: 'applied', data })
+    } catch (e) {
+      if (e instanceof Reject) {
+        await t(db).from('pos_sync_events').insert({ tenant_id: device.tenantId, device_id: device.id, event_id: ev.eventId, type: ev.type, status: 'rejected', result: { reason: e.message }, occurred_at: ev.occurredAt })
+        out.push({ eventId: ev.eventId, status: 'rejected', reason: e.message })
+      } else {
+        out.push({ eventId: ev.eventId, status: 'error', reason: e instanceof Error ? e.message.slice(0, 200) : 'error' })
+        // Orden: si un evento falla de forma transitoria, los siguientes esperan (pueden depender de él).
+        break
+      }
+    }
+  }
+  return out
+}
+
+// ── Cocina (KDS, en línea) ───────────────────────────────────────────────────
+
+export async function listKitchenTickets(db: Db, tenantId: string, locationId: number): Promise<Array<{ ref: string; table_label: string | null; items: unknown; note: string | null; status: string; created_at: string }>> {
+  const since = new Date(Date.now() - 12 * 3600_000).toISOString()
+  const { data } = await t(db).from('pos_kitchen_tickets').select('client_ref, table_label, items, note, status, created_at').eq('tenant_id', tenantId).eq('location_id', locationId).neq('status', 'served').gte('created_at', since).order('created_at')
+  return ((data ?? []) as Array<{ client_ref: string; table_label: string | null; items: unknown; note: string | null; status: string; created_at: string }>).map(({ client_ref, ...r }) => ({ ref: client_ref, ...r }))
+}
+
+/** Venta para devolver desde otra caja (en línea). */
+export async function findPosSale(db: Db, tenantId: string, ticket: string): Promise<{ ref: string; ticket: string; total: number; tip: number; refunded: number; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; customerId: string | null } | null> {
+  const { data } = await t(db).from('orders').select('client_ref, pos_ticket, total, tip_amount, refunded_amount, items, customer_id').eq('tenant_id', tenantId).eq('pos_ticket', ticket.trim().toUpperCase()).maybeSingle()
+  if (!data) return null
+  const o = data as { client_ref: string; pos_ticket: string; total: number; tip_amount: number | null; refunded_amount: number; items: Array<{ variant_id: number; product_name: string; qty: number; price: number }>; customer_id: string | null }
+  return { ref: o.client_ref, ticket: o.pos_ticket, total: Number(o.total), tip: Number(o.tip_amount ?? 0), refunded: Number(o.refunded_amount ?? 0), customerId: o.customer_id, lines: (o.items ?? []).map((i) => ({ variantId: i.variant_id, name: i.product_name, qty: i.qty, price: Number(i.price) })) }
+}
+
+// ── Panel: sesiones, tablero y alertas (HU-426) ──────────────────────────────
+
+export async function listCashSessions(db: Db, tenantId: string, limit = 50): Promise<Array<{ id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string; note: string | null }>> {
+  const { data } = await t(db).from('cash_sessions').select('id, device_id, opened_at, closed_at, opening_float, expected, counted, difference, status, note').eq('tenant_id', tenantId).order('opened_at', { ascending: false }).limit(limit)
+  return (data ?? []) as never
+}
+
+export interface PosDashboard {
+  sales: number
+  tickets: number
+  avgTicket: number
+  byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>
+  byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>
+  /** HU-483 · por asesor (si la venta no tiene asesor, cuenta el cajero). */
+  bySalesperson: Array<{ operatorId: number; name: string; sales: number; tickets: number }>
+  byLocation: Array<{ locationId: number; sales: number; tickets: number }>
+  openSessions: number
+  alerts: PosAlert[]
+}
+
+/** Agrega ventas POS por caja, cajero y sede. PURA. */
+export function summarizePosSales(orders: Array<{ total: number; pos_device_id: number | null; pos_operator_id: number | null; salesperson_id?: number | null; fulfillment_location_id: number | null }>, names: { devices: Map<number, string>; operators: Map<number, string> }) {
+  const dev = new Map<number, { sales: number; tickets: number }>(), op = new Map<number, { sales: number; tickets: number }>(), sp = new Map<number, { sales: number; tickets: number }>(), loc = new Map<number, { sales: number; tickets: number }>()
+  let sales = 0
+  const add = (m: Map<number, { sales: number; tickets: number }>, k: number | null, v: number) => { if (k == null) return; const e = m.get(k) ?? { sales: 0, tickets: 0 }; e.sales += v; e.tickets += 1; m.set(k, e) }
+  for (const o of orders) { const v = Number(o.total) || 0; sales += v; add(dev, o.pos_device_id, v); add(op, o.pos_operator_id, v); add(sp, o.salesperson_id ?? o.pos_operator_id, v); add(loc, o.fulfillment_location_id, v) }
+  return {
+    sales, tickets: orders.length, avgTicket: orders.length ? Math.round(sales / orders.length) : 0,
+    byDevice: [...dev].map(([deviceId, e]) => ({ deviceId, name: names.devices.get(deviceId) ?? `#${deviceId}`, ...e })).sort((a, b) => b.sales - a.sales),
+    byOperator: [...op].map(([operatorId, e]) => ({ operatorId, name: names.operators.get(operatorId) ?? `#${operatorId}`, ...e })).sort((a, b) => b.sales - a.sales),
+    bySalesperson: [...sp].map(([operatorId, e]) => ({ operatorId, name: names.operators.get(operatorId) ?? `#${operatorId}`, ...e })).sort((a, b) => b.sales - a.sales),
+    byLocation: [...loc].map(([locationId, e]) => ({ locationId, ...e })).sort((a, b) => b.sales - a.sales),
+  }
+}
+
+export async function getPosDashboard(db: Db, tenantId: string, opts: { since: string; now?: number }): Promise<PosDashboard> {
+  const now = opts.now ?? Date.now()
+  const [{ data: orders }, devices, operators, { data: open }, { data: closed }, { data: flagged }] = await Promise.all([
+    t(db).from('orders').select('total, pos_device_id, pos_operator_id, salesperson_id, fulfillment_location_id').eq('tenant_id', tenantId).eq('channel', 'pos').neq('status', 'cancelled').gte('created_at', opts.since).limit(20000),
+    listPosDevices(db, tenantId),
+    listPosOperators(db, tenantId),
+    t(db).from('cash_sessions').select('id, device_id, opened_at').eq('tenant_id', tenantId).eq('status', 'open'),
+    t(db).from('cash_sessions').select('id, device_id, closed_at, difference').eq('tenant_id', tenantId).eq('status', 'closed').gte('closed_at', opts.since),
+    t(db).from('orders').select('id, pos_ticket, pos_flags').eq('tenant_id', tenantId).eq('channel', 'pos').gte('created_at', opts.since).neq('pos_flags', '{}').limit(200),
+  ])
+  const dn = new Map(devices.map((d) => [d.id, d.name]))
+  const s = summarizePosSales((orders ?? []) as never, { devices: dn, operators: new Map(operators.map((o) => [o.id, o.name])) })
+  const alerts = posAlerts({
+    now,
+    devices: devices.map((d) => ({ id: d.id, name: d.name, status: d.status, lastSeenAt: d.last_seen_at, pendingEvents: d.pending_events })),
+    openSessions: ((open ?? []) as Array<{ id: number; device_id: number; opened_at: string }>).map((x) => ({ id: x.id, deviceName: dn.get(x.device_id) ?? `#${x.device_id}`, openedAt: x.opened_at })),
+    closedSessions: ((closed ?? []) as Array<{ id: number; device_id: number; closed_at: string; difference: number | null }>).map((x) => ({ id: x.id, deviceName: dn.get(x.device_id) ?? `#${x.device_id}`, closedAt: x.closed_at, difference: x.difference == null ? null : Number(x.difference) })),
+    flaggedOrders: ((flagged ?? []) as Array<{ id: number; pos_ticket: string | null; pos_flags: string[] }>).map((o) => ({ id: o.id, ticket: o.pos_ticket, flags: o.pos_flags ?? [] })),
+  })
+  return { ...s, openSessions: (open ?? []).length, alerts }
+}

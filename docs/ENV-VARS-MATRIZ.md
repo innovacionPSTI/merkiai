@@ -84,6 +84,7 @@
 | `NEXT_PUBLIC_STACK_API_URL` | URL base de la API de Hexclave | igual en los 3 | igual | igual |
 | `NEXT_PUBLIC_SITE_URL` | Storefront del ambiente | prod | dev | test |
 | `NEXT_PUBLIC_ADMIN_URL` | URL del admin del ambiente (links de invitación) | admin prod | admin dev | admin test |
+| `NEXT_PUBLIC_POS_URL` | URL de la app de cajas (E25, enlaces de emparejamiento; opcional) | pos prod | pos dev | pos test |
 | `NEXT_PUBLIC_FEATURE_PAGE_BUILDER` | Flag build-time Constructor | según negocio | `true` | `true` |
 | `NEXT_PUBLIC_FEATURE_COLLECTIONS` | Flag build-time Colecciones | según negocio | `true` | `true` |
 | `NEXT_PUBLIC_FEATURE_INVENTORY` | Flag build-time Inventario/Operaciones | según negocio | `true` | `true` |
@@ -131,6 +132,21 @@
 | `HOSTING_A_RECORD` · `HOSTING_CNAME_TARGET` | Destinos DNS mostrados al comerciante. Con `cloudflare`, `HOSTING_CNAME_TARGET` = CNAME al que apuntan los comerciantes (p. ej. `customers.merkiai.com`); `HOSTING_A_RECORD` no aplica | defaults | igual | igual |
 | ~~`DOMAIN_A_RECORD` / `DOMAIN_CNAME_TARGET`~~ | **Muertas** (sustituidas por `HOSTING_*`) | borrar | borrar | borrar |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+
+## merkiai-pos (cajas · pos.merkiai.com, E25 / ADR-015)
+
+Proyecto Vercel propio con *root directory* `apps/pos`. Sin Stack Auth ni service-role: la caja se autentica con su credencial de dispositivo y el servidor usa el cliente RLS de máquina por tenant.
+
+| Variable | Descripción | prod | dev | test |
+|---|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase de **tienda** | = web prod | = web dev | = web test |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon key de ese Supabase | = web | = web | = web |
+| `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` (o `SUPABASE_JWT_SECRET` legado) | **Firma** del JWT de máquina | = web | = web | = web |
+| `CREDENTIALS_ENCRYPTION_KEYS` · `CREDENTIALS_ENCRYPTION_REQUIRED` | **Llavero** que sella la clave de datos de cada caja (HU-429) | = admin | = admin | = admin |
+| `CONSOLE_URL` | Consola del ambiente (plan del tenant: `pos`, `pos_sala`; BD de tenants dedicados) | console prod | console dev | console test |
+| `INTERNAL_API_SECRET` | **Server-to-server** | compartido-prod | compartido-dev | compartido-test |
+| `SENTRY_DSN` *(opcional)* | Errores de la caja | recomendado | opcional | omitir |
+| `SUPABASE_SERVICE_ROLE_KEY`, `PLATFORM_EMAIL_*`, `AI_*` | Las leen packages compartidos en rutas que la caja no usa | omitir | omitir | omitir |
 
 ## Destino de cada variable (env · Vault · retiro)
 

@@ -28,6 +28,7 @@ import { seedBlueprint, type SiteBlueprint } from './blueprint'
 import { listUoms, createUom, getStockItem, createStockItem } from './stock-items'
 import { getBomByOutput, createBom, isConsumptionPolicy, type ConsumptionPolicy } from './bom'
 import { isItemClass } from './uom'
+import { seedPosTables } from './pos'
 
 export interface SampleCategory {
   name: string
@@ -60,6 +61,8 @@ export interface PresetPayload {
   /** HU-410 · datos de arranque del vertical Operaciones (UoMs/ítems/recetas).
    *  Solo se siembra si el plan habilita `inventory` (opts.allowInventory). */
   operations?: OperationsPreset
+  /** HU-427 · arranque del POS: mesas de la sede por defecto (si el plan incluye `pos_sala`). */
+  pos?: { tables?: number }
 }
 
 /* ── HU-410 · Preset de Operaciones (datos, no código) ──────────────────────── */
@@ -131,6 +134,8 @@ export interface ApplyPresetOptions {
    * ignora (comportamiento solo-tienda idéntico, AC-2) → cero regresión.
    */
   allowInventory?: boolean
+  /** HU-427 · ¿el plan habilita el servicio en sala del POS (`pos_sala`)? */
+  allowPosDineIn?: boolean
 }
 
 export interface ApplyPresetResult {
@@ -216,6 +221,17 @@ export async function applyPresetToStore(
     for (const [k, v] of Object.entries(opResults)) results[`operations.${k}`] = v
   } else if (preset.operations) {
     results['operations'] = 'skipped (plan sin inventory)'
+  }
+
+  // HU-427 · mesas de arranque en la sede por defecto (idempotente por nombre).
+  const tables = Math.max(0, Math.floor(Number(preset.pos?.tables ?? 0)))
+  if (tables && opts.allowPosDineIn) {
+    try {
+      const { data: loc } = await supabase.from('locations').select('id').eq('tenant_id', tenantId).eq('is_default', true).eq('active', true).maybeSingle()
+      results['pos.tables'] = loc ? `ok (${await seedPosTables(db, tenantId, (loc as { id: number }).id, tables)} nuevas)` : 'skipped (sin sede por defecto)'
+    } catch (e) { results['pos.tables'] = `error: ${(e as Error).message}` }
+  } else if (tables) {
+    results['pos.tables'] = 'skipped (plan sin pos_sala)'
   }
 
   return { tenantId, results }

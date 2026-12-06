@@ -44,5 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     allowBlueprint: resolveFeature(entitlements, FEATURES.SITE_BLUEPRINTS),
     // HU-410 · ¿el plan habilita el vertical de Operaciones?
     allowInventory: resolveFeature(entitlements, FEATURES.INVENTORY),
+    // HU-427 · ¿el plan habilita el servicio en sala del POS?
+    allowPosDineIn: resolveFeature(entitlements, FEATURES.POS_DINEIN),
   })
 }

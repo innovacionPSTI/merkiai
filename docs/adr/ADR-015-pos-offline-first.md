@@ -1,6 +1,6 @@
 # ADR-015 · Punto de venta (POS) offline-first en `pos.merkiai.com`
 
-> **Estado:** Propuesto (dic-2026) — para revisión; E25 sigue en pausa hasta su aprobación. **v2:** cobro por caja y por sede, periféricos agnósticos (impresoras, cajones, lectores) y clientes en la caja con custodia (§2.10, §2.12, §2.13a).
+> **Estado:** Aceptado e implementado (dic-2026, v351) — rama `feature/pos`, migración e17/110, `apps/pos`. Ver §7 para las decisiones de implementación. **v2:** cobro por caja y por sede, periféricos agnósticos (impresoras, cajones, lectores) y clientes en la caja con custodia (§2.10, §2.12, §2.13a).
 > **HU:** E25 (HU-420…429; HU-428 emparejamiento y cajeros, HU-429 clientes con custodia). **Relacionado:** `backlog/11-detalle-pos-operaciones.md` (§3, §5, §8, §11), ADR-001 (RLS multi-tenant), ADR-002 (entitlements y presets), ADR-004 (instancias de integración), ADR-005 §4 (componentes con estado), E18 (multiubicación y ledger por sede), HU-107a (devoluciones), HU-165 (llaves con hash), HU-166 (facturación electrónica), HU-186 (PCI SAQ A).
 
 ## 1. Contexto
@@ -137,7 +137,7 @@ La caja **sí guarda clientes** para vender y facturar sin conexión. Por ser da
   - Nunca direcciones completas, historial de pedidos, notas internas ni datos de pago.
 - **Cifrado en reposo:**
   - Cada registro se cifra (AES-GCM) con una **clave de datos de la caja** que entrega el servidor al emparejar.
-  - Esa clave se guarda **envuelta por cajero**, con una clave derivada de su PIN combinada con un **secreto del dispositivo no exportable** (WebCrypto).
+  - Esa clave se guarda **cifrada con un secreto del dispositivo no exportable** (WebCrypto) y solo se abre en memoria al iniciar la sesión de un cajero con su PIN (ver §7.1: se descartó envolverla por cajero).
   - Sin una sesión de cajero abierta, los datos **no se pueden descifrar**. Copiar la base local a otro equipo no sirve: falta el secreto del dispositivo.
 - **Uso en la caja:**
   - Búsqueda por documento o teléfono **exactos** mediante un índice ciego (HMAC). La búsqueda por nombre solo funciona con la sesión abierta, en memoria.
@@ -198,7 +198,59 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 
 ## 6. Preguntas abiertas
 
-1. **Fiscal:** tipo de documento de la venta presencial, contingencia y manejo de rangos por caja (§2.9).
-2. **Umbrales:** tamaño de lote, tiempo máximo sin sincronizar antes de alertar, intentos de PIN, meses de retención local de clientes (N) e inactividad que cierra la sesión.
+1. **Fiscal:** tipo de documento de la venta presencial, contingencia y manejo de rangos por caja (§2.9). Se deja la costura agnóstica (HU-166 F1): la venta bajo el tope UVT queda como documento equivalente POS (`pos_ticket`); el proveedor tecnológico se integra después.
+
+**Cerradas (v3):** umbrales por defecto en §7.2.
 
 **Cerradas (v2):** los clientes se guardan en la caja con custodia (§2.13a); los periféricos son agnósticos y se integran por adaptadores según la demanda, sin lista certificada (§2.10); el POS se cobra **por caja y por sede** (§2.12).
+
+## 7. Implementación (v351)
+
+### 7.1 Desviación: clave de datos por dispositivo, acceso por sesión de cajero
+
+§2.13a proponía envolver la clave de datos **por cajero** (derivada del PIN). Se implementó así:
+
+- La clave de datos se guarda cifrada con el **secreto del dispositivo** (AES-GCM no exportable, en IndexedDB).
+- Solo se abre en memoria cuando un cajero **verifica su PIN** (PBKDF2-SHA256, mismo derivado que el servidor) y se descarta al bloquear, por inactividad o al cerrar caja.
+
+**Por qué:** envolverla por cajero obliga a re-envolver la clave cada vez que el admin crea un cajero o cambia un PIN, y el equipo sin conexión no tiene la clave en claro para hacerlo. Un PIN de 4–6 dígitos tampoco aporta entropía real frente a quien ya tiene el equipo: la defensa efectiva es el secreto no exportable más el bloqueo por intentos. Copiar la base a otro equipo sigue sin servir.
+
+**Riesgo aceptado:** quien controle el navegador desbloqueado de la caja con un cajero en sesión puede leer clientes, igual que con el diseño original. Mitigación: bloqueo por inactividad, modo quiosco y auditoría de consultas (`customer_lookup`).
+
+### 7.2 Valores por defecto (configurables en la réplica)
+
+| Parámetro | Valor |
+|---|---|
+| Descuento máximo sin supervisor | 10 % (y todo precio por debajo del de lista) |
+| Bloqueo por inactividad | 5 min |
+| Intentos de PIN | 5, luego espera creciente (1, 2, 4… hasta 15 min) |
+| Retención local de clientes | 12 meses |
+| Lote de sincronización | 50 en el cliente (máx. 200 en el servidor) |
+| Sincronización / refresco de réplica | cada 30 s / cada 5 min |
+| Alertas | cola sin sincronizar > 120 min · caja abierta > 16 h |
+| Salidas de efectivo, devoluciones, apertura de cajón sin venta | siempre con supervisor |
+
+### 7.3 Piezas
+
+- **Datos:** migración `e17/110_pos.sql` (columnas `channel`/`client_ref`/`pos_ticket`… en `orders`; tablas `pos_devices`, `pos_pairing_codes`, `pos_operators`, `cash_sessions`, `cash_movements`, `pos_tenders`, `pos_sync_events`, `pos_tables`, `pos_kitchen_tickets`, todas con RLS por tenant).
+- **Dominio puro:** `@merkiai/database/pos` (totales, validación, numeración, arqueo, alertas, recibo y ESC/POS, búsqueda, división).
+- **Servidor:** `queries/pos.ts` — emparejar, autenticar, réplica, `processPosEvents` idempotente por `event_id`.
+- **Panel:** Punto de venta → Tablero, Cajas (código de emparejamiento, periféricos, revocar), Cajeros, Arqueos, Mesas.
+- **Caja (`apps/pos`):** PWA con cola cifrada, venta, caja, devoluciones, clientes, sala y `/kds`.
+- **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
+- **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
+
+### 7.5 Cartera en la caja (v353 · HU-457, ADR-010)
+
+- **Venta a crédito:** medio `credit` en la venta; el servidor crea un documento de cartera `credit_sale` con **una línea libre** por el monto a crédito (el inventario ya lo descontó la venta) enlazado al pedido (`receivable_documents.order_id`). Idempotencia por `client_ref` = eventId.
+- **Cupo:** la caja lo verifica con la réplica (cupo y deuda del cliente) y pide supervisor si se supera; el servidor **no rechaza** una venta ya ocurrida: la registra con `allow_over_limit` y marca el pedido `credit_limit`.
+- **Abonos y anticipos:** eventos `receivable_payment` y `layaway`; el dinero entra a `cash_movements` con su medio (`method`), así el arqueo los espera en efectivo, datáfono o transferencia. `credit` y `exchange_credit` no cuentan en el arqueo.
+- **Apartado:** documento `layaway` con reserva en el libro para variantes con inventario por sede; las demás quedan como línea libre (sin reserva). Se entrega al quedar pagado (flujo de E27).
+
+### 7.4 Retail (v352 · HU-480…484)
+
+- **Cambio en un solo paso:** evento `exchange` = venta nueva (el crédito entra como medio `exchange_credit`, que no cuenta en el arqueo) + devolución aprobada sobre el tiquete original con reposición solo de las unidades devueltas + reembolsos con llave idempotente (crédito aplicado y saldo). El crédito prorratea el descuento global de la venta original y el servidor lo recalcula; devolver dinero exige supervisor. `orders.exchange_of` enlaza la venta nueva con la original.
+- **Matriz de variantes:** el catálogo de la réplica trae `options` (atributos de la variante) y el disponible **de la sede** para variantes con inventario por sede (E18).
+- **Otras sedes:** consulta en línea (`/api/pos/stock`); sin conexión se informa.
+- **Asesor:** `orders.salesperson_id` (personal de la sede); el tablero agrega por asesor.
+- **Recibo de regalo:** sin precios ni medios de pago.

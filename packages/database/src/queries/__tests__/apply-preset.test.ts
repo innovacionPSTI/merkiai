@@ -160,3 +160,20 @@ describe('applyPresetToStore (HU-235)', () => {
     expect(db.log.inserts.some((i) => i.table === 'pages')).toBe(false)
   })
 })
+
+describe('HU-427 · mesas de arranque del POS', () => {
+  it('sin pos_sala en el plan se omiten', async () => {
+    const db = fakeDb()
+    const r = await applyPresetToStore(T, { pos: { tables: 8 } }, {}, db as never)
+    expect(r.results['pos.tables']).toBe('skipped (plan sin pos_sala)')
+  })
+  it('con pos_sala pero sin sede por defecto no falla', async () => {
+    const db = fakeDb()
+    const r = await applyPresetToStore(T, { pos: { tables: 8 } }, { allowPosDineIn: true }, db as never)
+    expect(r.results['pos.tables']).toBe('skipped (sin sede por defecto)')
+  })
+  it('un preset sin bloque pos no toca mesas', async () => {
+    const r = await applyPresetToStore(T, {}, { allowPosDineIn: true }, fakeDb() as never)
+    expect(r.results['pos.tables']).toBeUndefined()
+  })
+})

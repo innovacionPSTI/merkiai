@@ -1,0 +1,525 @@
+/**
+ * E25 · ADR-015 · Dominio puro del POS (sin BD ni Node): lo comparten el
+ * servidor (sincronización, panel) y la app de la caja (venta sin conexión).
+ * Contrato de sincronización v1: `POS_CONTRACT_VERSION`.
+ */
+
+export const POS_CONTRACT_VERSION = 1
+/** Versiones de contrato que el servidor acepta (actual y anterior). */
+export const POS_SUPPORTED_CONTRACTS = [1]
+
+export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other' | 'exchange_credit' | 'credit'
+export const TENDER_METHODS: Record<TenderMethod, string> = {
+  cash: 'Efectivo',
+  card_terminal: 'Tarjeta (datáfono)',
+  transfer: 'Transferencia',
+  other: 'Otro',
+  /** HU-480 · valor de lo devuelto en un cambio (no lo elige el cajero). */
+  exchange_credit: 'Crédito por cambio',
+  /** HU-457 · parte de la venta que queda en la cartera del cliente. */
+  credit: 'A crédito',
+}
+/** Medios que no son dinero recibido: no se cuentan en el arqueo. */
+export const NON_CASH_TENDERS: TenderMethod[] = ['exchange_credit', 'credit']
+/** Medios que el cajero puede elegir al cobrar. */
+export const CASHIER_TENDERS: TenderMethod[] = ['cash', 'card_terminal', 'transfer', 'other']
+
+export type OperatorRole = 'cashier' | 'supervisor'
+
+// ── Réplica que baja a la caja ───────────────────────────────────────────────
+
+export interface PosCatalogItem {
+  variantId: number
+  productId: number
+  name: string
+  variantLabel: string
+  sku: string | null
+  barcode: string | null
+  price: number
+  stock: number | null
+  allowBackorder: boolean
+  category: string | null
+  image: string | null
+  /** HU-481 · atributos de la variante (p. ej. { Talla: '40', Color: 'Negro' }). */
+  options?: Record<string, string> | null
+}
+
+export interface PosOperator { id: number; name: string; role: OperatorRole; pinSalt: string; pinHash: string; pinIterations: number }
+export interface PosTable { id: number; label: string; seats: number }
+export interface PosCustomer {
+  id: string; name: string | null; documentType: string | null; documentNumber: string | null; email: string | null; phone: string | null; storeCredit: number; points: number
+  /** HU-457 · cupo de crédito (null = sin cupo definido) y deuda abierta en cartera. */
+  creditLimit?: number | null
+  debt?: number
+}
+
+export interface PosConfig {
+  storeName: string
+  locationId: number
+  locationName: string
+  currency: string
+  decimals: number
+  pricesIncludeTax: boolean
+  /** Descuento máximo (%) sin autorización de supervisor. */
+  maxDiscountPct: number
+  dineIn: boolean
+  /** HU-457 · el plan incluye cartera (venta a crédito, abonos y apartados). */
+  credit?: boolean
+  /** Inactividad (min) que cierra la sesión del cajero. */
+  lockAfterMinutes: number
+  /** Intentos de PIN antes de bloquear. */
+  maxPinAttempts: number
+  /** Meses de historial de clientes en la caja (HU-429). */
+  customerRetentionMonths: number
+  peripherals: PeripheralConfig
+  receiptFooter: string
+}
+
+export interface PeripheralConfig {
+  printer?: { adapter: 'browser' | 'agent' | 'none'; width?: 32 | 42 | 48; agentUrl?: string }
+  drawer?: { adapter: 'agent' | 'none'; agentUrl?: string }
+  scanner?: { adapter: 'keyboard' | 'camera' | 'none' }
+}
+
+// ── Eventos que suben ────────────────────────────────────────────────────────
+
+export interface PosSaleLine {
+  variantId: number
+  name: string
+  variantLabel?: string
+  qty: number
+  /** Precio unitario cobrado (con impuesto si la tienda incluye impuestos). */
+  unitPrice: number
+  /** Precio de lista en la réplica al momento de la venta. */
+  listPrice: number
+  modifiers?: Array<{ name: string; priceDelta: number }>
+  note?: string
+}
+
+export interface SaleTender { method: TenderMethod; amount: number; reference?: string }
+
+export interface SalePayload {
+  ticket: string
+  sessionRef: string
+  operatorId: number
+  supervisorId?: number | null
+  lines: PosSaleLine[]
+  /** Descuento global de la venta (monto). */
+  discount: number
+  tip: number
+  tenders: SaleTender[]
+  customerId?: string | null
+  billing?: Record<string, unknown> | null
+  tableLabel?: string | null
+  catalogVersion: string
+  /** HU-483 · asesor que atendió (si no, el cajero). */
+  salespersonId?: number | null
+}
+
+/**
+ * HU-480 · Cambio: devolución parcial de una venta + venta nueva en un solo
+ * evento. `sale` es la venta nueva (sus tenders incluyen `exchange_credit` por
+ * el crédito aplicado); `leftover` es el saldo a favor que sobra.
+ */
+export interface ExchangePayload {
+  sale: SalePayload
+  /** Venta original: `client_ref` (eventId) o número de tiquete. */
+  originalRef?: string | null
+  originalTicket?: string | null
+  returnLines: Array<{ variantId: number; qty: number }>
+  /** Crédito calculado por la caja (el servidor lo recalcula y valida). */
+  credit: number
+  leftover: number
+  leftoverMethod?: 'cash' | 'card_terminal' | 'store_credit' | null
+  reason: string
+}
+
+export interface ReturnPayload {
+  /** `client_ref` de la venta original o número de tiquete. */
+  saleRef?: string | null
+  ticket?: string | null
+  sessionRef: string
+  operatorId: number
+  supervisorId: number
+  amount: number
+  method: 'cash' | 'store_credit' | 'card_terminal'
+  reason: string
+  lines?: Array<{ variantId: number; qty: number }>
+}
+
+export interface CashOpenPayload { sessionRef: string; operatorId: number; openingFloat: number }
+export interface CashClosePayload { sessionRef: string; operatorId: number; counted: Partial<Record<TenderMethod, number>>; note?: string }
+export interface CashMovementPayload { sessionRef: string; operatorId: number; supervisorId?: number | null; kind: 'in' | 'out'; amount: number; reason: string }
+export interface CustomerCreatePayload { name: string; documentType: string; documentNumber: string; email?: string | null; phone?: string | null; consentAt: string; operatorId: number }
+export interface KitchenTicketPayload { tableLabel?: string | null; items: Array<{ name: string; qty: number; modifiers?: string[]; note?: string }>; note?: string | null }
+export interface KitchenStatusPayload { ticketRef: string; status: 'preparing' | 'ready' | 'served' }
+export interface CustomerLookupPayload { customerId: string; operatorId: number }
+export interface DrawerOpenPayload { operatorId: number; supervisorId: number; reason: string }
+/** HU-457 · medios con que la caja recibe abonos y anticipos. */
+export type CashInMethod = 'cash' | 'card_terminal' | 'transfer'
+/** HU-457 · abono a la cartera de un cliente recibido en caja. */
+export interface ReceivablePaymentPayload { customerId: string; amount: number; method: CashInMethod; reference?: string | null; sessionRef: string; operatorId: number }
+/** HU-457 · apartado: reserva productos con un anticipo; se entrega al quedar pagado. */
+export interface LayawayPayload {
+  customerId: string
+  lines: Array<{ variantId: number; name: string; qty: number; unitPrice: number }>
+  advance: number
+  method: CashInMethod
+  sessionRef: string
+  operatorId: number
+  note?: string | null
+}
+
+export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
+
+export interface PosEvent<T = unknown> {
+  eventId: string
+  type: PosEventType
+  occurredAt: string
+  payload: T
+}
+
+export type PosEventResult =
+  | { eventId: string; status: 'applied'; data?: Record<string, unknown> }
+  | { eventId: string; status: 'duplicate'; data?: Record<string, unknown> }
+  | { eventId: string; status: 'rejected'; reason: string }
+  /** Falla transitoria del servidor: la caja conserva el evento y lo reintenta. */
+  | { eventId: string; status: 'error'; reason: string }
+
+// ── Cálculos ─────────────────────────────────────────────────────────────────
+
+export const roundMoney = (n: number, decimals = 2) => Math.round(n * 10 ** decimals) / 10 ** decimals
+
+export interface SaleTotals { subtotal: number; discount: number; tip: number; total: number; paid: number; change: number; due: number }
+
+/** Totales de una venta. El cambio solo sale del efectivo. PURA. */
+export function computeSaleTotals(lines: Array<Pick<PosSaleLine, 'qty' | 'unitPrice' | 'modifiers'>>, discount: number, tip: number, tenders: SaleTender[], decimals = 2): SaleTotals {
+  const subtotal = roundMoney(lines.reduce((n, l) => n + l.qty * (l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0)), 0), decimals)
+  const d = roundMoney(Math.min(Math.max(0, discount), subtotal), decimals)
+  const t = roundMoney(Math.max(0, tip), decimals)
+  const total = roundMoney(subtotal - d + t, decimals)
+  const paid = roundMoney(tenders.reduce((n, x) => n + Math.max(0, x.amount), 0), decimals)
+  const nonCash = roundMoney(tenders.filter((x) => x.method !== 'cash').reduce((n, x) => n + Math.max(0, x.amount), 0), decimals)
+  const change = paid > total && nonCash <= total ? roundMoney(paid - total, decimals) : 0
+  return { subtotal, discount: d, tip: t, total, paid, change, due: roundMoney(Math.max(0, total - paid), decimals) }
+}
+
+/** ¿Requiere supervisor? (descuento sobre el umbral o precio distinto al de lista). PURA. */
+export function saleNeedsSupervisor(sale: Pick<SalePayload, 'lines' | 'discount'>, maxDiscountPct: number): string[] {
+  const reasons: string[] = []
+  const subtotal = sale.lines.reduce((n, l) => n + l.qty * l.unitPrice, 0)
+  if (subtotal > 0 && (sale.discount / subtotal) * 100 > maxDiscountPct) reasons.push('discount')
+  if (sale.lines.some((l) => l.unitPrice < l.listPrice)) reasons.push('price_override')
+  return reasons
+}
+
+/** Valida la forma de una venta (servidor y caja). PURA. Devuelve el motivo o null. */
+export function validateSalePayload(p: SalePayload, decimals = 2): string | null {
+  if (!p || !Array.isArray(p.lines) || !p.lines.length) return 'sin líneas'
+  if (p.lines.length > 300) return 'demasiadas líneas'
+  for (const l of p.lines) {
+    if (!Number.isInteger(l.variantId) || l.variantId <= 0) return 'variante inválida'
+    if (!(l.qty > 0) || l.qty > 10_000) return 'cantidad inválida'
+    if (!(l.unitPrice >= 0)) return 'precio inválido'
+  }
+  if (!Array.isArray(p.tenders) || !p.tenders.length) return 'sin medios de pago'
+  if (p.tenders.some((t) => !(t.method in TENDER_METHODS) || !(t.amount >= 0))) return 'medio de pago inválido'
+  if (!p.ticket || !/^[A-Z0-9]{1,6}-\d{1,9}$/.test(p.ticket)) return 'número de tiquete inválido'
+  if (!p.sessionRef) return 'sin sesión de caja'
+  const totals = computeSaleTotals(p.lines, p.discount ?? 0, p.tip ?? 0, p.tenders, decimals)
+  if (totals.due > 0) return 'pago incompleto'
+  return null
+}
+
+/** Diferencias de precio contra el catálogo del servidor (ADR-015 §2.7). PURA. */
+export function priceMismatches(lines: Array<Pick<PosSaleLine, 'variantId' | 'unitPrice' | 'listPrice'>>, serverPrices: Map<number, number>, tolerance = 0.01): number[] {
+  return lines.filter((l) => {
+    const sp = serverPrices.get(l.variantId)
+    if (sp == null) return true
+    return Math.abs(l.listPrice - sp) > tolerance || l.unitPrice + tolerance < l.listPrice
+  }).map((l) => l.variantId)
+}
+
+/** Número de tiquete con el prefijo de la caja. PURA. */
+export const ticketNumber = (prefix: string, seq: number) => `${prefix}-${String(seq).padStart(6, '0')}`
+
+/** Siguiente prefijo libre (C01, C02…). PURA. */
+export function nextDevicePrefix(existing: string[]): string {
+  const used = new Set(existing.map((p) => p.toUpperCase()))
+  for (let i = 1; i < 1000; i++) {
+    const p = `C${String(i).padStart(2, '0')}`
+    if (!used.has(p)) return p
+  }
+  throw new Error('Sin prefijos disponibles')
+}
+
+export interface CashSessionSummary {
+  openingFloat: number
+  cashSales: number
+  changeGiven: number
+  cashIn: number
+  cashOut: number
+  cashRefunds: number
+  /** Ventas por medio (para el arqueo de los demás medios). */
+  byMethod: Partial<Record<TenderMethod, number>>
+}
+
+/** Esperado por medio en el cierre. PURA. */
+export function expectedByMethod(s: CashSessionSummary, decimals = 2): Partial<Record<TenderMethod, number>> {
+  const cash = roundMoney(s.openingFloat + s.cashSales - s.changeGiven + s.cashIn - s.cashOut - s.cashRefunds, decimals)
+  return { ...s.byMethod, cash }
+}
+
+/** Diferencia contado − esperado (por medio y total). PURA. */
+export function cashDifference(expected: Partial<Record<TenderMethod, number>>, counted: Partial<Record<TenderMethod, number>>, decimals = 2) {
+  const methods = new Set([...Object.keys(expected), ...Object.keys(counted)]) as Set<TenderMethod>
+  const byMethod: Partial<Record<TenderMethod, number>> = {}
+  let total = 0
+  for (const m of methods) {
+    const d = roundMoney((counted[m] ?? 0) - (expected[m] ?? 0), decimals)
+    byMethod[m] = d
+    total += d
+  }
+  return { byMethod, total: roundMoney(total, decimals) }
+}
+
+// ── Alertas (HU-426) ─────────────────────────────────────────────────────────
+
+export interface PosAlertInput {
+  now: number
+  devices: Array<{ id: number; name: string; status: string; lastSeenAt: string | null; pendingEvents: number }>
+  openSessions: Array<{ id: number; deviceName: string; openedAt: string }>
+  closedSessions: Array<{ id: number; deviceName: string; closedAt: string; difference: number | null }>
+  flaggedOrders: Array<{ id: number; ticket: string | null; flags: string[] }>
+  thresholds?: { offlineMinutes?: number; sessionHours?: number; differenceTolerance?: number }
+}
+
+export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending'; severity: 'warning' | 'critical'; message: string; ref?: number }
+
+/** Alertas operativas del POS. PURA. */
+export function posAlerts(i: PosAlertInput): PosAlert[] {
+  const offlineMs = (i.thresholds?.offlineMinutes ?? 120) * 60_000
+  const sessionMs = (i.thresholds?.sessionHours ?? 16) * 3600_000
+  const tol = i.thresholds?.differenceTolerance ?? 0
+  const out: PosAlert[] = []
+  for (const d of i.devices) {
+    const seen = d.lastSeenAt ? Date.parse(d.lastSeenAt) : 0
+    if (d.status === 'revoked' && d.pendingEvents > 0) out.push({ kind: 'revoked_pending', severity: 'critical', message: `${d.name}: revocada con ${d.pendingEvents} eventos sin sincronizar`, ref: d.id })
+    else if (d.status === 'active' && d.pendingEvents > 0 && i.now - seen > offlineMs) out.push({ kind: 'offline_queue', severity: 'critical', message: `${d.name}: ${d.pendingEvents} eventos sin sincronizar`, ref: d.id })
+  }
+  for (const s of i.openSessions) if (i.now - Date.parse(s.openedAt) > sessionMs) out.push({ kind: 'session_open', severity: 'warning', message: `${s.deviceName}: caja abierta desde ${s.openedAt.slice(0, 16).replace('T', ' ')}`, ref: s.id })
+  for (const s of i.closedSessions) if (s.difference != null && Math.abs(s.difference) > tol) out.push({ kind: 'cash_difference', severity: 'warning', message: `${s.deviceName}: descuadre de ${s.difference} al cerrar`, ref: s.id })
+  for (const o of i.flaggedOrders) {
+    if (o.flags.includes('oversold')) out.push({ kind: 'oversold', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: sobreventa`, ref: o.id })
+    if (o.flags.includes('price_mismatch')) out.push({ kind: 'price_mismatch', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: precio distinto al de lista sin autorización`, ref: o.id })
+  }
+  return out
+}
+
+// ── Recibo y ESC/POS (HU-425) ────────────────────────────────────────────────
+
+export interface ReceiptInput {
+  storeName: string
+  locationName: string
+  ticket: string
+  date: string
+  operator: string
+  lines: Array<{ name: string; qty: number; amount: number }>
+  totals: SaleTotals
+  tenders: SaleTender[]
+  footer?: string
+  customer?: string | null
+  fiscalNote?: string | null
+  money: (n: number) => string
+}
+
+const pad = (left: string, right: string, width: number) => {
+  const l = left.slice(0, Math.max(0, width - right.length - 1))
+  return l + ' '.repeat(Math.max(1, width - l.length - right.length)) + right
+}
+const center = (s: string, width: number) => { const t = s.slice(0, width); return ' '.repeat(Math.floor((width - t.length) / 2)) + t }
+
+/** Recibo en líneas de texto de ancho fijo (impresora térmica o vista). PURA. */
+export function receiptLines(r: ReceiptInput, width: 32 | 42 | 48 = 42): string[] {
+  const hr = '-'.repeat(width)
+  const out = [center(r.storeName, width), center(r.locationName, width), hr, pad(`Tiquete ${r.ticket}`, r.date, width), `Cajero: ${r.operator}`.slice(0, width)]
+  if (r.customer) out.push(`Cliente: ${r.customer}`.slice(0, width))
+  out.push(hr)
+  for (const l of r.lines) out.push(pad(`${l.qty} x ${l.name}`, r.money(l.amount), width))
+  out.push(hr, pad('Subtotal', r.money(r.totals.subtotal), width))
+  if (r.totals.discount) out.push(pad('Descuento', `-${r.money(r.totals.discount)}`, width))
+  if (r.totals.tip) out.push(pad('Propina', r.money(r.totals.tip), width))
+  out.push(pad('TOTAL', r.money(r.totals.total), width))
+  for (const t of r.tenders) out.push(pad(TENDER_METHODS[t.method] ?? t.method, r.money(t.amount), width))
+  if (r.totals.change) out.push(pad('Cambio', r.money(r.totals.change), width))
+  if (r.fiscalNote) out.push(hr, ...wrap(r.fiscalNote, width))
+  if (r.footer) out.push(hr, ...wrap(r.footer, width))
+  return out
+}
+
+function wrap(text: string, width: number): string[] {
+  const words = text.split(/\s+/)
+  const lines: string[] = []
+  let cur = ''
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length > width) { if (cur) lines.push(cur); cur = w.slice(0, width) } else cur = (cur + ' ' + w).trim()
+  }
+  if (cur) lines.push(cur)
+  return lines
+}
+
+/** Bytes ESC/POS: texto + avance + corte (+ apertura del cajón opcional). PURA. */
+export function escposReceipt(lines: string[], opts: { openDrawer?: boolean; cut?: boolean } = {}): Uint8Array {
+  const bytes: number[] = [0x1b, 0x40] // inicializar
+  const ascii = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e]/g, '?')
+  for (const l of lines) { for (const c of ascii(l)) bytes.push(c.charCodeAt(0)); bytes.push(0x0a) }
+  bytes.push(0x1b, 0x64, 0x04) // avanzar 4 líneas
+  if (opts.cut !== false) bytes.push(0x1d, 0x56, 0x42, 0x00) // corte parcial
+  if (opts.openDrawer) bytes.push(...ESCPOS_OPEN_DRAWER)
+  return Uint8Array.from(bytes)
+}
+
+/** Pulso para el cajón conectado a la impresora (pin 2). */
+export const ESCPOS_OPEN_DRAWER = [0x1b, 0x70, 0x00, 0x19, 0xfa]
+
+/**
+ * Detecta una lectura de escáner que funciona como teclado: muchos caracteres
+ * muy seguidos terminados en Enter. PURA.
+ */
+export function isScannerBurst(keystrokes: Array<{ key: string; t: number }>, maxGapMs = 35, minLength = 6): string | null {
+  if (keystrokes.length < minLength + 1) return null
+  const last = keystrokes[keystrokes.length - 1]
+  if (last.key !== 'Enter') return null
+  const chars = keystrokes.slice(0, -1)
+  for (let i = 1; i < chars.length; i++) if (chars[i].t - chars[i - 1].t > maxGapMs) return null
+  const code = chars.map((k) => k.key).join('')
+  return /^[A-Za-z0-9\-_.]+$/.test(code) && code.length >= minLength ? code : null
+}
+
+/** Búsqueda en el catálogo de la caja (código exacto o texto). PURA. */
+export function searchCatalog(items: PosCatalogItem[], query: string, limit = 40): PosCatalogItem[] {
+  const q = query.trim().toLowerCase()
+  if (!q) return items.slice(0, limit)
+  const exact = items.filter((i) => i.barcode?.toLowerCase() === q || i.sku?.toLowerCase() === q)
+  if (exact.length) return exact
+  const terms = q.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/)
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  return items.filter((i) => { const h = norm(`${i.name} ${i.variantLabel} ${i.sku ?? ''} ${i.category ?? ''}`); return terms.every((t) => h.includes(t)) }).slice(0, limit)
+}
+
+/** Divide una cuenta en N partes iguales (la última absorbe el redondeo). PURA. */
+export function splitEvenly(total: number, parts: number, decimals = 2): number[] {
+  const n = Math.max(1, Math.floor(parts))
+  const each = roundMoney(Math.floor((total / n) * 10 ** decimals) / 10 ** decimals, decimals)
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? roundMoney(total - each * (n - 1), decimals) : each))
+}
+
+// ── Retail (HU-480…484) ──────────────────────────────────────────────────────
+
+/**
+ * Crédito de unidades devueltas: valor pagado prorrateando el descuento global
+ * de la venta (factor = total sin propina / suma de líneas, nunca > 1), topado
+ * a lo que queda por devolver. PURA.
+ */
+export function exchangeCredit(
+  sale: { lines: Array<{ variantId: number; qty: number; price: number }>; total: number; tip?: number; refunded?: number },
+  returned: Array<{ variantId: number; qty: number }>,
+  decimals = 2,
+): number {
+  const linesSum = sale.lines.reduce((n, l) => n + l.qty * l.price, 0)
+  if (!(linesSum > 0)) return 0
+  const factor = Math.min(1, Math.max(0, (sale.total - (sale.tip ?? 0)) / linesSum))
+  const left = new Map<number, number>()
+  for (const r of returned) left.set(r.variantId, (left.get(r.variantId) ?? 0) + Math.max(0, r.qty))
+  let value = 0
+  for (const l of sale.lines) {
+    const q = Math.min(l.qty, left.get(l.variantId) ?? 0)
+    if (q <= 0) continue
+    value += q * l.price
+    left.set(l.variantId, (left.get(l.variantId) ?? 0) - q)
+  }
+  const available = Math.max(0, sale.total - (sale.refunded ?? 0))
+  return roundMoney(Math.min(value * factor, available), decimals)
+}
+
+/** Liquidación de un cambio: crédito aplicado, diferencia a cobrar y saldo a favor. PURA. */
+export function exchangeSettlement(credit: number, newTotal: number, decimals = 2) {
+  const applied = roundMoney(Math.min(Math.max(0, credit), Math.max(0, newTotal)), decimals)
+  return { applied, due: roundMoney(Math.max(0, newTotal - applied), decimals), leftover: roundMoney(Math.max(0, credit - applied), decimals) }
+}
+
+export interface VariantMatrix {
+  /** Atributo de filas y de columnas (columnas null si hay un solo atributo). */
+  rowKey: string | null
+  colKey: string | null
+  rows: string[]
+  cols: string[]
+  /** Celda → variante (clave `${fila}||${columna}`). */
+  cell: Map<string, PosCatalogItem>
+}
+
+/**
+ * HU-481 · Matriz de variantes de un producto por sus atributos. Usa los dos
+ * atributos con más valores distintos (filas = el de más valores); con uno solo,
+ * una fila. Sin atributos, cada variante es una fila con su etiqueta. PURA.
+ */
+export function variantMatrix(variants: PosCatalogItem[]): VariantMatrix {
+  const keys = new Map<string, string[]>()
+  for (const v of variants) for (const [k, val] of Object.entries(v.options ?? {})) {
+    if (!val) continue
+    const list = keys.get(k) ?? []
+    if (!list.includes(val)) list.push(val)
+    keys.set(k, list)
+  }
+  const ranked = [...keys.entries()].filter(([, vals]) => vals.length > 1 || keys.size === 1).sort((a, b) => b[1].length - a[1].length)
+  const cell = new Map<string, PosCatalogItem>()
+  if (!ranked.length) {
+    const rows = variants.map((v) => v.variantLabel || v.name)
+    variants.forEach((v, i) => cell.set(`${rows[i]}||`, v))
+    return { rowKey: null, colKey: null, rows, cols: [''], cell }
+  }
+  const [rowKey, rowVals] = ranked[0]
+  const col = ranked[1] ?? null
+  const sortVals = (vals: string[]) => [...vals].sort((a, b) => { const na = Number(a.replace(',', '.')), nb = Number(b.replace(',', '.')); return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : 0 })
+  const rows = sortVals(rowVals)
+  const cols = col ? col[1] : ['']
+  for (const v of variants) {
+    const r = v.options?.[rowKey]
+    if (!r) continue
+    const c = col ? v.options?.[col[0]] ?? '' : ''
+    cell.set(`${r}||${c}`, v)
+  }
+  return { rowKey, colKey: col ? col[0] : null, rows, cols, cell }
+}
+
+/** Agrupa resultados de catálogo por producto conservando el orden. PURA. */
+export function groupByProduct(items: PosCatalogItem[]): Array<{ productId: number; name: string; variants: PosCatalogItem[] }> {
+  const out = new Map<number, { productId: number; name: string; variants: PosCatalogItem[] }>()
+  for (const i of items) {
+    const g = out.get(i.productId) ?? { productId: i.productId, name: i.name, variants: [] }
+    g.variants.push(i)
+    out.set(i.productId, g)
+  }
+  return [...out.values()]
+}
+
+/** HU-484 · Recibo de regalo: productos y cantidades, sin precios ni pagos. PURA. */
+export function giftReceiptLines(r: { storeName: string; locationName: string; ticket: string; date: string; lines: Array<{ name: string; qty: number }>; footer?: string }, width: 32 | 42 | 48 = 42): string[] {
+  const hr = '-'.repeat(width)
+  const c = (s: string) => { const t = s.slice(0, width); return ' '.repeat(Math.floor((width - t.length) / 2)) + t }
+  return [
+    c(r.storeName), c(r.locationName), hr, c('RECIBO DE REGALO'), `Tiquete ${r.ticket}`.slice(0, width), r.date.slice(0, width), hr,
+    ...r.lines.map((l) => `${l.qty} x ${l.name}`.slice(0, width)), hr,
+    ...wrap('Presenta este recibo para cambiar el producto. Sujeto a la política de cambios de la tienda.', width),
+    ...(r.footer ? [hr, ...wrap(r.footer, width)] : []),
+  ]
+}
+
+// ── Cartera en la caja (HU-457) ──────────────────────────────────────────────
+
+/** ¿La nueva deuda cabe en el cupo? Sin cupo definido no se limita. PURA. */
+export function creditCheck(debt: number, amount: number, limit: number | null | undefined): { ok: boolean; available: number | null } {
+  if (limit == null) return { ok: true, available: null }
+  const available = Math.max(0, limit - Math.max(0, debt))
+  return { ok: amount <= available, available }
+}

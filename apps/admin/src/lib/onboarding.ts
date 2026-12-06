@@ -49,6 +49,8 @@ export interface OnboardingOptions {
   allowBlueprint?: boolean
   /** HU-410 · ¿el plan habilita el vertical de Operaciones? */
   allowInventory?: boolean
+  /** HU-427 · ¿el plan habilita el servicio en sala del POS? */
+  allowPosDineIn?: boolean
 }
 
 /** Pide al control plane los presets aplicables al plan del tenant. */
@@ -78,6 +80,7 @@ function toPayload(p: OnboardingPreset): PresetPayload {
     sample_products: p.sample_products as PresetPayload['sample_products'],
     inventory_model: p.inventory_model,
     blueprint: p.blueprint as PresetPayload['blueprint'],
+    pos: (p as { pos?: PresetPayload['pos'] }).pos,
   }
 }
 
@@ -116,6 +119,7 @@ export async function applyOnboardingPreset(
         allowMultiLocation: opts.allowMultiLocation,
         allowBlueprint: opts.allowBlueprint ?? false,
         allowInventory: opts.allowInventory ?? false,
+        allowPosDineIn: opts.allowPosDineIn ?? false,
       },
       db,
     )
