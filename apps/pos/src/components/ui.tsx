@@ -9,6 +9,7 @@ import type { PosEngine } from '@/lib/client/engine'
 import type { DataKeys } from '@/lib/client/crypto'
 import { verifyPin } from '@/lib/client/crypto'
 import type { peripheralsFor } from '@/lib/client/peripherals'
+import { tx, getLocale } from '@/lib/client/i18n'
 
 export interface PosCtx {
   engine: PosEngine
@@ -53,7 +54,7 @@ export const usePos = () => {
 }
 
 export const moneyFormatter = (currency: string, decimals: number) => {
-  const f = new Intl.NumberFormat('es-CO', { style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+  const f = new Intl.NumberFormat(getLocale(), { style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals })
   return (n: number) => f.format(n)
 }
 
@@ -71,7 +72,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
-        <div className="row"><h2 style={{ margin: 0, flex: 1, fontSize: 20 }}>{title}</h2><button className="btn" onClick={onClose} aria-label="Cerrar">✕</button></div>
+        <div className="row"><h2 style={{ margin: 0, flex: 1, fontSize: 20 }}>{title}</h2><button className="btn" onClick={onClose} aria-label={tx("Cerrar")}>✕</button></div>
         {children}
       </div>
     </div>
@@ -97,12 +98,12 @@ export function PinPad({ onSubmit, disabled, length = 6 }: { onSubmit: (pin: str
   }, [disabled, length, onSubmit])
   return (
     <div className="col">
-      <div className="dots" aria-live="polite" aria-label={`${pin.length} dígitos`}>{'•'.repeat(pin.length) || ' '}</div>
+      <div className="dots" aria-live="polite" aria-label={tx(`${pin.length} dígitos`)}>{'•'.repeat(pin.length) || ' '}</div>
       <div className="pinpad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} onClick={() => press(d)} disabled={disabled}>{d}</button>)}
-        <button onClick={() => setPin(pin.slice(0, -1))} disabled={disabled} aria-label="Borrar">⌫</button>
+        <button onClick={() => setPin(pin.slice(0, -1))} disabled={disabled} aria-label={tx("Borrar")}>⌫</button>
         <button onClick={() => press('0')} disabled={disabled}>0</button>
-        <button onClick={() => { if (pin.length >= 4) { onSubmit(pin); setPin('') } }} disabled={disabled || pin.length < 4} aria-label="Entrar">✓</button>
+        <button onClick={() => { if (pin.length >= 4) { onSubmit(pin); setPin('') } }} disabled={disabled || pin.length < 4} aria-label={tx("Entrar")}>✓</button>
       </div>
     </div>
   )
@@ -125,17 +126,17 @@ export function SupervisorModal({ reason, operators, onDone }: { reason: string;
     const ok = await checkPin(who, pin)
     setBusy(false)
     if (ok) onDone(who)
-    else { setTries(tries + 1); setError('PIN incorrecto.'); if (tries + 1 >= 5) onDone(null) }
+    else { setTries(tries + 1); setError(tx("PIN incorrecto.")); if (tries + 1 >= 5) onDone(null) }
   }
   return (
-    <Modal title="Autorización de supervisor" onClose={() => onDone(null)}>
+    <Modal title={tx("Autorización de supervisor")} onClose={() => onDone(null)}>
       <p className="muted" style={{ margin: 0 }}>{reason}</p>
-      {!sups.length && <p className="error">No hay supervisores configurados para esta sede.</p>}
+      {!sups.length && <p className="error">{tx("No hay supervisores configurados para esta sede.")}</p>}
       {!who ? (
         <div className="list">{sups.map((s) => <button key={s.id} className="btn big" onClick={() => setWho(s)}>{s.name}</button>)}</div>
       ) : (
         <>
-          <p style={{ margin: 0 }}>Supervisor: <strong>{who.name}</strong>{sups.length > 1 && <button className="btn" style={{ marginLeft: 8 }} onClick={() => setWho(null)}>Cambiar</button>}</p>
+          <p style={{ margin: 0 }}>{tx("Supervisor:")} <strong>{who.name}</strong>{sups.length > 1 && <button className="btn" style={{ marginLeft: 8 }} onClick={() => setWho(null)}>{tx("Cambiar")}</button>}</p>
           <PinPad onSubmit={submit} disabled={busy} />
           {error && <p className="error" role="alert">{error}</p>}
         </>

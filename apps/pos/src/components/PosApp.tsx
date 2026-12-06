@@ -18,6 +18,7 @@ import Returns from './Returns'
 import Customers from './Customers'
 import CashPanel from './CashPanel'
 import Settings from './Settings'
+import { tx, setLocale } from '@/lib/client/i18n'
 
 const SYNC_MS = 30_000
 const REFRESH_MS = 5 * 60_000
@@ -59,7 +60,7 @@ export default function PosApp() {
       if (r.ok) { setOnline(true); setSyncState('idle') }
       else if (r.reason === 'offline') { setOnline(false); setSyncState('idle') }
       else if (r.reason === 'update_required') setSyncState('update')
-      else if (r.reason === 'revoked') { lock(); notify('Esta caja fue revocada desde el panel.', 'error') }
+      else if (r.reason === 'revoked') { lock(); notify(tx("Esta caja fue revocada desde el panel."), 'error') }
       else setSyncState('error')
       bump()
     })
@@ -67,7 +68,7 @@ export default function PosApp() {
 
   const refresh = useCallback(async () => {
     const r = await engine.refresh()
-    if (r === 'revoked') { lock(); notify('Esta caja fue revocada desde el panel.', 'error') }
+    if (r === 'revoked') { lock(); notify(tx("Esta caja fue revocada desde el panel."), 'error') }
     else if (r === 'offline') setOnline(false)
     else if (r === 'ok') setOnline(true)
     bump()
@@ -75,7 +76,7 @@ export default function PosApp() {
 
   // Arranque: cargar estado local, registrar el service worker.
   useEffect(() => {
-    void engine.load().then(() => { decide(); if (engine.paired) { void refresh(); sync() } })
+    void engine.load().then(async () => { setLocale((await engine.deviceLocale()) ?? engine.replica?.config.locale); decide(); if (engine.paired) { void refresh(); sync() } })
     startPwa(APP_VERSION)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engine])
@@ -105,7 +106,7 @@ export default function PosApp() {
 
   const supervisor = useCallback((reason: string) => new Promise<PosOperator | null>((resolve) => setSup({ reason, resolve })), [])
 
-  if (phase === 'loading') return <div className="center"><p className="muted">Cargando caja…</p></div>
+  if (phase === 'loading') return <div className="center"><p className="muted">{tx("Cargando caja…")}</p></div>
   if (phase === 'pair') return <PairScreen engine={engine} onPaired={() => { decide(); sync() }} />
   if (phase === 'revoked') return <RevokedScreen engine={engine} onDone={() => setPhase('pair')} />
   if (phase === 'lock' || !operator || !keys) {
@@ -117,7 +118,7 @@ export default function PosApp() {
     engine, operator, keys, money: moneyFormatter(config.currency, config.decimals), decimals: config.decimals, devices: peripheralsFor(config.peripherals),
     bump, sync, notify, supervisor, goTo: setTab, lock, salesperson, setSalesperson, exchange, setExchange,
   }
-  const tabs: Array<[string, string]> = [['sell', 'Vender'], ...(config.dineIn ? [['tables', 'Mesas'] as [string, string]] : []), ['returns', 'Devoluciones'], ['customers', 'Clientes'], ['cash', 'Caja'], ['settings', 'Ajustes']]
+  const tabs: Array<[string, string]> = [['sell', tx('Vender')], ...(config.dineIn ? [['tables', tx('Mesas')] as [string, string]] : []), ['returns', tx('Devoluciones')], ['customers', tx('Clientes')], ['cash', tx('Caja')], ['settings', tx('Ajustes')]]
 
   return (
     <Ctx.Provider value={ctx}>
@@ -126,18 +127,18 @@ export default function PosApp() {
           <strong>{config.storeName}</strong>
           <span className="muted">{config.locationName} · {engine.device?.name}</span>
           <span className="grow" />
-          <span className={`badge ${online ? 'ok' : 'warn'}`} role="status">{online ? '● En línea' : '● Sin conexión'}{engine.pending ? ` · ${engine.pending} pendiente(s)` : ''}{syncState === 'syncing' ? ' · sincronizando' : ''}</span>
-          {syncState === 'update' && <span className="badge bad">Actualiza la app (recarga al cerrar caja)</span>}
+          <span className={`badge ${online ? 'ok' : 'warn'}`} role="status">{online ? tx('● En línea') : tx('● Sin conexión')}{engine.pending ? ' ' + tx(`· ${engine.pending} pendiente(s)`) : ''}{syncState === 'syncing' ? ' ' + tx('· sincronizando') : ''}</span>
+          {syncState === 'update' && <span className="badge bad">{tx("Actualiza la app (recarga al cerrar caja)")}</span>}
           {pwa.updateReady && (engine.session
-            ? <span className="badge warn" title="Se instala al cerrar la caja">Actualización lista</span>
-            : <button className="btn" onClick={() => applyUpdate()}>Actualizar app</button>)}
-          {pwa.persisted === false && <span className="badge warn" title="Instala la app o revisa Ajustes">Datos sin protección</span>}
-          {syncState === 'error' && <span className="badge bad">Error al sincronizar</span>}
-          <span className={`badge ${engine.session ? 'ok' : 'warn'}`}>{engine.session ? 'Caja abierta' : 'Caja cerrada'}</span>
+            ? <span className="badge warn" title={tx("Se instala al cerrar la caja")}>{tx("Actualización lista")}</span>
+            : <button className="btn" onClick={() => applyUpdate()}>{tx("Actualizar app")}</button>)}
+          {pwa.persisted === false && <span className="badge warn" title={tx("Instala la app o revisa Ajustes")}>{tx("Datos sin protección")}</span>}
+          {syncState === 'error' && <span className="badge bad">{tx("Error al sincronizar")}</span>}
+          <span className={`badge ${engine.session ? 'ok' : 'warn'}`}>{engine.session ? tx('Caja abierta') : tx('Caja cerrada')}</span>
           <span>{operator.name}</span>
-          <button className="btn" onClick={lock}>Bloquear</button>
+          <button className="btn" onClick={lock}>{tx("Bloquear")}</button>
         </header>
-        <nav className="tabs" aria-label="Secciones">
+        <nav className="tabs" aria-label={tx("Secciones")}>
           {tabs.map(([id, label]) => <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}
         </nav>
         <main className="main">
@@ -173,11 +174,11 @@ function PairScreen({ engine, onPaired }: { engine: PosEngine; onPaired: () => v
   return (
     <div className="center">
       <div className="card narrow col">
-        <h1 style={{ margin: 0, fontSize: 24 }}>Emparejar esta caja</h1>
-        <p className="muted" style={{ margin: 0 }}>En el panel de la tienda ve a Punto de venta → Cajas, genera un código de emparejamiento y escríbelo aquí (o abre el enlace en este equipo).</p>
-        <label className="field">Código<input className="input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pair() }} /></label>
+        <h1 style={{ margin: 0, fontSize: 24 }}>{tx("Emparejar esta caja")}</h1>
+        <p className="muted" style={{ margin: 0 }}>{tx("En el panel de la tienda ve a Punto de venta → Cajas, genera un código de emparejamiento y escríbelo aquí (o abre el enlace en este equipo).")}</p>
+        <label className="field">{tx("Código")}<input className="input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pair() }} /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary big" disabled={busy || code.trim().length < 10} onClick={() => void pair()}>{busy ? 'Emparejando…' : 'Emparejar'}</button>
+        <button className="btn primary big" disabled={busy || code.trim().length < 10} onClick={() => void pair()}>{busy ? tx('Emparejando…') : tx('Emparejar')}</button>
       </div>
     </div>
   )
@@ -202,17 +203,17 @@ function LockScreen({ engine, onUnlock }: { engine: PosEngine; onUnlock: (op: Po
       setBusy(false)
       const n = fails + 1
       setFails(n)
-      if (n >= max) { setUntil(Date.now() + 60_000 * Math.min(15, 2 ** Math.floor(n / max - 1))); setError(`Demasiados intentos. Espera ${Math.min(15, 2 ** Math.floor(n / max - 1))} min o pide ayuda a un supervisor.`) }
-      else setError(`PIN incorrecto. Te quedan ${max - n} intento(s).`)
+      if (n >= max) { setUntil(Date.now() + 60_000 * Math.min(15, 2 ** Math.floor(n / max - 1))); setError(tx(`Demasiados intentos. Espera ${Math.min(15, 2 ** Math.floor(n / max - 1))} min o pide ayuda a un supervisor.`)) }
+      else setError(tx(`PIN incorrecto. Te quedan ${max - n} intento(s).`))
       return
     }
     const keys = await unlockDataKey(kv())
     setBusy(false)
-    if (!keys) return setError('No se pudo abrir la clave de la caja. Vuelve a emparejarla.')
+    if (!keys) return setError(tx("No se pudo abrir la clave de la caja. Vuelve a emparejarla."))
     setFails(0); onUnlock(who, keys)
   }
   if (!operators.length) {
-    return <div className="center"><div className="card narrow col"><h1 style={{ margin: 0, fontSize: 22 }}>Sin cajeros</h1><p className="muted">Crea cajeros con PIN en el panel (Punto de venta → Cajeros) para esta sede y conecta la caja a internet para recibirlos.</p></div></div>
+    return <div className="center"><div className="card narrow col"><h1 style={{ margin: 0, fontSize: 22 }}>{tx("Sin cajeros")}</h1><p className="muted">{tx("Crea cajeros con PIN en el panel (Punto de venta → Cajeros) para esta sede y conecta la caja a internet para recibirlos.")}</p></div></div>
   }
   return (
     <div className="center">
@@ -220,12 +221,12 @@ function LockScreen({ engine, onUnlock }: { engine: PosEngine; onUnlock: (op: Po
         <h1 style={{ margin: 0, fontSize: 22 }}>{engine.replica?.config.storeName}</h1>
         {!who ? (
           <>
-            <p className="muted" style={{ margin: 0 }}>¿Quién atiende?</p>
-            <div className="list">{operators.map((o) => <button key={o.id} className="btn big" onClick={() => { setWho(o); setError('') }}>{o.name}{o.role === 'supervisor' ? ' · supervisor' : ''}</button>)}</div>
+            <p className="muted" style={{ margin: 0 }}>{tx("¿Quién atiende?")}</p>
+            <div className="list">{operators.map((o) => <button key={o.id} className="btn big" onClick={() => { setWho(o); setError('') }}>{o.name}{o.role === 'supervisor' ? ' ' + tx('· supervisor') : ''}</button>)}</div>
           </>
         ) : (
           <>
-            <div className="row"><strong style={{ flex: 1 }}>{who.name}</strong><button className="btn" onClick={() => setWho(null)}>Cambiar</button></div>
+            <div className="row"><strong style={{ flex: 1 }}>{who.name}</strong><button className="btn" onClick={() => setWho(null)}>{tx("Cambiar")}</button></div>
             <PinPad onSubmit={(p) => void submit(p)} disabled={busy || blocked} />
           </>
         )}
@@ -251,15 +252,15 @@ function RevokedScreen({ engine, onDone }: { engine: PosEngine; onDone: () => vo
   return (
     <div className="center">
       <div className="card narrow col">
-        <h1 style={{ margin: 0, fontSize: 22 }}>Caja revocada</h1>
-        <p className="muted" style={{ margin: 0 }}>Esta caja fue revocada desde el panel. Se borraron catálogo, clientes e historial. Quedan {engine.pending} evento(s) sin sincronizar, guardados cifrados.</p>
+        <h1 style={{ margin: 0, fontSize: 22 }}>{tx("Caja revocada")}</h1>
+        <p className="muted" style={{ margin: 0 }}>{tx('Esta caja fue revocada desde el panel. Se borraron catálogo, clientes e historial. Quedan {n} evento(s) sin sincronizar, guardados cifrados.', { n: engine.pending })}</p>
         {!authorized ? (
-          <button className="btn primary" onClick={() => setAsking(true)} disabled={!sups.some((s) => s.role === 'supervisor')}>Exportar pendientes (supervisor)</button>
+          <button className="btn primary" onClick={() => setAsking(true)} disabled={!sups.some((s) => s.role === 'supervisor')}>{tx("Exportar pendientes (supervisor)")}</button>
         ) : (
           <>
-            <button className="btn primary" onClick={download}>Descargar archivo</button>
-            <p className="muted" style={{ margin: 0 }}>Entrega el archivo al administrador de la tienda. Después puedes borrar los pendientes y emparejar de nuevo.</p>
-            <button className="btn danger" onClick={() => void engine.discardPending().then(onDone)}>Borrar pendientes y emparejar</button>
+            <button className="btn primary" onClick={download}>{tx("Descargar archivo")}</button>
+            <p className="muted" style={{ margin: 0 }}>{tx("Entrega el archivo al administrador de la tienda. Después puedes borrar los pendientes y emparejar de nuevo.")}</p>
+            <button className="btn danger" onClick={() => void engine.discardPending().then(onDone)}>{tx("Borrar pendientes y emparejar")}</button>
           </>
         )}
         {!sups.some((s) => s.role === 'supervisor') && <p className="muted">No hay supervisores guardados en el equipo; contacta al administrador.</p>}

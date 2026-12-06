@@ -430,7 +430,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   return {
     config: {
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
-      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups,
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,

@@ -10,6 +10,7 @@ import type { Tab } from '@/lib/client/engine'
 import { usePos } from './ui'
 import { CatalogPicker, CartLines, PayModal, ReceiptModal, addToCart, finalizeSale, type CartLine, type Printable } from './Sell'
 import { CustomerPicker } from './Customers'
+import { tx } from '@/lib/client/i18n'
 
 type TabCartLine = CartLine & { sentQty?: number }
 const toCart = (t: Tab): TabCartLine[] => t.lines.map((l) => ({ ...l, stock: null, allowBackorder: true }))
@@ -39,15 +40,15 @@ export default function Tables() {
 
   const sendToKitchen = async (t: Tab) => {
     const pending = t.lines.filter((l) => unsentQty(l) > 0)
-    if (!pending.length) return notify('No hay productos nuevos para cocina.', 'error')
+    if (!pending.length) return notify(tx("No hay productos nuevos para cocina."), 'error')
     await engine.enqueue('kitchen_ticket', { tableLabel: t.tableLabel, items: pending.map((l) => ({ name: l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name, qty: unsentQty(l), ...(l.modifiers?.length ? { modifiers: l.modifiers.map((m) => m.name) } : {}), ...(l.note ? { note: l.note } : {}) })), note: null })
     await save(t.tableLabel, { ...t, lines: t.lines.map((l) => ({ ...l, sentQty: l.qty })) })
-    sync(); notify('Comanda enviada a cocina')
+    sync(); notify(tx("Comanda enviada a cocina"))
   }
 
   const receiptModal = receipt && <ReceiptModal print={receipt} onClose={() => setReceipt(null)} />
 
-  if (!tables.length) return <div className="center" style={{ minHeight: 'auto', width: '100%' }}><p className="muted">No hay mesas configuradas. Créalas en el panel: Punto de venta → Mesas.</p></div>
+  if (!tables.length) return <div className="center" style={{ minHeight: 'auto', width: '100%' }}><p className="muted">{tx("No hay mesas configuradas. Créalas en el panel: Punto de venta → Mesas.")}</p></div>
 
   if (!tab) {
     return (
@@ -59,7 +60,7 @@ export default function Tables() {
             return (
               <button key={t.id} className={`table-btn ${busy ? 'busy' : ''}`} onClick={() => setOpen(t.label)} aria-label={`Mesa ${t.label}${busy ? `, cuenta abierta ${money(total)}` : ', libre'}`}>
                 <div>{t.label}</div>
-                <div className="muted">{busy ? money(total) : `${t.seats} puestos`}</div>
+                <div className="muted">{busy ? money(total) : tx(`${t.seats} puestos`)}</div>
               </button>
             )
           })}
@@ -75,25 +76,25 @@ export default function Tables() {
   return (
     <div className="sell">
       <div className="catalog">
-        <div className="row"><button className="btn" onClick={() => { setOpen(null); setAdding(false) }}>← Mesas</button><h2 style={{ margin: 0 }}>Mesa {tab.tableLabel}</h2></div>
+        <div className="row"><button className="btn" onClick={() => { setOpen(null); setAdding(false) }}>{tx("← Mesas")}</button><h2 style={{ margin: 0 }}>{tx('Mesa {l}', { l: tab.tableLabel })}</h2></div>
         {adding ? (
           <>
-            <button className="btn" onClick={() => setAdding(false)}>Listo</button>
+            <button className="btn" onClick={() => setAdding(false)}>{tx("Listo")}</button>
             <CatalogPicker onPick={(i, m) => void save(tab.tableLabel, { ...tab, lines: fromCart(addToCart(cart, i, m)) })} />
           </>
         ) : (
           <div className="col">
-            <button className="btn big" onClick={() => setAdding(true)}>+ Agregar productos</button>
-            <button className="btn big" disabled={!unsent} onClick={() => void sendToKitchen(tab)}>Enviar a cocina{unsent ? ' (nuevos)' : ''}</button>
-            <button className="btn" onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name}` : '👤 Cliente (opcional)'}</button>
+            <button className="btn big" onClick={() => setAdding(true)}>{tx("+ Agregar productos")}</button>
+            <button className="btn big" disabled={!unsent} onClick={() => void sendToKitchen(tab)}>{tx('Enviar a cocina')}{unsent ? ' ' + tx('(nuevos)') : ''}</button>
+            <button className="btn" onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name}` : tx('👤 Cliente (opcional)')}</button>
           </div>
         )}
       </div>
       <aside className="cart">
         <CartLines lines={cart} onChange={(l) => void save(tab.tableLabel, { ...tab, lines: fromCart(l) })} />
         <div className="totals">
-          <div className="line grand"><span>Cuenta</span><span>{money(totals.total)}</span></div>
-          <button className="btn primary big block" disabled={!cart.length} onClick={() => (engine.session ? setPaying(true) : goTo('cash'))}>{engine.session ? 'Cobrar' : 'Abre la caja para cobrar'}</button>
+          <div className="line grand"><span>{tx("Cuenta")}</span><span>{money(totals.total)}</span></div>
+          <button className="btn primary big block" disabled={!cart.length} onClick={() => (engine.session ? setPaying(true) : goTo('cash'))}>{engine.session ? tx('Cobrar') : tx('Abre la caja para cobrar')}</button>
         </div>
       </aside>
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}

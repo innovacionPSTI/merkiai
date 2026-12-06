@@ -238,7 +238,11 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Panel:** Punto de venta → Tablero, Cajas (código de emparejamiento, periféricos, revocar), Cajeros, Arqueos, Mesas.
 - **Caja (`apps/pos`):** PWA con cola cifrada, venta, caja, devoluciones, clientes, sala y `/kds`.
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
-- **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
+- **Pendiente fuera de alcance:** contingencia fiscal con proveedor (HU-166 F2). (El canje de saldo/tarjetas quedó en v355 y la interfaz en inglés en v358.)
+
+### 7.10 Idioma de la caja (v358 · HU-492)
+
+Frases con clave = texto en español (`tx()` en `apps/pos`), diccionario `packages/i18n/src/phrases/pos.en.ts` con prioridad dentro de la caja (`POS_PHRASES`) y respaldo en el del panel. Idioma: el elegido en el equipo (IndexedDB) o el `default_locale` del mercado que trae la réplica. Los recibos usan el idioma de la caja.
 
 ### 7.9 Turnos, asesores y modificadores (v357 · HU-489…491)
 

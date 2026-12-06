@@ -792,6 +792,18 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-2 | Venta | La línea lleva los modificadores con su ajuste de precio; líneas con los mismos modificadores se agrupan; el recibo y la comanda a cocina los muestran |
 | AC-3 | Servidor | El ajuste se contrasta con la opción (marca `price_mismatch` si difiere) y el inventario de la opción (p. ej. «extra queso») se descuenta en la sede, idempotente por evento |
 
+### HU-492 — Caja en varios idiomas · E25
+
+> Como dueño con personal o clientes que no hablan español, quiero usar la caja y sus recibos en otro idioma.
+
+**Estimación:** M (5 puntos) · **Módulo:** frases de la caja (`pos.en.ts`) sobre `@merkiai/i18n` + idioma por equipo · **Estado:** ✅ Hecho (v358)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Idioma | La caja usa el idioma por defecto de la tienda (mercado) o el que se elija en Ajustes para ese equipo; cambiarlo recarga sin perder la venta en curso |
+| AC-2 | Cobertura | Toda la interfaz (venta, caja, devoluciones, clientes, sala, cocina, ajustes), los recibos (normal, de regalo, cierre, abonos) y los mensajes; fechas y montos en el formato del idioma |
+| AC-3 | Calidad | `i18n:check` cubre `apps/pos` y exige la traducción de cada frase; las frases de la caja tienen prioridad sobre las del panel cuando el mismo texto significa otra cosa |
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---
