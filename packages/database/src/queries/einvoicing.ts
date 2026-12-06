@@ -332,6 +332,16 @@ export function buildFiscalDocument(input: {
   }
 }
 
+/**
+ * Pedido «escalado» al monto de la nota crédito: mismas líneas en proporción,
+ * de modo que los impuestos se reversan con las mismas tarifas. PURA.
+ */
+export function creditNoteSource(order: InvoiceableOrder, amount: number): InvoiceableOrder {
+  const total = Number(order.total)
+  if (!(total > 0) || amount >= total) return order
+  return { ...order, total: Math.round(amount * 100) / 100 }
+}
+
 // ── Documentos y trabajador de emisión ───────────────────────────────────────
 
 export type FiscalDocStatus = 'pending' | 'issued' | 'rejected' | 'error' | 'voided'
@@ -396,9 +406,9 @@ export async function processFiscalDocuments(db: Db, tenantId: string, opts: { p
   const out = { processed: 0, issued: 0, waiting: 0, failed: 0 }
   const settings = await getFiscalSettings(db, tenantId)
   if (!settings.enabled) return out
-  const { data: due } = await t(db).from('fiscal_documents').select('id, order_id, doc_type, range_id, prefix, number, attempts, provider_ref, status')
+  const { data: due } = await t(db).from('fiscal_documents').select('id, order_id, doc_type, range_id, prefix, number, attempts, provider_ref, status, amount, related_document_id, reason')
     .eq('tenant_id', tenantId).eq('status', 'pending').lte('next_attempt_at', new Date(now).toISOString()).order('id').limit(opts.limit ?? 20)
-  const docs = (due ?? []) as Array<{ id: number; order_id: number | null; doc_type: FiscalDocType; range_id: number | null; prefix: string | null; number: number | null; attempts: number; provider_ref: string | null }>
+  const docs = (due ?? []) as Array<{ id: number; order_id: number | null; doc_type: FiscalDocType; range_id: number | null; prefix: string | null; number: number | null; attempts: number; provider_ref: string | null; amount?: number | null; related_document_id?: number | null; reason?: string | null }>
   if (!docs.length) return out
 
   const instance = await getActiveInstance(db, tenantId, 'invoicing').catch(() => null)
@@ -423,7 +433,16 @@ export async function processFiscalDocuments(db: Db, tenantId: string, opts: { p
       await t(db).from('fiscal_documents').update({ range_id: alloc.rangeId, prefix: alloc.prefix, number: alloc.number, full_number: `${alloc.prefix}${alloc.number}` }).eq('tenant_id', tenantId).eq('id', d.id)
     }
 
-    const doc = buildFiscalDocument({ order: order as InvoiceableOrder, settings, docType: d.doc_type, numbering })
+    // HU-107b · nota crédito: por el monto reembolsado y referenciando la factura que corrige.
+    let related: FiscalDocument['related'] = null
+    let source = order as InvoiceableOrder
+    if (d.doc_type === 'credit_note') {
+      const { data: inv } = await t(db).from('fiscal_documents').select('full_number, cufe, status').eq('tenant_id', tenantId).eq('id', d.related_document_id).maybeSingle()
+      if (!inv || (inv as { status: string }).status !== 'issued') { await wait(d.id, 'La factura que corrige esta nota crédito aún no está emitida.'); continue }
+      related = { fullNumber: String((inv as { full_number: string }).full_number), cufe: (inv as { cufe: string | null }).cufe, reason: d.reason ?? 'Devolución' }
+      if (d.amount) source = creditNoteSource(source, Number(d.amount))
+    }
+    const doc = buildFiscalDocument({ order: source, settings, docType: d.doc_type, numbering, related })
     const problems = validateFiscalDocument(doc)
     let res: EmitResult
     if (problems.length) res = { status: 'rejected', message: problems.join('; ') }
