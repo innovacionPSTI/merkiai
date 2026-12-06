@@ -58,12 +58,14 @@ export interface PrivacyExport {
   newsletter: Row[]
   abandoned_carts: Row[]
   store_credit: Row[]
+  /** HU-167 · movimientos de puntos. */
+  loyalty: Row[]
 }
 
 /** Copia legible por máquina (JSON) de los datos del cliente. */
 export async function exportCustomerData(db: Db, customerId: string, email: string, now = new Date()): Promise<PrivacyExport> {
   const mail = email.trim().toLowerCase()
-  const [customer, addresses, orders, wishlist, cart, reviews, stock, newsletter, carts, credit] = await Promise.all([
+  const [customer, addresses, orders, wishlist, cart, reviews, stock, newsletter, carts, credit, loyalty] = await Promise.all([
     rows(t(db).from('customers').select('id, email, name, phone, created_at').eq('id', customerId).limit(1)),
     rows(t(db).from('customer_addresses').select('*').eq('customer_id', customerId)),
     rows(t(db).from('orders').select('order_number, created_at, status, payment_status, payment_method, total, currency, items, customer_name, customer_email, customer_phone, shipping_addr, fulfillment_method').eq('customer_id', customerId).order('created_at', { ascending: false })),
@@ -74,11 +76,12 @@ export async function exportCustomerData(db: Db, customerId: string, email: stri
     rows(t(db).from('newsletter_subscribers').select('email, active, subscribed_at').eq('email', mail)),
     rows(t(db).from('abandoned_carts').select('items, subtotal, currency, status, last_activity_at').eq('email', mail)),
     rows(t(db).from('store_credit_ledger').select('delta, reason, created_at').eq('customer_id', customerId)),
+    rows(t(db).from('loyalty_ledger').select('delta, reason, note, created_at').eq('customer_id', customerId)),
   ])
   return {
     kind: 'merkiai.customer-data', version: PRIVACY_EXPORT_VERSION, generated_at: now.toISOString(),
     customer: customer[0] ?? null, addresses, orders, wishlist, cart, reviews,
-    stock_notifications: stock, newsletter, abandoned_carts: carts, store_credit: credit,
+    stock_notifications: stock, newsletter, abandoned_carts: carts, store_credit: credit, loyalty,
   }
 }
 
