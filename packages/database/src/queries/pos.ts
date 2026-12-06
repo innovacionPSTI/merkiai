@@ -21,16 +21,17 @@ import { computeTax } from './market-pricing'
 import { createReturn, setReturnStatus } from './returns'
 import { registerRefund, completeRefund } from './refunds'
 import { logAudit } from './audit'
+import { objectsToCsv } from '../lib/product-import'
 import { createReceivableDocument, registerPayment } from './receivables'
 import { getGiftCardByCode, isGiftCardRedeemable, getStoreCreditBalance, redeemStoreValue, refundStoreValue } from './gift-cards'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, exchangeCredit, creditCheck, NON_CASH_TENDERS,
+  posAlerts, roundMoney, exchangeCredit, creditCheck, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
-  type OperatorRole, type PosAlert,
+  type OperatorRole, type PosAlert, type PosSettings, type PosReportRow,
 } from '../pos/domain'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -354,6 +355,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   ])
   const market = defaultMarket(markets)
   const currency = (market.currency || 'COP').toUpperCase()
+  const settings = await getPosSettings(db, tenantId)
 
   // Listas de precio por canal «pos» o por la sede (HU-407).
   const applicable = selectApplicableLists(lists, { channel: 'pos', location: String(device.locationId) })
@@ -386,7 +388,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   const tables = opts.dineIn ? (await listPosTables(db, tenantId, device.locationId)).filter((x) => x.active).map(({ id, label, seats }) => ({ id, label, seats })) : []
 
   // HU-429 · solo clientes con autorización vigente y actividad reciente; campos mínimos.
-  const months = opts.customerMonths ?? 12
+  const months = opts.customerMonths ?? settings.customerRetentionMonths
   const since = new Date(Date.now() - months * 30 * 86400_000).toISOString()
   const { data: cust } = await t(db).from('customers').select('id, name, email, phone, document_type, document_number, credit_limit, updated_at').eq('tenant_id', tenantId).not('data_consent_at', 'is', null).gte('updated_at', since).order('updated_at', { ascending: false }).limit(3000)
   const custRows = (cust ?? []) as Array<{ id: string; name: string | null; email: string; phone: string | null; document_type: string | null; document_number: string | null; credit_limit: number | null }>
@@ -404,8 +406,8 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   return {
     config: {
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
-      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: 10, dineIn: opts.dineIn, credit: !!opts.credit,
-      lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: 'Gracias por tu compra',
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader,
+      lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
   }
@@ -1001,12 +1003,116 @@ export async function getPosDashboard(db: Db, tenantId: string, opts: { since: s
   ])
   const dn = new Map(devices.map((d) => [d.id, d.name]))
   const s = summarizePosSales((orders ?? []) as never, { devices: dn, operators: new Map(operators.map((o) => [o.id, o.name])) })
+  const settings = await getPosSettings(db, tenantId)
   const alerts = posAlerts({
-    now,
+    now, thresholds: { offlineMinutes: settings.alertOfflineMinutes, sessionHours: settings.alertSessionHours },
     devices: devices.map((d) => ({ id: d.id, name: d.name, status: d.status, lastSeenAt: d.last_seen_at, pendingEvents: d.pending_events })),
     openSessions: ((open ?? []) as Array<{ id: number; device_id: number; opened_at: string }>).map((x) => ({ id: x.id, deviceName: dn.get(x.device_id) ?? `#${x.device_id}`, openedAt: x.opened_at })),
     closedSessions: ((closed ?? []) as Array<{ id: number; device_id: number; closed_at: string; difference: number | null }>).map((x) => ({ id: x.id, deviceName: dn.get(x.device_id) ?? `#${x.device_id}`, closedAt: x.closed_at, difference: x.difference == null ? null : Number(x.difference) })),
     flaggedOrders: ((flagged ?? []) as Array<{ id: number; pos_ticket: string | null; pos_flags: string[] }>).map((o) => ({ id: o.id, ticket: o.pos_ticket, flags: o.pos_flags ?? [] })),
   })
   return { ...s, openSessions: (open ?? []).length, alerts }
+}
+
+// ── HU-486 · Configuración de la caja ────────────────────────────────────────
+
+const SETTINGS_COLS = 'max_discount_pct, lock_after_minutes, max_pin_attempts, customer_retention_months, receipt_header, receipt_footer, tip_percents, alert_offline_minutes, alert_session_hours'
+
+export async function getPosSettings(db: Db, tenantId: string): Promise<PosSettings> {
+  const { data } = await t(db).from('pos_settings').select(SETTINGS_COLS).eq('tenant_id', tenantId).maybeSingle()
+  const r = data as Record<string, unknown> | null
+  if (!r) return normalizePosSettings(null)
+  return normalizePosSettings({
+    maxDiscountPct: Number(r.max_discount_pct), lockAfterMinutes: Number(r.lock_after_minutes), maxPinAttempts: Number(r.max_pin_attempts),
+    customerRetentionMonths: Number(r.customer_retention_months), receiptHeader: (r.receipt_header as string | null) ?? null, receiptFooter: String(r.receipt_footer ?? ''),
+    tipPercents: (r.tip_percents as number[] | null) ?? undefined, alertOfflineMinutes: Number(r.alert_offline_minutes), alertSessionHours: Number(r.alert_session_hours),
+  })
+}
+
+export async function savePosSettings(db: Db, tenantId: string, input: Partial<PosSettings>): Promise<PosSettings> {
+  const s = normalizePosSettings({ ...(await getPosSettings(db, tenantId)), ...input })
+  const { error } = await t(db).from('pos_settings').upsert({
+    tenant_id: tenantId, max_discount_pct: s.maxDiscountPct, lock_after_minutes: s.lockAfterMinutes, max_pin_attempts: s.maxPinAttempts,
+    customer_retention_months: s.customerRetentionMonths, receipt_header: s.receiptHeader, receipt_footer: s.receiptFooter, tip_percents: s.tipPercents,
+    alert_offline_minutes: s.alertOfflineMinutes, alert_session_hours: s.alertSessionHours, updated_at: new Date().toISOString(),
+  }, { onConflict: 'tenant_id' })
+  if (error) throw new Error(error.message)
+  return s
+}
+
+// ── HU-487 · Reporte del POS ─────────────────────────────────────────────────
+
+export interface PosReport {
+  from: string; to: string
+  totals: { sales: number; tickets: number; avgTicket: number; returns: number; refunded: number }
+  byDayMethod: PosReportRow[]
+  byMethod: Array<{ method: TenderMethod; label: string; amount: number }>
+  byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>
+  bySalesperson: Array<{ operatorId: number; name: string; sales: number; tickets: number }>
+}
+
+/** Rango [from, to] inclusivo (YYYY-MM-DD, UTC). */
+export async function getPosReport(db: Db, tenantId: string, opts: { from: string; to: string; decimals?: number }): Promise<PosReport> {
+  const dec = opts.decimals ?? 2
+  const toEx = new Date(`${opts.to}T00:00:00.000Z`); toEx.setUTCDate(toEx.getUTCDate() + 1)
+  const { data: orders } = await t(db).from('orders').select('id, total, created_at, status, pos_device_id, pos_operator_id, salesperson_id, fulfillment_location_id, refunded_amount')
+    .eq('tenant_id', tenantId).eq('channel', 'pos').neq('status', 'cancelled').gte('created_at', `${opts.from}T00:00:00.000Z`).lt('created_at', toEx.toISOString()).limit(50000)
+  const rows = (orders ?? []) as Array<{ id: number; total: number; created_at: string; pos_device_id: number | null; pos_operator_id: number | null; salesperson_id: number | null; fulfillment_location_id: number | null; refunded_amount: number | null }>
+  const ids = rows.map((o) => o.id)
+  const tenders: Array<{ order_id: number; method: TenderMethod; amount: number; change: number }> = []
+  for (let i = 0; i < ids.length; i += 500) {
+    const { data } = await t(db).from('pos_tenders').select('order_id, method, amount, change').eq('tenant_id', tenantId).in('order_id', ids.slice(i, i + 500))
+    tenders.push(...((data ?? []) as typeof tenders))
+  }
+  const createdAt = new Map(rows.map((o) => [o.id, o.created_at]))
+  const byDayMethod = posSalesByDayAndMethod(tenders.map((x) => ({ createdAt: createdAt.get(x.order_id) ?? opts.from, method: x.method, amount: Number(x.amount), change: Number(x.change), orderId: x.order_id })), dec)
+  const methodMap = new Map<TenderMethod, number>()
+  for (const r of byDayMethod) methodMap.set(r.method, roundMoney((methodMap.get(r.method) ?? 0) + r.amount, dec))
+  const [devices, operators] = await Promise.all([listPosDevices(db, tenantId), listPosOperators(db, tenantId)])
+  const s = summarizePosSales(rows, { devices: new Map(devices.map((d) => [d.id, d.name])), operators: new Map(operators.map((o) => [o.id, o.name])) })
+  const refunded = roundMoney(rows.reduce((n, o) => n + Number(o.refunded_amount ?? 0), 0), dec)
+  return {
+    from: opts.from, to: opts.to,
+    totals: { sales: roundMoney(s.sales, dec), tickets: s.tickets, avgTicket: s.avgTicket, returns: rows.filter((o) => Number(o.refunded_amount ?? 0) > 0).length, refunded },
+    byDayMethod, byMethod: [...methodMap].map(([method, amount]) => ({ method, label: TENDER_METHODS[method] ?? method, amount })).sort((a, b) => b.amount - a.amount),
+    byDevice: s.byDevice, bySalesperson: s.bySalesperson,
+  }
+}
+
+/** CSV del reporte: una fila por día y medio de pago. */
+export function posReportToCsv(r: PosReport): string {
+  return objectsToCsv(['fecha', 'medio', 'monto', 'tiquetes'], r.byDayMethod.map((x) => ({ fecha: x.date, medio: TENDER_METHODS[x.method] ?? x.method, monto: x.amount, tiquetes: x.tickets })))
+}
+
+// ── HU-488 · Detalle de un arqueo ────────────────────────────────────────────
+
+export interface CashSessionDetail {
+  session: { id: number; device_id: number; device_name: string; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string; note: string | null; opened_by: string | null; closed_by: string | null }
+  sales: Array<{ id: number; order_number: string; ticket: string | null; created_at: string; total: number; operator: string | null; refunded: number; flags: string[]; tenders: Array<{ method: TenderMethod; label: string; amount: number; change: number }> }>
+  movements: Array<{ id: number; kind: 'in' | 'out'; method: string; amount: number; reason: string; created_at: string; operator: string | null }>
+}
+
+export async function getCashSessionDetail(db: Db, tenantId: string, sessionId: number): Promise<CashSessionDetail | null> {
+  const { data: s } = await t(db).from('cash_sessions').select('id, device_id, opened_at, closed_at, opening_float, expected, counted, difference, status, note, opened_by, closed_by').eq('tenant_id', tenantId).eq('id', sessionId).maybeSingle()
+  if (!s) return null
+  const sess = s as { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string; note: string | null; opened_by: number | null; closed_by: number | null }
+  const [devices, operators, { data: orders }, { data: moves }] = await Promise.all([
+    listPosDevices(db, tenantId), listPosOperators(db, tenantId),
+    t(db).from('orders').select('id, order_number, pos_ticket, created_at, total, pos_operator_id, refunded_amount, pos_flags').eq('tenant_id', tenantId).eq('cash_session_id', sessionId).order('created_at').limit(5000),
+    t(db).from('cash_movements').select('id, kind, method, amount, reason, created_at, operator_id').eq('tenant_id', tenantId).eq('session_id', sessionId).order('created_at'),
+  ])
+  const opName = new Map(operators.map((o) => [o.id, o.name]))
+  const orderRows = (orders ?? []) as Array<{ id: number; order_number: string; pos_ticket: string | null; created_at: string; total: number; pos_operator_id: number | null; refunded_amount: number | null; pos_flags: string[] | null }>
+  const tenders = new Map<number, CashSessionDetail['sales'][number]['tenders']>()
+  for (let i = 0; i < orderRows.length; i += 500) {
+    const { data } = await t(db).from('pos_tenders').select('order_id, method, amount, change').eq('tenant_id', tenantId).in('order_id', orderRows.slice(i, i + 500).map((o) => o.id))
+    for (const x of (data ?? []) as Array<{ order_id: number; method: TenderMethod; amount: number; change: number }>) {
+      tenders.set(x.order_id, [...(tenders.get(x.order_id) ?? []), { method: x.method, label: TENDER_METHODS[x.method] ?? x.method, amount: Number(x.amount), change: Number(x.change) }])
+    }
+  }
+  return {
+    session: { ...sess, opening_float: Number(sess.opening_float), device_name: devices.find((d) => d.id === sess.device_id)?.name ?? `#${sess.device_id}`, opened_by: sess.opened_by ? opName.get(sess.opened_by) ?? null : null, closed_by: sess.closed_by ? opName.get(sess.closed_by) ?? null : null },
+    sales: orderRows.map((o) => ({ id: o.id, order_number: o.order_number, ticket: o.pos_ticket, created_at: o.created_at, total: Number(o.total), operator: o.pos_operator_id ? opName.get(o.pos_operator_id) ?? null : null, refunded: Number(o.refunded_amount ?? 0), flags: o.pos_flags ?? [], tenders: tenders.get(o.id) ?? [] })),
+    movements: ((moves ?? []) as Array<{ id: number; kind: 'in' | 'out'; method: string | null; amount: number; reason: string; created_at: string; operator_id: number | null }>).map((m) => ({ id: m.id, kind: m.kind, method: m.method ?? 'cash', amount: Number(m.amount), reason: m.reason, created_at: m.created_at, operator: m.operator_id ? opName.get(m.operator_id) ?? null : null })),
+  }
 }

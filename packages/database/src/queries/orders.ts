@@ -309,12 +309,14 @@ export function sanitizeSearchTerm(q: string): string {
 export interface AdminOrderListItem {
   id: number; order_number: string; customer_name: string; customer_email: string
   total: number; currency: string | null; status: string; tracking_number: string | null; created_at: string
+  /** E25 · canal de venta (`web` | `pos`) y tiquete de la caja. */
+  channel?: string | null; pos_ticket?: string | null
 }
 
 /** Listado paginado del panel (filtro por estado y búsqueda por número/cliente). */
 export async function listAdminOrders(
   db: Db,
-  opts: { status?: string; q?: string; offset: number; limit: number; uncovered?: boolean; riskReview?: boolean },
+  opts: { status?: string; q?: string; offset: number; limit: number; uncovered?: boolean; riskReview?: boolean; channel?: 'web' | 'pos' },
 ): Promise<{ orders: AdminOrderListItem[]; count: number }> {
   // HU-145 · solo pedidos marcados por riesgo y sin resolver (por revisar o retenidos).
   let riskIds: number[] | null = null
@@ -326,7 +328,7 @@ export async function listAdminOrders(
   }
   let query = db
     .from('orders')
-    .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at', { count: 'exact' })
+    .select('id, order_number, customer_name, customer_email, total, currency, status, tracking_number, created_at, channel, pos_ticket', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range(opts.offset, opts.offset + opts.limit - 1)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -334,7 +336,13 @@ export async function listAdminOrders(
   // HU-179 · pedidos sin sede con stock suficiente (requieren elegir sede).
   if (opts.uncovered) query = query.eq('fulfillment_routing', 'uncovered')
   if (riskIds) query = query.in('id', riskIds)
-  const term = sanitizeSearchTerm(opts.q ?? '')
+  // E25 · HU-487 · separar tienda en línea de punto de venta.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (opts.channel) query = (query as any).eq('channel', opts.channel)
+  const term0 = sanitizeSearchTerm(opts.q ?? '')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (term0 && /^[A-Za-z0-9]{1,6}-\d{1,9}$/.test(term0)) query = (query as any).or(`pos_ticket.eq.${term0.toUpperCase()},order_number.ilike.%${term0}%`)
+  const term = /^[A-Za-z0-9]{1,6}-\d{1,9}$/.test(term0) ? '' : term0
   if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%,customer_email.ilike.%${term}%`)
   const { data, count } = await query
   return { orders: (data ?? []) as unknown as AdminOrderListItem[], count: count ?? 0 }

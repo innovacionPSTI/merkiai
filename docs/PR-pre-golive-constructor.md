@@ -40,6 +40,7 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 16 | `e17/111_pos_retail.sql` | Retail del POS: medio «crédito por cambio», `orders.exchange_of`, `orders.salesperson_id` | después de la 110 |
 | 17 | `e17/112_pos_receivables.sql` | Cartera en la caja: medio «a crédito», medio en movimientos de caja, `client_ref`/`order_id` en documentos de cartera | después de la 76 y la 111 |
 | 18 | `e17/113_pos_store_value.sql` | Medios «saldo a favor» y «tarjeta de regalo» en la caja | después de la 52 y la 112 |
+| 19 | `e17/114_pos_settings.sql` | Configuración del punto de venta por tienda | después de la 110 |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -89,3 +90,4 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - **Cartera en la caja (HU-457, plan con «Cartera»):** cliente con cupo → venta con medio «A crédito» (probar por encima del cupo: pide supervisor) → ver el documento en Cartera → Clientes → abono con datáfono → cierre de caja (el datáfono espera el abono) → Vender → «Apartar con anticipo» → ver el apartado y la reserva en Cartera.
 - **PWA de la caja:** abrir pos en Chrome → «Instalar app» → Ajustes muestra «Datos protegidos» → cortar la red y recargar (abre igual) → desplegar una versión nueva con caja abierta (aparece «Actualización lista») → cerrar caja (recarga con la versión nueva y la cola intacta).
 - **Saldo y tarjetas (HU-485):** emitir una tarjeta de regalo en el panel → en la caja, cobrar con «Saldo a favor o tarjeta de regalo» por código → cancelar un cobro con tarjeta aplicada y verificar que el saldo vuelve → cliente con saldo a favor (de un cambio) → usarlo al cobrar.
+- **Administración del POS (HU-486…488):** Punto de venta → Configuración: subir el descuento máximo a 15 % y cambiar el pie del recibo → en la caja, Ajustes → Actualizar catálogo y vender con 12 % (no pide supervisor) → Reportes del POS y CSV → Arqueos → «Ver detalle» → Pedidos → filtro «Punto de venta» y búsqueda por tiquete.

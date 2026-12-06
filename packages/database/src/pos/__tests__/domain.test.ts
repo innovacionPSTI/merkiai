@@ -1,6 +1,6 @@
 import {
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
-  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
+  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, normalizePosSettings, posSalesByDayAndMethod, DEFAULT_POS_SETTINGS, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
 } from '../domain'
 
@@ -144,5 +144,27 @@ describe('cartera en la caja (HU-457)', () => {
     expect(NON_CASH_TENDERS).toEqual(expect.arrayContaining(['credit', 'exchange_credit', 'gift_card', 'store_credit']))
     expect(CASHIER_TENDERS).not.toContain('gift_card')
     expect(CASHIER_TENDERS).not.toContain('credit')
+  })
+})
+
+describe('administración del POS (HU-486/487)', () => {
+  it('configuración: valores por defecto, límites y limpieza', () => {
+    expect(normalizePosSettings(null)).toEqual(DEFAULT_POS_SETTINGS)
+    const s = normalizePosSettings({ maxDiscountPct: 150, lockAfterMinutes: 0, maxPinAttempts: 99, customerRetentionMonths: 6, receiptHeader: '  NIT 900.123\nCalle 1  ', receiptFooter: '', tipPercents: [10, 5, 5, 80, -1], alertOfflineMinutes: 1, alertSessionHours: 8 })
+    expect(s).toMatchObject({ maxDiscountPct: 100, lockAfterMinutes: 1, maxPinAttempts: 20, customerRetentionMonths: 6, receiptFooter: 'Gracias por tu compra', tipPercents: [5, 10], alertOfflineMinutes: 10, alertSessionHours: 8 })
+    expect(s.receiptHeader).toBe('NIT 900.123\nCalle 1')
+  })
+  it('reporte: por día y medio, el cambio se descuenta del efectivo', () => {
+    const rows = posSalesByDayAndMethod([
+      { createdAt: '2026-12-01T10:00:00Z', method: 'cash', amount: 50000, change: 5000, orderId: 1 },
+      { createdAt: '2026-12-01T11:00:00Z', method: 'card_terminal', amount: 30000, change: 0, orderId: 2 },
+      { createdAt: '2026-12-01T12:00:00Z', method: 'cash', amount: 10000, change: 0, orderId: 2 },
+      { createdAt: '2026-12-02T09:00:00Z', method: 'cash', amount: 20000, change: 0, orderId: 3 },
+    ], 0)
+    expect(rows).toEqual([
+      { date: '2026-12-01', method: 'card_terminal', amount: 30000, tickets: 1 },
+      { date: '2026-12-01', method: 'cash', amount: 55000, tickets: 2 },
+      { date: '2026-12-02', method: 'cash', amount: 20000, tickets: 1 },
+    ])
   })
 })

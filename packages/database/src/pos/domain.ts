@@ -76,6 +76,9 @@ export interface PosConfig {
   customerRetentionMonths: number
   peripherals: PeripheralConfig
   receiptFooter: string
+  /** HU-486 · encabezado opcional del recibo (NIT, dirección…) y propinas sugeridas (%). */
+  receiptHeader?: string | null
+  tipPercents?: number[]
 }
 
 export interface PeripheralConfig {
@@ -333,6 +336,8 @@ export interface ReceiptInput {
   totals: SaleTotals
   tenders: SaleTender[]
   footer?: string
+  /** HU-486 · encabezado (NIT, dirección…), varias líneas separadas por salto. */
+  header?: string | null
   customer?: string | null
   fiscalNote?: string | null
   money: (n: number) => string
@@ -347,7 +352,7 @@ const center = (s: string, width: number) => { const t = s.slice(0, width); retu
 /** Recibo en líneas de texto de ancho fijo (impresora térmica o vista). PURA. */
 export function receiptLines(r: ReceiptInput, width: 32 | 42 | 48 = 42): string[] {
   const hr = '-'.repeat(width)
-  const out = [center(r.storeName, width), center(r.locationName, width), hr, pad(`Tiquete ${r.ticket}`, r.date, width), `Cajero: ${r.operator}`.slice(0, width)]
+  const out = [center(r.storeName, width), ...(r.header ? r.header.split('\n').filter(Boolean).map((h) => center(h, width)) : []), center(r.locationName, width), hr, pad(`Tiquete ${r.ticket}`, r.date, width), `Cajero: ${r.operator}`.slice(0, width)]
   if (r.customer) out.push(`Cliente: ${r.customer}`.slice(0, width))
   out.push(hr)
   for (const l of r.lines) out.push(pad(`${l.qty} x ${l.name}`, r.money(l.amount), width))
@@ -527,4 +532,65 @@ export function creditCheck(debt: number, amount: number, limit: number | null |
   if (limit == null) return { ok: true, available: null }
   const available = Math.max(0, limit - Math.max(0, debt))
   return { ok: amount <= available, available }
+}
+
+// ── Configuración de la caja (HU-486) ────────────────────────────────────────
+
+export interface PosSettings {
+  maxDiscountPct: number
+  lockAfterMinutes: number
+  maxPinAttempts: number
+  customerRetentionMonths: number
+  receiptHeader: string | null
+  receiptFooter: string
+  tipPercents: number[]
+  alertOfflineMinutes: number
+  alertSessionHours: number
+}
+
+export const DEFAULT_POS_SETTINGS: PosSettings = {
+  maxDiscountPct: 10, lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: 12,
+  receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16,
+}
+
+/** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
+export function normalizePosSettings(input: Partial<PosSettings> | null | undefined): PosSettings {
+  const d = DEFAULT_POS_SETTINGS
+  const i = input ?? {}
+  const int = (v: unknown, def: number, min: number, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def }
+  const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '')
+  const tips = Array.isArray(i.tipPercents) ? [...new Set(i.tipPercents.map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x) && x >= 0 && x <= 50))].sort((a, b) => a - b).slice(0, 5) : d.tipPercents
+  const pct = Number(i.maxDiscountPct)
+  return {
+    maxDiscountPct: Number.isFinite(pct) ? Math.min(100, Math.max(0, Math.round(pct * 100) / 100)) : d.maxDiscountPct,
+    lockAfterMinutes: int(i.lockAfterMinutes, d.lockAfterMinutes, 1, 240),
+    maxPinAttempts: int(i.maxPinAttempts, d.maxPinAttempts, 3, 20),
+    customerRetentionMonths: int(i.customerRetentionMonths, d.customerRetentionMonths, 1, 60),
+    receiptHeader: (typeof i.receiptHeader === 'string' ? i.receiptHeader.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4).join('\n').slice(0, 200) : '') || null,
+    receiptFooter: txt(i.receiptFooter, 300) || d.receiptFooter,
+    tipPercents: tips.length ? tips : d.tipPercents,
+    alertOfflineMinutes: int(i.alertOfflineMinutes, d.alertOfflineMinutes, 10, 2880),
+    alertSessionHours: int(i.alertSessionHours, d.alertSessionHours, 1, 72),
+  }
+}
+
+// ── Reportes del POS (HU-487) ────────────────────────────────────────────────
+
+export interface PosReportRow { date: string; method: TenderMethod; amount: number; tickets: number }
+
+/**
+ * Ventas por día y medio de pago (el cambio entregado se descuenta del efectivo).
+ * Entrada: medios de pago con la fecha de su venta. PURA.
+ */
+export function posSalesByDayAndMethod(tenders: Array<{ createdAt: string; method: TenderMethod; amount: number; change: number; orderId: number }>, decimals = 2): PosReportRow[] {
+  const map = new Map<string, { amount: number; orders: Set<number> }>()
+  for (const t of tenders) {
+    const key = `${t.createdAt.slice(0, 10)}|${t.method}`
+    const e = map.get(key) ?? { amount: 0, orders: new Set<number>() }
+    e.amount += Number(t.amount) - (t.method === 'cash' ? Number(t.change) || 0 : 0)
+    e.orders.add(t.orderId)
+    map.set(key, e)
+  }
+  return [...map].map(([k, e]) => { const [date, method] = k.split('|'); return { date, method: method as TenderMethod, amount: roundMoney(e.amount, decimals), tickets: e.orders.size } })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.method.localeCompare(b.method))
 }

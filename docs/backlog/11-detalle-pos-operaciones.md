@@ -719,6 +719,44 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-5 | Arqueo | Saldo y tarjeta no cuentan como dinero en el cierre de caja |
 | AC-6 | Sin conexión | El panel indica que el canje requiere conexión; el resto del cobro sigue funcionando |
 
+### HU-486 — Configuración de la caja desde el panel · E25
+
+> Como dueño, quiero ajustar las reglas de mis cajas sin depender de un desarrollador.
+
+**Estimación:** S (3 puntos) · **Módulo:** `pos_settings` por tenant + pestaña Punto de venta → Configuración · **Estado:** ✅ Hecho (v356, migración e17/114)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Reglas | Descuento máximo sin supervisor, bloqueo por inactividad, intentos de PIN y meses de clientes en la caja, con límites validados |
+| AC-2 | Recibo y propinas | Encabezado (NIT, dirección…), pie y propinas sugeridas para servicio en sala |
+| AC-3 | Alertas | Minutos sin sincronizar y horas de caja abierta que disparan alertas en el tablero |
+| AC-4 | Propagación | Las cajas reciben la configuración en su próxima actualización de réplica; el cambio queda en auditoría |
+
+### HU-487 — Reportes del punto de venta y separación por canal · E25
+
+> Como dueño, quiero ver y exportar lo que vendió cada caja por medio de pago, y separar la tienda en línea del punto de venta en pedidos y reportes.
+
+**Estimación:** M (5 puntos) · **Módulo:** `getPosReport` + `posReportToCsv` + filtros de canal · **Estado:** ✅ Hecho (v356)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Reporte | Rango de fechas: ventas, tiquetes, ticket promedio, devuelto; tabla por día × medio de pago (efectivo neto de cambio); por caja y por asesor |
+| AC-2 | Exportar | CSV por día y medio de pago |
+| AC-3 | Pedidos | Filtro «Tienda en línea» / «Punto de venta», distintivo POS con el tiquete y búsqueda por número de tiquete |
+| AC-4 | Reportes de ventas | Selector de canal (todos, en línea, punto de venta) en Reportes y su CSV |
+
+### HU-488 — Detalle de un arqueo · E25
+
+> Como dueño o supervisor, quiero abrir un arqueo y ver qué lo compone, para explicar una diferencia.
+
+**Estimación:** S (3 puntos) · **Módulo:** `getCashSessionDetail` + modal en Arqueos · **Estado:** ✅ Hecho (v356)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Resumen | Caja, quién abrió y cerró, base, ventas, esperado/contado/diferencia por medio y nota del cierre |
+| AC-2 | Ventas | Cada venta con hora, tiquete (enlace al pedido), cajero, medios de pago con cambio, devoluciones y marcas de revisión |
+| AC-3 | Movimientos | Entradas, salidas, abonos y anticipos con su medio, motivo y cajero |
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---

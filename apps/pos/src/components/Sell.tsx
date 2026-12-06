@@ -113,7 +113,7 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
   const totals = computeSaleTotals(sale.lines.map((l) => ({ qty: l.qty, unitPrice: l.price })), Math.max(0, sale.lines.reduce((n, l) => n + l.qty * l.price, 0) + (sale.tip ?? 0) - sale.total), sale.tip ?? 0, sale.tenders as SaleTender[], ctx.decimals)
   return {
     receipt: receiptLines({
-      storeName: cfg.storeName, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
+      storeName: cfg.storeName, header: cfg.receiptHeader ?? null, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
       lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, amount: l.qty * l.price })), totals, tenders: sale.tenders as SaleTender[], footer: cfg.receiptFooter, money: ctx.money,
       fiscalNote: 'Documento equivalente POS. Si necesitas factura electrónica, solicítala con este tiquete.',
     }, ctx.devices.width),
@@ -171,7 +171,7 @@ export function PayModal({ total, allowTip, title, credit, customer, onClose, on
       {allowTip && (
         <div className="row">
           <span className="muted">Propina</span>
-          {[0, 0.05, 0.1].map((p) => <button key={p} className="btn" aria-pressed={tip === Math.round(total * p)} onClick={() => setTip(Math.round(total * p))}>{p ? `${p * 100}%` : 'Sin'}</button>)}
+          {(engine.replica?.config.tipPercents ?? [0, 5, 10]).map((pc) => <button key={pc} className="btn" aria-pressed={tip === Math.round(total * pc / 100)} onClick={() => setTip(Math.round(total * pc / 100))}>{pc ? `${pc}%` : 'Sin'}</button>)}
           <input className="input" style={{ width: 120 }} inputMode="decimal" aria-label="Propina" value={tip || ''} onChange={(e) => setTip(num(e.target.value))} />
         </div>
       )}

@@ -26,24 +26,26 @@ export default function ReportesClient() {
   const [error, setError] = useState('')
   // HU-467 AC-5 · moneda del reporte (nunca se suman montos de monedas distintas).
   const [currency, setCurrency] = useState<string | null>(null)
+  // E25 · HU-487 · canal: todos, tienda en línea o punto de venta.
+  const [channel, setChannel] = useState<'' | 'web' | 'pos'>('')
   const COP = { format: (n: number) => formatMoney(n, { currency: report?.currency ?? currency ?? 'COP' }) }
 
   const load = useCallback(async (cur: string | null = currency) => {
     setLoading(true); setError('')
     try {
-      const res = await fetch(`/api/admin/reports/sales?from=${from}&to=${to}${cur ? `&currency=${cur}` : ''}`)
+      const res = await fetch(`/api/admin/reports/sales?from=${from}&to=${to}${cur ? `&currency=${cur}` : ''}${channel ? `&channel=${channel}` : ''}`)
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'No se pudo cargar el reporte'); setReport(null); return }
       setReport(data)
     } catch {
       setError(tx("No se pudo cargar el reporte")); setReport(null)
     } finally { setLoading(false) }
-  }, [from, to, currency])
+  }, [from, to, currency, channel])
 
   useEffect(() => { load() }, []) // carga inicial (últimos 30 días)
 
   function exportCsv() {
-    window.location.href = `/api/admin/reports/sales?from=${from}&to=${to}&format=csv${report ? `&currency=${report.currency}` : ''}`
+    window.location.href = `/api/admin/reports/sales?from=${from}&to=${to}&format=csv${report ? `&currency=${report.currency}` : ''}${channel ? `&channel=${channel}` : ''}`
   }
 
   const Metric = ({ label, value }: { label: string; value: string }) => (
@@ -66,6 +68,15 @@ export default function ReportesClient() {
           <label className="font-brand text-xs text-brand-primary/50 block mb-1"><T>Hasta</T></label>
           <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)}
             className="border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm text-brand-primary focus:outline-none focus:border-brand-primary" />
+        </div>
+        <div>
+          <label className="font-brand text-xs text-brand-primary/50 block mb-1"><T>Canal</T></label>
+          <select value={channel} onChange={(e) => setChannel(e.target.value as '' | 'web' | 'pos')}
+            className="border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm text-brand-primary focus:outline-none focus:border-brand-primary">
+            <option value="">{tx('Todos')}</option>
+            <option value="web">{tx('Tienda en línea')}</option>
+            <option value="pos">{tx('Punto de venta')}</option>
+          </select>
         </div>
         {report && report.currencies.length > 1 && (
           <div>
