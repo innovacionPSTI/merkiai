@@ -141,7 +141,8 @@ describe('cartera en la caja (HU-457)', () => {
     expect(creditCheck(1500, 1, 1000).available).toBe(0)
   })
   it('crédito y crédito por cambio no son dinero del arqueo', () => {
-    expect(NON_CASH_TENDERS).toEqual(expect.arrayContaining(['credit', 'exchange_credit']))
+    expect(NON_CASH_TENDERS).toEqual(expect.arrayContaining(['credit', 'exchange_credit', 'gift_card', 'store_credit']))
+    expect(CASHIER_TENDERS).not.toContain('gift_card')
     expect(CASHIER_TENDERS).not.toContain('credit')
   })
 })

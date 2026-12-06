@@ -22,11 +22,12 @@ import { createReturn, setReturnStatus } from './returns'
 import { registerRefund, completeRefund } from './refunds'
 import { logAudit } from './audit'
 import { createReceivableDocument, registerPayment } from './receivables'
+import { getGiftCardByCode, isGiftCardRedeemable, getStoreCreditBalance, redeemStoreValue, refundStoreValue } from './gift-cards'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
   posAlerts, roundMoney, exchangeCredit, creditCheck, NON_CASH_TENDERS,
-  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
+  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
   type OperatorRole, type PosAlert,
@@ -447,6 +448,7 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   const decimals = currencyDecimals(currency)
   const bad = validateSalePayload(p, decimals)
   if (bad) reject(bad)
+  if (p.tenders.some((x) => (x.method === 'gift_card' || x.method === 'store_credit') && !x.reference)) reject('canje de saldo o tarjeta sin referencia')
   const session = await sessionByRef(ctx, p.sessionRef)
   if (!session) reject('sesión de caja desconocida')
   const operator = await operatorById(ctx, p.operatorId)
@@ -482,6 +484,18 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   for (const l of p.lines) need.set(l.variantId, (need.get(l.variantId) ?? 0) + l.qty)
   if (stock.some((s) => !s.allow_backorder && s.stock < (need.get(s.variant_id) ?? 0))) flags.push('oversold')
 
+  // HU-485 · los canjes de saldo/tarjeta deben existir (clave de intento) y cubrir lo declarado.
+  const valueTenders = p.tenders.filter((x) => x.method === 'gift_card' || x.method === 'store_credit')
+  if (valueTenders.length) {
+    const keys = [...new Set(valueTenders.map((x) => `pos:${x.reference}`))]
+    const { data: reds } = await t(db).from('store_value_redemptions').select('idempotency_key, status, gift_card_applied, store_credit_applied').eq('tenant_id', tenantId).in('idempotency_key', keys)
+    const byKey = new Map(((reds ?? []) as Array<{ idempotency_key: string; status: string; gift_card_applied: number; store_credit_applied: number }>).map((r) => [r.idempotency_key, r]))
+    for (const x of valueTenders) {
+      const r = byKey.get(`pos:${x.reference}`)
+      const got = r?.status === 'done' ? Number(x.method === 'gift_card' ? r.gift_card_applied : r.store_credit_applied) : 0
+      if (got + 1 / 10 ** decimals < x.amount) { flags.push('value_mismatch'); break }
+    }
+  }
   const totals = computeSaleTotals(p.lines, p.discount ?? 0, p.tip ?? 0, p.tenders, decimals)
   const goods = roundMoney(totals.subtotal - totals.discount, decimals)
   // Impuestos: reglas por clase y sede (HU-149) o tarifa del mercado.
@@ -565,6 +579,58 @@ async function ensureCreditDocument(ctx: SyncCtx, ev: PosEvent<SalePayload>, ord
     location_id: ctx.device.locationId, notes: `Caja ${ctx.device.prefix} · tiquete ${ev.payload.ticket}`, created_by: ctx.actor,
   }, new Date(ev.occurredAt))
   return doc.number
+}
+
+// ── HU-485 · Saldo a favor y tarjetas de regalo en la caja (en línea) ─────────
+
+/** Consulta de saldos para cobrar (requiere conexión). */
+export async function posStoreValue(db: Db, tenantId: string, q: { customerId?: string | null; giftCardCode?: string | null; currency?: string | null }) {
+  let storeCredit: number | null = null
+  if (q.customerId) {
+    const ctx = { db, device: { tenantId } } as unknown as SyncCtx
+    const c = await resolveCustomerId(ctx, q.customerId)
+    storeCredit = c ? Math.max(0, await getStoreCreditBalance(c.id, db)) : null
+  }
+  let giftCard: { id: number; balance: number; redeemable: boolean; reason: string | null } | null = null
+  if (q.giftCardCode?.trim()) {
+    const gc = await getGiftCardByCode(q.giftCardCode, db)
+    if (gc) {
+      const wrongCurrency = !!gc.currency && !!q.currency && gc.currency.toUpperCase() !== q.currency.toUpperCase()
+      const ok = isGiftCardRedeemable(gc) && !wrongCurrency
+      giftCard = { id: gc.id, balance: Number(gc.balance), redeemable: ok, reason: ok ? null : wrongCurrency ? 'otra moneda' : !gc.active ? 'inactiva' : Number(gc.balance) <= 0 ? 'sin saldo' : 'vencida' }
+    }
+  }
+  return { storeCredit, giftCard }
+}
+
+/**
+ * Canje atómico e idempotente (clave = UUID que genera la caja). Devuelve lo
+ * efectivamente aplicado; la caja lo usa como medio de pago con esa referencia.
+ */
+export async function posRedeemValue(db: Db, device: AuthedDevice, input: { key: string; customerId?: string | null; giftCardId?: number | null; giftAmount: number; creditAmount: number }) {
+  if (!/^[0-9a-f-]{36}$/i.test(input.key)) throw new Error('clave inválida')
+  const ctx = { db, device } as unknown as SyncCtx
+  const customer = input.customerId ? await resolveCustomerId(ctx, input.customerId) : null
+  const r = await redeemStoreValue(db, {
+    tenantId: device.tenantId, giftCardId: input.giftCardId ?? null, giftCardAmount: Math.max(0, input.giftAmount), customerId: customer?.id ?? null,
+    storeCreditAmount: customer ? Math.max(0, input.creditAmount) : 0, orderId: null, idempotencyKey: `pos:${input.key}`,
+  })
+  return r
+}
+
+async function handleValueVoid(ctx: SyncCtx, ev: PosEvent<ValueVoidPayload>): Promise<Record<string, unknown>> {
+  const p = ev.payload
+  if (!p?.key) reject('canje sin clave')
+  // Solo se devuelve lo que realmente se aplicó con esa clave.
+  const { data: red } = await t(ctx.db).from('store_value_redemptions').select('status, gift_card_applied, store_credit_applied').eq('tenant_id', ctx.device.tenantId).eq('idempotency_key', `pos:${p.key}`).maybeSingle()
+  const r = red as { status: string; gift_card_applied: number; store_credit_applied: number } | null
+  if (!r || r.status !== 'done') return { voided: false }
+  const customer = p.customerId ? await resolveCustomerId(ctx, p.customerId) : null
+  const gift = Math.min(Math.max(0, p.giftAmount), Number(r.gift_card_applied))
+  const credit = Math.min(Math.max(0, p.creditAmount), Number(r.store_credit_applied))
+  await refundStoreValue(ctx.db, { tenantId: ctx.device.tenantId, giftCardId: p.giftCardId ?? null, giftCardAmount: p.giftCardId ? gift : 0, customerId: customer?.id ?? null, storeCreditAmount: customer ? credit : 0 })
+  await logAudit(ctx.db, { tenantId: ctx.device.tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'pos.value_void', entity: 'pos_device', entityId: ctx.device.id, summary: `Canje anulado (tarjeta ${gift}, saldo ${credit})`, metadata: { key: p.key, operatorId: p.operatorId } })
+  return { voided: true, gift, credit }
 }
 
 const receivableMethod = (m: CashInMethod) => (m === 'card_terminal' ? 'card' : m === 'transfer' ? 'transfer' : 'cash') as 'cash' | 'card' | 'transfer'
@@ -759,6 +825,7 @@ async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, u
     case 'exchange': return handleExchange(ctx, ev as PosEvent<ExchangePayload>)
     case 'receivable_payment': return handleReceivablePayment(ctx, ev as PosEvent<ReceivablePaymentPayload>)
     case 'layaway': return handleLayaway(ctx, ev as PosEvent<LayawayPayload>)
+    case 'value_void': return handleValueVoid(ctx, ev as PosEvent<ValueVoidPayload>)
     case 'return': return handleReturn(ctx, ev as PosEvent<ReturnPayload>)
     case 'cash_open': {
       const p = ev.payload as CashOpenPayload

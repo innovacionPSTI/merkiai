@@ -162,5 +162,18 @@ describe('E25 · sincronización idempotente', () => {
     })
   })
 
+  describe('HU-485 · saldo a favor y tarjetas en la caja', () => {
+    const db = () => fakeDb({ events: [], sessions: [{ client_ref: 's1', id: 5, status: 'open', opening_float: 0 }], operators: [{ id: 1, name: 'Ana', role: 'cashier' }] }).db
+    it('un canje sin referencia se rechaza', async () => {
+      const sale = { ticket: 'C01-000004', sessionRef: 's1', operatorId: 1, lines: [{ variantId: 2, name: 'x', qty: 1, unitPrice: 100, listPrice: 100 }], discount: 0, tip: 0, tenders: [{ method: 'store_credit', amount: 100 }], catalogVersion: 'v' }
+      const [r] = await processPosEvents(db(), device, [ev('00000000-0000-4000-8000-0000000000d1', 'sale', sale)])
+      expect(r).toMatchObject({ status: 'rejected', reason: 'canje de saldo o tarjeta sin referencia' })
+    })
+    it('anular un canje que no existe no devuelve nada', async () => {
+      const [r] = await processPosEvents(db(), device, [ev('00000000-0000-4000-8000-0000000000d2', 'value_void', { key: '00000000-0000-4000-8000-0000000000ff', giftAmount: 0, creditAmount: 50, customerId: 'c', operatorId: 1 })])
+      expect(r).toMatchObject({ status: 'applied', data: { voided: false } })
+    })
+  })
+
   it('hash estable', () => { expect(sha256('a')).toHaveLength(64) })
 })

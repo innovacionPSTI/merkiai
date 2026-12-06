@@ -704,6 +704,21 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 |---|-----------|-------------------|
 | AC-1 | Imprimir | Al terminar la venta o desde el historial se imprime un recibo con productos y cantidades, sin precios ni medios de pago, con el número de tiquete para el cambio |
 
+### HU-485 — Saldo a favor y tarjetas de regalo al cobrar · E25
+
+> Como cajero, quiero cobrar con el saldo a favor del cliente o con una tarjeta de regalo, para cerrar cambios y devoluciones que dejaron saldo y aceptar las tarjetas que vende la tienda.
+
+**Estimación:** M (5 puntos) · **Módulo:** canje en línea con la RPC atómica `redeem_store_value` (HU-298) + medios `store_credit`/`gift_card` · **Estado:** ✅ Hecho (v355, migración e17/113)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Consulta | Con conexión, el cobro muestra el saldo a favor del cliente de la venta y el de una tarjeta por su código (vigencia, moneda) |
+| AC-2 | Canje atómico | Se descuenta en el servidor con clave de intento: un reintento no vuelve a descontar y dos cajas no gastan el mismo saldo |
+| AC-3 | Cancelación | Si se quita el medio o se cancela el cobro, el valor se devuelve (evento `value_void`, también sin conexión) |
+| AC-4 | Verificación | La venta lleva la clave del canje; el servidor marca `value_mismatch` si lo declarado supera lo canjeado |
+| AC-5 | Arqueo | Saldo y tarjeta no cuentan como dinero en el cierre de caja |
+| AC-6 | Sin conexión | El panel indica que el canje requiere conexión; el resto del cobro sigue funcionando |
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---

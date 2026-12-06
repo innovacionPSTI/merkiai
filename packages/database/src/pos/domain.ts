@@ -8,7 +8,7 @@ export const POS_CONTRACT_VERSION = 1
 /** Versiones de contrato que el servidor acepta (actual y anterior). */
 export const POS_SUPPORTED_CONTRACTS = [1]
 
-export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other' | 'exchange_credit' | 'credit'
+export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other' | 'exchange_credit' | 'credit' | 'gift_card' | 'store_credit'
 export const TENDER_METHODS: Record<TenderMethod, string> = {
   cash: 'Efectivo',
   card_terminal: 'Tarjeta (datáfono)',
@@ -18,9 +18,12 @@ export const TENDER_METHODS: Record<TenderMethod, string> = {
   exchange_credit: 'Crédito por cambio',
   /** HU-457 · parte de la venta que queda en la cartera del cliente. */
   credit: 'A crédito',
+  /** HU-485 · canjes en línea (la referencia es la clave del canje). */
+  gift_card: 'Tarjeta de regalo',
+  store_credit: 'Saldo a favor',
 }
 /** Medios que no son dinero recibido: no se cuentan en el arqueo. */
-export const NON_CASH_TENDERS: TenderMethod[] = ['exchange_credit', 'credit']
+export const NON_CASH_TENDERS: TenderMethod[] = ['exchange_credit', 'credit', 'gift_card', 'store_credit']
 /** Medios que el cajero puede elegir al cobrar. */
 export const CASHIER_TENDERS: TenderMethod[] = ['cash', 'card_terminal', 'transfer', 'other']
 
@@ -155,6 +158,8 @@ export interface KitchenTicketPayload { tableLabel?: string | null; items: Array
 export interface KitchenStatusPayload { ticketRef: string; status: 'preparing' | 'ready' | 'served' }
 export interface CustomerLookupPayload { customerId: string; operatorId: number }
 export interface DrawerOpenPayload { operatorId: number; supervisorId: number; reason: string }
+/** HU-485 · anula un canje de saldo/tarjeta cuya venta no se completó (devuelve el valor). */
+export interface ValueVoidPayload { key: string; giftCardId?: number | null; giftAmount: number; customerId?: string | null; creditAmount: number; operatorId: number }
 /** HU-457 · medios con que la caja recibe abonos y anticipos. */
 export type CashInMethod = 'cash' | 'card_terminal' | 'transfer'
 /** HU-457 · abono a la cartera de un cliente recibido en caja. */
@@ -170,7 +175,7 @@ export interface LayawayPayload {
   note?: string | null
 }
 
-export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
+export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'value_void' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
 
 export interface PosEvent<T = unknown> {
   eventId: string

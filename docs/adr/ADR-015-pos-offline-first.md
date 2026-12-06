@@ -240,6 +240,10 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
 
+### 7.7 Saldo a favor y tarjetas de regalo (v355 · HU-485)
+
+Confirma §2.8: el canje **requiere conexión**. La caja consulta (`/api/pos/value`) y canjea (`/api/pos/value/redeem`) con una clave UUID propia → RPC `redeem_store_value` con `idempotency_key = pos:<clave>`. El medio de pago (`store_credit` / `gift_card`) lleva esa clave en `reference`; el servidor la contrasta con `store_value_redemptions` al sincronizar la venta. Si el cobro se cancela, el evento `value_void` devuelve solo lo realmente aplicado (`refund_store_value`).
+
 ### 7.6 PWA (v354)
 
 - **Almacenamiento persistente:** al arrancar la caja pide `navigator.storage.persist()`; Ajustes muestra el estado y el uso, y la barra avisa «Datos sin protección» si el navegador no lo concede (riesgo: que borre la cola de ventas por falta de espacio).
