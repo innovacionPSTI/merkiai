@@ -114,6 +114,10 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
               <div className="flex justify-between"><span className="text-brand-primary/50"><T>Envío</T></span><span>{fmt(order.shipping_cost)}</span></div>
               {order.discount > 0 && <div className="flex justify-between"><span className="text-green-600"><T>Descuento</T></span><span className="text-green-600">-{fmt(order.discount)}</span></div>}
               {Number((order as { tax_amount?: number }).tax_amount ?? 0) > 0 && <div className="flex justify-between"><span className="text-brand-primary/50"><T>Impuestos</T></span><span>{fmt(Number((order as { tax_amount?: number }).tax_amount))}</span></div>}
+              {/* HU-149 · desglose por impuesto y tarifa */}
+              {((order as { tax_breakdown?: Array<{ name: string; rate: number; base: number; tax: number }> | null }).tax_breakdown ?? []).map((b) => (
+                <div key={`${b.name}-${b.rate}`} className="flex justify-between text-xs text-brand-primary/50 pl-3"><span>{b.name} {b.rate} % · <T>base</T> {fmt(b.base)}</span><span>{fmt(b.tax)}</span></div>
+              ))}
               <div className="flex justify-between font-bold text-brand-primary"><span><T>Total</T></span><span>{fmt(order.total)}</span></div>
             </div>
           </div>

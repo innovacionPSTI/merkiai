@@ -1,4 +1,4 @@
-import { getVariantTypes, listCategoryOptions } from '@merkiai/database'
+import { getVariantTypes, listCategoryOptions, listTaxClasses } from '@merkiai/database'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import ProductForm from '../ProductForm'
@@ -22,7 +22,7 @@ export default async function NuevoProductoPage() {
 
   return (
     <div>
-      <ProductForm categories={categories ?? []} variantTypes={variantTypes} aiEnabled={await aiAvailableForTenant(adminUser.tenantId)} />
+      <ProductForm categories={categories ?? []} variantTypes={variantTypes} aiEnabled={await aiAvailableForTenant(adminUser.tenantId)} taxClasses={await listTaxClasses(getAdminDb(adminUser.tenantId), adminUser.tenantId).catch(() => [])} />
     </div>
   )
 }

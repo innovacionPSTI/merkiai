@@ -59,6 +59,7 @@ interface ProductForm {
   slug: string
   description: string
   category_id: string
+  tax_class_id: string
   featured: boolean
   active: boolean
   allow_backorder: boolean
@@ -72,6 +73,8 @@ interface ProductForm {
 interface Props {
   product?: any
   categories: Category[]
+  /** HU-149 · clases de impuesto de la tienda (vacío = sin motor de impuestos). */
+  taxClasses?: Array<{ id: number; name: string; is_default: boolean }>
   variantTypes: VariantType[]
   /** IA-01 · muestra «Sugerir textos con IA» (hay IA configurada en el ambiente). */
   aiEnabled?: boolean
@@ -109,7 +112,7 @@ function parseExistingVariants(product: any): Variant[] {
 
 // ── Componente principal ──────────────────────────────────────────────────────
 
-export default function ProductForm({ product, categories, variantTypes, aiEnabled = false }: Props) {
+export default function ProductForm({ product, categories, variantTypes, aiEnabled = false, taxClasses = [] }: Props) {
   const tx = useTx()
   const router = useRouter()
   const isEdit = !!product?.id
@@ -119,6 +122,7 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
     slug:          product?.slug ?? '',
     description:   product?.description ?? '',
     category_id:   product?.category_id?.toString() ?? '',
+    tax_class_id:  (product as { tax_class_id?: number | null } | undefined)?.tax_class_id?.toString() ?? '',
     featured:      product?.featured ?? false,
     active:        product?.active ?? true,
     allow_backorder: product?.allow_backorder ?? false,
@@ -258,6 +262,7 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
     const payload = {
       ...form,
       category_id: form.category_id ? Number(form.category_id) : null,
+      ...(taxClasses.length ? { tax_class_id: form.tax_class_id ? Number(form.tax_class_id) : null } : {}),
       images: form.images.filter(Boolean).map((url) => ({ url })),
       variant_options: variantOptions,
       variants: form.variants.map((v) => ({
@@ -821,6 +826,17 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
                 ))}
               </select>
             </div>
+
+            {taxClasses.length > 0 && (
+              <div>
+                <label htmlFor="pf-tax-class" className="font-brand text-xs text-brand-primary/50 block mb-1"><T>Clase de impuesto</T></label>
+                <select id="pf-tax-class" value={form.tax_class_id} onChange={(e) => setForm((f) => ({ ...f, tax_class_id: e.target.value }))}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 font-brand text-sm text-brand-primary focus:outline-none focus:border-brand-primary">
+                  <option value="">{tx('Por defecto')}{taxClasses.find((c) => c.is_default) ? ` (${taxClasses.find((c) => c.is_default)!.name})` : ''}</option>
+                  {taxClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+            )}
 
             <label className="flex items-center gap-3 cursor-pointer">
               <input

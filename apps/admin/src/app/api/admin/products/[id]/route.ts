@@ -36,6 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if ('slug' in body)            productData.slug = String(body.slug ?? '').trim()
   if ('description' in body)     productData.description = body.description || null
   if ('category_id' in body)     productData.category_id = body.category_id ? Number(body.category_id) : null
+  if ('tax_class_id' in body)    productData.tax_class_id = Number(body.tax_class_id) > 0 ? Number(body.tax_class_id) : null
   if ('featured' in body)        productData.featured = !!body.featured
   if ('active' in body)          productData.active = !!body.active
   if ('allow_backorder' in body) productData.allow_backorder = !!body.allow_backorder

@@ -6,7 +6,7 @@ import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface SalesReport {
-  from: string; to: string; currency: string; currencies: string[]; revenue: number; orders: number; avgTicket: number
+  from: string; to: string; currency: string; currencies: string[]; revenue: number; orders: number; avgTicket: number; tax?: number; taxBreakdown?: Array<{ name: string; rate: number; base: number; tax: number }>
   byDay: { date: string; revenue: number; orders: number }[]
   topProducts: { product_id: number; name: string; qty: number; revenue: number }[]
 }
@@ -96,6 +96,19 @@ export default function ReportesClient() {
             <Metric label={tx("Ticket promedio")} value={COP.format(report.avgTicket)} />
             <Metric label={tx("Días con ventas")} value={String(report.byDay.length)} />
           </div>
+
+          {(report.tax ?? 0) > 0 && (
+            <div className="bg-white rounded-2xl p-5 shadow-sm">
+              <h2 className="font-brand font-semibold text-brand-primary mb-2"><T>Impuestos recaudados</T>: {COP.format(report.tax ?? 0)}</h2>
+              {!!report.taxBreakdown?.length && (
+                <ul className="font-brand text-sm text-brand-primary/80 space-y-1">
+                  {report.taxBreakdown.map((b) => (
+                    <li key={`${b.name}-${b.rate}`} className="flex justify-between"><span>{b.name} {b.rate} % · {tx('base')} {COP.format(b.base)}</span><span>{COP.format(b.tax)}</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           <div className="bg-white rounded-2xl p-5 shadow-sm">
             <h2 className="font-display text-brand-primary text-lg mb-3"><T>Top productos del período</T></h2>

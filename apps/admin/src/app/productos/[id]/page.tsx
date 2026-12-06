@@ -1,4 +1,4 @@
-import { getVariantTypes, getProductName, getProductForEdit, listCategoryOptions } from '@merkiai/database'
+import { getVariantTypes, getProductName, getProductForEdit, listCategoryOptions, listTaxClasses } from '@merkiai/database'
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import ProductForm from '../ProductForm'
@@ -34,7 +34,7 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <ProductForm product={product} categories={categories ?? []} variantTypes={variantTypes} aiEnabled={await aiAvailableForTenant(adminUser.tenantId)} />
+      <ProductForm product={product} categories={categories ?? []} variantTypes={variantTypes} aiEnabled={await aiAvailableForTenant(adminUser.tenantId)} taxClasses={await listTaxClasses(getAdminDb(adminUser.tenantId), adminUser.tenantId).catch(() => [])} />
     </div>
   )
 }

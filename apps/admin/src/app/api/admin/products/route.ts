@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const tenantId = adminUser.tenantId
 
   const body = await req.json()
-  const { name, slug, description, category_id, featured, active, allow_backorder, seo_title, seo_desc, images = [], variants = [], variant_options = [] } = body
+  const { name, slug, description, category_id, tax_class_id, featured, active, allow_backorder, seo_title, seo_desc, images = [], variants = [], variant_options = [] } = body
 
   if (!name?.trim() || !slug?.trim())
     return NextResponse.json({ error: 'Nombre y slug son requeridos' }, { status: 400 })
@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       slug: slug.trim(),
       description: description || null,
       category_id: category_id || null,
+      tax_class_id: Number(tax_class_id) > 0 ? Number(tax_class_id) : null,
       featured: featured ?? false,
       active: active ?? true,
       allow_backorder: allow_backorder ?? false,

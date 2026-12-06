@@ -29,8 +29,8 @@ describe('getSalesReport (HU-116)', () => {
     expect(r.orders).toBe(3)
     expect(r.avgTicket).toBe(7000)
     expect(r.byDay).toEqual([
-      { date: '2026-02-01', revenue: 16000, orders: 2 },
-      { date: '2026-02-02', revenue: 5000, orders: 1 },
+      { date: '2026-02-01', revenue: 16000, orders: 2, tax: 0 },
+      { date: '2026-02-02', revenue: 5000, orders: 1, tax: 0 },
     ])
     // Top por ingresos de ítem: A = (2+1)*3000 = 9000, B = 4000, C = 5000 → A, C, B
     expect(r.topProducts.map((p) => p.product_id)).toEqual([1, 3, 2])
@@ -68,7 +68,7 @@ describe('salesReportToCsv', () => {
       from: '2026-02-01', to: '2026-02-02', currency: 'COP', currencies: ['COP'], revenue: 16000, orders: 2, avgTicket: 8000,
       byDay: [{ date: '2026-02-01', revenue: 16000, orders: 2 }], topProducts: [],
     })
-    expect(csv.split('\n')[0]).toBe('fecha,moneda,pedidos,ingresos')
+    expect(csv.split('\n')[0]).toBe('fecha,moneda,pedidos,ingresos,impuestos')
     expect(csv).toContain('2026-02-01,COP,2,16000')
   })
 })

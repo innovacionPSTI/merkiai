@@ -1280,7 +1280,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** reglas de impuesto por región/categoría, cálculo en checkout, admin
-**Estado:** 🔲 Pendiente (roadmap v17) — se conecta con HU-108 (internacional) y HU-114 (i18n)
+**Estado:** ✅ v350 (rama `feature/impuestos`) — migración `e17/109_tax_rules` (`tax_classes`, `tax_rules` por clase + país/región con nombre del impuesto, `products.tax_class_id`, `orders.tax_breakdown`). Motor puro `queries/taxes.ts` (gana la regla más específica; descuentos repartidos en proporción; envío con la clase por defecto; precios con o sin impuesto incluido según el mercado). **AC-1:** Configuración → Impuestos (clases, por defecto, tarifas por destino) + clase en el producto. **AC-2:** el checkout calcula en el servidor por clase y dirección (fail-safe a la tarifa del mercado), guarda la tarifa por línea en el pedido (la usa la factura electrónica) y el desglose; vista previa en el checkout (`/api/checkout/tax`) y desglose en el detalle del pedido. **AC-3:** reporte de ventas con impuestos recaudados, desglose y columna en el CSV. Sin tarifas registradas el comportamiento es idéntico al anterior.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
