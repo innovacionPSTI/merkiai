@@ -5,7 +5,8 @@
  * Requiere conexión (la cocina no vende).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PosEngine } from '@/lib/client/engine'
+import { PosEngine, APP_VERSION } from '@/lib/client/engine'
+import { startPwa } from '@/lib/client/pwa'
 import { kv } from '@/lib/client/kv'
 
 interface Ticket { ref: string; table_label: string | null; items: Array<{ name: string; qty: number; note?: string; modifiers?: string[] }>; note: string | null; status: 'new' | 'preparing' | 'ready'; created_at: string }
@@ -32,7 +33,7 @@ export default function Kds() {
     } catch { setError('Sin conexión: reintentando…') }
   }, [engine])
 
-  useEffect(() => { void engine.load().then(() => { setReady(true); if (engine.paired) void load() }) }, [engine, load])
+  useEffect(() => { startPwa(APP_VERSION); void engine.load().then(() => { setReady(true); if (engine.paired) void load() }) }, [engine, load])
   useEffect(() => {
     if (!ready || !engine.paired) return
     const a = setInterval(() => void load(), 5000)

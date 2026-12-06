@@ -240,6 +240,13 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
 
+### 7.6 PWA (v354)
+
+- **Almacenamiento persistente:** al arrancar la caja pide `navigator.storage.persist()`; Ajustes muestra el estado y el uso, y la barra avisa «Datos sin protección» si el navegador no lo concede (riesgo: que borre la cola de ventas por falta de espacio).
+- **Instalación completa:** el service worker guarda al instalar el HTML de `/` y `/kds` y **todos** los archivos `/_next/static` que referencian; la app le reporta además los que cargó bajo demanda. Los archivos con hash se sirven primero desde caché.
+- **Actualización controlada (§2.11):** la versión va en la URL de registro (`/sw.js?v=APP_VERSION`); la nueva queda en espera, la barra muestra «Actualización lista» y se activa **al cerrar caja** o con «Actualizar ahora» en Ajustes sin caja abierta. Busca versiones nuevas cada 30 min.
+- **Instalación:** íconos PNG 192/512, maskable y `apple-touch-icon`; botón «Instalar app» (Chrome/Edge) e indicación para iPhone/iPad.
+
 ### 7.5 Cartera en la caja (v353 · HU-457, ADR-010)
 
 - **Venta a crédito:** medio `credit` en la venta; el servidor crea un documento de cartera `credit_sale` con **una línea libre** por el monto a crédito (el inventario ya lo descontó la venta) enlazado al pedido (`receivable_documents.order_id`). Idempotencia por `client_ref` = eventId.

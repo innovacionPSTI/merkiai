@@ -5,7 +5,9 @@ export const metadata: Metadata = {
   title: 'Merkiai POS',
   description: 'Punto de venta de Merkiai',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icon.svg' },
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }] },
+  appleWebApp: { capable: true, title: 'Merkiai POS', statusBarStyle: 'black-translucent' },
+  formatDetection: { telephone: false },
   robots: { index: false, follow: false },
 }
 

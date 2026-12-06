@@ -8,7 +8,7 @@ import { POS_CONTRACT_VERSION, ticketNumber, type PosEvent, type PosEventResult,
 import type { KV } from './kv'
 import { deviceKey, sealJson, openJson, storeDataKey, unlockDataKey, blindIndex, uuid, type Sealed, type DataKeys } from './crypto'
 
-export const APP_VERSION = '1.0.0'
+export const APP_VERSION = '1.1.0'
 const BATCH = 50
 
 export interface DeviceInfo { id: number; name: string; prefix: string; locationId: number; tenantId: string }

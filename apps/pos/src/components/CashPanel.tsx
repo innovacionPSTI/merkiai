@@ -8,6 +8,7 @@ import { TENDER_METHODS, NON_CASH_TENDERS, expectedByMethod, cashDifference, rou
 import type { PosEngine } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { Modal, num, usePos } from './ui'
+import { applyUpdate } from '@/lib/client/pwa'
 
 /** Resumen local de la sesión (ventas y movimientos de este equipo). */
 export function sessionSummary(engine: PosEngine, decimals: number): CashSessionSummary & { sales: number; count: number } {
@@ -147,7 +148,10 @@ function CloseModal({ expected, onClose }: { expected: Partial<Record<TenderMeth
       '-'.repeat(devices.width), `Diferencia total: ${money(diff.total)}`, ...(note.trim() ? [`Nota: ${note.trim()}`] : [])]
     void devices.printer.print(lines)
     await engine.setSession(null)
-    sync(); bump(); notify(diff.total === 0 ? 'Caja cerrada y cuadrada' : `Caja cerrada con diferencia de ${money(diff.total)}`, diff.total === 0 ? 'ok' : 'error')
+    sync(); bump()
+    // ADR-015 §2.11 · una versión nueva en espera se activa al cerrar caja (la cola queda guardada).
+    setTimeout(() => { if (!engine.session) applyUpdate() }, 2500)
+    notify(diff.total === 0 ? 'Caja cerrada y cuadrada' : `Caja cerrada con diferencia de ${money(diff.total)}`, diff.total === 0 ? 'ok' : 'error')
     onClose()
   }
   return (
