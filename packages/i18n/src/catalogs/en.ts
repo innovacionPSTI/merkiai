@@ -165,6 +165,7 @@ const en = {
       subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total',
     },
     checkout: {
+      billing_toggle: 'I need an electronic invoice with my details', billing_doc_type: 'Document type', billing_doc_number: 'Document number', billing_name: 'Name or company name', billing_email: 'Email to receive the invoice', billing_hint: 'If you leave this unchecked, the invoice is issued to a final consumer.', doc_CC: 'ID card', doc_NIT: 'Tax ID (NIT)', doc_CE: 'Foreign ID card', doc_PP: 'Passport', doc_TI: 'Minor ID card', doc_DIE: 'Foreign document',
       empty: 'Your cart is empty', back_to_shop: 'Back to the shop',
       step_contact: '1. Contact information', email: 'Email', email_placeholder: 'you@email.com',
       step_pickup: '2. Store pickup', delivery_method: 'Delivery method', method_shipping: 'Home delivery', method_pickup: 'Store pickup', choose_pickup: 'Choose where to pick up your order', pickup_unavailable: 'Not all products are available at this location', pickup_free: 'No shipping cost. We will let you know when your order is ready for pickup.', to_shipping: 'Continue to shipping →', step_shipping: '2. Shipping address', first_name: 'First name', last_name: 'Last name',

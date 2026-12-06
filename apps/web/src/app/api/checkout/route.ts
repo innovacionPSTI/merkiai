@@ -3,7 +3,7 @@ import { UTM_COOKIE } from '@merkiai/database/attribution'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie, normalizeOrderBilling } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale } from '@merkiai/i18n'
@@ -114,6 +114,8 @@ export async function POST(req: NextRequest) {
       locale: rawLocale,
       // HU-110/181 · { method: 'shipping' | 'pickup', location_id? }
       fulfillment,
+      // HU-166 · datos fiscales del comprador (factura con sus datos; si no, consumidor final)
+      billing: rawBilling,
     } = body
     const redeemKey: string | null =
       typeof idempotency_key === 'string' && idempotency_key.length > 0 && idempotency_key.length <= 100
@@ -128,6 +130,9 @@ export async function POST(req: NextRequest) {
     if (!email || !name || (!address && !isPickup) || !items?.length) {
       return NextResponse.json({ error: 'Datos incompletos' }, { status: 400 })
     }
+    const billingCheck = normalizeOrderBilling(rawBilling)
+    if ('error' in billingCheck) return NextResponse.json({ error: billingCheck.error }, { status: 400 })
+    const billingOrderFields = billingCheck.value ? { billing: billingCheck.value } : {}
 
     // Tenant del pedido (resolución por host; siempre un tenantId). Necesario
     // antes del stock para expandir bundles por tenant (server-authoritative).
@@ -529,7 +534,7 @@ export async function POST(req: NextRequest) {
         payment_status: 'approved',
         skydropx_rate_id,
         carrier_name,
-        ...creditOrderFields, ...currencyOrderFields,
+        ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
       }, mdb)
       await applyStockForOrder(order.order_number).catch((e) => console.error('[checkout] applyStock credit:', e instanceof Error ? e.message : e))
       orderWasCreated = true
@@ -556,7 +561,7 @@ export async function POST(req: NextRequest) {
         payment_method: 'manual',
         skydropx_rate_id,
         carrier_name,
-        ...creditOrderFields, ...currencyOrderFields,
+        ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
       await autoSaveAddress(order.order_number)
@@ -594,7 +599,7 @@ export async function POST(req: NextRequest) {
         customer_id: customerId,
         customer_name: name, customer_email: email, customer_phone: phone ?? null,
         shipping_addr: shippingAddr, locale: orderLocale, ...fulfillmentFields, items: orderItems, subtotal: serverSubtotal, shipping_cost: serverShipping, discount: effectiveDiscount, total: effectiveTotal,
-        payment_method: 'tucompra', skydropx_rate_id, carrier_name, ...creditOrderFields, ...currencyOrderFields,
+        payment_method: 'tucompra', skydropx_rate_id, carrier_name, ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
       await autoSaveAddress(order.order_number)
@@ -725,7 +730,7 @@ export async function POST(req: NextRequest) {
       payment_method: gatewayMethod(activeProvider) as 'wompi' | 'mercadopago' | 'tucompra' | 'bold' | 'payzen',
       skydropx_rate_id,
       carrier_name,
-      ...creditOrderFields, ...currencyOrderFields,
+      ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
     }, getMachineDb(tenantId))
     orderWasCreated = true
 

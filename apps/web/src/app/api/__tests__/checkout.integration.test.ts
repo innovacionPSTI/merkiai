@@ -215,6 +215,14 @@ describe('POST /api/checkout — validación', () => {
   it('retorna 400 si items está ausente', async () => {
     expect((await POST(makeRequest({ ...validBody, items: undefined }))).status).toBe(400)
   })
+
+  it('HU-166 · retorna 400 si pide factura con datos incompletos o NIT con DV errado', async () => {
+    const r1 = await POST(makeRequest({ ...validBody, billing: { wants_invoice: true, doc_type: 'CC', doc_number: '', name: 'Ana', email: 'a@b.co' } }))
+    expect(r1.status).toBe(400)
+    expect((await r1.json()).error).toMatch(/documento/i)
+    const r2 = await POST(makeRequest({ ...validBody, billing: { wants_invoice: true, doc_type: 'NIT', doc_number: '800197268', dv: '1', name: 'Empresa', email: 'a@b.co' } }))
+    expect(r2.status).toBe(400)
+  })
 })
 
 // ─────────────────────────────────────────────

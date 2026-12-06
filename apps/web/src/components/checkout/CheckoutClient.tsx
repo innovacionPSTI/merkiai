@@ -179,6 +179,8 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   const [tcError, setTcError] = useState('')
   // Error de envío del pedido, mostrado inline (no bloqueante) en el paso de pago.
   const [submitError, setSubmitError] = useState('')
+  // HU-166 · factura con datos del comprador (si no, se emite a consumidor final).
+  const [billing, setBilling] = useState({ wants_invoice: false, doc_type: 'CC', doc_number: '', name: '', email: '' })
 
   // Envío
   const [shippingCfg, setShippingCfg]       = useState<ShippingPublicConfig>(FALLBACK_CFG)
@@ -443,6 +445,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
           gift_card_code: giftCardBalance > 0 ? giftCardCode.trim() : null,
           use_store_credit: useCredit,
           idempotency_key: idempotencyKeyRef.current,
+          billing: billing.wants_invoice ? { ...billing, email: billing.email || contact.email } : null,
           // HU-465 · idioma del pedido (correos y comunicaciones).
           locale,
           // HU-110/181 · retiro en tienda.
@@ -911,6 +914,23 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     )}
                   </>
                 )}
+                <fieldset className="mb-6 rounded-xl border border-brand-primary/10 p-4">
+                  <label className="flex items-center gap-2 font-brand text-sm text-brand-primary">
+                    <input type="checkbox" checked={billing.wants_invoice} onChange={(e) => setBilling((b) => ({ ...b, wants_invoice: e.target.checked, name: b.name || `${shipping.name} ${shipping.lastname}`.trim() }))} />
+                    {t('billing_toggle')}
+                  </label>
+                  {billing.wants_invoice && (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-[9rem_1fr]">
+                      <select aria-label={t('billing_doc_type')} value={billing.doc_type} onChange={(e) => setBilling((b) => ({ ...b, doc_type: e.target.value }))} className="border border-brand-primary/20 rounded-xl px-3 py-2.5 font-brand text-sm">
+                        {['CC', 'NIT', 'CE', 'PP', 'TI', 'DIE'].map((d) => <option key={d} value={d}>{t(`doc_${d}`)}</option>)}
+                      </select>
+                      <input aria-label={t('billing_doc_number')} placeholder={t('billing_doc_number')} value={billing.doc_number} onChange={(e) => setBilling((b) => ({ ...b, doc_number: e.target.value }))} className="border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm" />
+                      <input aria-label={t('billing_name')} placeholder={t('billing_name')} value={billing.name} onChange={(e) => setBilling((b) => ({ ...b, name: e.target.value }))} className="sm:col-span-2 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm" />
+                      <input type="email" aria-label={t('billing_email')} placeholder={contact.email || t('billing_email')} value={billing.email} onChange={(e) => setBilling((b) => ({ ...b, email: e.target.value }))} className="sm:col-span-2 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm" />
+                      <p className="sm:col-span-2 font-brand text-[11px] text-brand-primary/50">{t('billing_hint')}</p>
+                    </div>
+                  )}
+                </fieldset>
                 {submitError && (
                   <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
                     <p className="font-brand text-sm text-red-700">{submitError}</p>
