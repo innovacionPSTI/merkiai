@@ -6,7 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PosOperator } from '@merkiai/database/pos'
-import { PosEngine } from '@/lib/client/engine'
+import { PosEngine, APP_VERSION } from '@/lib/client/engine'
+import { startPwa, usePwa, applyUpdate } from '@/lib/client/pwa'
 import { kv } from '@/lib/client/kv'
 import { unlockDataKey, type DataKeys } from '@/lib/client/crypto'
 import { peripheralsFor } from '@/lib/client/peripherals'
@@ -36,6 +37,7 @@ export default function PosApp() {
   const [tab, setTab] = useState('sell')
   const [sup, setSup] = useState<{ reason: string; resolve: (o: PosOperator | null) => void } | null>(null)
   const syncing = useRef(false)
+  const pwa = usePwa()
   const [salesperson, setSalesperson] = useState<PosOperator | null>(null)
   const [exchange, setExchange] = useState<ExchangeDraft | null>(null)
 
@@ -74,7 +76,7 @@ export default function PosApp() {
   // Arranque: cargar estado local, registrar el service worker.
   useEffect(() => {
     void engine.load().then(() => { decide(); if (engine.paired) { void refresh(); sync() } })
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+    startPwa(APP_VERSION)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engine])
 
@@ -126,6 +128,10 @@ export default function PosApp() {
           <span className="grow" />
           <span className={`badge ${online ? 'ok' : 'warn'}`} role="status">{online ? '● En línea' : '● Sin conexión'}{engine.pending ? ` · ${engine.pending} pendiente(s)` : ''}{syncState === 'syncing' ? ' · sincronizando' : ''}</span>
           {syncState === 'update' && <span className="badge bad">Actualiza la app (recarga al cerrar caja)</span>}
+          {pwa.updateReady && (engine.session
+            ? <span className="badge warn" title="Se instala al cerrar la caja">Actualización lista</span>
+            : <button className="btn" onClick={() => applyUpdate()}>Actualizar app</button>)}
+          {pwa.persisted === false && <span className="badge warn" title="Instala la app o revisa Ajustes">Datos sin protección</span>}
           {syncState === 'error' && <span className="badge bad">Error al sincronizar</span>}
           <span className={`badge ${engine.session ? 'ok' : 'warn'}`}>{engine.session ? 'Caja abierta' : 'Caja cerrada'}</span>
           <span>{operator.name}</span>

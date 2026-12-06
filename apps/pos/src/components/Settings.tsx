@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { APP_VERSION } from '@/lib/client/engine'
 import { listenKeyboardScanner } from '@/lib/client/peripherals'
+import { usePwa, requestPersistence, promptInstall, applyUpdate } from '@/lib/client/pwa'
 import { usePos } from './ui'
 import { CameraScan } from './CameraScan'
 
@@ -15,6 +16,8 @@ export default function Settings({ online, onRefresh }: { online: boolean; onRef
   const { engine, devices, notify, sync } = usePos()
   const [scan, setScan] = useState('')
   const [camera, setCamera] = useState(false)
+  const pwa = usePwa()
+  const mb = (n: number | null) => (n == null ? '—' : `${(n / 1_048_576).toFixed(1)} MB`)
   useEffect(() => listenKeyboardScanner(setScan), [])
   const r = engine.replica
   const testPrint = async () => {
@@ -43,6 +46,30 @@ export default function Settings({ online, onRefresh }: { online: boolean; onRef
           <p className="muted" style={{ margin: 0 }}>Se configuran por caja en el panel: Punto de venta → Cajas → Periféricos.</p>
           <div className="row"><button className="btn" onClick={() => void testPrint()}>Probar impresora</button><button className="btn" onClick={() => void testDrawer()}>Probar cajón</button>{devices.scanner === 'camera' && <button className="btn" onClick={() => setCamera(true)}>Probar cámara</button>}</div>
           <p style={{ margin: 0 }}>Lector: {devices.scanner === 'keyboard' ? 'escanea un código ahora' : devices.scanner}. {scan && <strong>Leído: {scan}</strong>}</p>
+        </section>
+        <section className="card col">
+          <h2 style={{ margin: 0, fontSize: 18 }}>App y almacenamiento</h2>
+          <div className="row">
+            <span className={`badge ${pwa.persisted ? 'ok' : pwa.persisted === false ? 'bad' : 'warn'}`}>{pwa.persisted ? 'Datos protegidos' : pwa.persisted === false ? 'Datos sin protección' : 'Protección no disponible'}</span>
+            <span className="muted">Uso {mb(pwa.usage)} de {mb(pwa.quota)}</span>
+          </div>
+          {!pwa.persisted && (
+            <>
+              <p className="muted" style={{ margin: 0 }}>Sin protección, el navegador podría borrar las ventas pendientes si el equipo se queda sin espacio. Instala la app y vuelve a intentarlo; en Chrome también ayuda permitir notificaciones o marcar el sitio como favorito.</p>
+              <button className="btn" onClick={() => void requestPersistence().then((ok) => notify(ok ? 'Datos protegidos' : 'El navegador no concedió la protección', ok ? 'ok' : 'error'))}>Proteger datos</button>
+            </>
+          )}
+          <div className="row">
+            {pwa.standalone ? <span className="badge ok">Instalada como app</span>
+              : pwa.canInstall ? <button className="btn primary" onClick={() => void promptInstall()}>Instalar app</button>
+              : pwa.ios ? <span className="muted">En iPhone/iPad: Compartir → «Agregar a inicio».</span>
+              : <span className="muted">Para instalarla, usa el menú del navegador → «Instalar app».</span>}
+          </div>
+          {pwa.updateReady && (
+            engine.session
+              ? <p className="muted" style={{ margin: 0 }}>Hay una versión nueva lista: se instala al cerrar la caja.</p>
+              : <button className="btn primary" onClick={() => { if (!applyUpdate()) notify('No hay actualización pendiente.', 'error') }}>Actualizar ahora</button>
+          )}
         </section>
         <section className="card col">
           <h2 style={{ margin: 0, fontSize: 18 }}>Equipo</h2>
