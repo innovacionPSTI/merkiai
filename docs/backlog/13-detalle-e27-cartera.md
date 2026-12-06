@@ -103,7 +103,7 @@
 
 > Como cajero, quiero vender a crédito y recibir abonos en caja, para atender clientes con cuenta sin salir del POS.
 
-**Módulo:** tender **"a crédito"** que crea el documento; **abonos en caja** a cualquier documento abierto (entran a la sesión de caja); verificación de **cupo**; funcionamiento **offline** con la cola idempotente del POS. **Estado:** 🔲 depende de E25 (POS): el modelo ya admite el método `pos` y la cola idempotente; falta la superficie POS.
+**Módulo:** tender **"a crédito"** que crea el documento; **abonos en caja** a cualquier documento abierto (entran a la sesión de caja); verificación de **cupo**; funcionamiento **offline** con la cola idempotente del POS. **Estado:** 🔲 Siguiente: E25 ya está en código (v351); falta el tender «a crédito» y los abonos en la caja sobre la cola de eventos del POS.
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|

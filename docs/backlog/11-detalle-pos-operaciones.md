@@ -1,6 +1,6 @@
 # Detalle · POS y Operaciones (núcleo de inventario, producción y punto de venta)
 
-> **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…429). Todo 🔲 (roadmap).
+> **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…429). **E25 ✅ en código (v351, ADR-015 aceptado):** `apps/pos` + migración e17/110.
 > **Arquitectura y despliegue del POS:** ver **ADR-015** (`docs/adr/ADR-015-pos-offline-first.md`, propuesto): app `apps/pos` en `pos.merkiai.com`, PWA offline-first, dispositivo emparejado + PIN, ventas como `orders` con `channel='pos'`.
 > **Secciones 0–9:** planteamiento y arquitectura (marco conceptual). **Secciones 10–11:** catálogo formal de HU con criterios de aceptación.
 > **Reconciliación con E18:** la fundación del inventario (`stock_item` + UoM + libro de movimientos, E24 · HU-400/401) **precede** a la multiubicación (E18), que se reexpresa como **proyección del ledger** (ver `07-detalle-e18-y-pci.md`, encabezado de E18).
@@ -511,7 +511,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como cajero, quiero abrir y cerrar caja y registrar los medios de pago, para controlar el efectivo y cuadrar al cierre.
 
-**Estimación:** L (8 puntos) · **Módulo:** `cash_session` por ubicación+operador + "tenders" + gasto de caja menor · **Estado:** 🔲 Pendiente — feature `cash_management`
+**Estimación:** L (8 puntos) · **Módulo:** `cash_session` por ubicación+operador + "tenders" + gasto de caja menor · **Estado:** ✅ Hecho (v351) — apertura con base, entradas/salidas con supervisor, cierre con arqueo por medio (`cash_sessions`, `cash_movements`, `pos_tenders`). Feature `pos` (gestión de caja incluida)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -523,7 +523,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como negocio, quiero seguir vendiendo sin conexión y sincronizar al reconectar, para no detener la operación por fallas de red.
 
-**Estimación:** XL (13 puntos) · **Módulo:** réplica local + cola persistente + eventos idempotentes + numeración sin colisión + conciliación · **Estado:** 🔲 Pendiente — **columna vertebral del POS**
+**Estimación:** XL (13 puntos) · **Módulo:** réplica local + cola persistente + eventos idempotentes + numeración sin colisión + conciliación · **Estado:** ✅ Hecho (v351) — réplica en IndexedDB, cola cifrada, `processPosEvents` idempotente por `event_id`, lotes de 50, numeración `C01-000001` por prefijo de caja, conflictos marcados (`oversold`, `price_mismatch`)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -539,7 +539,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como cajero/vendedor, quiero cobrar rápido, buscando o escaneando productos, para atender ágil en mostrador.
 
-**Estimación:** L (8 puntos) · **Módulo:** superficie POS sobre catálogo/ledger; `salesperson` + atribución · **Estado:** 🔲 Pendiente — features `pos`, `barcodes`
+**Estimación:** L (8 puntos) · **Módulo:** superficie POS sobre catálogo/ledger; `salesperson` + atribución · **Estado:** ✅ Hecho (v351) — búsqueda/lector, carrito, descuento con umbral de supervisor, cliente, cobro mixto, recibo. `salesperson` = `pos_operator_id`
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -551,7 +551,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como cajero, quiero procesar devoluciones en el punto, para resolver cambios y reembolsos presenciales.
 
-**Estimación:** M (5 puntos) · **Módulo:** extiende el flujo de devolución existente (HU-107a) al POS · **Estado:** 🔲 Pendiente — feature `pos`
+**Estimación:** M (5 puntos) · **Módulo:** extiende el flujo de devolución existente (HU-107a) al POS · **Estado:** ✅ Hecho (v351) — desde el historial de la caja (sin conexión) o por tiquete (en línea); siempre con supervisor; efectivo, saldo a favor o reverso en datáfono
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -562,7 +562,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como restaurante/cafetería, quiero tomar pedidos por mesa, enviar comandas a cocina y dividir cuentas, para operar el servicio en local.
 
-**Estimación:** XL (13 puntos) · **Módulo:** mesas, comanda (impresa/pantalla), modificadores (HU-406), división, propina, resumen de consumo · **Estado:** 🔲 Pendiente — feature `pos_dinein`
+**Estimación:** XL (13 puntos) · **Módulo:** mesas, comanda (impresa/pantalla), modificadores (HU-406), división, propina, resumen de consumo · **Estado:** ✅ Hecho (v351) — mesas, cuentas por mesa en el equipo, comandas solo de lo nuevo, KDS en `/kds`, propina y cuenta dividida. Feature `pos_sala`. Modificadores en la caja: pendiente (el contrato ya los admite)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -574,7 +574,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como plataforma, quiero una interfaz de dispositivo intercambiable, para imprimir, abrir cajón o mostrar comandas sin acoplar el dominio a un hardware concreto.
 
-**Estimación:** L (8 puntos) · **Módulo:** contrato de dispositivo + **registro de adaptadores** para **impresoras** (recibo/comanda), **cajones monederos** y **lectores de código de barras** (luego KDS y pantalla de cliente); configuración y prueba por caja · **Estado:** 🔲 Pendiente — features `pos`, `barcodes`
+**Estimación:** L (8 puntos) · **Módulo:** contrato de dispositivo + **registro de adaptadores** para **impresoras** (recibo/comanda), **cajones monederos** y **lectores de código de barras** (luego KDS y pantalla de cliente); configuración y prueba por caja · **Estado:** ✅ Hecho (v351) — contrato `printReceipt`/`openDrawer`/lector; adaptadores navegador, agente local ESC/POS, lector como teclado y cámara; configuración y prueba por caja
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -588,7 +588,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como administrador, quiero ver la operación de venta en vivo y recibir alertas operativas, para supervisar varios puntos/sedes.
 
-**Estimación:** M (5 puntos) · **Módulo:** tableros POS sobre eventos (reusa HU-409) · **Estado:** 🔲 Pendiente
+**Estimación:** M (5 puntos) · **Módulo:** tableros POS sobre eventos (reusa HU-409) · **Estado:** ✅ Hecho (v351) — tablero en Punto de venta (ventas por caja, cajas sin sincronizar, arqueos con diferencia, alertas)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -599,7 +599,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como operador de plataforma, quiero un preset/plan que encienda el POS (y, si aplica, el servicio en sala), para aprovisionar estos negocios sin trabajo manual.
 
-**Estimación:** S (3 puntos) · **Módulo:** preset (HU-233/235) + entitlements (HU-239/359) para E25 · **Estado:** 🔲 Pendiente
+**Estimación:** S (3 puntos) · **Módulo:** preset (HU-233/235) + entitlements (HU-239/359) para E25 · **Estado:** ✅ Hecho (v351) — features `pos`/`pos_sala`, límites `pos_cajas`/`pos_sedes`; preset con `pos.tables` siembra mesas en la sede por defecto si el plan incluye `pos_sala`
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -612,7 +612,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como dueño de la tienda, quiero emparejar cada caja desde el admin y que los cajeros entren con PIN, para operar sin conexión y poder revocar un equipo perdido.
 
-**Estimación:** M (5 puntos) · **Módulo:** `pos_devices` + código de emparejamiento + credencial de dispositivo (hash) + `pos_operators` con PIN derivado · **Estado:** 🔲 Pendiente — feature `pos` (ADR-015 §2.3)
+**Estimación:** M (5 puntos) · **Módulo:** `pos_devices` + código de emparejamiento + credencial de dispositivo (hash) + `pos_operators` con PIN derivado · **Estado:** ✅ Hecho (v351) — código `MKP-…` de un solo uso (15 min), credencial con hash, cajeros con PIN PBKDF2, revocación con borrado remoto y exportación de pendientes
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -626,7 +626,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como cajero, quiero buscar y crear clientes en la caja aun sin conexión, para facturar y fidelizar; y como tienda, quiero que esos datos estén protegidos y bajo control.
 
-**Estimación:** L (8 puntos) · **Módulo:** réplica de clientes cifrada (AES-GCM, clave por caja envuelta por cajero con secreto no exportable del equipo) + índice ciego + ciclo de vida · **Estado:** 🔲 Pendiente — feature `pos` (ADR-015 §2.13a)
+**Estimación:** L (8 puntos) · **Módulo:** réplica de clientes cifrada (AES-GCM, clave por caja envuelta por cajero con secreto no exportable del equipo) + índice ciego + ciclo de vida · **Estado:** ✅ Hecho (v351) — clientes cifrados AES-GCM + índice ciego HMAC; clave por dispositivo abierta solo en sesión de cajero (desviación documentada en ADR-015 §7.1); alta con consentimiento; consulta auditada
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

@@ -36,6 +36,7 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 12 | `e17/107_einvoicing.sql` | Facturación electrónica agnóstica (HU-166 F1) | trigger en `orders`; RPC de consecutivo |
 | 13 | `e17/108_refunds.sql` | Reembolsos + nota crédito (HU-107b) | después de la 107 |
 | 14 | `e17/109_tax_rules.sql` | Impuestos por clase y región (HU-149) | |
+| 15 | `e17/110_pos.sql` | Punto de venta (E25): cajas, cajeros, sesiones, eventos, mesas, comandas | reemplaza `trg_orders_einvoicing` (POS bajo tope UVT → tiquete); después de la 107 y 109 |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -50,6 +51,8 @@ Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
 | `AI_VOYAGE_API_KEY` **o** `AI_COHERE_API_KEY` | web, admin | sí, para probar | sí (solo modelo aprobado) |
 | `AI_REDTEAM_ENABLED` / `AI_REDTEAM_TENANT_ID` | admin | **solo staging** | **nunca** |
 | (sin variables nuevas) crons de la consola: webhooks `*/5`, facturación `*/10` | console | usa `ADMIN_APP_URL` + `INTERNAL_API_SECRET` | requiere **Vercel Pro** |
+| `NEXT_PUBLIC_POS_URL` | admin | URL de la caja de test | `https://pos.merkiai.com` |
+| Proyecto Vercel **pos** (raíz `apps/pos`): Supabase de tienda, firma JWT, `CREDENTIALS_ENCRYPTION_KEYS` (= admin), `CONSOLE_URL`, `INTERNAL_API_SECRET` | pos | sí | dominio `pos.merkiai.com` |
 | GitHub Environment `staging`: `STAGING_ADMIN_URL`, `INTERNAL_API_SECRET`, opcional `GISKARD_LLM_MODEL` / `GISKARD_EMBEDDING_MODEL` / `GISKARD_JUDGE_API_KEY` | CI | sí | — |
 
 Detalle en `GUIA-CONFIGURACION-AMBIENTES.md` (raíz del workspace).
@@ -78,3 +81,4 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - Configuración → Integraciones y API: crear webhook (usar un receptor de prueba), ver la entrega `ping`, crear llave y llamar `GET /api/v1/orders`.
 - Contenido → Traducciones: «Traducir con IA» en un producto y guardar.
 - Ventas → Patrones de compra (+ resumen con IA) · Clientes → Segmentos por afinidad · Newsletter por segmento · Pedidos → riesgo y filtro.
+- **Punto de venta (E25):** activar `pos` (y `pos_sala`) en el plan → Punto de venta → Cajas: crear caja y abrir el enlace de emparejamiento en otro navegador → crear cajero y supervisor → en la caja: abrir caja, vender (incluye descuento > 10 % para pedir supervisor), cortar la red y vender de nuevo, reconectar y ver el pedido en Pedidos → devolución con supervisor → cerrar con arqueo → revocar la caja y comprobar el borrado. Sala: mesa → enviar a cocina → ver en `/kds` → cobrar con propina dividida.
