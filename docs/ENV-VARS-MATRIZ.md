@@ -133,6 +133,21 @@
 | ~~`DOMAIN_A_RECORD` / `DOMAIN_CNAME_TARGET`~~ | **Muertas** (sustituidas por `HOSTING_*`) | borrar | borrar | borrar |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
 
+## merkiai-pos (cajas · pos.merkiai.com, E25 / ADR-015)
+
+Proyecto Vercel propio con *root directory* `apps/pos`. Sin Stack Auth ni service-role: la caja se autentica con su credencial de dispositivo y el servidor usa el cliente RLS de máquina por tenant.
+
+| Variable | Descripción | prod | dev | test |
+|---|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase de **tienda** | = web prod | = web dev | = web test |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon key de ese Supabase | = web | = web | = web |
+| `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` (o `SUPABASE_JWT_SECRET` legado) | **Firma** del JWT de máquina | = web | = web | = web |
+| `CREDENTIALS_ENCRYPTION_KEYS` · `CREDENTIALS_ENCRYPTION_REQUIRED` | **Llavero** que sella la clave de datos de cada caja (HU-429) | = admin | = admin | = admin |
+| `CONSOLE_URL` | Consola del ambiente (plan del tenant: `pos`, `pos_sala`; BD de tenants dedicados) | console prod | console dev | console test |
+| `INTERNAL_API_SECRET` | **Server-to-server** | compartido-prod | compartido-dev | compartido-test |
+| `SENTRY_DSN` *(opcional)* | Errores de la caja | recomendado | opcional | omitir |
+| `SUPABASE_SERVICE_ROLE_KEY`, `PLATFORM_EMAIL_*`, `AI_*` | Las leen packages compartidos en rutas que la caja no usa | omitir | omitir | omitir |
+
 ## Destino de cada variable (env · Vault · retiro)
 
 Clasificación que **congela HU-364** (y que E26/celdas completa). Hoy solo se retiran las ya-muertas; el resto evoluciona según se indica.
