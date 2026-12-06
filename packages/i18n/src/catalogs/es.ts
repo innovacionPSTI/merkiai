@@ -178,6 +178,7 @@ const es = {
       subtotal: 'Subtotal', shipping: 'Envío', total: 'Total',
     },
     checkout: {
+      billing_toggle: 'Necesito factura electrónica con mis datos', billing_doc_type: 'Tipo de documento', billing_doc_number: 'Número de documento', billing_name: 'Nombre o razón social', billing_email: 'Correo para recibir la factura', billing_hint: 'Si no lo marcas, la factura se emite a consumidor final.', doc_CC: 'Cédula', doc_NIT: 'NIT', doc_CE: 'Cédula de extranjería', doc_PP: 'Pasaporte', doc_TI: 'Tarjeta de identidad', doc_DIE: 'Doc. extranjero',
       empty: 'Tu carrito está vacío', back_to_shop: 'Volver a la tienda',
       step_contact: '1. Información de contacto', email: 'Correo electrónico', email_placeholder: 'tu@correo.com',
       step_pickup: '2. Retiro en tienda', delivery_method: 'Método de entrega', method_shipping: 'Envío a domicilio', method_pickup: 'Retiro en tienda', choose_pickup: 'Elige dónde recoger tu pedido', pickup_unavailable: 'Sin disponibilidad de todos los productos en esta sede', pickup_free: 'Sin costo de envío. Te avisaremos cuando tu pedido esté listo para recoger.', to_shipping: 'Continuar al envío →', step_shipping: '2. Dirección de envío', first_name: 'Nombre', last_name: 'Apellido',

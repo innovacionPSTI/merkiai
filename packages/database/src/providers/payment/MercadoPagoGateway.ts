@@ -2,6 +2,8 @@ import type {
   CreatePaymentParams,
   PaymentGateway,
   PaymentStatus,
+  RefundInput,
+  RefundResult,
   WebhookPaymentData,
 } from './types'
 
@@ -128,6 +130,36 @@ export class MercadoPagoGateway implements PaymentGateway {
       orderReference: data.external_reference,
       rawStatus: data.status,
       amount: data.transaction_amount,
+    }
+  }
+
+  /**
+   * HU-107b · Reembolso total o parcial de un pago aprobado
+   * (POST /v1/payments/{id}/refunds). La clave de idempotencia evita un doble
+   * reembolso si la petición se reintenta.
+   */
+  async refund(input: RefundInput): Promise<RefundResult> {
+    if (!/^\d+$/.test(input.paymentId)) return { status: 'failed', message: 'Identificador de pago inválido' }
+    try {
+      const res = await fetch(`${MP_API_BASE}/v1/payments/${input.paymentId}/refunds`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.config.accessToken}`,
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': input.idempotencyKey,
+        },
+        body: JSON.stringify({ amount: Math.round(input.amount * 100) / 100 }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { id?: number | string; status?: string; message?: string }
+      if (!res.ok) return { status: 'failed', message: (data.message ?? `MercadoPago ${res.status}`).slice(0, 300) }
+      const ref = String(data.id ?? '')
+      if (data.status === 'approved') return { status: 'succeeded', providerRef: ref }
+      if (data.status === 'rejected' || data.status === 'cancelled') return { status: 'failed', message: `Reembolso ${data.status}` }
+      return { status: 'pending', providerRef: ref }
+    } catch {
+      // Sin respuesta: el reembolso pudo o no aplicarse. Queda pendiente y el
+      // reintento reusa la misma clave de idempotencia (la pasarela no duplica).
+      return { status: 'pending', providerRef: '' }
     }
   }
 }

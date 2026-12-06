@@ -22,7 +22,7 @@ export interface ProviderField {
 }
 
 export interface ProviderDef {
-  kind: 'payment' | 'shipping' | 'email' | 'marketing'
+  kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing'
   provider: string
   label: string
   description: string
@@ -202,11 +202,29 @@ export const MARKETING_PROVIDERS: ProviderDef[] = [
   },
 ]
 
+/**
+ * E6 · HU-166 · facturación electrónica. Contrato agnóstico en
+ * providers/invoicing; los proveedores tecnológicos reales se agregan aquí y en
+ * `getInvoicingProvider` sin tocar el resto. `simulado` solo opera en pruebas.
+ */
+export const INVOICING_PROVIDERS: ProviderDef[] = [
+  {
+    kind: 'invoicing',
+    provider: 'simulado',
+    label: 'Simulado (solo pruebas)',
+    description: 'Emite documentos de prueba sin enviarlos a la autoridad fiscal: sirve para verificar datos, numeración y el flujo completo antes de conectar un proveedor tecnológico.',
+    fields: [],
+    detectEnv: () => 'test',
+    requiredKeys: [],
+  },
+]
+
 const ALL_PROVIDERS: Record<ProviderDef['kind'], ProviderDef[]> = {
   payment: PAYMENT_PROVIDERS,
   shipping: SHIPPING_PROVIDERS,
   email: EMAIL_PROVIDERS,
   marketing: MARKETING_PROVIDERS,
+  invoicing: INVOICING_PROVIDERS,
 }
 
 export function providersFor(kind: ProviderDef['kind']): ProviderDef[] {

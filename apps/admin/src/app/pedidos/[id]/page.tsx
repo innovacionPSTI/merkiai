@@ -8,6 +8,7 @@ import OrderNotes from './OrderNotes'
 import ReconcileBoldButton from './ReconcileBoldButton'
 import PaymentStatusValidator from './PaymentStatusValidator'
 import ReturnsManager from './ReturnsManager'
+import RefundsPanel from './RefundsPanel'
 import FulfillmentLocation from './FulfillmentLocation'
 import OrderRiskPanel from './OrderRiskPanel'
 import { formatMoney, formatAddress, formatPhone } from '@merkiai/i18n'
@@ -216,6 +217,8 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
             canStart={order.payment_status === 'approved' || order.status === 'delivered'}
             initialReturns={returns}
           />
+          {/* HU-107b · reembolsos */}
+          <RefundsPanel orderId={order.id} returns={returns.filter((r) => r.status !== 'rejected').map((r) => ({ id: r.id, status: r.status, reason: r.reason ?? null }))} />
         </div>
       </div>
     </div>

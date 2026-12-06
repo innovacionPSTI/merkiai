@@ -140,7 +140,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** API de refund de la pasarela activa, `refunds`, admin
-**Estado:** 🔲 Pendiente (roadmap v17) — depende de HU-107a; opción de crédito reusa HU-148
+**Estado:** ✅ v349 (rama `feature/reembolsos`) — migración `e17/108_refunds` (`order_refunds`, `orders.refunded_amount`, RPCs atómicas `register_refund` / `complete_refund` que impiden reembolsar más de lo pagado contando los pendientes, idempotentes por clave). **AC-1:** reembolso total o parcial ligado opcionalmente a una devolución, por la **API de la pasarela** si la implementa (`PaymentGateway.refund`, hoy MercadoPago con clave de idempotencia; sin respuesta queda pendiente y se reintenta con la misma clave) o **manual** (se confirma en el panel). **AC-2:** **saldo a favor** abonado en la misma transacción. **AC-3:** el pedido refleja lo reembolsado y pasa a `refunded` al completar el total (dispara el reverso de puntos de HU-167); todo queda en la auditoría; si hay factura electrónica emitida se encola la **nota crédito** por el monto (HU-166). Pendiente: reembolso por API en otras pasarelas y devolución por ítem.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

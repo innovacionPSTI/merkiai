@@ -236,7 +236,7 @@
 
 **Estimación:** XL (13+ puntos)
 **Módulo:** proveedor de facturación electrónica (swappable), mapeo orden→factura, numeración fiscal
-**Estado:** 🔲 Pendiente (roadmap)
+**Estado:** 🟡 F1 v348 (rama `feature/facturacion-electronica`, ADR-016) — **costuras agnósticas**: migración `e17/107_einvoicing` (datos fiscales, resoluciones de numeración con clave técnica cifrada, `fiscal_documents`, `orders.billing`, kind `invoicing`, trigger que encola al aprobarse el pago, RPC de consecutivo atómico); contrato `InvoicingProvider` + proveedor **simulado** (bloqueado en producción); documento canónico con impuesto por línea, comprador o consumidor final y validación; trabajador con reintentos (cron de consola `*/10` → `/api/internal/einvoicing/process`); Configuración → Facturación electrónica (datos fiscales, proveedor, numeración con alertas, documentos con reintento); checkout con «Necesito factura con mis datos». AC-1/AC-2 ✅ sin proveedor real; AC-5 ✅ (contrato por proveedor). **Pendiente:** proveedor tecnológico real, PDF/correo al cliente y Mi cuenta (AC-3), notas crédito con HU-107b, impuesto por producto (AC-4 con HU-149).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

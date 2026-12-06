@@ -77,4 +77,24 @@ export interface PaymentGateway {
    * Returns null if the event should be ignored.
    */
   extractWebhookData(body: unknown): WebhookPaymentData | null
+
+  /**
+   * HU-107b · Reembolso (total o parcial) de un pago ya aprobado. Opcional: las
+   * pasarelas sin API de reembolso no lo implementan y el panel ofrece el
+   * reembolso manual o como saldo a favor.
+   */
+  refund?(input: RefundInput): Promise<RefundResult>
 }
+
+export interface RefundInput {
+  /** Identificador del pago en la pasarela (orders.payment_id). */
+  paymentId: string
+  amount: number
+  currency: string
+  /** Clave estable por intento: un reintento no reembolsa dos veces. */
+  idempotencyKey: string
+}
+
+export type RefundResult =
+  | { status: 'succeeded' | 'pending'; providerRef: string }
+  | { status: 'failed'; message: string }
