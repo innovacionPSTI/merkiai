@@ -90,6 +90,7 @@ export type Database = {
           slug: string
           description: string | null
           category_id: number | null
+          tax_class_id: number | null
           images: Json
           active: boolean
           featured: boolean
@@ -108,6 +109,7 @@ export type Database = {
           slug: string
           description?: string | null
           category_id?: number | null
+          tax_class_id?: number | null
           images?: ProductImage[]
           active?: boolean
           featured?: boolean
@@ -125,6 +127,7 @@ export type Database = {
           slug?: string
           description?: string | null
           category_id?: number | null
+          tax_class_id?: number | null
           images?: ProductImage[]
           active?: boolean
           featured?: boolean
@@ -223,6 +226,7 @@ export type Database = {
           locale?: string | null
           currency?: string
           tax_amount?: number
+          tax_breakdown?: Json | null
           fx_rate?: number | null
           market_key?: string | null
           customer_id: string | null
@@ -273,6 +277,7 @@ export type Database = {
           locale?: string | null
           currency?: string
           tax_amount?: number
+          tax_breakdown?: Json | null
           fx_rate?: number | null
           market_key?: string | null
           customer_id?: string | null
@@ -323,6 +328,7 @@ export type Database = {
           locale?: string | null
           currency?: string
           tax_amount?: number
+          tax_breakdown?: Json | null
           fx_rate?: number | null
           market_key?: string | null
           customer_id?: string | null

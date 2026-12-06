@@ -3,10 +3,10 @@ import { UTM_COOKIE } from '@merkiai/database/attribution'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie, normalizeOrderBilling } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie, normalizeOrderBilling, getTaxSetup, getVariantTaxClasses, computeOrderTaxes, type TaxBreakdownEntry } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
-import { normalizeLocale } from '@merkiai/i18n'
+import { normalizeLocale, currencyDecimals } from '@merkiai/i18n'
 import { sanitizeCheckoutAddress, pickupShippingAddress } from '@/lib/shipping-address'
 import { stackServerApp } from '@/stack'
 import { baseUrlFromRequest } from '@/lib/base-url'
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest) {
     const bundleIds = [...new Set(rawItems.filter((i) => i.bundle_id).map((i) => i.bundle_id as number))]
     const mdbPricing = getMachineDb(tenantId)
     const bundleMap = new Map<number, { name: string; price: number; components: Array<{ variant_id: number; qty: number }> }>()
-    let orderItems: Array<{ variant_id: number; qty: number; product_name: string; variant_label: string; price: number }>
+    let orderItems: Array<{ variant_id: number; qty: number; product_name: string; variant_label: string; price: number; tax_rate?: number }>
     if (bundleIds.length) {
       const bundleList = await getBundlesByIds(bundleIds, mdbPricing)
       for (const b of bundleList) bundleMap.set(b.id, { name: b.name, price: b.price, components: b.components })
@@ -361,7 +361,31 @@ export async function POST(req: NextRequest) {
     const effectiveDiscount = serverCouponDiscount + extraDiscount
     let effectiveTotal = Math.max(0, serverSubtotal + serverShipping - serverCouponDiscount - extraDiscount)
     // ── HU-467 AC-4 · impuesto del país: incluido (se discrimina) o agregado al total.
-    const tax = pricing.market ? computeTax(effectiveTotal, { ...pricing.market, currency: orderCurrency }) : { tax: 0, total: effectiveTotal }
+    // HU-149 · con reglas por clase de producto y destino manda el motor de impuestos;
+    // sin reglas, la tarifa única del mercado (HU-467). Fail-safe: si el motor falla, mercado.
+    let tax: { tax: number; total: number } = pricing.market ? computeTax(effectiveTotal, { ...pricing.market, currency: orderCurrency }) : { tax: 0, total: effectiveTotal }
+    let taxBreakdown: TaxBreakdownEntry[] | null = null
+    try {
+      const mdbTax = getMachineDb(tenantId)
+      const setup = await getTaxSetup(mdbTax, tenantId)
+      if (setup.active) {
+        const classes = await getVariantTaxClasses(mdbTax, orderItems.map((i) => i.variant_id).filter((v): v is number => !!v))
+        const r = computeOrderTaxes({
+          lines: orderItems.map((i) => ({ amount: i.price * i.qty, taxClassId: classes.get(i.variant_id) ?? null })),
+          shipping: serverShipping,
+          discount: serverCouponDiscount + extraDiscount,
+          destination: { country: (address?.country as string | undefined) ?? ((pricing.market as { countries?: string[] } | null)?.countries?.[0]) ?? 'CO', region: isPickup ? null : (address?.department as string | undefined) ?? null },
+          rules: setup.rules, defaultClassId: setup.defaultClassId,
+          pricesIncludeTax: pricing.market?.tax_included ?? true,
+          decimals: currencyDecimals(orderCurrency),
+        })
+        tax = { tax: r.tax, total: r.total }
+        taxBreakdown = r.breakdown
+        orderItems = orderItems.map((i, idx) => ({ ...i, tax_rate: r.lineRates[idx] }))
+      }
+    } catch (e) {
+      safeLog('warn', 'checkout.tax', 'motor de impuestos no disponible; se usa la tarifa del mercado', { error: e instanceof Error ? e.message : String(e) })
+    }
     effectiveTotal = tax.total
     // Solo se escriben si difieren del valor por defecto de la columna (COP, sin
     // impuesto): así una tienda sin multimoneda no depende de la migración e17/82.
@@ -369,6 +393,7 @@ export async function POST(req: NextRequest) {
       ? {
           currency: orderCurrency,
           tax_amount: tax.tax,
+          ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),
           fx_rate: pricing.converting ? (pricing.market?.fx_rate ?? null) : null,
           market_key: pricing.market?.key ?? null,
         }

@@ -14,6 +14,7 @@
 | IA: funciones | v330–v344 | IA-01, HU-137/119/473, HU-477, HU-136, HU-138a/b + HU-472, HU-223, HU-224a/b/c (+HU-143), HU-142, HU-140, HU-141, HU-145 |
 | Integraciones | v345 | HU-165 (webhooks firmados + API pública v1; `docs/API-PUBLICA.md`) |
 | Traducción con IA | v346 | HU-118 |
+| Fidelización, facturación, reembolsos, impuestos | v347–v350 | HU-167, HU-166 F1 (ADR-016), HU-107b, HU-149; ADR-015 (POS, propuesto) |
 
 ## 2. Migraciones (en orden; test → staging → producción)
 
@@ -31,6 +32,10 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 8 | `e17/103_affinity_segments.sql` | Segmentos tipo `cluster` + `traits` | |
 | 9 | `e17/104_order_risk.sql` | Riesgo por pedido | |
 | 10 | `e17/105_integrations.sql` | Webhooks salientes y llaves de API | triggers en `orders`/`products` |
+| 11 | `e17/106_loyalty.sql` | Puntos de fidelización (HU-167) | trigger en `orders`; RPC de canje |
+| 12 | `e17/107_einvoicing.sql` | Facturación electrónica agnóstica (HU-166 F1) | trigger en `orders`; RPC de consecutivo |
+| 13 | `e17/108_refunds.sql` | Reembolsos + nota crédito (HU-107b) | después de la 107 |
+| 14 | `e17/109_tax_rules.sql` | Impuestos por clase y región (HU-149) | |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -44,7 +49,7 @@ Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
 | `AI_ANTHROPIC_API_KEY` | web, admin | sí, para probar | sí (IA solo con modelos aprobados) |
 | `AI_VOYAGE_API_KEY` **o** `AI_COHERE_API_KEY` | web, admin | sí, para probar | sí (solo modelo aprobado) |
 | `AI_REDTEAM_ENABLED` / `AI_REDTEAM_TENANT_ID` | admin | **solo staging** | **nunca** |
-| (sin variables nuevas) cron `*/5` de webhooks en la consola | console | usa `ADMIN_APP_URL` + `INTERNAL_API_SECRET` | requiere **Vercel Pro** |
+| (sin variables nuevas) crons de la consola: webhooks `*/5`, facturación `*/10` | console | usa `ADMIN_APP_URL` + `INTERNAL_API_SECRET` | requiere **Vercel Pro** |
 | GitHub Environment `staging`: `STAGING_ADMIN_URL`, `INTERNAL_API_SECRET`, opcional `GISKARD_LLM_MODEL` / `GISKARD_EMBEDDING_MODEL` / `GISKARD_JUDGE_API_KEY` | CI | sí | — |
 
 Detalle en `GUIA-CONFIGURACION-AMBIENTES.md` (raíz del workspace).

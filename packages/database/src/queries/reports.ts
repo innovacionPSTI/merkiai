@@ -8,7 +8,7 @@ import { objectsToCsv } from '../lib/product-import'
  * de ingresos/ticket. `db` se pasa por parámetro (RLS por tenant / admin).
  */
 
-export interface SalesReportDay { date: string; revenue: number; orders: number }
+export interface SalesReportDay { date: string; revenue: number; orders: number; tax?: number }
 export interface SalesReportProduct { product_id: number; name: string; qty: number; revenue: number }
 
 export interface SalesReport {
@@ -23,6 +23,9 @@ export interface SalesReport {
   avgTicket: number
   byDay: SalesReportDay[]
   topProducts: SalesReportProduct[]
+  /** HU-149 AC-3 · impuestos recaudados en el rango (y su desglose por impuesto y tarifa). */
+  tax?: number
+  taxBreakdown?: Array<{ name: string; rate: number; base: number; tax: number }>
 }
 
 interface OrderRow {
@@ -31,6 +34,8 @@ interface OrderRow {
   total: number | null
   status: string | null
   items: unknown
+  tax_amount?: number | null
+  tax_breakdown?: Array<{ name: string; rate: number; base: number; tax: number }> | null
 }
 
 interface ItemRow { product_id?: number; variant_id?: number; product_name?: string; qty?: number; price?: number }
@@ -58,7 +63,7 @@ export async function getSalesReport(
 
   const { data } = await db
     .from('orders')
-    .select('created_at, total, status, items, currency')
+    .select('created_at, total, status, items, currency, tax_amount, tax_breakdown')
     .gte('created_at', `${from}T00:00:00.000Z`)
     .lt('created_at', toExclusive.toISOString())
     .order('created_at', { ascending: true })
@@ -73,15 +78,25 @@ export async function getSalesReport(
   const paid = notCancelled.filter((o) => curOf(o) === currency)
 
   let revenue = 0
-  const byDayMap = new Map<string, { revenue: number; orders: number }>()
+  let taxTotal = 0
+  const taxMap = new Map<string, { name: string; rate: number; base: number; tax: number }>()
+  const byDayMap = new Map<string, { revenue: number; orders: number; tax: number }>()
   const prodMap = new Map<number, { name: string; qty: number; revenue: number }>()
 
   for (const o of paid) {
     const total = Number(o.total) || 0
     revenue += total
     const k = dayKey(o.created_at)
-    const d = byDayMap.get(k) ?? { revenue: 0, orders: 0 }
-    d.revenue += total; d.orders += 1
+    const d = byDayMap.get(k) ?? { revenue: 0, orders: 0, tax: 0 }
+    const orderTax = Number(o.tax_amount) || 0
+    d.revenue += total; d.orders += 1; d.tax += orderTax
+    taxTotal += orderTax
+    for (const b of Array.isArray(o.tax_breakdown) ? o.tax_breakdown : []) {
+      const key = `${b.name}|${b.rate}`
+      const e = taxMap.get(key) ?? { name: b.name, rate: Number(b.rate), base: 0, tax: 0 }
+      e.base += Number(b.base) || 0; e.tax += Number(b.tax) || 0
+      taxMap.set(key, e)
+    }
     byDayMap.set(k, d)
 
     const items = Array.isArray(o.items) ? (o.items as ItemRow[]) : []
@@ -98,7 +113,7 @@ export async function getSalesReport(
 
   const orders = paid.length
   const byDay: SalesReportDay[] = [...byDayMap.entries()]
-    .map(([date, v]) => ({ date, revenue: v.revenue, orders: v.orders }))
+    .map(([date, v]) => ({ date, revenue: v.revenue, orders: v.orders, tax: v.tax }))
     .sort((a, b) => a.date.localeCompare(b.date))
   const topProducts: SalesReportProduct[] = [...prodMap.entries()]
     .map(([product_id, v]) => ({ product_id, name: v.name, qty: v.qty, revenue: v.revenue }))
@@ -109,6 +124,8 @@ export async function getSalesReport(
     from, to, currency, currencies: currencies.length ? currencies : [currency], revenue, orders,
     avgTicket: orders > 0 ? Math.round((revenue / orders) * 10 ** currencyDecimals(currency)) / 10 ** currencyDecimals(currency) : 0,
     byDay, topProducts,
+    tax: taxTotal,
+    taxBreakdown: [...taxMap.values()].sort((a, b) => b.tax - a.tax),
   }
 }
 
@@ -119,6 +136,7 @@ export function salesReportToCsv(report: SalesReport): string {
     moneda: report.currency,
     pedidos: d.orders,
     ingresos: d.revenue,
+    impuestos: d.tax ?? 0,
   }))
-  return objectsToCsv(['fecha', 'moneda', 'pedidos', 'ingresos'], rows)
+  return objectsToCsv(['fecha', 'moneda', 'pedidos', 'ingresos', 'impuestos'], rows)
 }

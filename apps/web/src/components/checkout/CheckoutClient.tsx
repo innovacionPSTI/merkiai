@@ -179,6 +179,7 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   const [tcError, setTcError] = useState('')
   // Error de envío del pedido, mostrado inline (no bloqueante) en el paso de pago.
   const [submitError, setSubmitError] = useState('')
+  const [taxPreview, setTaxPreview] = useState<{ tax: number; total: number } | null>(null)
   // HU-166 · factura con datos del comprador (si no, se emite a consumidor final).
   const [billing, setBilling] = useState({ wants_invoice: false, doc_type: 'CC', doc_number: '', name: '', email: '' })
 
@@ -406,12 +407,28 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
   // (el servidor recalcula y es la autoridad del cobro).
   const taxRate = shippingCfg.tax?.rate ?? 0
   const taxIncluded = shippingCfg.tax?.included ?? true
-  const taxAmount = taxRate > 0 ? (taxIncluded ? taxable - taxable / (1 + taxRate / 100) : taxable * (taxRate / 100)) : 0
-  const total = taxIncluded ? taxable : taxable + taxAmount
+  const marketTax = taxRate > 0 ? (taxIncluded ? taxable - taxable / (1 + taxRate / 100) : taxable * (taxRate / 100)) : 0
+  // HU-149 · con reglas por producto/región, el servidor calcula la vista previa.
+  const taxAmount = taxPreview ? taxPreview.tax : marketTax
+  const total = taxPreview ? taxPreview.total : (taxIncluded ? taxable : taxable + marketTax)
   const giftCardUse = Math.min(giftCardBalance, total)
   const creditUse = useCredit ? Math.min(storeCredit, total - giftCardUse) : 0
   const creditApplied = giftCardUse + creditUse
   const displayTotal = Math.max(0, total - creditApplied)
+
+  const taxKey = JSON.stringify([items.map((i) => [i.variantId, i.qty, i.price]), shippingCost, couponDiscount, shipping.country, shipping.department])
+  useEffect(() => {
+    if (!items.length) return
+    const ctl = new AbortController()
+    const tmr = setTimeout(() => {
+      fetch('/api/checkout/tax', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ items: items.map((i) => ({ variant_id: i.variantId, qty: i.qty, price: i.price })), shipping: shippingCost, discount: couponDiscount, country: shipping.country, region: isPickup ? null : shipping.department }),
+      }).then((r) => r.json()).then((d) => setTaxPreview(d?.active ? { tax: d.tax, total: d.total } : null)).catch(() => undefined)
+    }, 400)
+    return () => { clearTimeout(tmr); ctl.abort() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taxKey])
 
   if (items.length === 0) {
     return (
@@ -1065,9 +1082,9 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                     <span>−{fmt(creditApplied)}</span>
                   </div>
                 )}
-                {taxRate > 0 && !taxIncluded && (
+                {(taxPreview ? taxPreview.tax > 0 : taxRate > 0) && !taxIncluded && (
                   <div className="flex justify-between">
-                    <span className="text-brand-primary/60">{t('tax', { rate: taxRate })}</span>
+                    <span className="text-brand-primary/60">{taxPreview ? t('tax_mixed') : t('tax', { rate: taxRate })}</span>
                     <span className="text-brand-primary">{fmt(taxAmount)}</span>
                   </div>
                 )}
@@ -1076,8 +1093,8 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                   <span>{t('total')}</span>
                   <span>{fmt(displayTotal)}</span>
                 </div>
-                {taxRate > 0 && taxIncluded && (
-                  <p className="text-xs text-brand-primary/40 text-right">{t('tax_included', { rate: taxRate, amount: fmt(taxAmount) })}</p>
+                {(taxPreview ? taxPreview.tax > 0 : taxRate > 0) && taxIncluded && (
+                  <p className="text-xs text-brand-primary/40 text-right">{taxPreview ? t('tax_included_mixed', { amount: fmt(taxAmount) }) : t('tax_included', { rate: taxRate, amount: fmt(taxAmount) })}</p>
                 )}
               </div>
             </div>
