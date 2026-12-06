@@ -143,7 +143,7 @@ Proyecto Vercel propio con *root directory* `apps/pos`. Sin Stack Auth ni servic
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon key de ese Supabase | = web | = web | = web |
 | `SUPABASE_JWT_PRIVATE_KEY` · `SUPABASE_JWT_KID` (o `SUPABASE_JWT_SECRET` legado) | **Firma** del JWT de máquina | = web | = web | = web |
 | `CREDENTIALS_ENCRYPTION_KEYS` · `CREDENTIALS_ENCRYPTION_REQUIRED` | **Llavero** que sella la clave de datos de cada caja (HU-429) | = admin | = admin | = admin |
-| `CONSOLE_URL` | Consola del ambiente (plan del tenant: `pos`, `pos_sala`; BD de tenants dedicados) | console prod | console dev | console test |
+| `CONSOLE_URL` | Consola del ambiente (plan del tenant: `pos`, `pos_sala`, `receivables`; BD de tenants dedicados) | console prod | console dev | console test |
 | `INTERNAL_API_SECRET` | **Server-to-server** | compartido-prod | compartido-dev | compartido-test |
 | `SENTRY_DSN` *(opcional)* | Errores de la caja | recomendado | opcional | omitir |
 | `SUPABASE_SERVICE_ROLE_KEY`, `PLATFORM_EMAIL_*`, `AI_*` | Las leen packages compartidos en rutas que la caja no usa | omitir | omitir | omitir |
@@ -176,6 +176,7 @@ Clasificación que **congela HU-364** (y que E26/celdas completa). Hoy solo se r
 | `HEXCLAVE_SECRET_SERVER_KEY` | Secret | Server key del Stack **admin** de test (crea el usuario de prueba) |
 | `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | Secret | Credenciales del admin de prueba |
 | `E2E_WEB_URL` / `E2E_ADMIN_URL` / `E2E_CONSOLE_URL` | Variable | URLs del deploy de test |
+| `E2E_POS_URL` *(opcional)* | Variable | URL de la app de cajas de test (E25). Sin ella, las specs del POS se saltan |
 | `E2E_TENANT_ID` / `E2E_TENANT_HOST` | Variable | Tenant de prueba (por defecto `00000000-0000-0000-0000-000000000001`) |
 | `NEXT_PUBLIC_STACK_API_URL` / `HEXCLAVE_PROJECT_ID` / `HEXCLAVE_PUBLISHABLE_CLIENT_KEY` | Variable | Datos del Stack admin de test para crear el usuario |
 
