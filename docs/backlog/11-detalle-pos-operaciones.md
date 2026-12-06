@@ -1,6 +1,6 @@
 # Detalle · POS y Operaciones (núcleo de inventario, producción y punto de venta)
 
-> **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…429). **E25 ✅ en código (v351, ADR-015 aceptado):** `apps/pos` + migración e17/110.
+> **Épicas:** **E24 · Operaciones e inventario** (HU-400…410) y **E25 · Punto de venta (POS)** (HU-420…429). **E25 ✅ en código (v351, ADR-015 aceptado):** `apps/pos` + migración e17/110; retail HU-480…484 (v352, e17/111).
 > **Arquitectura y despliegue del POS:** ver **ADR-015** (`docs/adr/ADR-015-pos-offline-first.md`, propuesto): app `apps/pos` en `pos.merkiai.com`, PWA offline-first, dispositivo emparejado + PIN, ventas como `orders` con `channel='pos'`.
 > **Secciones 0–9:** planteamiento y arquitectura (marco conceptual). **Secciones 10–11:** catálogo formal de HU con criterios de aceptación.
 > **Reconciliación con E18:** la fundación del inventario (`stock_item` + UoM + libro de movimientos, E24 · HU-400/401) **precede** a la multiubicación (E18), que se reexpresa como **proyección del ledger** (ver `07-detalle-e18-y-pci.md`, encabezado de E18).
@@ -551,7 +551,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como cajero, quiero procesar devoluciones en el punto, para resolver cambios y reembolsos presenciales.
 
-**Estimación:** M (5 puntos) · **Módulo:** extiende el flujo de devolución existente (HU-107a) al POS · **Estado:** ✅ Hecho (v351) — desde el historial de la caja (sin conexión) o por tiquete (en línea); siempre con supervisor; efectivo, saldo a favor o reverso en datáfono
+**Estimación:** M (5 puntos) · **Módulo:** extiende el flujo de devolución existente (HU-107a) al POS · **Estado:** ✅ Hecho (v351) — desde el historial de la caja (sin conexión) o por tiquete (en línea); siempre con supervisor; efectivo, saldo a favor o reverso en datáfono. v352: la devolución parcial repone solo las unidades devueltas y el monto prorratea el descuento global
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -637,6 +637,74 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-5 | Ciclo de vida | Purga local por antigüedad; borrado remoto al revocar la caja; una solicitud de supresión (HU-151) lo elimina de **todas** las cajas en la siguiente sincronización; rotación de la clave al re-emparejar o a pedido |
 | AC-6 | Trazabilidad | Cada consulta de un cliente queda como evento (cajero, caja, fecha) en la auditoría; alerta por volumen de consultas anómalo |
 | AC-7 | Puesta en marcha | La guía de instalación recomienda perfil de navegador dedicado o modo quiosco y bloqueo de pantalla del sistema operativo |
+
+### Retail (moda, calzado y almacenes) · E25 · v352
+
+> Ajuste tras revisar el flujo de un almacén sin mesas: la venta base (HU-422) y la devolución (HU-423) sirven, pero faltan piezas propias del retail. Todas son agnósticas al nicho (ropa, calzado, ferretería, papelería…): las tallas y colores son atributos de la variante, no campos especiales.
+
+### HU-480 — Cambio de producto en un solo paso · E25
+
+> Como cajero de un almacén, quiero cambiar una prenda por otra (otra talla, color o producto) en una sola operación, para no hacer una devolución y una venta aparte y cobrar o devolver solo la diferencia.
+
+**Estimación:** L (8 puntos) · **Módulo:** evento `exchange` (devolución parcial + venta nueva + liquidación de la diferencia) · **Estado:** ✅ Hecho (v352) — evento `exchange` (venta nueva con medio «crédito por cambio» + devolución aprobada con reposición de las unidades + reembolsos idempotentes); saldo en efectivo/datáfono con supervisor o saldo a favor; migración e17/111
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Origen | Desde el tiquete original (historial de la caja sin conexión, o búsqueda en línea de cualquier caja) se eligen las unidades que vuelven |
+| AC-2 | Crédito | El crédito es el valor pagado por esas unidades (prorrateando el descuento global de la venta original) y nunca supera lo que queda por devolver del tiquete |
+| AC-3 | Lo que se lleva | Se agregan los productos nuevos como en una venta normal (lector, búsqueda o selector de tallas), con las mismas reglas de descuento y supervisor |
+| AC-4 | Diferencia a cobrar | Si lo nuevo vale más, se cobra solo la diferencia con cualquier medio de pago |
+| AC-5 | Diferencia a favor | Si vale menos, el saldo se devuelve en efectivo o datáfono (con supervisor) o queda como **saldo a favor** del cliente |
+| AC-6 | Registro | Queda una venta nueva del canal POS pagada en parte con «crédito por cambio», una devolución aprobada sobre el tiquete original con reembolso registrado (nota crédito si hay facturación electrónica) y el inventario de las unidades devueltas repuesto en la sede |
+| AC-7 | Sin conexión e idempotencia | Funciona sin conexión; reenviar el evento no duplica la venta, la devolución, el reembolso ni la reposición |
+
+### HU-481 — Selector de tallas y colores (matriz de variantes) · E25
+
+> Como cajero, quiero elegir talla y color en una matriz con la disponibilidad de cada combinación, para no buscar entre decenas de tarjetas sueltas.
+
+**Estimación:** M (5 puntos) · **Módulo:** catálogo agrupado por producto + matriz por atributos de la variante · **Estado:** ✅ Hecho (v352) — catálogo agrupado por producto, matriz por atributos (`variantMatrix`), disponible de la sede para productos con inventario por sede
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Catálogo agrupado | La cuadrícula muestra un producto por tarjeta (con rango de precio y disponibilidad total); el lector y la búsqueda por código siguen agregando la variante exacta |
+| AC-2 | Matriz | Con dos atributos (p. ej. talla × color) se muestra una tabla; con uno, una fila de botones; cada celda indica disponible, agotado o inexistente |
+| AC-3 | Agotados | Una combinación agotada se puede vender solo si el producto permite venta sin stock; si no, se ve deshabilitada |
+| AC-4 | Disponibilidad por sede | Para productos con inventario por sede (E18) la disponibilidad es la de la sede de la caja |
+
+### HU-482 — Disponibilidad en otras sedes · E25
+
+> Como cajero, quiero ver si una talla agotada está en otra sede, para ofrecerla al cliente.
+
+**Estimación:** S (3 puntos) · **Módulo:** consulta en línea de disponible por sede · **Estado:** ✅ Hecho (v352) — `GET /api/pos/stock` + «Ver en otras sedes» en la matriz
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Consulta | Desde la matriz, «Ver en otras sedes» muestra el disponible de esa variante por sede (requiere conexión; sin conexión lo indica) |
+| AC-2 | Alcance | Solo variantes con inventario por sede; para las demás muestra el total de la tienda |
+
+### HU-483 — Asesor de la venta · E25
+
+> Como dueño de un almacén, quiero registrar qué asesor atendió cada venta aunque cobre otro cajero, para medir y comisionar.
+
+**Estimación:** S (3 puntos) · **Módulo:** `orders.salesperson_id` + selector en la caja + reporte · **Estado:** ✅ Hecho (v352) — `orders.salesperson_id`, selector «Asesor» en la caja, tablero «Por asesor»
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Elegir asesor | En la venta se elige el asesor entre el personal de la sede (cajeros y supervisores); queda fijo para las siguientes ventas hasta cambiarlo o bloquear la caja |
+| AC-2 | Registro | La venta guarda cajero y asesor por separado; sin asesor, el asesor es el cajero |
+| AC-3 | Reporte | El tablero del POS muestra ventas por asesor en el periodo |
+
+### HU-484 — Recibo de regalo · E25
+
+> Como cajero, quiero imprimir un recibo sin precios para que el cliente lo regale y quien lo reciba pueda cambiarlo.
+
+**Estimación:** XS (1 punto) · **Módulo:** variante del recibo · **Estado:** ✅ Hecho (v352) — botón «Recibo de regalo» al terminar la venta y desde Devoluciones
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Imprimir | Al terminar la venta o desde el historial se imprime un recibo con productos y cantidades, sin precios ni medios de pago, con el número de tiquete para el cambio |
+
+> **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---
 

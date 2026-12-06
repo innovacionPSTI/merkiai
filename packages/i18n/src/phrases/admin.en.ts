@@ -2627,6 +2627,7 @@ const adminEn: Record<string, string> = {
   "Sin alertas.": "No alerts.",
   "Por caja": "By register",
   "Por cajero": "By cashier",
+  "Por asesor": "By salesperson",
   "Plan: {d} caja(s) y {l} sede(s) con POS.": "Plan: {d} register(s) and {l} location(s) with POS.",
   "Caja creada. Genera su código para emparejarla.": "Register created. Generate its code to pair it.",
   "Nombre de la caja": "Register name",

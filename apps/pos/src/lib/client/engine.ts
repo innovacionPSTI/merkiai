@@ -14,7 +14,7 @@ const BATCH = 50
 export interface DeviceInfo { id: number; name: string; prefix: string; locationId: number; tenantId: string }
 export interface Replica { config: PosConfig; catalog: PosCatalogItem[]; catalogVersion: string; operators: PosOperator[]; tables: PosTable[]; fetchedAt: string }
 export interface CashSession { ref: string; openedAt: string; operatorId: number; openingFloat: number }
-export interface LocalSale { eventId: string; ticket: string; sessionRef: string; at: string; total: number; change: number; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; tenders: Array<{ method: string; amount: number }>; customerId?: string | null; returned: number }
+export interface LocalSale { eventId: string; ticket: string; sessionRef: string; at: string; total: number; change: number; tip?: number; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; tenders: Array<{ method: string; amount: number }>; customerId?: string | null; returned: number }
 export interface StoredCustomer { id: string; idxDoc: string | null; idxPhone: string | null; blob: Sealed; updatedAt: string }
 export interface CashMove { sessionRef: string; kind: 'in' | 'out'; amount: number; reason: string; at: string }
 export interface Tab { tableLabel: string; lines: Array<{ variantId: number; name: string; variantLabel: string; qty: number; unitPrice: number; listPrice: number; note?: string; sentQty?: number }>; openedAt: string }

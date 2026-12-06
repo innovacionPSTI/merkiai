@@ -8,13 +8,17 @@ export const POS_CONTRACT_VERSION = 1
 /** Versiones de contrato que el servidor acepta (actual y anterior). */
 export const POS_SUPPORTED_CONTRACTS = [1]
 
-export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other'
+export type TenderMethod = 'cash' | 'card_terminal' | 'transfer' | 'other' | 'exchange_credit'
 export const TENDER_METHODS: Record<TenderMethod, string> = {
   cash: 'Efectivo',
   card_terminal: 'Tarjeta (datáfono)',
   transfer: 'Transferencia',
   other: 'Otro',
+  /** HU-480 · valor de lo devuelto en un cambio (no lo elige el cajero). */
+  exchange_credit: 'Crédito por cambio',
 }
+/** Medios que el cajero puede elegir al cobrar. */
+export const CASHIER_TENDERS: TenderMethod[] = ['cash', 'card_terminal', 'transfer', 'other']
 
 export type OperatorRole = 'cashier' | 'supervisor'
 
@@ -32,6 +36,8 @@ export interface PosCatalogItem {
   allowBackorder: boolean
   category: string | null
   image: string | null
+  /** HU-481 · atributos de la variante (p. ej. { Talla: '40', Color: 'Negro' }). */
+  options?: Record<string, string> | null
 }
 
 export interface PosOperator { id: number; name: string; role: OperatorRole; pinSalt: string; pinHash: string; pinIterations: number }
@@ -95,6 +101,26 @@ export interface SalePayload {
   billing?: Record<string, unknown> | null
   tableLabel?: string | null
   catalogVersion: string
+  /** HU-483 · asesor que atendió (si no, el cajero). */
+  salespersonId?: number | null
+}
+
+/**
+ * HU-480 · Cambio: devolución parcial de una venta + venta nueva en un solo
+ * evento. `sale` es la venta nueva (sus tenders incluyen `exchange_credit` por
+ * el crédito aplicado); `leftover` es el saldo a favor que sobra.
+ */
+export interface ExchangePayload {
+  sale: SalePayload
+  /** Venta original: `client_ref` (eventId) o número de tiquete. */
+  originalRef?: string | null
+  originalTicket?: string | null
+  returnLines: Array<{ variantId: number; qty: number }>
+  /** Crédito calculado por la caja (el servidor lo recalcula y valida). */
+  credit: number
+  leftover: number
+  leftoverMethod?: 'cash' | 'card_terminal' | 'store_credit' | null
+  reason: string
 }
 
 export interface ReturnPayload {
@@ -119,7 +145,7 @@ export interface KitchenStatusPayload { ticketRef: string; status: 'preparing' |
 export interface CustomerLookupPayload { customerId: string; operatorId: number }
 export interface DrawerOpenPayload { operatorId: number; supervisorId: number; reason: string }
 
-export type PosEventType = 'sale' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
+export type PosEventType = 'sale' | 'exchange' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
 
 export interface PosEvent<T = unknown> {
   eventId: string
@@ -361,4 +387,105 @@ export function splitEvenly(total: number, parts: number, decimals = 2): number[
   const n = Math.max(1, Math.floor(parts))
   const each = roundMoney(Math.floor((total / n) * 10 ** decimals) / 10 ** decimals, decimals)
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? roundMoney(total - each * (n - 1), decimals) : each))
+}
+
+// ── Retail (HU-480…484) ──────────────────────────────────────────────────────
+
+/**
+ * Crédito de unidades devueltas: valor pagado prorrateando el descuento global
+ * de la venta (factor = total sin propina / suma de líneas, nunca > 1), topado
+ * a lo que queda por devolver. PURA.
+ */
+export function exchangeCredit(
+  sale: { lines: Array<{ variantId: number; qty: number; price: number }>; total: number; tip?: number; refunded?: number },
+  returned: Array<{ variantId: number; qty: number }>,
+  decimals = 2,
+): number {
+  const linesSum = sale.lines.reduce((n, l) => n + l.qty * l.price, 0)
+  if (!(linesSum > 0)) return 0
+  const factor = Math.min(1, Math.max(0, (sale.total - (sale.tip ?? 0)) / linesSum))
+  const left = new Map<number, number>()
+  for (const r of returned) left.set(r.variantId, (left.get(r.variantId) ?? 0) + Math.max(0, r.qty))
+  let value = 0
+  for (const l of sale.lines) {
+    const q = Math.min(l.qty, left.get(l.variantId) ?? 0)
+    if (q <= 0) continue
+    value += q * l.price
+    left.set(l.variantId, (left.get(l.variantId) ?? 0) - q)
+  }
+  const available = Math.max(0, sale.total - (sale.refunded ?? 0))
+  return roundMoney(Math.min(value * factor, available), decimals)
+}
+
+/** Liquidación de un cambio: crédito aplicado, diferencia a cobrar y saldo a favor. PURA. */
+export function exchangeSettlement(credit: number, newTotal: number, decimals = 2) {
+  const applied = roundMoney(Math.min(Math.max(0, credit), Math.max(0, newTotal)), decimals)
+  return { applied, due: roundMoney(Math.max(0, newTotal - applied), decimals), leftover: roundMoney(Math.max(0, credit - applied), decimals) }
+}
+
+export interface VariantMatrix {
+  /** Atributo de filas y de columnas (columnas null si hay un solo atributo). */
+  rowKey: string | null
+  colKey: string | null
+  rows: string[]
+  cols: string[]
+  /** Celda → variante (clave `${fila}||${columna}`). */
+  cell: Map<string, PosCatalogItem>
+}
+
+/**
+ * HU-481 · Matriz de variantes de un producto por sus atributos. Usa los dos
+ * atributos con más valores distintos (filas = el de más valores); con uno solo,
+ * una fila. Sin atributos, cada variante es una fila con su etiqueta. PURA.
+ */
+export function variantMatrix(variants: PosCatalogItem[]): VariantMatrix {
+  const keys = new Map<string, string[]>()
+  for (const v of variants) for (const [k, val] of Object.entries(v.options ?? {})) {
+    if (!val) continue
+    const list = keys.get(k) ?? []
+    if (!list.includes(val)) list.push(val)
+    keys.set(k, list)
+  }
+  const ranked = [...keys.entries()].filter(([, vals]) => vals.length > 1 || keys.size === 1).sort((a, b) => b[1].length - a[1].length)
+  const cell = new Map<string, PosCatalogItem>()
+  if (!ranked.length) {
+    const rows = variants.map((v) => v.variantLabel || v.name)
+    variants.forEach((v, i) => cell.set(`${rows[i]}||`, v))
+    return { rowKey: null, colKey: null, rows, cols: [''], cell }
+  }
+  const [rowKey, rowVals] = ranked[0]
+  const col = ranked[1] ?? null
+  const sortVals = (vals: string[]) => [...vals].sort((a, b) => { const na = Number(a.replace(',', '.')), nb = Number(b.replace(',', '.')); return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : 0 })
+  const rows = sortVals(rowVals)
+  const cols = col ? col[1] : ['']
+  for (const v of variants) {
+    const r = v.options?.[rowKey]
+    if (!r) continue
+    const c = col ? v.options?.[col[0]] ?? '' : ''
+    cell.set(`${r}||${c}`, v)
+  }
+  return { rowKey, colKey: col ? col[0] : null, rows, cols, cell }
+}
+
+/** Agrupa resultados de catálogo por producto conservando el orden. PURA. */
+export function groupByProduct(items: PosCatalogItem[]): Array<{ productId: number; name: string; variants: PosCatalogItem[] }> {
+  const out = new Map<number, { productId: number; name: string; variants: PosCatalogItem[] }>()
+  for (const i of items) {
+    const g = out.get(i.productId) ?? { productId: i.productId, name: i.name, variants: [] }
+    g.variants.push(i)
+    out.set(i.productId, g)
+  }
+  return [...out.values()]
+}
+
+/** HU-484 · Recibo de regalo: productos y cantidades, sin precios ni pagos. PURA. */
+export function giftReceiptLines(r: { storeName: string; locationName: string; ticket: string; date: string; lines: Array<{ name: string; qty: number }>; footer?: string }, width: 32 | 42 | 48 = 42): string[] {
+  const hr = '-'.repeat(width)
+  const c = (s: string) => { const t = s.slice(0, width); return ' '.repeat(Math.floor((width - t.length) / 2)) + t }
+  return [
+    c(r.storeName), c(r.locationName), hr, c('RECIBO DE REGALO'), `Tiquete ${r.ticket}`.slice(0, width), r.date.slice(0, width), hr,
+    ...r.lines.map((l) => `${l.qty} x ${l.name}`.slice(0, width)), hr,
+    ...wrap('Presenta este recibo para cambiar el producto. Sujeto a la política de cambios de la tienda.', width),
+    ...(r.footer ? [hr, ...wrap(r.footer, width)] : []),
+  ]
 }

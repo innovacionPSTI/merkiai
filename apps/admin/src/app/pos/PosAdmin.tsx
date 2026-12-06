@@ -13,11 +13,11 @@ interface Device { id: number; location_id: number; location_name?: string | nul
 interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string } }
 interface Operator { id: number; name: string; role: 'cashier' | 'supervisor'; active: boolean; location_ids: number[] | null }
 interface Session { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string }
-interface Dashboard { sales: number; tickets: number; avgTicket: number; openSessions: number; byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>; byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; alerts: Array<{ kind: string; severity: string; message: string }> }
+interface Dashboard { sales: number; tickets: number; avgTicket: number; openSessions: number; byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>; byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; bySalesperson?: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; alerts: Array<{ kind: string; severity: string; message: string }> }
 
 const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
 const btn = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50'
-const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro' }
+const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio' }
 
 export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl: string }) {
   const tx = useTx()
@@ -107,7 +107,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
             )}
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            {([[tx('Por caja'), dash.byDevice.map((x) => [x.name, x.sales, x.tickets])], [tx('Por cajero'), dash.byOperator.map((x) => [x.name, x.sales, x.tickets])]] as Array<[string, Array<[string, number, number]>]>).map(([title, rows]) => (
+            {([[tx('Por caja'), dash.byDevice.map((x) => [x.name, x.sales, x.tickets])], [tx('Por cajero'), dash.byOperator.map((x) => [x.name, x.sales, x.tickets])], [tx('Por asesor'), (dash.bySalesperson ?? []).map((x) => [x.name, x.sales, x.tickets])]] as Array<[string, Array<[string, number, number]>]>).map(([title, rows]) => (
               <div key={title} className="rounded-2xl bg-white p-5 shadow-sm">
                 <h2 className="mb-2 font-semibold text-gray-800">{title}</h2>
                 <ul className="divide-y divide-gray-100 text-sm">{rows.map(([n, s, c]) => <li key={n} className="flex justify-between py-1.5"><span>{n}</span><span className="tabular-nums">{money(s)} · {c}</span></li>)}</ul>

@@ -19,6 +19,7 @@ export function sessionSummary(engine: PosEngine, decimals: number): CashSession
     total += h.total
     changeGiven += h.change
     for (const t of h.tenders) {
+      if (t.method === 'exchange_credit') continue
       if (t.method === 'cash') cashSales += t.amount
       else byMethod[t.method as TenderMethod] = roundMoney((byMethod[t.method as TenderMethod] ?? 0) + t.amount, decimals)
     }

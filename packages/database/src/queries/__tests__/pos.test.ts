@@ -48,6 +48,13 @@ describe('E25 · plan y configuración', () => {
     expect(s.byDevice[0]).toEqual({ deviceId: 1, name: 'C01', sales: 100, tickets: 1 })
     expect(s.byOperator).toEqual([{ operatorId: 7, name: 'Ana', sales: 150, tickets: 2 }])
   })
+  it('HU-483 · por asesor: usa el asesor y, si no hay, el cajero', () => {
+    const s = summarizePosSales([
+      { total: 100, pos_device_id: 1, pos_operator_id: 7, salesperson_id: 8, fulfillment_location_id: 3 },
+      { total: 50, pos_device_id: 1, pos_operator_id: 7, salesperson_id: null, fulfillment_location_id: 3 },
+    ], { devices: new Map(), operators: new Map([[7, 'Ana'], [8, 'Luis']]) })
+    expect(s.bySalesperson).toEqual([{ operatorId: 8, name: 'Luis', sales: 100, tickets: 1 }, { operatorId: 7, name: 'Ana', sales: 50, tickets: 1 }])
+  })
 })
 
 describe('E25 · sincronización idempotente', () => {
@@ -97,5 +104,38 @@ describe('E25 · sincronización idempotente', () => {
     expect(r).toHaveLength(1)
     expect(r[0]).toMatchObject({ status: 'error' })
   })
+  describe('HU-480 · cambio: validaciones antes de registrar', () => {
+    const sale = { ticket: 'C01-000002', sessionRef: 's1', operatorId: 1, lines: [{ variantId: 2, name: 'Tenis 41', qty: 1, unitPrice: 100, listPrice: 100 }], discount: 0, tip: 0, tenders: [{ method: 'exchange_credit', amount: 100 }], catalogVersion: 'v' }
+    const original = { id: 70, order_number: 'MK-1', total: 100, tip_amount: 0, refunded_amount: 0, items: [{ variant_id: 1, qty: 1, price: 100 }], client_ref: 'orig' }
+    function exDb(orders: Row[]) {
+      const base = fakeDb({ events: [], sessions: [], operators: [{ id: 1, name: 'Ana', role: 'cashier' }, { id: 2, name: 'Sup', role: 'supervisor' }] })
+      const from = (table: string) => {
+        if (table !== 'orders') return (base.db as unknown as { from: (t: string) => unknown }).from(table)
+        const f: Array<[string, unknown]> = []
+        const q: Record<string, unknown> = {
+          select: () => q, eq: (k: string, v: unknown) => { f.push([k, v]); return q },
+          maybeSingle: async () => ({ data: orders.find((o) => f.every(([k, v]) => k === 'tenant_id' || o[k] === v)) ?? null, error: null }),
+        }
+        return q
+      }
+      return { from } as never
+    }
+    const id = '00000000-0000-4000-8000-0000000000e1'
+    it('rechaza si la venta original no existe', async () => {
+      const [r] = await processPosEvents(exDb([]), device, [ev(id, 'exchange', { sale, originalRef: 'x', returnLines: [{ variantId: 1, qty: 1 }], credit: 100, leftover: 0, reason: 'talla' })])
+      expect(r).toMatchObject({ status: 'rejected', reason: 'venta original no encontrada' })
+    })
+    it('rechaza un crédito mayor que lo devuelto', async () => {
+      const big = { ...sale, tenders: [{ method: 'exchange_credit', amount: 150 }] }
+      const [r] = await processPosEvents(exDb([original]), device, [ev(id, 'exchange', { sale: big, originalRef: 'orig', returnLines: [{ variantId: 1, qty: 1 }], credit: 150, leftover: 0, reason: 'talla' })])
+      expect(r).toMatchObject({ status: 'rejected', reason: 'el crédito supera el valor de lo devuelto' })
+    })
+    it('devolver dinero en un cambio exige supervisor', async () => {
+      const cheap = { ...sale, lines: [{ ...sale.lines[0], unitPrice: 60, listPrice: 60 }], tenders: [{ method: 'exchange_credit', amount: 60 }] }
+      const [r] = await processPosEvents(exDb([original]), device, [ev(id, 'exchange', { sale: cheap, originalRef: 'orig', returnLines: [{ variantId: 1, qty: 1 }], credit: 100, leftover: 40, leftoverMethod: 'cash', reason: 'talla' })])
+      expect(r).toMatchObject({ status: 'rejected', reason: 'devolver dinero en un cambio requiere supervisor' })
+    })
+  })
+
   it('hash estable', () => { expect(sha256('a')).toHaveLength(64) })
 })

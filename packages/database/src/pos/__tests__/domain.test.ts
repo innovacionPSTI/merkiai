@@ -1,6 +1,6 @@
 import {
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
-  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly,
+  expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
 } from '../domain'
 
@@ -88,5 +88,47 @@ describe('E25 · recibo y periféricos', () => {
   it('división de cuenta', () => {
     expect(splitEvenly(100, 3)).toEqual([33.33, 33.33, 33.34])
     expect(splitEvenly(10000, 4, 0)).toEqual([2500, 2500, 2500, 2500])
+  })
+})
+
+describe('retail (HU-480…484)', () => {
+  const item = (variantId: number, options: Record<string, string> | null, stock = 1) => ({ variantId, productId: 7, name: 'Tenis', variantLabel: Object.values(options ?? {}).join(' / '), sku: `S${variantId}`, barcode: `S${variantId}`, price: 100, stock, allowBackorder: false, category: null, image: null, options })
+
+  it('crédito de cambio: prorratea el descuento global y topa a lo disponible', () => {
+    const sale = { lines: [{ variantId: 1, qty: 2, price: 100 }, { variantId: 2, qty: 1, price: 50 }], total: 225 } // 10 % de descuento
+    expect(exchangeCredit(sale, [{ variantId: 1, qty: 1 }], 0)).toBe(90)
+    expect(exchangeCredit(sale, [{ variantId: 1, qty: 5 }], 0)).toBe(180) // no más de lo vendido
+    expect(exchangeCredit({ ...sale, refunded: 200 }, [{ variantId: 1, qty: 2 }], 0)).toBe(25) // lo que queda
+    expect(exchangeCredit({ ...sale, tip: 25, total: 250 }, [{ variantId: 2, qty: 1 }], 0)).toBe(45) // la propina no cuenta como crédito
+  })
+
+  it('liquidación: cobra la diferencia o deja saldo a favor', () => {
+    expect(exchangeSettlement(90, 150, 0)).toEqual({ applied: 90, due: 60, leftover: 0 })
+    expect(exchangeSettlement(90, 60, 0)).toEqual({ applied: 60, due: 0, leftover: 30 })
+  })
+
+  it('matriz talla × color; con un atributo, una fila; sin atributos, por etiqueta', () => {
+    const vs = [item(1, { Talla: '40', Color: 'Negro' }), item(2, { Talla: '38', Color: 'Negro' }), item(3, { Talla: '40', Color: 'Blanco' }), item(4, { Talla: '39', Color: 'Blanco' })]
+    const m = variantMatrix(vs)
+    expect(m.rowKey).toBe('Talla')
+    expect(m.rows).toEqual(['38', '39', '40'])
+    expect(m.cols).toEqual(['Negro', 'Blanco'])
+    expect(m.cell.get('40||Blanco')?.variantId).toBe(3)
+    expect(m.cell.get('38||Blanco')).toBeUndefined()
+    const one = variantMatrix([item(1, { Talla: 'S' }), item(2, { Talla: 'M' })])
+    expect(one.colKey).toBeNull()
+    expect(one.cell.get('M||')?.variantId).toBe(2)
+    expect(variantMatrix([item(9, null)]).rows).toEqual([''].map(() => 'Tenis'))
+  })
+
+  it('agrupa por producto y arma el recibo de regalo sin precios', () => {
+    expect(groupByProduct([item(1, null), item(2, null)])).toHaveLength(1)
+    const g = giftReceiptLines({ storeName: 'Tienda', locationName: 'Centro', ticket: 'C01-000009', date: '1/1/2027', lines: [{ name: 'Tenis 40', qty: 1 }] }, 32)
+    expect(g.join('\n')).toContain('RECIBO DE REGALO')
+    expect(g.join('\n')).not.toMatch(/\$|100/)
+  })
+
+  it('el crédito por cambio no se ofrece al cajero', () => {
+    expect(CASHIER_TENDERS).not.toContain('exchange_credit')
   })
 })

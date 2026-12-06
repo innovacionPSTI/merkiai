@@ -1,22 +1,25 @@
 'use client'
 /**
- * E25 · HU-421 · Venta: catálogo (búsqueda o lector), carrito, descuentos con
- * umbral de supervisor, cliente, cobro mixto y recibo. Todo funciona sin
- * conexión: la venta se encola y se sincroniza después (ADR-015 §2.4).
+ * E25 · HU-421 / HU-480…484 · Venta: catálogo agrupado por producto con matriz de
+ * tallas y colores, lector, carrito, descuentos con umbral de supervisor, cliente,
+ * asesor, cobro mixto, cambio en un solo paso y recibo (normal o de regalo).
+ * Todo funciona sin conexión: la venta se encola y se sincroniza después.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  TENDER_METHODS, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, ticketNumber, splitEvenly,
-  type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator,
+  TENDER_METHODS, CASHIER_TENDERS, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
+  ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement,
+  type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { listenKeyboardScanner } from '@/lib/client/peripherals'
-import { Modal, num, usePos, type PosCtx } from './ui'
+import { Modal, num, usePos, type PosCtx, type ExchangeDraft } from './ui'
 import { CustomerPicker } from './Customers'
 import { CameraScan } from './CameraScan'
 
 export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean }
+export interface Printable { receipt: string[]; gift: string[] }
 
 export const lineFromItem = (i: PosCatalogItem): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty: 1, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder })
 
@@ -26,8 +29,16 @@ export function addToCart(lines: CartLine[], item: PosCatalogItem): CartLine[] {
   return [...lines, lineFromItem(item)]
 }
 
-/** Registra la venta: valida, autoriza, numera, encola, imprime. */
-export async function finalizeSale(ctx: PosCtx, input: { lines: CartLine[]; discount: number; tip: number; tenders: SaleTender[]; customer: PosCustomer | null; tableLabel?: string | null }): Promise<{ ok: true; sale: LocalSale; receipt: string[] } | { ok: false; message: string }> {
+const labelOf = (l: { name: string; variantLabel?: string }) => (l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name)
+
+interface FinalizeInput {
+  lines: CartLine[]; discount: number; tip: number; tenders: SaleTender[]; customer: PosCustomer | null; tableLabel?: string | null
+  /** HU-480 · cambio: crédito del tiquete original y qué hacer con el saldo que sobre. */
+  exchange?: { draft: ExchangeDraft; leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null }
+}
+
+/** Registra la venta (o el cambio): valida, autoriza, numera, encola, imprime. */
+export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{ ok: true; sale: LocalSale; print: Printable } | { ok: false; message: string }> {
   const { engine, operator } = ctx
   const replica = engine.replica!
   if (!engine.session) return { ok: false, message: 'Abre la caja antes de vender.' }
@@ -35,42 +46,74 @@ export async function finalizeSale(ctx: PosCtx, input: { lines: CartLine[]; disc
     variantId: l.variantId, name: l.name, qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice,
     ...(l.variantLabel ? { variantLabel: l.variantLabel } : {}), ...(l.modifiers?.length ? { modifiers: l.modifiers } : {}), ...(l.note ? { note: l.note } : {}),
   }))
+  const gross = computeSaleTotals(lines, input.discount, input.tip, [], ctx.decimals)
+  const settle = input.exchange ? exchangeSettlement(input.exchange.draft.credit, gross.total, ctx.decimals) : null
+  const tenders: SaleTender[] = [...input.tenders.filter((t) => t.amount > 0), ...(settle && settle.applied > 0 ? [{ method: 'exchange_credit' as TenderMethod, amount: settle.applied }] : [])]
   const draft: SalePayload = {
     ticket: ticketNumber(engine.device!.prefix, 1), sessionRef: engine.session.ref, operatorId: operator.id, lines,
-    discount: input.discount, tip: input.tip, tenders: input.tenders.filter((t) => t.amount > 0), customerId: PosEngine.customerRef(input.customer?.id),
-    tableLabel: input.tableLabel ?? null, catalogVersion: replica.catalogVersion,
+    discount: input.discount, tip: input.tip, tenders, customerId: PosEngine.customerRef(input.customer?.id ?? input.exchange?.draft.customerId),
+    tableLabel: input.tableLabel ?? null, catalogVersion: replica.catalogVersion, salespersonId: ctx.salesperson?.id ?? null,
   }
   const invalid = validateSalePayload(draft, ctx.decimals)
   if (invalid) return { ok: false, message: `No se puede registrar: ${invalid}.` }
   const reasons = saleNeedsSupervisor(draft, replica.config.maxDiscountPct)
+  const moneyOut = !!settle && settle.leftover > 0 && input.exchange?.leftoverMethod !== 'store_credit'
+  if (moneyOut) reasons.push('refund')
   let supervisor: PosOperator | null = null
   if (reasons.length && operator.role !== 'supervisor') {
-    supervisor = await ctx.supervisor(reasons.includes('discount') ? `El descuento supera el ${replica.config.maxDiscountPct}% permitido.` : 'Hay precios por debajo del precio de lista.')
-    if (!supervisor) return { ok: false, message: 'Venta no autorizada.' }
+    const why = reasons.includes('refund') ? `Devolver ${ctx.money(settle!.leftover)} al cliente en el cambio.` : reasons.includes('discount') ? `El descuento supera el ${replica.config.maxDiscountPct}% permitido.` : 'Hay precios por debajo del precio de lista.'
+    supervisor = await ctx.supervisor(why)
+    if (!supervisor) return { ok: false, message: 'Operación no autorizada.' }
   }
   const payload: SalePayload = { ...draft, ticket: await engine.nextTicket(), supervisorId: supervisor?.id ?? (reasons.length ? operator.id : null) }
   const totals = computeSaleTotals(lines, payload.discount, payload.tip, payload.tenders, ctx.decimals)
-  const ev = await engine.enqueue('sale', payload, uuid())
+  const eventId = uuid()
+  let occurredAt: string
+  if (input.exchange && settle) {
+    const x = input.exchange.draft
+    const ev = await engine.enqueue<ExchangePayload>('exchange', {
+      sale: payload, originalRef: x.originalRef, originalTicket: x.originalTicket, returnLines: x.lines.map((l) => ({ variantId: l.variantId, qty: l.qty })),
+      credit: x.credit, leftover: settle.leftover, leftoverMethod: settle.leftover > 0 ? input.exchange.leftoverMethod ?? 'cash' : null, reason: x.reason,
+    }, eventId)
+    occurredAt = ev.occurredAt
+    if (x.local) await engine.markReturned(x.originalRef, settle.applied + settle.leftover)
+    if (settle.leftover > 0 && (input.exchange.leftoverMethod ?? 'cash') === 'cash') await engine.addMovement({ sessionRef: payload.sessionRef, kind: 'out', amount: settle.leftover, reason: `Cambio ${x.originalTicket}`, at: occurredAt })
+  } else {
+    occurredAt = (await engine.enqueue('sale', payload, eventId)).occurredAt
+  }
   const sale: LocalSale = {
-    eventId: ev.eventId, ticket: payload.ticket, sessionRef: payload.sessionRef, at: ev.occurredAt, total: totals.total, change: totals.change,
-    lines: lines.map((l) => ({ variantId: l.variantId, name: l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name, qty: l.qty, price: l.unitPrice })),
+    eventId, ticket: payload.ticket, sessionRef: payload.sessionRef, at: occurredAt, total: totals.total, change: totals.change, tip: totals.tip,
+    lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l), qty: l.qty, price: l.unitPrice })),
     tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0,
   }
   await engine.addHistory(sale)
-  const receipt = receiptLines({
-    storeName: replica.config.storeName, locationName: replica.config.locationName, ticket: payload.ticket, date: new Date(ev.occurredAt).toLocaleString('es-CO'),
-    operator: operator.name, customer: input.customer?.name ?? null, lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, amount: l.qty * l.price })),
-    totals, tenders: payload.tenders, footer: replica.config.receiptFooter, money: ctx.money,
-    fiscalNote: 'Documento equivalente POS. Si necesitas factura electrónica, solicítala con este tiquete.',
-  }, ctx.devices.width)
-  const hasCash = payload.tenders.some((t) => t.method === 'cash')
-  void ctx.devices.printer.print(receipt, { openDrawer: hasCash })
-  if (hasCash) void ctx.devices.drawer.open()
+  const print = printableFor(ctx, sale, input.customer?.name ?? null)
+  if (settle && settle.leftover > 0) print.receipt.push(`Saldo a favor (${input.exchange!.leftoverMethod === 'store_credit' ? 'saldo en la tienda' : input.exchange!.leftoverMethod === 'card_terminal' ? 'datáfono' : 'efectivo'}): ${ctx.money(settle.leftover)}`)
+  if (input.exchange) print.receipt.push(`Cambio del tiquete ${input.exchange.draft.originalTicket}`)
+  const cashOut = payload.tenders.some((t) => t.method === 'cash') || (!!settle && settle.leftover > 0 && input.exchange?.leftoverMethod === 'cash')
+  void ctx.devices.printer.print(print.receipt, { openDrawer: cashOut })
+  if (cashOut) void ctx.devices.drawer.open()
+  if (input.exchange) ctx.setExchange(null)
   ctx.sync()
-  return { ok: true, sale, receipt }
+  return { ok: true, sale, print }
 }
 
-export function PayModal({ total, allowTip, onClose, onPay }: { total: number; allowTip?: boolean; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
+/** Recibo normal y de regalo de una venta guardada en la caja. */
+export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | null): Printable {
+  const cfg = ctx.engine.replica!.config
+  const date = new Date(sale.at).toLocaleString('es-CO')
+  const totals = computeSaleTotals(sale.lines.map((l) => ({ qty: l.qty, unitPrice: l.price })), Math.max(0, sale.lines.reduce((n, l) => n + l.qty * l.price, 0) + (sale.tip ?? 0) - sale.total), sale.tip ?? 0, sale.tenders as SaleTender[], ctx.decimals)
+  return {
+    receipt: receiptLines({
+      storeName: cfg.storeName, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
+      lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, amount: l.qty * l.price })), totals, tenders: sale.tenders as SaleTender[], footer: cfg.receiptFooter, money: ctx.money,
+      fiscalNote: 'Documento equivalente POS. Si necesitas factura electrónica, solicítala con este tiquete.',
+    }, ctx.devices.width),
+    gift: giftReceiptLines({ storeName: cfg.storeName, locationName: cfg.locationName, ticket: sale.ticket, date, lines: sale.lines, footer: cfg.receiptFooter }, ctx.devices.width),
+  }
+}
+
+export function PayModal({ total, allowTip, title, onClose, onPay }: { total: number; allowTip?: boolean; title?: string; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
   const { money, decimals } = usePos()
   const [tip, setTip] = useState(0)
   const [tenders, setTenders] = useState<SaleTender[]>([])
@@ -96,7 +139,7 @@ export function PayModal({ total, allowTip, onClose, onPay }: { total: number; a
   }
   const quick = [t.due, ...[10000, 20000, 50000, 100000].filter((q) => q > t.due)].slice(0, 4)
   return (
-    <Modal title={`Cobrar ${money(t.total)}`} onClose={onClose}>
+    <Modal title={title ?? `Cobrar ${money(t.total)}`} onClose={onClose}>
       {allowTip && (
         <div className="row">
           <span className="muted">Propina</span>
@@ -114,7 +157,7 @@ export function PayModal({ total, allowTip, onClose, onPay }: { total: number; a
         </div>
       )}
       <div className="row" role="radiogroup" aria-label="Medio de pago">
-        {(Object.keys(TENDER_METHODS) as TenderMethod[]).map((m) => <button key={m} role="radio" aria-checked={method === m} className={`btn ${method === m ? 'primary' : ''}`} onClick={() => setMethod(m)}>{TENDER_METHODS[m]}</button>)}
+        {CASHIER_TENDERS.map((m) => <button key={m} role="radio" aria-checked={method === m} className={`btn ${method === m ? 'primary' : ''}`} onClick={() => setMethod(m)}>{TENDER_METHODS[m]}</button>)}
       </div>
       <div className="row">
         <input className="input" style={{ flex: 1 }} inputMode="decimal" placeholder={money(parts ? parts[tenders.length] ?? t.due : t.due)} aria-label="Monto recibido" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
@@ -140,12 +183,71 @@ export function PayModal({ total, allowTip, onClose, onPay }: { total: number; a
   )
 }
 
-export function ReceiptModal({ receipt, onClose }: { receipt: string[]; onClose: () => void }) {
+export function ReceiptModal({ print, onClose }: { print: Printable; onClose: () => void }) {
   const { devices } = usePos()
   return (
     <Modal title="Venta registrada" onClose={onClose}>
-      <pre className="receipt">{receipt.join('\n')}</pre>
-      <div className="row"><button className="btn" onClick={() => void devices.printer.print(receipt)}>Reimprimir</button><button className="btn primary" style={{ flex: 1 }} onClick={onClose}>Nueva venta</button></div>
+      <pre className="receipt">{print.receipt.join('\n')}</pre>
+      <div className="row">
+        <button className="btn" onClick={() => void devices.printer.print(print.receipt)}>Reimprimir</button>
+        <button className="btn" onClick={() => void devices.printer.print(print.gift)}>Recibo de regalo</button>
+        <button className="btn primary" style={{ flex: 1 }} onClick={onClose}>Nueva venta</button>
+      </div>
+    </Modal>
+  )
+}
+
+/** HU-481 / HU-482 · Matriz de tallas y colores con disponibilidad (y en otras sedes, en línea). */
+function VariantPicker({ variants, onPick, onClose }: { variants: PosCatalogItem[]; onPick: (i: PosCatalogItem) => void; onClose: () => void }) {
+  const { engine, money } = usePos()
+  const m = useMemo(() => variantMatrix(variants), [variants])
+  const [others, setOthers] = useState<Map<number, Array<{ name: string; available: number }>> | 'loading' | 'offline' | null>(null)
+  const here = engine.replica?.config.locationId
+  const lookup = async () => {
+    setOthers('loading')
+    try {
+      const r = await engine.request(`/api/pos/stock?variants=${variants.slice(0, 50).map((v) => v.variantId).join(',')}`)
+      const d = await r.json() as { stock?: Array<{ variantId: number; byLocation: Array<{ locationId: number; name: string; available: number }> }> }
+      setOthers(new Map((d.stock ?? []).map((s) => [s.variantId, s.byLocation.filter((x) => x.locationId !== here && x.available > 0)])))
+    } catch { setOthers('offline') }
+  }
+  const cellBtn = (v: PosCatalogItem | undefined, label: string) => {
+    if (!v) return <span className="muted" aria-label={`${label}: no existe`}>—</span>
+    const out = v.stock !== null && v.stock <= 0
+    return (
+      <button className={`btn ${out ? '' : 'primary'}`} style={{ minWidth: 64, opacity: out && !v.allowBackorder ? 0.45 : 1 }} disabled={out && !v.allowBackorder}
+        onClick={() => onPick(v)} aria-label={`${label}${v.stock !== null ? `, ${out ? 'agotado' : `${v.stock} disponibles`}` : ''}`}>
+        {v.stock === null ? '✓' : out ? '0' : v.stock}
+      </button>
+    )
+  }
+  return (
+    <Modal title={variants[0]?.name ?? 'Variantes'} onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{money(Math.min(...variants.map((v) => v.price)))}{new Set(variants.map((v) => v.price)).size > 1 ? ` – ${money(Math.max(...variants.map((v) => v.price)))}` : ''} · el número es lo disponible en esta sede</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: 6 }}>
+          {m.colKey && <thead><tr><th scope="col" className="muted" style={{ textAlign: 'left' }}>{m.rowKey}</th>{m.cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>}
+          <tbody>
+            {m.rows.map((r) => (
+              <tr key={r}>
+                <th scope="row" style={{ textAlign: 'left', paddingRight: 8 }}>{r}</th>
+                {m.cols.map((c) => <td key={c}>{cellBtn(m.cell.get(`${r}||${c}`), [r, c].filter(Boolean).join(' / '))}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button className="btn" onClick={() => void lookup()} disabled={others === 'loading'}>Ver en otras sedes</button>
+      {others === 'offline' && <p className="muted">Sin conexión: no se puede consultar otras sedes.</p>}
+      {others instanceof Map && (
+        <div className="list" aria-live="polite">
+          {[...others].filter(([, l]) => l.length).map(([vid, l]) => {
+            const v = variants.find((x) => x.variantId === vid)
+            return <div key={vid}><strong>{v?.variantLabel || v?.name}</strong> <span className="muted">· {l.map((x) => `${x.name}: ${x.available}`).join(' · ')}</span></div>
+          })}
+          {![...others].some(([, l]) => l.length) && <p className="muted">No hay unidades en otras sedes (o el producto no lleva inventario por sede).</p>}
+        </div>
+      )}
     </Modal>
   )
 }
@@ -154,33 +256,47 @@ export function CatalogPicker({ onPick }: { onPick: (i: PosCatalogItem) => void 
   const { engine, money, notify, devices } = usePos()
   const [q, setQ] = useState('')
   const [camera, setCamera] = useState(false)
+  const [picking, setPicking] = useState<PosCatalogItem[] | null>(null)
   const catalog = engine.replica?.catalog ?? []
-  const results = useMemo(() => searchCatalog(catalog, q, 60), [catalog, q])
+  const results = useMemo(() => searchCatalog(catalog, q, 400), [catalog, q])
+  const groups = useMemo(() => {
+    const exact = q.trim() && results.length === 1 && (results[0].barcode === q.trim() || results[0].sku === q.trim())
+    if (exact) return [{ productId: results[0].productId, name: results[0].name, variants: results }]
+    // Al tocar un producto se muestran TODAS sus variantes, no solo las que coinciden.
+    return groupByProduct(results).slice(0, 80).map((g) => ({ ...g, variants: catalog.filter((c) => c.productId === g.productId) }))
+  }, [catalog, results, q])
   const byCode = useCallback((code: string) => {
     const hit = searchCatalog(catalog, code, 2)
-    if (hit.length === 1 && (hit[0].barcode === code || hit[0].sku === code)) { onPick(hit[0]); notify(`${hit[0].name} agregado`) }
+    if (hit.length === 1 && (hit[0].barcode === code || hit[0].sku === code)) { onPick(hit[0]); notify(`${labelOf(hit[0])} agregado`) }
     else notify(`Código ${code} no encontrado`, 'error')
   }, [catalog, onPick, notify])
   useEffect(() => (devices.scanner === 'keyboard' ? listenKeyboardScanner(byCode) : undefined), [byCode, devices.scanner])
+  const open = (vs: PosCatalogItem[]) => (vs.length === 1 ? onPick(vs[0]) : setPicking(vs))
   return (
     <div className="catalog">
       <div className="row">
-        <input className="input" style={{ flex: 1 }} type="search" placeholder="Buscar producto, SKU o código" aria-label="Buscar producto" value={q} data-scanner="1"
-          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && results.length === 1) { onPick(results[0]); setQ('') } }} />
+        <input className="input" style={{ flex: 1 }} type="search" placeholder="Buscar producto, referencia o código" aria-label="Buscar producto" value={q} data-scanner="1"
+          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && groups.length === 1) { open(groups[0].variants.length > 1 && results.length === 1 ? results : groups[0].variants); setQ('') } }} />
         {devices.scanner === 'camera' && <button className="btn" onClick={() => setCamera(true)} aria-label="Escanear con cámara">📷</button>}
       </div>
       <div className="grid" role="list">
-        {results.map((i) => (
-          <button key={i.variantId} role="listitem" className="product" onClick={() => onPick(i)}>
-            <span className="name">{i.name}{i.variantLabel ? <span className="muted"> · {i.variantLabel}</span> : null}</span>
-            <span className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="price">{money(i.price)}</span>
-              {i.stock !== null && <span className={i.stock <= 0 ? 'error muted' : 'muted'}>{i.stock <= 0 ? 'Agotado' : `${i.stock} disp.`}</span>}
-            </span>
-          </button>
-        ))}
-        {!results.length && <p className="muted">Sin resultados.</p>}
+        {groups.map((g) => {
+          const prices = g.variants.map((v) => v.price)
+          const tracked = g.variants.filter((v) => v.stock !== null)
+          const stock = tracked.length ? tracked.reduce((n, v) => n + Math.max(0, v.stock ?? 0), 0) : null
+          return (
+            <button key={g.productId} role="listitem" className="product" onClick={() => open(g.variants)}>
+              <span className="name">{g.name}{g.variants.length === 1 && g.variants[0].variantLabel ? <span className="muted"> · {g.variants[0].variantLabel}</span> : g.variants.length > 1 ? <span className="muted"> · {g.variants.length} opciones</span> : null}</span>
+              <span className="row" style={{ justifyContent: 'space-between' }}>
+                <span className="price">{money(Math.min(...prices))}{new Set(prices).size > 1 ? '+' : ''}</span>
+                {stock !== null && <span className={stock <= 0 ? 'error muted' : 'muted'}>{stock <= 0 ? 'Agotado' : `${stock} disp.`}</span>}
+              </span>
+            </button>
+          )
+        })}
+        {!groups.length && <p className="muted">Sin resultados.</p>}
       </div>
+      {picking && <VariantPicker variants={picking} onClose={() => setPicking(null)} onPick={(v) => { onPick(v); setPicking(null) }} />}
       {camera && <CameraScan onCode={(c) => { setCamera(false); byCode(c) }} onClose={() => setCamera(false)} />}
     </div>
   )
@@ -203,7 +319,7 @@ export function CartLines({ lines, onChange, editable = true }: { lines: CartLin
                 {money(l.unitPrice)} c/u{l.unitPrice !== l.listPrice ? ` (lista ${money(l.listPrice)})` : ''}
               </button>
               {l.note && <div className="muted">Nota: {l.note}</div>}
-              {oversold && <div className="muted" style={{ color: 'var(--warn)' }}>Supera el stock de la réplica ({l.stock}).</div>}
+              {oversold && <div className="muted" style={{ color: 'var(--warn)' }}>Supera lo disponible en la sede ({l.stock}).</div>}
             </div>
             <div className="col" style={{ alignItems: 'flex-end', gap: 4 }}>
               <strong>{money(l.qty * l.unitPrice)}</strong>
@@ -236,23 +352,74 @@ function LineEditor({ line, onClose, onSave }: { line: CartLine; onClose: () => 
   )
 }
 
+/** HU-483 · Asesor de la venta (se conserva entre ventas). */
+function SalespersonSelect() {
+  const { engine, operator, salesperson, setSalesperson } = usePos()
+  const ops = engine.replica?.operators ?? []
+  if (ops.length < 2) return null
+  return (
+    <label className="row" style={{ gap: 6, padding: '0 10px 10px', borderBottom: '1px solid var(--line)' }}>
+      <span className="muted">Asesor</span>
+      <select className="input" style={{ flex: 1, minHeight: 40 }} value={salesperson?.id ?? ''} onChange={(e) => setSalesperson(ops.find((o) => o.id === Number(e.target.value)) ?? null)}>
+        <option value="">{operator.name} (quien cobra)</option>
+        {ops.filter((o) => o.id !== operator.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** HU-480 · Cierre de un cambio sin diferencia a cobrar: qué hacer con el saldo. */
+function ExchangeSettleModal({ leftover, canStoreCredit, onClose, onConfirm }: { leftover: number; canStoreCredit: boolean; onClose: () => void; onConfirm: (m: 'cash' | 'card_terminal' | 'store_credit' | null) => Promise<string | null> }) {
+  const { money } = usePos()
+  const [method, setMethod] = useState<'cash' | 'card_terminal' | 'store_credit'>(canStoreCredit ? 'store_credit' : 'cash')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async () => { setBusy(true); const m = await onConfirm(leftover > 0 ? method : null); setBusy(false); if (m) setError(m) }
+  return (
+    <Modal title="Confirmar cambio" onClose={onClose}>
+      {leftover > 0 ? (
+        <>
+          <p style={{ margin: 0 }}>Al cliente le quedan <strong>{money(leftover)}</strong> a favor.</p>
+          <div className="row" role="radiogroup" aria-label="Cómo se entrega el saldo">
+            {([['store_credit', 'Saldo en la tienda'], ['cash', 'Efectivo'], ['card_terminal', 'Reverso en datáfono']] as const).map(([m, l]) => (
+              <button key={m} role="radio" aria-checked={method === m} className={`btn ${method === m ? 'primary' : ''}`} disabled={m === 'store_credit' && !canStoreCredit} onClick={() => setMethod(m)}>{l}</button>
+            ))}
+          </div>
+          {!canStoreCredit && <p className="muted" style={{ margin: 0 }}>El saldo en la tienda requiere que la venta original tenga cliente.</p>}
+          {method !== 'store_credit' && <p className="muted" style={{ margin: 0 }}>Devolver dinero requiere autorización de supervisor.</p>}
+        </>
+      ) : <p style={{ margin: 0 }}>El crédito cubre exactamente lo nuevo: no hay nada que cobrar ni devolver.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={busy} onClick={() => void go()}>Registrar cambio</button>
+    </Modal>
+  )
+}
+
 export default function Sell() {
   const ctx = usePos()
-  const { engine, money, decimals, goTo } = ctx
+  const { engine, money, decimals, goTo, exchange, setExchange } = ctx
   const [lines, setLines] = useState<CartLine[]>([])
   const [discount, setDiscount] = useState(0)
   const [discountInput, setDiscountInput] = useState('')
   const [customer, setCustomer] = useState<PosCustomer | null>(null)
   const [picking, setPicking] = useState(false)
   const [paying, setPaying] = useState(false)
-  const [receipt, setReceipt] = useState<string[] | null>(null)
+  const [print, setPrint] = useState<Printable | null>(null)
   const totals = computeSaleTotals(lines, discount, 0, [], decimals)
+  const settle = exchange ? exchangeSettlement(exchange.credit, totals.total, decimals) : null
   const applyDiscount = () => {
     const raw = discountInput.trim()
     const v = raw.endsWith('%') ? Math.round(totals.subtotal * num(raw) / 100) : num(raw)
     setDiscount(Math.max(0, Math.min(v, totals.subtotal)))
   }
   const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null) }
+  const done = (p: Printable) => { setPaying(false); setPrint(p); clear(); ctx.bump() }
+  const finish = async (tenders: SaleTender[], leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null = null) => {
+    const r = await finalizeSale(ctx, { lines, discount: totals.discount, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}) })
+    if (!r.ok) return r.message
+    done(r.print)
+    return null
+  }
 
   if (!engine.session) {
     return (
@@ -266,11 +433,18 @@ export default function Sell() {
     <div className="sell">
       <CatalogPicker onPick={(i) => setLines((l) => addToCart(l, i))} />
       <aside className="cart">
-        <div className="row" style={{ padding: 10, borderBottom: '1px solid var(--line)' }}>
+        {exchange && (
+          <div className="row" style={{ padding: 10, background: 'var(--card)', borderBottom: '1px solid var(--line)' }} role="status">
+            <span style={{ flex: 1 }}>🔁 Cambio del tiquete <strong>{exchange.originalTicket}</strong>: devuelve {exchange.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')} · crédito <strong>{money(exchange.credit)}</strong></span>
+            <button className="btn" onClick={() => setExchange(null)}>Cancelar cambio</button>
+          </div>
+        )}
+        <div className="row" style={{ padding: 10 }}>
           <button className="btn" style={{ flex: 1, textAlign: 'left' }} onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name ?? customer.documentNumber}` : '👤 Cliente (opcional)'}</button>
           {customer && <button className="btn" aria-label="Quitar cliente" onClick={() => setCustomer(null)}>✕</button>}
           <button className="btn danger" disabled={!lines.length} onClick={clear}>Vaciar</button>
         </div>
+        <SalespersonSelect />
         <CartLines lines={lines} onChange={setLines} />
         <div className="totals">
           <div className="line"><span>Subtotal</span><span>{money(totals.subtotal)}</span></div>
@@ -279,20 +453,19 @@ export default function Sell() {
             <button className="btn" onClick={applyDiscount} disabled={!lines.length}>Aplicar</button>
           </div>
           {totals.discount > 0 && <div className="line"><span>Descuento</span><span>−{money(totals.discount)}</span></div>}
-          <div className="line grand"><span>Total</span><span>{money(totals.total)}</span></div>
-          <button className="btn primary big block" disabled={!lines.length} onClick={() => setPaying(true)}>Cobrar</button>
+          {settle && <div className="line"><span>Crédito por cambio</span><span>−{money(settle.applied)}</span></div>}
+          <div className="line grand"><span>{settle ? (settle.due > 0 ? 'A cobrar' : 'Saldo a favor') : 'Total'}</span><span>{money(settle ? (settle.due > 0 ? settle.due : settle.leftover) : totals.total)}</span></div>
+          <button className="btn primary big block" disabled={!lines.length} onClick={() => setPaying(true)}>{settle ? (settle.due > 0 ? 'Cobrar diferencia' : 'Registrar cambio') : 'Cobrar'}</button>
         </div>
       </aside>
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}
-      {paying && (
-        <PayModal total={totals.total} onClose={() => setPaying(false)} onPay={async (tenders) => {
-          const r = await finalizeSale(ctx, { lines, discount: totals.discount, tip: 0, tenders, customer })
-          if (!r.ok) return r.message
-          setPaying(false); setReceipt(r.receipt); clear(); ctx.bump()
-          return null
-        }} />
+      {paying && (!settle || settle.due > 0) && (
+        <PayModal total={settle ? settle.due : totals.total} title={settle ? `Cobrar diferencia ${money(settle.due)}` : undefined} onClose={() => setPaying(false)} onPay={(tenders) => finish(tenders)} />
       )}
-      {receipt && <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />}
+      {paying && settle && settle.due === 0 && (
+        <ExchangeSettleModal leftover={settle.leftover} canStoreCredit={!!exchange?.customerId} onClose={() => setPaying(false)} onConfirm={(m) => finish([], m)} />
+      )}
+      {print && <ReceiptModal print={print} onClose={() => setPrint(null)} />}
     </div>
   )
 }

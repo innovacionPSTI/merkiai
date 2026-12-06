@@ -10,7 +10,7 @@ import { PosEngine } from '@/lib/client/engine'
 import { kv } from '@/lib/client/kv'
 import { unlockDataKey, type DataKeys } from '@/lib/client/crypto'
 import { peripheralsFor } from '@/lib/client/peripherals'
-import { Ctx, PinPad, SupervisorModal, checkPin, moneyFormatter, type PosCtx } from './ui'
+import { Ctx, PinPad, SupervisorModal, checkPin, moneyFormatter, type PosCtx, type ExchangeDraft } from './ui'
 import Sell from './Sell'
 import Tables from './Tables'
 import Returns from './Returns'
@@ -36,13 +36,15 @@ export default function PosApp() {
   const [tab, setTab] = useState('sell')
   const [sup, setSup] = useState<{ reason: string; resolve: (o: PosOperator | null) => void } | null>(null)
   const syncing = useRef(false)
+  const [salesperson, setSalesperson] = useState<PosOperator | null>(null)
+  const [exchange, setExchange] = useState<ExchangeDraft | null>(null)
 
   const decide = useCallback(() => {
     if (engine.paired) setPhase(operator && keys ? 'main' : 'lock')
     else setPhase(engine.pending > 0 ? 'revoked' : 'pair')
   }, [engine, operator, keys])
 
-  const lock = useCallback(() => { setOperator(null); setKeys(null); setTab('sell'); setPhase(engine.paired ? 'lock' : engine.pending ? 'revoked' : 'pair') }, [engine])
+  const lock = useCallback(() => { setOperator(null); setKeys(null); setTab('sell'); setSalesperson(null); setExchange(null); setPhase(engine.paired ? 'lock' : engine.pending ? 'revoked' : 'pair') }, [engine])
 
   const notify = useCallback((msg: string, kind: 'ok' | 'error' = 'ok') => { setToast({ msg, kind }); setTimeout(() => setToast((t) => (t?.msg === msg ? null : t)), 3500) }, [])
 
@@ -111,7 +113,7 @@ export default function PosApp() {
   const config = engine.replica!.config
   const ctx: PosCtx = {
     engine, operator, keys, money: moneyFormatter(config.currency, config.decimals), decimals: config.decimals, devices: peripheralsFor(config.peripherals),
-    bump, sync, notify, supervisor, goTo: setTab,
+    bump, sync, notify, supervisor, goTo: setTab, salesperson, setSalesperson, exchange, setExchange,
   }
   const tabs: Array<[string, string]> = [['sell', 'Vender'], ...(config.dineIn ? [['tables', 'Mesas'] as [string, string]] : []), ['returns', 'Devoluciones'], ['customers', 'Clientes'], ['cash', 'Caja'], ['settings', 'Ajustes']]
 

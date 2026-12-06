@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { computeSaleTotals, type PosCustomer } from '@merkiai/database/pos'
 import type { Tab } from '@/lib/client/engine'
 import { usePos } from './ui'
-import { CatalogPicker, CartLines, PayModal, ReceiptModal, addToCart, finalizeSale, type CartLine } from './Sell'
+import { CatalogPicker, CartLines, PayModal, ReceiptModal, addToCart, finalizeSale, type CartLine, type Printable } from './Sell'
 import { CustomerPicker } from './Customers'
 
 type TabCartLine = CartLine & { sentQty?: number }
@@ -25,7 +25,7 @@ export default function Tables() {
   const [paying, setPaying] = useState(false)
   const [customer, setCustomer] = useState<PosCustomer | null>(null)
   const [picking, setPicking] = useState(false)
-  const [receipt, setReceipt] = useState<string[] | null>(null)
+  const [receipt, setReceipt] = useState<Printable | null>(null)
   const tables = engine.replica?.tables ?? []
   const tabs = engine.tabs
   const tab: Tab | null = open ? tabs[open] ?? { tableLabel: open, lines: [], openedAt: new Date().toISOString() } : null
@@ -45,7 +45,7 @@ export default function Tables() {
     sync(); notify('Comanda enviada a cocina')
   }
 
-  const receiptModal = receipt && <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+  const receiptModal = receipt && <ReceiptModal print={receipt} onClose={() => setReceipt(null)} />
 
   if (!tables.length) return <div className="center" style={{ minHeight: 'auto', width: '100%' }}><p className="muted">No hay mesas configuradas. Créalas en el panel: Punto de venta → Mesas.</p></div>
 
@@ -102,7 +102,7 @@ export default function Tables() {
           const r = await finalizeSale(ctx, { lines: cart, discount: 0, tip, tenders, customer, tableLabel: tab.tableLabel })
           if (!r.ok) return r.message
           await save(tab.tableLabel, null)
-          setPaying(false); setReceipt(r.receipt); setCustomer(null); setOpen(null)
+          setPaying(false); setReceipt(r.print); setCustomer(null); setOpen(null)
           return null
         }} />
       )}

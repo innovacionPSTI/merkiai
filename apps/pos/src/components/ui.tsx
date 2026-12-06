@@ -25,6 +25,22 @@ export interface PosCtx {
   /** Pide PIN de un supervisor; null si se cancela. */
   supervisor: (reason: string) => Promise<PosOperator | null>
   goTo: (tab: string) => void
+  /** HU-483 · asesor elegido (se conserva entre ventas hasta bloquear). */
+  salesperson: PosOperator | null
+  setSalesperson: (op: PosOperator | null) => void
+  /** HU-480 · cambio en curso (lo inicia Devoluciones y lo termina Vender). */
+  exchange: ExchangeDraft | null
+  setExchange: (x: ExchangeDraft | null) => void
+}
+
+export interface ExchangeDraft {
+  originalRef: string
+  originalTicket: string
+  local: boolean
+  customerId: string | null
+  lines: Array<{ variantId: number; name: string; qty: number; price: number }>
+  credit: number
+  reason: string
 }
 
 export const Ctx = createContext<PosCtx | null>(null)

@@ -1,13 +1,15 @@
 'use client'
 /**
- * E25 · HU-423 · Devoluciones: desde el historial de esta caja (sin conexión) o
- * buscando el tiquete de cualquier caja (en línea). Siempre con supervisor.
+ * E25 · HU-423 / HU-480 / HU-484 · Devoluciones y cambios: desde el historial de
+ * esta caja (sin conexión) o buscando el tiquete de cualquier caja (en línea).
+ * La devolución de dinero siempre pide supervisor; el cambio se termina en Vender.
  */
 import { useState } from 'react'
-import { roundMoney } from '@merkiai/database/pos'
+import { roundMoney, exchangeCredit } from '@merkiai/database/pos'
 import { Modal, usePos } from './ui'
+import { printableFor } from './Sell'
 
-interface Sale { ref: string; ticket: string; total: number; refunded: number; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; local: boolean }
+interface Sale { ref: string; ticket: string; total: number; tip: number; refunded: number; customerId: string | null; lines: Array<{ variantId: number; name: string; qty: number; price: number }>; local: boolean }
 const METHODS: Array<['cash' | 'store_credit' | 'card_terminal', string]> = [['cash', 'Efectivo'], ['store_credit', 'Saldo a favor'], ['card_terminal', 'Reverso en datáfono']]
 
 export default function Returns() {
@@ -22,13 +24,13 @@ export default function Returns() {
     const t = q.trim().toUpperCase()
     if (!/^[A-Z0-9]{1,6}-\d{1,9}$/.test(t)) return notify('Escribe el tiquete completo, por ejemplo C01-000123.', 'error')
     const mine = engine.history.find((h) => h.ticket === t)
-    if (mine) return setSale({ ref: mine.eventId, ticket: mine.ticket, total: mine.total, refunded: mine.returned, lines: mine.lines, local: true })
+    if (mine) return setSale({ ref: mine.eventId, ticket: mine.ticket, total: mine.total, tip: mine.tip ?? 0, refunded: mine.returned, customerId: mine.customerId ?? null, lines: mine.lines, local: true })
     setBusy(true)
     try {
       const r = await engine.request(`/api/pos/sales?ticket=${encodeURIComponent(t)}`)
-      const d = await r.json().catch(() => ({})) as { sale?: Omit<Sale, 'local'>; error?: { message?: string } }
+      const d = await r.json().catch(() => ({})) as { sale?: Omit<Sale, 'local' | 'tip'> & { tip?: number }; error?: { message?: string } }
       if (!r.ok || !d.sale) notify(d.error?.message ?? 'No encontramos esa venta.', 'error')
-      else setSale({ ...d.sale, local: false })
+      else setSale({ ...d.sale, tip: d.sale.tip ?? 0, local: false })
     } catch { notify('Sin conexión: solo puedes devolver ventas de esta caja.', 'error') }
     setBusy(false)
   }
@@ -45,7 +47,7 @@ export default function Returns() {
         <h2 style={{ fontSize: 16, margin: '8px 0 0' }}>Ventas recientes de esta caja</h2>
         <div className="list">
           {local.map((h) => (
-            <button key={h.eventId} className="btn" style={{ textAlign: 'left', display: 'flex', justifyContent: 'space-between' }} onClick={() => setSale({ ref: h.eventId, ticket: h.ticket, total: h.total, refunded: h.returned, lines: h.lines, local: true })}>
+            <button key={h.eventId} className="btn" style={{ textAlign: 'left', display: 'flex', justifyContent: 'space-between' }} onClick={() => setSale({ ref: h.eventId, ticket: h.ticket, total: h.total, tip: h.tip ?? 0, refunded: h.returned, customerId: h.customerId ?? null, lines: h.lines, local: true })}>
               <span>{h.ticket} <span className="muted">· {new Date(h.at).toLocaleString('es-CO')}</span></span>
               <span>{money(h.total)}{h.returned > 0 && <span className="muted"> (devuelto {money(h.returned)})</span>}</span>
             </button>
@@ -59,13 +61,24 @@ export default function Returns() {
 }
 
 function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => void; onDone: () => void }) {
-  const { engine, operator, money, decimals, supervisor, sync, notify, devices } = usePos()
+  const ctx = usePos()
+  const { engine, operator, money, decimals, supervisor, sync, notify, devices, setExchange, goTo } = ctx
   const [qty, setQty] = useState<Record<number, number>>({})
   const [method, setMethod] = useState<'cash' | 'store_credit' | 'card_terminal'>('cash')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const available = roundMoney(sale.total - sale.refunded, decimals)
-  const amount = Math.min(available, roundMoney(sale.lines.reduce((n, l, i) => n + (qty[i] ?? 0) * l.price, 0), decimals))
+  const picked = sale.lines.map((l, i) => ({ variantId: l.variantId, qty: qty[i] ?? 0 })).filter((l) => l.qty > 0)
+  // Lo que se devuelve vale lo pagado: prorratea el descuento global (igual que el servidor).
+  const amount = exchangeCredit({ lines: sale.lines, total: sale.total, tip: sale.tip, refunded: sale.refunded }, picked, decimals)
+  const local = engine.history.find((h) => h.eventId === sale.ref)
+  const startExchange = () => {
+    if (!(amount > 0)) return setError('Elige lo que el cliente devuelve.')
+    if (reason.trim().length < 3) return setError('Escribe el motivo (p. ej. «talla»).')
+    setExchange({ originalRef: sale.ref, originalTicket: sale.ticket, local: sale.local, customerId: sale.customerId, credit: amount, reason: reason.trim().slice(0, 200),
+      lines: sale.lines.map((l, i) => ({ ...l, qty: qty[i] ?? 0 })).filter((l) => l.qty > 0) })
+    onClose(); goTo('sell'); notify('Agrega lo que se lleva el cliente')
+  }
   const submit = async () => {
     if (!(amount > 0)) return setError('Elige los productos a devolver.')
     if (reason.trim().length < 3) return setError('Escribe el motivo.')
@@ -100,7 +113,11 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
       </div>
       <label className="field">Motivo<input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary big" disabled={!(amount > 0)} onClick={() => void submit()}>Devolver {money(amount)}</button>
+      <div className="row">
+        <button className="btn primary big" style={{ flex: 1 }} disabled={!(amount > 0)} onClick={startExchange}>Cambiar por otro producto</button>
+        <button className="btn big" style={{ flex: 1 }} disabled={!(amount > 0)} onClick={() => void submit()}>Devolver {money(amount)}</button>
+      </div>
+      {local && <button className="btn" onClick={() => void devices.printer.print(printableFor(ctx, local, null).gift)}>Imprimir recibo de regalo</button>}
     </Modal>
   )
 }

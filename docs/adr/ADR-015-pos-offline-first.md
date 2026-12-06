@@ -239,3 +239,11 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Caja (`apps/pos`):** PWA con cola cifrada, venta, caja, devoluciones, clientes, sala y `/kds`.
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** canje de gift cards/puntos en la caja (requiere conexión, §2.8), contingencia fiscal con proveedor (HU-166 F2), traducción de la interfaz de la caja (hoy solo español; el guard de i18n no la cubre).
+
+### 7.4 Retail (v352 · HU-480…484)
+
+- **Cambio en un solo paso:** evento `exchange` = venta nueva (el crédito entra como medio `exchange_credit`, que no cuenta en el arqueo) + devolución aprobada sobre el tiquete original con reposición solo de las unidades devueltas + reembolsos con llave idempotente (crédito aplicado y saldo). El crédito prorratea el descuento global de la venta original y el servidor lo recalcula; devolver dinero exige supervisor. `orders.exchange_of` enlaza la venta nueva con la original.
+- **Matriz de variantes:** el catálogo de la réplica trae `options` (atributos de la variante) y el disponible **de la sede** para variantes con inventario por sede (E18).
+- **Otras sedes:** consulta en línea (`/api/pos/stock`); sin conexión se informa.
+- **Asesor:** `orders.salesperson_id` (personal de la sede); el tablero agrega por asesor.
+- **Recibo de regalo:** sin precios ni medios de pago.

@@ -164,6 +164,27 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
  * p. ej. al cancelar/rechazar un pedido previamente aplicado. Usa movimientos
  * `return` (entrada) con su propia `op_key`.
  */
+/**
+ * E25 · HU-480 · Reposición parcial en el libro (líneas devueltas de una venta),
+ * idempotente por `key`. No-op para variantes no enlazadas.
+ */
+export async function returnLedgerLinesForOrder(db: Db, orderNumber: string, lines: SaleLine[], key: string): Promise<number> {
+  const order = await loadOrder(db, orderNumber)
+  if (!order) return 0
+  const consumptions = await resolveVariantConsumptions(db, lines.map((l) => l.variant_id))
+  const plan = planSaleMovements(lines, consumptions)
+  const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
+  let applied = 0
+  for (const m of plan) {
+    const res = await appendMovement(db, {
+      tenant_id: order.tenant_id, stock_item_id: m.stock_item_id, location_id: locationId, movement_type: 'return', qty: m.qty_base, uom_factor: 1,
+      reason: 'Devolución parcial en caja', ref_type: 'order', ref_id: orderNumber, op_key: `pos-return:${key}:${m.stock_item_id}`,
+    })
+    if (res.status === 'applied') applied += 1
+  }
+  return applied
+}
+
 export async function reverseLedgerSaleForOrder(db: Db, orderNumber: string): Promise<number> {
   const order = await loadOrder(db, orderNumber)
   if (!order) return 0
