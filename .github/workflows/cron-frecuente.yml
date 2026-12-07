@@ -1,0 +1,51 @@
+# Barridos frecuentes de la consola mientras Vercel está en plan Hobby (solo
+# permite crons diarios). Encendido/apagado con la variable del repositorio
+# FREQUENT_CRONS = "on". Con Vercel Pro: restaurar los horarios frecuentes en
+# apps/console/vercel.json (ver docs/CICD.md) y poner FREQUENT_CRONS = "off".
+#
+# Requiere (Settings → Secrets and variables → Actions):
+#   vars.CRON_CONSOLE_URL  URL de la consola del ambiente (p. ej. la de test)
+#   secrets.CRON_SECRET    = CRON_SECRET del proyecto Vercel de esa consola
+name: Barridos frecuentes (consola)
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # webhooks y facturación electrónica
+    - cron: '15 * * * *'     # carritos abandonados (cada hora)
+  workflow_dispatch:
+    inputs:
+      sweep:
+        description: 'Barrido a ejecutar'
+        type: choice
+        options: [webhooks, einvoicing, carts]
+        default: webhooks
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    if: vars.FREQUENT_CRONS == 'on' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Disparar barridos
+        env:
+          CONSOLE_URL: ${{ vars.CRON_CONSOLE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MANUAL: ${{ inputs.sweep }}
+        run: |
+          if [ -z "$CONSOLE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Faltan vars.CRON_CONSOLE_URL o secrets.CRON_SECRET: no se ejecuta nada."; exit 0
+          fi
+          if [ -n "$MANUAL" ]; then SWEEPS="$MANUAL"
+          elif [ "$SCHEDULE" = "15 * * * *" ]; then SWEEPS="carts"
+          else SWEEPS="webhooks einvoicing"; fi
+          status=0
+          for s in $SWEEPS; do
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "${CONSOLE_URL%/}/api/internal/$s/sweep" || echo 000)
+            echo "$s → HTTP $code"; head -c 400 /tmp/out.json; echo
+            [ "$code" = "200" ] || status=1
+          done
+          exit $status

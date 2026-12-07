@@ -237,3 +237,23 @@ Recomendaciones para el patrón C (cuentas/correos distintos):
   llega a producción sin pasar por review y por el pipeline.
 - **Logs.** Los scripts no imprimen credenciales (solo nombres de archivo y el email del
   admin de prueba). No añadas `echo` de `DATABASE_URL`/claves en overrides locales.
+
+## Crons de la consola y plan de Vercel
+
+Vercel **Hobby** solo permite crons **diarios**; un horario más frecuente hace fallar el despliegue. Por eso `apps/console/vercel.json` lleva todos los barridos una vez al día:
+
+| Barrido | Hobby (actual) | Con Pro (restaurar) |
+|---|---|---|
+| `/api/internal/billing/sweep` | `0 11 * * *` | `0 11 * * *` |
+| `/api/internal/retention/sweep` | `30 8 * * *` | `30 8 * * *` |
+| `/api/internal/carts/sweep` | `15 9 * * *` | `15 * * * *` (cada hora) |
+| `/api/internal/webhooks/sweep` | `45 9 * * *` | `*/5 * * * *` |
+| `/api/internal/einvoicing/sweep` | `50 9 * * *` | `*/10 * * * *` |
+
+Mientras tanto, los barridos frecuentes los dispara **GitHub Actions** (`.github/workflows/cron-frecuente.yml`), con interruptor:
+
+- `FREQUENT_CRONS` (variable del repositorio): `on` para encender, cualquier otro valor para apagar.
+- `CRON_CONSOLE_URL` (variable) y `CRON_SECRET` (secret, igual al `CRON_SECRET` de esa consola en Vercel).
+- También se puede ejecutar a mano (Actions → «Barridos frecuentes (consola)» → Run workflow).
+
+Al comprar Pro: restaurar la columna «Con Pro» en `vercel.json` y poner `FREQUENT_CRONS = off`.
