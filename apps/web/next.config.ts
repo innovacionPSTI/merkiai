@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
     )
     if (!isServer) {
       config.resolve = config.resolve ?? {}
-      config.resolve.fallback = { ...(config.resolve.fallback ?? {}), crypto: false }
+      config.resolve.fallback = { ...(config.resolve.fallback ?? {}), crypto: false, net: false, tls: false, dns: false, 'dns/promises': false }
     }
     return config
   },
