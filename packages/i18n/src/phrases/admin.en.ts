@@ -2762,6 +2762,11 @@ const adminEn: Record<string, string> = {
   "El cajero no ve el efectivo esperado: cuenta, registra y solo después ve la diferencia.": "The cashier does not see the expected cash: they count, record and only then see the difference.",
   "El cierre requiere supervisor": "Closing requires a supervisor",
   "Cerrar la caja o cambiar de turno pide el PIN de un supervisor, que queda registrado en el arqueo.": "Closing the register or changing shifts asks for a supervisor PIN, recorded in the cash count.",
+  "Operador: {name}": "Operator: {name}",
+  "Confirmar PIN": "Confirm PIN",
+  "Los PIN no coinciden.": "The PINs don't match.",
+  "Comunícale el nuevo PIN en persona. Las cajas lo reciben en su siguiente sincronización.": "Share the new PIN in person. Registers receive it on their next sync.",
+  "Guardar PIN": "Save PIN",
 }
 
 export default adminEn
