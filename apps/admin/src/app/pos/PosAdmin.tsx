@@ -20,6 +20,10 @@ interface Dashboard { sales: number; tickets: number; avgTicket: number; openSes
 
 const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
 const btn = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50'
+/** PIN del operador: solo dígitos, 4 a 8 (mismo criterio que la API). */
+const PIN_RE = /^\d{4,8}$/
+const pinDigits = (v: string) => v.replace(/\D/g, '').slice(0, 8)
+
 const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio', credit: 'A crédito', gift_card: 'Tarjeta de regalo', store_credit: 'Saldo a favor' }
 
 export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl: string }) {
@@ -42,6 +46,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
   const [newTable, setNewTable] = useState({ label: '', seats: '4', locationId: '' })
   const [editing, setEditing] = useState<Device | null>(null)
   const [detail, setDetail] = useState<number | null>(null)
+  const [pinFor, setPinFor] = useState<Operator | null>(null)
 
   const get = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null))
   async function load() {
@@ -194,8 +199,8 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
               <label className="block text-xs font-medium text-gray-600"><T>Rol</T>
                 <select className={input} value={newOp.role} onChange={(e) => setNewOp({ ...newOp, role: e.target.value })}><option value="cashier">{tx('Cajero')}</option><option value="supervisor">{tx('Supervisor')}</option><option value="seller">{tx('Asesor (sin acceso a la caja)')}</option></select>
               </label>
-              <label className="block text-xs font-medium text-gray-600"><T>PIN (4 a 8 dígitos)</T><input className={input} type="password" inputMode="numeric" autoComplete="off" required={newOp.role !== 'seller'} disabled={newOp.role === 'seller'} pattern="\d{4,8}" value={newOp.role === 'seller' ? '' : newOp.pin} onChange={(e) => setNewOp({ ...newOp, pin: e.target.value })} /></label>
-              <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Crear</T></button>
+              <label className="block text-xs font-medium text-gray-600"><T>PIN (4 a 8 dígitos)</T><input className={input} type="password" inputMode="numeric" autoComplete="off" maxLength={8} required={newOp.role !== 'seller'} disabled={newOp.role === 'seller'} pattern="\d{4,8}" value={newOp.role === 'seller' ? '' : newOp.pin} onChange={(e) => setNewOp({ ...newOp, pin: pinDigits(e.target.value) })} /></label>
+              <button type="submit" disabled={busy || !newOp.name.trim() || (newOp.role !== 'seller' && !PIN_RE.test(newOp.pin))} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Crear</T></button>
             </form>
           )}
           <p className="text-xs text-gray-500"><T>El supervisor autoriza descuentos altos, precios distintos, anulaciones, devoluciones y abrir el cajón sin venta. Las cajas reciben los cambios en su siguiente sincronización.</T></p>
@@ -203,7 +208,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
             {operators.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="flex-1 text-gray-800">{o.name} · {o.role === 'supervisor' ? tx('Supervisor') : o.role === 'seller' ? tx('Asesor') : tx('Cajero')}{!o.active ? ` · ${tx('inactivo')}` : ''}</span>
-                {canEdit && <button type="button" className={btn} disabled={busy} onClick={() => { const pin = window.prompt(tx('Nuevo PIN (4 a 8 dígitos)')); if (pin) void call(`/api/admin/pos/operators/${o.id}`, 'PATCH', { pin }, tx('PIN restablecido.')) }}><T>Restablecer PIN</T></button>}
+                {canEdit && o.role !== 'seller' && <button type="button" className={btn} disabled={busy} onClick={() => setPinFor(o)}><T>Restablecer PIN</T></button>}
                 {canEdit && <button type="button" className={btn} disabled={busy} onClick={() => void call(`/api/admin/pos/operators/${o.id}`, 'PATCH', { active: !o.active })}>{o.active ? tx('Desactivar') : tx('Activar')}</button>}
               </li>
             ))}
@@ -234,6 +239,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
       )}
 
       {detail !== null && <SessionDetail id={detail} methods={METHOD} onClose={() => setDetail(null)} />}
+      {pinFor && <PinResetModal name={pinFor.name} busy={busy} onClose={() => setPinFor(null)} onSave={async (pin) => { if (await call(`/api/admin/pos/operators/${pinFor.id}`, 'PATCH', { pin }, tx('PIN restablecido.'))) setPinFor(null) }} />}
       {tab === 'reportes' && <PosReport methods={METHOD} />}
       {tab === 'config' && <PosConfig canEdit={canEdit} />}
 
@@ -259,6 +265,41 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
           </ul>
         </section>
       )}
+    </div>
+  )
+}
+
+/** Restablece el PIN de un operador: solo dígitos, 4 a 8, con confirmación (reemplaza window.prompt). */
+function PinResetModal({ name, busy, onClose, onSave }: { name: string; busy: boolean; onClose: () => void; onSave: (pin: string) => void }) {
+  const tx = useTx()
+  const [pin, setPin] = useState('')
+  const [again, setAgain] = useState('')
+  const valid = PIN_RE.test(pin)
+  const match = pin === again
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={tx('Restablecer PIN')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <form className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-6 shadow-xl" onSubmit={(e) => { e.preventDefault(); if (valid && match && !busy) onSave(pin) }}>
+        <h2 className="text-lg font-semibold text-gray-900">{tx('Restablecer PIN')}</h2>
+        <p className="text-sm text-gray-600">{tx('Operador: {name}', { name })}</p>
+        <label className="block text-xs font-medium text-gray-600"><T>Nuevo PIN (4 a 8 dígitos)</T>
+          <input className={input} type="password" inputMode="numeric" autoComplete="new-password" autoFocus maxLength={8} value={pin} onChange={(e) => setPin(pinDigits(e.target.value))} />
+        </label>
+        <label className="block text-xs font-medium text-gray-600"><T>Confirmar PIN</T>
+          <input className={input} type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={again} onChange={(e) => setAgain(pinDigits(e.target.value))} />
+        </label>
+        {pin.length > 0 && !valid && <p className="text-xs text-red-600"><T>El PIN debe tener entre 4 y 8 dígitos.</T></p>}
+        {valid && again.length > 0 && !match && <p className="text-xs text-red-600"><T>Los PIN no coinciden.</T></p>}
+        <p className="text-xs text-gray-500"><T>Comunícale el nuevo PIN en persona. Las cajas lo reciben en su siguiente sincronización.</T></p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className={btn} onClick={onClose}><T>Cancelar</T></button>
+          <button type="submit" disabled={!valid || !match || busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar PIN</T></button>
+        </div>
+      </form>
     </div>
   )
 }
