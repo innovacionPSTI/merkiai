@@ -10,22 +10,23 @@ import { posError } from '@/lib/server/device'
 
 export const dynamic = 'force-dynamic'
 
+const FAIL = 'No se pudo emparejar. Verifica el código o solicita uno nuevo.'
+
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { code?: unknown; appVersion?: unknown }
   const code = typeof body.code === 'string' ? normalizePairingCode(body.code) : ''
   const tenantId = tenantFromPairingCode(code)
-  if (!tenantId) return posError(400, 'invalid', 'El código no es válido.')
+  if (!tenantId) return posError(400, 'invalid', FAIL)
   const db = getPosDb(tenantId, 'pos-pairing')
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
   const rl = await checkRateLimit(db, { tenantId, bucket: 'pos.pair', ident: ip, windowSecs: 600, max: 10, lockSecs: 1800 }).catch(() => ({ allowed: true }))
   if (!rl.allowed) return posError(429, 'rate_limited', 'Demasiados intentos. Espera unos minutos.')
   const plan = await tenantPosFeatures(tenantId)
-  if (!plan.pos) return posError(403, 'plan', 'El plan de la tienda no incluye el punto de venta.')
+  if (!plan.pos) return posError(400, 'invalid', FAIL)
   const r = await pairPosDevice(db, tenantId, code, { appVersion: typeof body.appVersion === 'string' ? body.appVersion : null, contract: POS_CONTRACT_VERSION })
-  if ('reason' in r) {
-    const msg = { invalid: 'El código no es válido.', expired: 'El código venció; genera uno nuevo en el panel.', used: 'El código ya se usó; genera uno nuevo en el panel.', revoked: 'La caja fue revocada.' }[r.reason]
-    return posError(400, r.reason, msg)
-  }
+  // Respuesta única para cualquier fallo: no revela si el código existe, venció, ya
+  // se usó o la caja está revocada (evita sondear códigos). El motivo queda en el log.
+  if ('reason' in r) { console.warn('[pos.pair] rechazado', { tenantId, reason: r.reason }); return posError(400, 'invalid', FAIL) }
   await logAudit(db, { tenantId, actorEmail: `pos:${r.device.prefix}`, actorRole: 'pos', action: 'pos.device_paired', entity: 'pos_device', entityId: r.device.id, summary: `Caja ${r.device.prefix} emparejada`, metadata: { ip } })
   return NextResponse.json({ token: r.token, device: r.device, dataKey: r.dataKey, contract: POS_CONTRACT_VERSION }, { headers: { 'cache-control': 'no-store' } })
 }
