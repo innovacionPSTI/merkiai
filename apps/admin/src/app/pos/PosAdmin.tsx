@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { T, useTx } from '@merkiai/ui'
-import { formatMoney, formatDate } from '@merkiai/i18n'
+import { formatMoney, formatDate, formatDateTime } from '@merkiai/i18n'
 import PosConfig from './PosConfig'
 import PosReport from './PosReport'
 import SessionDetail from './SessionDetail'
@@ -146,7 +146,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
               <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-gray-800"><strong>{d.prefix}</strong> · {d.name} · {d.location_name ?? `#${d.location_id}`}</p>
-                  <p className="text-xs text-gray-500">{tx({ pending: 'Sin emparejar', active: 'Activa', revoked: 'Revocada', blocked: 'Bloqueada' }[d.status] ?? d.status)}{d.last_seen_at ? ` · ${tx('último contacto {d}', { d: formatDate(d.last_seen_at, { dateStyle: 'short', timeStyle: 'short' } as never) })}` : ''}{d.pending_events ? ` · ${tx('{n} eventos pendientes', { n: d.pending_events })}` : ''}{d.app_version ? ` · v${d.app_version}` : ''}</p>
+                  <p className="text-xs text-gray-500">{tx({ pending: 'Sin emparejar', active: 'Activa', revoked: 'Revocada', blocked: 'Bloqueada' }[d.status] ?? d.status)}{d.last_seen_at ? ` · ${tx('último contacto {d}', { d: formatDateTime(d.last_seen_at, { dateStyle: 'short', timeStyle: 'short' }) })}` : ''}{d.pending_events ? ` · ${tx('{n} eventos pendientes', { n: d.pending_events })}` : ''}{d.app_version ? ` · v${d.app_version}` : ''}</p>
                 </div>
                 {canEdit && d.status !== 'revoked' && (
                   <>

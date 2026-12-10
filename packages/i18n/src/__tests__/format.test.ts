@@ -47,6 +47,12 @@ describe('números y fechas', () => {
     expect(formatDate(d, { dateStyle: 'medium', timeZone: 'America/Bogota' })).toBe(new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(new Date(d)))
   })
 
+  it('formatDate con timeStyle no lanza (fecha y hora)', () => {
+    const d = '2026-11-15T15:30:00Z'
+    const o = { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' } as const
+    expect(formatDate(d, o)).toBe(new Date(d).toLocaleString('es-CO', o))
+  })
+
   it('formatDateTime equivale a toLocaleString; inválidas → fallback', () => {
     const d = '2026-11-15T15:30:00Z'
     expect(formatDateTime(d)).toBe(new Date(d).toLocaleString('es-CO'))
