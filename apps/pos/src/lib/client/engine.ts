@@ -70,9 +70,11 @@ export class PosEngine {
   async pair(code: string): Promise<{ ok: true } | { ok: false; message: string }> {
     let res: Response
     try { res = await this.http(`${this.base}/api/pos/pair`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ code, appVersion: APP_VERSION }) }) }
-    catch { return { ok: false, message: 'Sin conexión: el emparejamiento requiere internet.' } }
-    const d = await res.json().catch(() => ({})) as { token?: string; device?: DeviceInfo; dataKey?: string; error?: { message?: string } }
-    if (!res.ok || !d.token || !d.device || !d.dataKey) return { ok: false, message: d.error?.message ?? 'No se pudo emparejar.' }
+    catch { return { ok: false, message: 'Sin conexión. Inténtalo de nuevo.' } }
+    const d = await res.json().catch(() => ({})) as { token?: string; device?: DeviceInfo; dataKey?: string }
+    // Mensaje genérico: no revela si el código existe, venció o ya se usó.
+    if (res.status === 429) return { ok: false, message: 'Demasiados intentos. Espera unos minutos.' }
+    if (!res.ok || !d.token || !d.device || !d.dataKey) return { ok: false, message: 'No se pudo emparejar. Verifica el código o solicita uno nuevo.' }
     this.token = d.token
     this.device = d.device
     await this.store.set('token', await sealJson(await deviceKey(this.store), d.token))

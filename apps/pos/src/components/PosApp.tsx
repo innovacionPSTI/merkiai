@@ -173,16 +173,16 @@ function PairScreen({ engine, onPaired }: { engine: PosEngine; onPaired: () => v
     const r = await engine.pair(normalizePairingCode(code))
     setBusy(false)
     if (r.ok) onPaired()
-    else setError(r.message)
+    else setError(tx(r.message))
   }
   return (
     <div className="center">
       <div className="card narrow col">
         <h1 style={{ margin: 0, fontSize: 24 }}>{tx("Emparejar esta caja")}</h1>
-        <p className="muted" style={{ margin: 0 }}>{tx("En el panel de la tienda ve a Punto de venta → Cajas, genera un código de emparejamiento y escríbelo aquí (o abre el enlace en este equipo).")}</p>
-        <label className="field">{tx("Código de emparejamiento")}<input className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="MKP-…" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pair() }} aria-describedby="pair-help" /></label>
-        <p id="pair-help" className="muted" style={{ margin: 0, fontSize: 13 }}>{tx("Empieza por MKP- y tiene unos 49 caracteres. Cópialo y pégalo desde el panel. No es el PIN del cajero: el PIN se pide después.")}</p>
-        {code.trim().length > 0 && !valid && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx("El código aún no está completo.")}</p>}
+        <p className="muted" style={{ margin: 0 }}>{tx("Ingresa el código de emparejamiento que genera un administrador en el panel de la tienda.")}</p>
+        <label className="field">{tx("Código de emparejamiento")}<input className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pair() }} aria-describedby="pair-help" /></label>
+        <p id="pair-help" className="muted" style={{ margin: 0, fontSize: 13 }}>{tx("No es el PIN del cajero.")}</p>
+        {code.trim().length > 0 && !valid && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx("Revisa el código.")}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary big" disabled={busy || !valid} onClick={() => void pair()}>{busy ? tx('Emparejando…') : tx('Emparejar')}</button>
       </div>
