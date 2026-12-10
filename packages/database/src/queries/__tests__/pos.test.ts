@@ -1,6 +1,6 @@
 import {
   newPosDeviceToken, tenantFromPosToken, newPairingCode, tenantFromPairingCode, validatePin, hashPin, posLimitCheck,
-  normalizePeripherals, summarizePosSales, processPosEvents, isSupportedPosContract, sha256,
+  normalizePeripherals, summarizePosSales, processPosEvents, isSupportedPosContract, sha256, unpairPosDevice,
 } from '../pos'
 import { pbkdf2Sync } from 'crypto'
 
@@ -176,4 +176,45 @@ describe('E25 · sincronización idempotente', () => {
   })
 
   it('hash estable', () => { expect(sha256('a')).toHaveLength(64) })
+})
+
+describe('HU-493 · desemparejar caja', () => {
+  type Row = Record<string, unknown>
+  function fakeDb(device: Row | null, openSessions: Row[]) {
+    const updates: Array<{ table: string; patch: Row }> = []
+    const deletes: string[] = []
+    const from = (table: string) => {
+      const q: Record<string, unknown> = {
+        select: () => q, eq: () => q, is: () => q, limit: () => q,
+        maybeSingle: async () => ({ data: table === 'pos_devices' ? device : null, error: null }),
+        update: (patch: Row) => { updates.push({ table, patch }); return q },
+        delete: () => { deletes.push(table); return q },
+        then: (res: (v: unknown) => void) => res({ data: table === 'cash_sessions' ? openSessions : [], error: null }),
+      }
+      return q
+    }
+    return { db: { from } as never, updates, deletes }
+  }
+
+  it('pasa a «Sin emparejar» y anula los códigos sin usar', async () => {
+    const f = fakeDb({ id: 4, status: 'active', pending_events: 0 }, [])
+    expect(await unpairPosDevice(f.db, T, 4)).toEqual({ ok: true })
+    expect(f.updates).toEqual([{ table: 'pos_devices', patch: { status: 'pending', paired_at: null } }])
+    expect(f.deletes).toEqual(['pos_pairing_codes'])
+  })
+  it('bloquea con turno abierto o pendientes, salvo force', async () => {
+    const open = fakeDb({ id: 4, status: 'active', pending_events: 0 }, [{ id: 1 }])
+    expect(await unpairPosDevice(open.db, T, 4)).toMatchObject({ ok: false, blocked: 'open_session' })
+    expect(open.updates).toHaveLength(0)
+    const pend = fakeDb({ id: 4, status: 'active', pending_events: 3 }, [])
+    expect(await unpairPosDevice(pend.db, T, 4)).toMatchObject({ ok: false, blocked: 'pending_events' })
+    expect(await unpairPosDevice(pend.db, T, 4, { checkPending: false })).toEqual({ ok: true })
+    const forced = fakeDb({ id: 4, status: 'active', pending_events: 3 }, [{ id: 1 }])
+    expect(await unpairPosDevice(forced.db, T, 4, { force: true })).toEqual({ ok: true })
+  })
+  it('no aplica a cajas revocadas o ya sin emparejar', async () => {
+    await expect(unpairPosDevice(fakeDb({ id: 4, status: 'revoked' }, []).db, T, 4)).rejects.toThrow(/revocada/)
+    await expect(unpairPosDevice(fakeDb({ id: 4, status: 'pending' }, []).db, T, 4)).rejects.toThrow(/sin emparejar/)
+    await expect(unpairPosDevice(fakeDb(null, []).db, T, 4)).rejects.toThrow(/no encontrada/)
+  })
 })

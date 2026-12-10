@@ -405,6 +405,18 @@ const posEn: Record<string, string> = {
   "Código de emparejamiento": "Pairing code",
   "Empieza por MKP- y tiene unos 49 caracteres. Cópialo y pégalo desde el panel. No es el PIN del cajero: el PIN se pide después.": "It starts with MKP- and is about 49 characters long. Copy and paste it from the panel. It is not the cashier PIN: the PIN is asked afterwards.",
   "El código aún no está completo.": "The code is not complete yet.",
+  "Esta caja se desemparejó desde el panel.": "This register was unpaired from the panel.",
+  "Cierra la caja (arqueo) antes de desemparejar.": "Close the register (cash count) before unpairing.",
+  "Desemparejar este equipo de la caja.": "Unpair this device from the register.",
+  "Equipo desemparejado. Ya puedes emparejarlo con otra caja.": "Device unpaired. You can now pair it with another register.",
+  "Desemparejar este equipo": "Unpair this device",
+  "Libera la caja «{c}» de este equipo para emparejarlo con otra caja o usar esta caja en otro equipo. La caja conserva su nombre, sede y numeración. Requiere supervisor, caja cerrada y todo sincronizado; se borran los datos guardados en este equipo.": "Releases register “{c}” from this device so you can pair it with another register or use this register on another device. The register keeps its name, location and numbering. Requires a supervisor, a closed register and everything synced; data stored on this device is erased.",
+  "Desemparejando…": "Unpairing…",
+  "Esta caja no está emparejada.": "This register is not paired.",
+  "Sin conexión: desemparejar requiere internet.": "Offline: unpairing requires internet.",
+  "No se pudo desemparejar la caja.": "The register could not be unpaired.",
+  "Se requiere la autorización de un supervisor activo.": "Authorization from an active supervisor is required.",
+  "La caja tiene un turno abierto: ciérralo con arqueo antes de desemparejar.": "The register has an open shift: close it with a cash count before unpairing.",
 }
 
 export default posEn

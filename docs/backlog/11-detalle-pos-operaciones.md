@@ -804,6 +804,19 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-2 | Cobertura | Toda la interfaz (venta, caja, devoluciones, clientes, sala, cocina, ajustes), los recibos (normal, de regalo, cierre, abonos) y los mensajes; fechas y montos en el formato del idioma |
 | AC-3 | Calidad | `i18n:check` cubre `apps/pos` y exige la traducción de cada frase; las frases de la caja tienen prioridad sobre las del panel cuando el mismo texto significa otra cosa |
 
+### HU-493 — Desemparejar una caja · E25
+
+> Como dueño o supervisor, quiero liberar un equipo de su caja para emparejarlo con otra caja o usar esa caja en otro equipo, sin perder la caja ni su numeración.
+
+**Estimación:** S (3 puntos) · **Módulo:** estado «Sin emparejar» en `pos_devices` + acción en la caja (Ajustes) y en el panel (Cajas) · **Estado:** ✅ Hecho (v359)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Desde el equipo | En Ajustes → «Desemparejar este equipo», con PIN de supervisor: si la caja está cerrada y todo sincronizado, el equipo borra sus datos y vuelve a «Emparejar esta caja». Con turno abierto o pendientes, se bloquea con el motivo |
+| AC-2 | Desde el panel | En Cajas → «Desemparejar» (equipo dañado o ausente): queda «Sin emparejar»; con turno abierto o pendientes pide confirmar y fuerza. El equipo anterior, al conectarse, borra sus datos (como en la revocación) |
+| AC-3 | Se conserva | La caja mantiene nombre, sede, prefijo y periféricos; se empareja de nuevo con un código nuevo y la numeración de tiquetes **continúa** (no se repiten). Revocar queda solo para equipos perdidos o comprometidos |
+| AC-4 | Control | Para emitir un código, una caja activa debe desemparejarse antes (no hay dos equipos con la misma caja). Todo queda en Auditoría (`pos.device_unpair`, con supervisor o usuario y si fue forzado) |
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---

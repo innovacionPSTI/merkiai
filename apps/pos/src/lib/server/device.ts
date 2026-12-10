@@ -1,7 +1,7 @@
 /**
  * E25 · Autenticación de la caja: `Authorization: Bearer pos_…` + cabecera de
  * contrato. Devuelve la caja, su cliente RLS y el plan, o una respuesta de error
- * (`revoked` hace que la caja borre sus datos, ADR-015 §2.3).
+ * (`revoked`/`unpaired` hacen que la caja borre sus datos, ADR-015 §2.3 y §7.11).
  */
 import { NextResponse } from 'next/server'
 import { tenantFromPosToken, authenticatePosDevice, isSupportedPosContract, checkRateLimit, type AuthedDevice } from '@merkiai/database'
@@ -23,7 +23,9 @@ export async function authDevice(req: Request): Promise<DeviceCtx | { res: NextR
   const db = getPosDb(tenantId)
   const device = await authenticatePosDevice(db, tenantId, token).catch(() => null)
   if (!device) return { res: posError(401, 'unauthorized', 'Credencial de caja inválida.') }
-  if ('revoked' in device) return { res: posError(403, 'revoked', 'Esta caja fue revocada desde el panel.') }
+  if ('revoked' in device) return { res: device.unpaired
+    ? posError(403, 'unpaired', 'Esta caja se desemparejó; vuelve a emparejarla con un código nuevo.')
+    : posError(403, 'revoked', 'Esta caja fue revocada desde el panel.') }
   const rl = await checkRateLimit(db, { tenantId, bucket: 'pos.device', ident: String(device.id), windowSecs: 60, max: 240, lockSecs: 60 }).catch(() => ({ allowed: true }))
   if (!rl.allowed) return { res: posError(429, 'rate_limited', 'Demasiadas solicitudes; espera un momento.') }
   const plan = await tenantPosFeatures(tenantId)

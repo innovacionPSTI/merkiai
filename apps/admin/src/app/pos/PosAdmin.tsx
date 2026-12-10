@@ -72,6 +72,27 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
     } finally { setBusy(false) }
   }
 
+  // HU-493 · desemparejar: la caja queda «Sin emparejar» y se puede emparejar de nuevo.
+  async function unpair(d: Device) {
+    if (!confirm(tx('¿Desemparejar «{n}»? El equipo actual borrará sus datos al conectarse; la caja conserva nombre, sede y numeración y podrás emparejarla con un código nuevo.', { n: d.name }))) return
+    const go = async (force: boolean) => {
+      const r = await fetch(`/api/admin/pos/devices/${d.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'unpair', force }) })
+      return { status: r.status, body: (await r.json().catch(() => ({}))) as { error?: string; blocked?: string } }
+    }
+    setBusy(true); setMsg(null)
+    try {
+      let r = await go(false)
+      if (r.status === 409) {
+        const why = r.body.blocked === 'open_session' ? tx('La caja tiene un turno abierto sin arqueo.') : tx('La caja tiene ventas sin sincronizar que se perderían si el equipo no vuelve a conectarse.')
+        if (!confirm(tx('{w} ¿Desemparejar de todas formas? Úsalo solo si el equipo no está disponible.', { w: why }))) return
+        r = await go(true)
+      }
+      if (r.status >= 400) { setMsg({ ok: false, text: r.body.error ?? tx('Error al guardar') }); return }
+      setMsg({ ok: true, text: tx('Caja desemparejada. Genera un código para emparejarla en un equipo.') })
+      await load()
+    } finally { setBusy(false) }
+  }
+
   const devName = (id: number) => devices.find((d) => d.id === id)?.name ?? `#${id}`
   const money = (n: number | null | undefined) => formatMoney(Number(n ?? 0))
   const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['reportes', tx('Reportes')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : []), ['config', tx('Configuración')]]
@@ -150,9 +171,10 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
                 </div>
                 {canEdit && d.status !== 'revoked' && (
                   <>
-                    <button type="button" className={btn} disabled={busy} onClick={async () => { const r = await call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'pairing_code' }); if (r?.code) setCode({ device: d.name, code: r.code, expiresAt: r.expiresAt }) }}>{d.status === 'active' ? tx('Re-emparejar') : tx('Código de emparejamiento')}</button>
+                    {d.status !== 'active' && <button type="button" className={btn} disabled={busy} onClick={async () => { const r = await call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'pairing_code' }); if (r?.code) setCode({ device: d.name, code: r.code, expiresAt: r.expiresAt }) }}><T>Código de emparejamiento</T></button>}
                     <button type="button" className={btn} onClick={() => setEditing(d)}><T>Periféricos</T></button>
-                    <button type="button" className={`${btn} text-red-700`} disabled={busy} onClick={() => { if (confirm(tx('¿Revocar la caja? Dejará de vender y borrará sus datos al conectarse.'))) void call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'revoke' }, tx('Caja revocada.')) }}><T>Revocar</T></button>
+                    {d.status === 'active' && <button type="button" className={btn} disabled={busy} onClick={() => void unpair(d)}><T>Desemparejar</T></button>}
+                    <button type="button" className={`${btn} text-red-700`} disabled={busy} onClick={() => { if (confirm(tx('¿Revocar la caja? Es definitivo: úsalo solo si el equipo se perdió o está comprometido. Dejará de vender y borrará sus datos al conectarse.'))) void call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'revoke' }, tx('Caja revocada.')) }}><T>Revocar</T></button>
                   </>
                 )}
               </li>

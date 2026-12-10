@@ -28,7 +28,7 @@ import { getGiftCardByCode, isGiftCardRedeemable, getStoreCreditBalance, redeemS
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, exchangeCredit, creditCheck, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, exchangeCredit, creditCheck, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -131,6 +131,8 @@ export async function issuePairingCode(db: Db, tenantId: string, deviceId: numbe
   const { data: dev } = await t(db).from('pos_devices').select('id, status').eq('tenant_id', tenantId).eq('id', deviceId).maybeSingle()
   if (!dev) throw new Error('Caja no encontrada.')
   if ((dev as { status: string }).status === 'revoked') throw new Error('La caja está revocada; crea una nueva.')
+  // HU-493 · una caja activa se desempareja primero (así el equipo anterior borra sus datos).
+  if ((dev as { status: string }).status === 'active') throw new Error('La caja está emparejada con un equipo; desemparéjala primero.')
   await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
   const code = newPairingCode(tenantId)
   const expiresAt = new Date(Date.now() + ttlMinutes * 60_000).toISOString()
@@ -143,6 +145,39 @@ export async function revokePosDevice(db: Db, tenantId: string, deviceId: number
   const { error } = await t(db).from('pos_devices').update({ status: 'revoked', revoked_at: new Date().toISOString() }).eq('tenant_id', tenantId).eq('id', deviceId)
   if (error) throw new Error('No se pudo revocar la caja.')
   await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
+}
+
+/**
+ * HU-493 · Desempareja una caja: vuelve a «Sin emparejar» conservando nombre, sede,
+ * prefijo y numeración, para emparejarla luego en este u otro equipo. La credencial
+ * del equipo se conserva SOLO para que, al contactar, reciba `unpaired` y borre sus
+ * datos; deja de autorizar cualquier operación. Bloquea si hay un turno abierto o
+ * (opcional) eventos pendientes, salvo `force` (equipo dañado o perdido).
+ */
+export type UnpairResult = { ok: true } | { ok: false; blocked: 'open_session' | 'pending_events'; message: string }
+
+export async function unpairPosDevice(db: Db, tenantId: string, deviceId: number, opts: { force?: boolean; checkPending?: boolean } = {}): Promise<UnpairResult> {
+  const { data: dev } = await t(db).from('pos_devices').select('id, status, pending_events').eq('tenant_id', tenantId).eq('id', deviceId).maybeSingle()
+  if (!dev) throw new Error('Caja no encontrada.')
+  const d = dev as { id: number; status: string; pending_events: number | null }
+  if (d.status === 'revoked') throw new Error('La caja está revocada; crea una nueva.')
+  if (d.status === 'pending') throw new Error('La caja ya está sin emparejar.')
+  if (!opts.force) {
+    const { data: open } = await t(db).from('cash_sessions').select('id').eq('tenant_id', tenantId).eq('device_id', deviceId).eq('status', 'open').limit(1)
+    if (open?.length) return { ok: false, blocked: 'open_session', message: 'La caja tiene un turno abierto: ciérralo con arqueo antes de desemparejar.' }
+    if (opts.checkPending !== false && Number(d.pending_events ?? 0) > 0) return { ok: false, blocked: 'pending_events', message: 'La caja tiene ventas sin sincronizar.' }
+  }
+  const { error } = await t(db).from('pos_devices').update({ status: 'pending', paired_at: null }).eq('tenant_id', tenantId).eq('id', deviceId)
+  if (error) throw new Error('No se pudo desemparejar la caja.')
+  await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
+  return { ok: true }
+}
+
+/** ¿El operador es un supervisor activo de la tienda? (autoriza acciones de la caja). */
+export async function isActivePosSupervisor(db: Db, tenantId: string, operatorId: number): Promise<boolean> {
+  if (!Number.isInteger(operatorId) || operatorId <= 0) return false
+  const { data } = await t(db).from('pos_operators').select('id').eq('tenant_id', tenantId).eq('id', operatorId).eq('role', 'supervisor').eq('active', true).maybeSingle()
+  return !!data
 }
 
 export function normalizePeripherals(input: Record<string, unknown>): PeripheralConfig {
@@ -267,11 +302,13 @@ export async function pairPosDevice(db: Db, tenantId: string, code: string, info
 
 export interface AuthedDevice { id: number; name: string; prefix: string; locationId: number; tenantId: string; status: string; peripherals: PeripheralConfig; dataKey: string }
 
-export async function authenticatePosDevice(db: Db, tenantId: string, token: string): Promise<AuthedDevice | { revoked: true } | null> {
+export async function authenticatePosDevice(db: Db, tenantId: string, token: string): Promise<AuthedDevice | { revoked: true; unpaired?: boolean } | null> {
   const { data } = await t(db).from('pos_devices').select('id, name, prefix, location_id, status, peripherals, data_key').eq('tenant_id', tenantId).eq('token_hash', sha256(token)).maybeSingle()
   if (!data) return null
   const d = data as { id: number; name: string; prefix: string; location_id: number; status: string; peripherals: PeripheralConfig; data_key: unknown }
   if (d.status === 'revoked' || d.status === 'blocked') return { revoked: true }
+  // HU-493 · desemparejada: el equipo debe borrar sus datos y volver a emparejar.
+  if (d.status === 'pending') return { revoked: true, unpaired: true }
   return { id: d.id, name: d.name, prefix: d.prefix, locationId: d.location_id, tenantId, status: d.status, peripherals: d.peripherals ?? {}, dataKey: String(openCredentials(d.data_key).dek ?? '') }
 }
 
@@ -348,6 +385,8 @@ export interface PosBootstrap {
   tables: PosTable[]
   customers: PosCustomer[]
   dataKey: string
+  /** HU-493 · último consecutivo de tiquete de esta caja (al re-emparejar no se repiten). */
+  ticketSeq: number
 }
 
 export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { dineIn: boolean; credit?: boolean; customerMonths?: number } = { dineIn: false }): Promise<PosBootstrap> {
@@ -434,7 +473,14 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
+    ticketSeq: await lastTicketSeq(db, device).catch(() => 0),
   }
+}
+
+/** Mayor consecutivo de tiquete registrado para la caja (`<prefijo>-000123` → 123). */
+async function lastTicketSeq(db: Db, device: Pick<AuthedDevice, 'id' | 'tenantId' | 'prefix'>): Promise<number> {
+  const { data } = await t(db).from('orders').select('pos_ticket').eq('tenant_id', device.tenantId).eq('pos_device_id', device.id).like('pos_ticket', `${device.prefix}-%`).order('pos_ticket', { ascending: false }).limit(1)
+  return ticketSeqOf(device.prefix, (data as Array<{ pos_ticket: string | null }> | null)?.[0]?.pos_ticket ?? null)
 }
 
 // ── Sincronización ───────────────────────────────────────────────────────────

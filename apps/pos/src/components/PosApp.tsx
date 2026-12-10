@@ -61,6 +61,7 @@ export default function PosApp() {
       else if (r.reason === 'offline') { setOnline(false); setSyncState('idle') }
       else if (r.reason === 'update_required') setSyncState('update')
       else if (r.reason === 'revoked') { lock(); notify(tx("Esta caja fue revocada desde el panel."), 'error') }
+      else if (r.reason === 'unpaired') { lock(); notify(tx("Esta caja se desemparejó desde el panel."), 'error') }
       else setSyncState('error')
       bump()
     })
@@ -69,6 +70,7 @@ export default function PosApp() {
   const refresh = useCallback(async () => {
     const r = await engine.refresh()
     if (r === 'revoked') { lock(); notify(tx("Esta caja fue revocada desde el panel."), 'error') }
+    else if (r === 'unpaired') { lock(); notify(tx("Esta caja se desemparejó desde el panel."), 'error') }
     else if (r === 'offline') setOnline(false)
     else if (r === 'ok') setOnline(true)
     bump()

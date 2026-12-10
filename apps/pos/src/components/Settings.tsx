@@ -14,7 +14,9 @@ import { tx, getLocale, POS_LOCALES } from '@/lib/client/i18n'
 const TYPE_LABEL: Record<string, string> = { sale: tx('Venta'), return: tx('Devolución'), cash_open: tx('Apertura'), cash_close: tx('Cierre'), cash_movement: tx('Movimiento'), customer_create: tx('Cliente'), kitchen_ticket: tx('Comanda'), kitchen_status: tx('Cocina'), customer_lookup: tx('Consulta'), drawer_open: tx('Cajón') }
 
 export default function Settings({ online, onRefresh }: { online: boolean; onRefresh: () => Promise<void> }) {
-  const { engine, devices, notify, sync } = usePos()
+  const { engine, devices, notify, sync, supervisor, lock, operator } = usePos()
+  const [unpairing, setUnpairing] = useState(false)
+  const [unpairError, setUnpairError] = useState('')
   const [scan, setScan] = useState('')
   const [camera, setCamera] = useState(false)
   const pwa = usePwa()
@@ -24,6 +26,19 @@ export default function Settings({ online, onRefresh }: { online: boolean; onRef
   const testPrint = async () => {
     const ok = await devices.printer.print([tx('PRUEBA DE IMPRESION'), r?.config.storeName ?? '', new Date().toLocaleString(getLocale()), '-'.repeat(devices.width), 'Merkiai POS'])
     notify(ok ? tx('Impresión enviada') : tx('No se pudo imprimir: revisa el agente o la impresora.'), ok ? 'ok' : 'error')
+  }
+  // HU-493 · desemparejar este equipo (para emparejarlo con otra caja o liberar la caja).
+  const unpair = async () => {
+    setUnpairError('')
+    if (engine.session) { setUnpairError(tx('Cierra la caja (arqueo) antes de desemparejar.')); return }
+    const sup = operator.role === 'supervisor' ? operator : await supervisor(tx('Desemparejar este equipo de la caja.'))
+    if (!sup) return
+    setUnpairing(true)
+    const r = await engine.unpair(sup.id)
+    setUnpairing(false)
+    if (!r.ok) { setUnpairError(tx(r.message)); return }
+    notify(tx('Equipo desemparejado. Ya puedes emparejarlo con otra caja.'))
+    lock()
   }
   const testDrawer = async () => { const ok = await devices.drawer.open(); notify(ok ? tx('Cajón abierto') : tx('No hay cajón configurado o el agente no responde.'), ok ? 'ok' : 'error') }
   return (
@@ -85,6 +100,12 @@ export default function Settings({ online, onRefresh }: { online: boolean; onRef
           <h2 style={{ margin: 0, fontSize: 18 }}>{tx("Equipo")}</h2>
           <p className="muted" style={{ margin: 0 }}>{tx('Caja {n} ({p}) · {l} · versión {v}', { n: engine.device?.name ?? '', p: engine.device?.prefix ?? '', l: r?.config.locationName ?? '', v: APP_VERSION })}</p>
           {r?.config.dineIn && <a className="btn" href="/kds" target="_blank" rel="noopener">{tx("Abrir pantalla de cocina")}</a>}
+        </section>
+        <section className="card col">
+          <h2 style={{ margin: 0, fontSize: 18 }}>{tx("Desemparejar este equipo")}</h2>
+          <p className="muted" style={{ margin: 0 }}>{tx('Libera la caja «{c}» de este equipo para emparejarlo con otra caja o usar esta caja en otro equipo. La caja conserva su nombre, sede y numeración. Requiere supervisor, caja cerrada y todo sincronizado; se borran los datos guardados en este equipo.', { c: engine.device?.name ?? '' })}</p>
+          {unpairError && <p className="error" role="alert" style={{ margin: 0 }}>{unpairError}</p>}
+          <div className="row"><button className="btn danger" disabled={unpairing} onClick={() => void unpair()}>{unpairing ? tx('Desemparejando…') : tx('Desemparejar este equipo')}</button></div>
         </section>
       </div>
       {camera && <CameraScan onCode={(c) => { setScan(c); setCamera(false) }} onClose={() => setCamera(false)} />}
