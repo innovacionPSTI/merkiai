@@ -262,6 +262,13 @@ export function priceMismatches(lines: Array<Pick<PosSaleLine, 'variantId' | 'un
 /** Número de tiquete con el prefijo de la caja. PURA. */
 export const ticketNumber = (prefix: string, seq: number) => `${prefix}-${String(seq).padStart(6, '0')}`
 
+/** Consecutivo de un tiquete de la caja (`C01-000123` → 123; otro prefijo o inválido → 0). PURA. */
+export function ticketSeqOf(prefix: string, ticket: string | null | undefined): number {
+  if (!ticket || !ticket.startsWith(`${prefix}-`)) return 0
+  const n = Number(ticket.slice(prefix.length + 1))
+  return Number.isInteger(n) && n > 0 ? n : 0
+}
+
 /** Siguiente prefijo libre (C01, C02…). PURA. */
 export function nextDevicePrefix(existing: string[]): string {
   const used = new Set(existing.map((p) => p.toUpperCase()))

@@ -9,6 +9,7 @@ const mockAudit = jest.fn()
 const mockCreateDevice = jest.fn()
 const mockIssue = jest.fn()
 const mockRevoke = jest.fn()
+const mockUnpair = jest.fn()
 const mockPeriph = jest.fn()
 const mockCreateOp = jest.fn()
 jest.mock('@/lib/pos-guard', () => ({ requirePos: () => mockGuard() }))
@@ -21,6 +22,7 @@ jest.mock('@merkiai/database', () => {
     createPosDevice: (...a: unknown[]) => mockCreateDevice(...a),
     issuePairingCode: (...a: unknown[]) => mockIssue(...a),
     revokePosDevice: (...a: unknown[]) => mockRevoke(...a),
+    unpairPosDevice: (...a: unknown[]) => mockUnpair(...a),
     setPosDevicePeripherals: (...a: unknown[]) => mockPeriph(...a),
     createPosOperator: (...a: unknown[]) => mockCreateOp(...a),
     listPosOperators: async () => [],
@@ -70,4 +72,17 @@ it('cajero: errores del dominio se devuelven como 400', async () => {
   expect(bad.status).toBe(400)
   expect((await CREATE_OP(req('POST', { name: 'Ana', pin: '4821', role: 'supervisor' }))).status).toBe(201)
   expect(mockCreateOp.mock.calls[1][2]).toMatchObject({ role: 'supervisor', pin: '4821' })
+})
+
+it('HU-493 · desemparejar: 409 si hay turno abierto, force lo permite y queda auditado', async () => {
+  mockUnpair.mockReset()
+    .mockResolvedValueOnce({ ok: false, blocked: 'open_session', message: 'La caja tiene un turno abierto' })
+    .mockResolvedValueOnce({ ok: true })
+  const blocked = await ACT(req('POST', { action: 'unpair' }), { params })
+  expect(blocked.status).toBe(409)
+  expect(await blocked.json()).toMatchObject({ blocked: 'open_session' })
+  expect(mockUnpair.mock.calls[0][3]).toEqual({ force: false })
+  expect((await ACT(req('POST', { action: 'unpair', force: true }), { params })).status).toBe(200)
+  expect(mockUnpair.mock.calls[1][3]).toEqual({ force: true })
+  expect(mockAudit.mock.calls.map((c) => c[1].action)).toEqual(['pos.device_unpair'])
 })

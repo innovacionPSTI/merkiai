@@ -2767,6 +2767,13 @@ const adminEn: Record<string, string> = {
   "Los PIN no coinciden.": "The PINs don't match.",
   "Comunícale el nuevo PIN en persona. Las cajas lo reciben en su siguiente sincronización.": "Share the new PIN in person. Registers receive it on their next sync.",
   "Guardar PIN": "Save PIN",
+  "¿Desemparejar «{n}»? El equipo actual borrará sus datos al conectarse; la caja conserva nombre, sede y numeración y podrás emparejarla con un código nuevo.": "Unpair “{n}”? The current device will erase its data when it connects; the register keeps its name, location and numbering and you can pair it again with a new code.",
+  "La caja tiene un turno abierto sin arqueo.": "The register has an open shift without a cash count.",
+  "La caja tiene ventas sin sincronizar que se perderían si el equipo no vuelve a conectarse.": "The register has unsynced sales that would be lost if the device does not reconnect.",
+  "{w} ¿Desemparejar de todas formas? Úsalo solo si el equipo no está disponible.": "{w} Unpair anyway? Use this only if the device is not available.",
+  "Caja desemparejada. Genera un código para emparejarla en un equipo.": "Register unpaired. Generate a code to pair it on a device.",
+  "Desemparejar": "Unpair",
+  "¿Revocar la caja? Es definitivo: úsalo solo si el equipo se perdió o está comprometido. Dejará de vender y borrará sus datos al conectarse.": "Revoke the register? This is permanent: use it only if the device was lost or compromised. It will stop selling and erase its data when it connects.",
 }
 
 export default adminEn

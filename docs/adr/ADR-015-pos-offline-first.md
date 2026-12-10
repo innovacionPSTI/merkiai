@@ -235,10 +235,14 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Datos:** migración `e17/110_pos.sql` (columnas `channel`/`client_ref`/`pos_ticket`… en `orders`; tablas `pos_devices`, `pos_pairing_codes`, `pos_operators`, `cash_sessions`, `cash_movements`, `pos_tenders`, `pos_sync_events`, `pos_tables`, `pos_kitchen_tickets`, todas con RLS por tenant).
 - **Dominio puro:** `@merkiai/database/pos` (totales, validación, numeración, arqueo, alertas, recibo y ESC/POS, búsqueda, división).
 - **Servidor:** `queries/pos.ts` — emparejar, autenticar, réplica, `processPosEvents` idempotente por `event_id`.
-- **Panel:** Punto de venta → Tablero, Cajas (código de emparejamiento, periféricos, revocar), Cajeros, Arqueos, Mesas.
+- **Panel:** Punto de venta → Tablero, Cajas (código de emparejamiento, periféricos, desemparejar, revocar), Cajeros, Arqueos, Mesas.
 - **Caja (`apps/pos`):** PWA con cola cifrada, venta, caja, devoluciones, clientes, sala y `/kds`.
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** contingencia fiscal con proveedor (HU-166 F2). (El canje de saldo/tarjetas quedó en v355 y la interfaz en inglés en v358.)
+
+### 7.11 Desemparejar (v359 · HU-493)
+
+Estado `pending` («Sin emparejar») reutilizado: la caja conserva nombre, sede, prefijo y periféricos. La credencial del equipo **no se borra** al desemparejar: `authenticatePosDevice` la reconoce y responde `403 unpaired`, con lo que el equipo borra sus datos igual que con `revoked` (la cola, si la hubiera, se conserva para exportar). Al re-emparejar se emite una credencial nueva. Desde el equipo (`POST /api/pos/device/unpair`) se exige supervisor activo, caja cerrada y cola vacía; desde el panel, turno abierto o pendientes requieren `force`. Solo se emiten códigos para cajas no activas. La réplica trae `ticketSeq` (mayor consecutivo de la caja en `orders.pos_ticket`) para que la numeración continúe en el equipo nuevo.
 
 ### 7.10 Idioma de la caja (v358 · HU-492)
 

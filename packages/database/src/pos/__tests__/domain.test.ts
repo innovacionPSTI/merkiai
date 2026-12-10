@@ -1,5 +1,5 @@
 import {
-  normalizePairingCode, isPairingCode,
+  normalizePairingCode, isPairingCode, ticketSeqOf,
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
   expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, applyModifierSelection, modifiersKey, canLogIn, normalizePosSettings, posSalesByDayAndMethod, DEFAULT_POS_SETTINGS, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
@@ -204,5 +204,14 @@ describe('código de emparejamiento', () => {
     expect(isPairingCode('1234567890')).toBe(false)
     expect(isPairingCode(`MKP-${hex}-K7P3X9Q`)).toBe(false)
     expect(isPairingCode(`MKP-${hex}-K7P3X9Q1`)).toBe(false) // 1 no está en el alfabeto
+  })
+})
+
+describe('HU-493 · consecutivo de tiquete', () => {
+  it('extrae el número del tiquete de la caja', () => {
+    expect(ticketSeqOf('C01', 'C01-000123')).toBe(123)
+    expect(ticketSeqOf('C01', 'C02-000123')).toBe(0)
+    expect(ticketSeqOf('C01', null)).toBe(0)
+    expect(ticketSeqOf('C01', 'C01-abc')).toBe(0)
   })
 })

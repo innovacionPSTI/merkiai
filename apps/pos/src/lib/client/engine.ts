@@ -19,7 +19,7 @@ export interface StoredCustomer { id: string; idxDoc: string | null; idxPhone: s
 export interface CashMove { sessionRef: string; kind: 'in' | 'out'; amount: number; reason: string; at: string; method?: 'cash' | 'card_terminal' | 'transfer' }
 export interface Tab { tableLabel: string; lines: Array<{ variantId: number; name: string; variantLabel: string; qty: number; unitPrice: number; listPrice: number; note?: string; sentQty?: number; modifiers?: Array<{ id?: number; name: string; priceDelta: number }> }>; openedAt: string }
 
-export type SyncOutcome = { ok: true; sent: number; pending: number } | { ok: false; reason: 'offline' | 'revoked' | 'update_required' | 'error'; pending: number }
+export type SyncOutcome = { ok: true; sent: number; pending: number } | { ok: false; reason: 'offline' | 'revoked' | 'unpaired' | 'update_required' | 'error'; pending: number }
 
 export class PosEngine {
   device: DeviceInfo | null = null
@@ -83,13 +83,15 @@ export class PosEngine {
   }
 
   /** Baja la réplica (catálogo, precios, cajeros, mesas, clientes cifrados). */
-  async refresh(): Promise<'ok' | 'offline' | 'revoked' | 'error'> {
+  async refresh(): Promise<'ok' | 'offline' | 'revoked' | 'unpaired' | 'error'> {
     if (!this.token) return 'error'
     let res: Response
     try { res = await this.http(`${this.base}/api/pos/bootstrap`, { headers: this.headers() }) } catch { return 'offline' }
-    if (res.status === 403) { const e = await res.json().catch(() => ({})) as { error?: { code?: string } }; if (e.error?.code === 'revoked') { await this.wipe(); return 'revoked' } }
+    if (res.status === 403) { const code = await this.lostAccess(res); if (code) return code }
     if (!res.ok) return 'error'
-    const b = await res.json() as Replica & { customers: PosCustomer[]; dataKey: string }
+    const b = await res.json() as Replica & { customers: PosCustomer[]; dataKey: string; ticketSeq?: number }
+    // HU-493 · al re-emparejar (otro equipo o tras borrar datos) la numeración sigue donde iba.
+    if (Number(b.ticketSeq) > ((await this.store.get<number>('ticketSeq')) ?? 0)) await this.store.set('ticketSeq', Number(b.ticketSeq))
     if (b.dataKey) await storeDataKey(this.store, b.dataKey)
     this.replica = { config: b.config, catalog: b.catalog, catalogVersion: b.catalogVersion, operators: b.operators, tables: b.tables, fetchedAt: new Date().toISOString() }
     await this.store.set('replica', this.replica)
@@ -115,7 +117,7 @@ export class PosEngine {
       try { res = await this.http(`${this.base}/api/pos/sync`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ events: batch }) }) }
       catch { return { ok: false, reason: 'offline', pending: this.pending } }
       if (res.status === 426) return { ok: false, reason: 'update_required', pending: this.pending }
-      if (res.status === 403) { const e = await res.json().catch(() => ({})) as { error?: { code?: string } }; if (e.error?.code === 'revoked') { await this.wipe(); return { ok: false, reason: 'revoked', pending: this.pending } } }
+      if (res.status === 403) { const code = await this.lostAccess(res); if (code) return { ok: false, reason: code, pending: this.pending } }
       if (!res.ok) return { ok: false, reason: 'error', pending: this.pending }
       const { results } = await res.json() as { results: PosEventResult[] }
       const done = new Set<string>()
@@ -137,6 +139,37 @@ export class PosEngine {
       if (stop || done.size === 0) break
     }
     return { ok: true, sent, pending: this.pending }
+  }
+
+  /** 403 `revoked` / `unpaired` (HU-493): la caja perdió el acceso → borra sus datos. */
+  private async lostAccess(res: Response): Promise<'revoked' | 'unpaired' | null> {
+    const e = await res.json().catch(() => ({})) as { error?: { code?: string } }
+    const code = e.error?.code
+    if (code !== 'revoked' && code !== 'unpaired') return null
+    await this.wipe()
+    return code
+  }
+
+  /**
+   * HU-493 · Desempareja este equipo: exige cola vacía (sincronizada) y sin turno
+   * abierto; el servidor deja la caja «Sin emparejar» y aquí se borra todo.
+   */
+  async unpair(supervisorId: number): Promise<{ ok: true } | { ok: false; message: string }> {
+    if (!this.token) return { ok: false, message: 'Esta caja no está emparejada.' }
+    if (this.session) return { ok: false, message: 'Cierra la caja (arqueo) antes de desemparejar.' }
+    const s = await this.syncNow()
+    if (!s.ok && (s.reason === 'revoked' || s.reason === 'unpaired')) return { ok: true }
+    if (this.pending > 0) return { ok: false, message: `Hay ${this.pending} operaciones sin sincronizar. Conéctate a internet y sincroniza antes de desemparejar.` }
+    let res: Response
+    try { res = await this.http(`${this.base}/api/pos/device/unpair`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ supervisorId }) }) }
+    catch { return { ok: false, message: 'Sin conexión: desemparejar requiere internet.' } }
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({})) as { error?: { code?: string; message?: string } }
+      if (e.error?.code === 'revoked' || e.error?.code === 'unpaired') { await this.wipe(); return { ok: true } }
+      return { ok: false, message: e.error?.message ?? 'No se pudo desemparejar la caja.' }
+    }
+    await this.wipe()
+    return { ok: true }
   }
 
   /**

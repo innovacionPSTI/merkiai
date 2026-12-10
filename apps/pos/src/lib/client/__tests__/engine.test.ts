@@ -146,3 +146,37 @@ it('caja local: movimientos, cuentas de mesa y sesión persisten al recargar; de
   await third.load()
   expect(third.pending).toBe(0)
 })
+
+it('HU-493 · desemparejar: exige caja cerrada y cola vacía; luego borra todo', async () => {
+  const store = memoryKV()
+  const calls: string[] = []
+  let unpairStatus = 200
+  const http = (async (url: string) => {
+    calls.push(url)
+    const json = (st: number, d: unknown) => ({ ok: st >= 200 && st < 300, status: st, json: async () => d }) as Response
+    if (url.endsWith('/pair')) return json(200, { token: 'pos_tok', device: { id: 9, name: 'Caja', prefix: 'C01', locationId: 3, tenantId: 't' }, dataKey: DEK })
+    if (url.endsWith('/bootstrap')) return json(200, { ...replica, ticketSeq: 41 })
+    if (url.endsWith('/sync')) return json(503, {})
+    if (url.endsWith('/device/unpair')) return json(unpairStatus, unpairStatus === 200 ? { ok: true } : { error: { code: 'open_session', message: 'La caja tiene un turno abierto' } })
+    return json(404, {})
+  }) as unknown as typeof fetch
+  const e = new PosEngine(store, http)
+  await e.load()
+  await e.pair('MKP-x')
+  // La numeración continúa la del servidor (re-emparejar no repite tiquetes).
+  expect(await e.nextTicket()).toBe('C01-000042')
+  await e.setSession({ ref: 's1', openedAt: 'x', openingFloat: 0, operatorId: 1 } as never)
+  expect(await e.unpair(1)).toMatchObject({ ok: false, message: expect.stringMatching(/Cierra la caja/) })
+  await e.setSession(null)
+  await e.enqueue('cash_open', {})
+  expect(await e.unpair(1)).toMatchObject({ ok: false, message: expect.stringMatching(/sin sincronizar/) })
+  await e.discardPending()
+  unpairStatus = 409
+  expect(await e.unpair(1)).toMatchObject({ ok: false, message: 'La caja tiene un turno abierto' })
+  expect(e.paired).toBe(true)
+  unpairStatus = 200
+  expect(await e.unpair(1)).toEqual({ ok: true })
+  expect(e.paired).toBe(false)
+  expect(await store.get('token')).toBeUndefined()
+  expect(calls.filter((u) => u.endsWith('/device/unpair'))).toHaveLength(2)
+})
