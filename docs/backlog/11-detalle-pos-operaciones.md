@@ -817,6 +817,43 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-3 | Se conserva | La caja mantiene nombre, sede, prefijo y periféricos; se empareja de nuevo con un código nuevo y la numeración de tiquetes **continúa** (no se repiten). Revocar queda solo para equipos perdidos o comprometidos |
 | AC-4 | Control | Para emitir un código, una caja activa debe desemparejarse antes (no hay dos equipos con la misma caja). Todo queda en Auditoría (`pos.device_unpair`, con supervisor o usuario y si fue forzado) |
 
+### HU-494 — Endurecer el emparejamiento de cajas · E25
+
+> Como dueño, quiero que nadie pueda emparejar una caja de mi tienda adivinando códigos, aunque la URL de la caja sea la misma para todas las tiendas.
+
+**Estimación:** S (3 puntos) · **Módulo:** `POST /api/pos/pair` + límites + estado de la caja · **Estado:** 🔲 Pendiente (propuesta v359; mensajes genéricos ya hechos en v359)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Tope por tienda | Además del límite por IP (10/10 min), un tope de intentos fallidos por tienda (p. ej. 30/15 min, cualquier IP) bloquea el emparejamiento de esa tienda un tiempo y muestra una alerta en el tablero del POS |
+| AC-2 | Falla cerrada | Si el contador de intentos no responde, el emparejamiento se rechaza (hoy deja pasar) |
+| AC-3 | Aprobación (opcional) | Con «Aprobar cajas nuevas» activo en Configuración del POS, la caja recién emparejada queda pendiente de aprobación y no recibe catálogo ni vende hasta que el dueño la aprueba en Cajas |
+| AC-4 | Sin pistas | La pantalla y los errores no revelan el formato del código ni el motivo del rechazo (✅ v359); el motivo queda en el log del servidor |
+
+### HU-495 — Editar cajeros: rol y sedes · E25
+
+> Como dueño, quiero cambiar el rol de un cajero y limitar en qué sedes puede entrar, sin tener que borrarlo y crearlo de nuevo.
+
+**Estimación:** S (2 puntos) · **Módulo:** Punto de venta → Cajeros (la API y la columna `location_ids` ya existen) · **Estado:** 🔲 Pendiente
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Rol | Se cambia Cajero ↔ Supervisor ↔ Asesor; pasar a Asesor quita el PIN y pasar de Asesor a otro rol lo exige |
+| AC-2 | Sedes | Se eligen las sedes del cajero (vacío = todas); la caja solo lo muestra en la pantalla de ingreso si su sede está incluida |
+| AC-3 | Nombre | Se puede corregir el nombre; todo cambio queda en Auditoría y llega a las cajas en la siguiente sincronización |
+
+### HU-496 — Apartados sin inventario por sede · E25 (toca E27)
+
+> Como tienda que no lleva inventario por sede, quiero apartar productos con anticipo desde la caja igual que una tienda con inventario por sede.
+
+**Estimación:** S (3 puntos) · **Módulo:** `handleLayaway` (reserva sobre el stock de la variante cuando no hay `stock_item` por sede) · **Estado:** 🔲 Pendiente
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Reserva | Al apartar, la cantidad se reserva sobre el disponible de la variante y deja de venderse en tienda y en línea |
+| AC-2 | Cierre | Al completar el pago se entrega (descuenta); al cancelar o vencer, la reserva se libera |
+| AC-3 | Consistencia | Mismo comportamiento y reportes que con inventario por sede (HU-454); idempotente por evento |
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---
