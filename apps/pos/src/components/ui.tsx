@@ -62,13 +62,22 @@ export const num = (s: string) => { const n = Number(String(s).replace(/[^\d.,-]
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  // onClose suele ser una función nueva en cada render: se guarda en un ref para que
+  // el efecto corra SOLO al abrir (si dependiera de onClose, cada tecla devolvía el
+  // foco al primer control y el campo que se estaba escribiendo lo perdía).
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null
-    ref.current?.querySelector<HTMLElement>('input, button, select, textarea')?.focus()
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const root = ref.current
+    // Foco inicial: el primer campo de texto; si no hay, el primer control.
+    const first = root?.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), select, textarea')
+      ?? root?.querySelector<HTMLElement>('button:not([disabled])')
+    first?.focus()
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current() }
     window.addEventListener('keydown', esc)
     return () => { window.removeEventListener('keydown', esc); prev?.focus?.() }
-  }, [onClose])
+  }, [])
   return (
     <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
