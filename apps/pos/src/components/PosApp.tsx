@@ -5,7 +5,7 @@
  * réplica local y la cola; la red solo sincroniza.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { canLogIn, type PosOperator } from '@merkiai/database/pos'
+import { canLogIn, isPairingCode, normalizePairingCode, type PosOperator } from '@merkiai/database/pos'
 import { PosEngine, APP_VERSION } from '@/lib/client/engine'
 import { startPwa, usePwa, applyUpdate } from '@/lib/client/pwa'
 import { kv } from '@/lib/client/kv'
@@ -164,9 +164,11 @@ function PairScreen({ engine, onPaired }: { engine: PosEngine; onPaired: () => v
     const p = new URLSearchParams(window.location.search).get('pair')
     if (p) { setCode(p); window.history.replaceState(null, '', window.location.pathname) }
   }, [])
+  const valid = isPairingCode(code)
   const pair = async () => {
+    if (!valid || busy) return
     setBusy(true); setError('')
-    const r = await engine.pair(code.trim())
+    const r = await engine.pair(normalizePairingCode(code))
     setBusy(false)
     if (r.ok) onPaired()
     else setError(r.message)
@@ -176,9 +178,11 @@ function PairScreen({ engine, onPaired }: { engine: PosEngine; onPaired: () => v
       <div className="card narrow col">
         <h1 style={{ margin: 0, fontSize: 24 }}>{tx("Emparejar esta caja")}</h1>
         <p className="muted" style={{ margin: 0 }}>{tx("En el panel de la tienda ve a Punto de venta → Cajas, genera un código de emparejamiento y escríbelo aquí (o abre el enlace en este equipo).")}</p>
-        <label className="field">{tx("Código")}<input className="input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pair() }} /></label>
+        <label className="field">{tx("Código de emparejamiento")}<input className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="MKP-…" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pair() }} aria-describedby="pair-help" /></label>
+        <p id="pair-help" className="muted" style={{ margin: 0, fontSize: 13 }}>{tx("Empieza por MKP- y tiene unos 49 caracteres. Cópialo y pégalo desde el panel. No es el PIN del cajero: el PIN se pide después.")}</p>
+        {code.trim().length > 0 && !valid && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx("El código aún no está completo.")}</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary big" disabled={busy || code.trim().length < 10} onClick={() => void pair()}>{busy ? tx('Emparejando…') : tx('Emparejar')}</button>
+        <button className="btn primary big" disabled={busy || !valid} onClick={() => void pair()}>{busy ? tx('Emparejando…') : tx('Emparejar')}</button>
       </div>
     </div>
   )

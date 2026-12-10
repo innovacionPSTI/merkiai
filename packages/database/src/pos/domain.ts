@@ -638,3 +638,19 @@ export const modifiersKey = (m?: Array<{ id?: number; name: string }>) => (m ?? 
 
 /** Operadores que pueden entrar a la caja (los asesores no). PURA. */
 export const canLogIn = (o: Pick<PosOperator, 'role'>) => o.role === 'cashier' || o.role === 'supervisor'
+
+// ── Código de emparejamiento (formato) ───────────────────────────────────────
+
+/**
+ * Normaliza un código de emparejamiento escrito a mano o pegado: quita espacios y
+ * saltos de línea, y ajusta mayúsculas (`MKP-` y sufijo en mayúscula, tenant en
+ * hex minúscula). PURA: la usan la caja (habilitar el botón) y el servidor.
+ */
+export function normalizePairingCode(raw: string): string {
+  const s = raw.replace(/\s+/g, '')
+  const m = /^mkp-([0-9a-f]{32})-([a-z0-9]{8})$/i.exec(s)
+  return m ? `MKP-${m[1].toLowerCase()}-${m[2].toUpperCase()}` : s
+}
+
+/** ¿Tiene el formato completo `MKP-<32 hex>-<8 caracteres>`? PURA. */
+export const isPairingCode = (raw: string) => /^MKP-[0-9a-f]{32}-[A-HJ-NP-Z2-9]{8}$/.test(normalizePairingCode(raw))

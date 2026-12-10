@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { tenantFromPairingCode, pairPosDevice, checkRateLimit, logAudit } from '@merkiai/database'
-import { POS_CONTRACT_VERSION } from '@merkiai/database/pos'
+import { POS_CONTRACT_VERSION, normalizePairingCode } from '@merkiai/database/pos'
 import { getPosDb, tenantPosFeatures } from '@/lib/server/db'
 import { posError } from '@/lib/server/device'
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { code?: unknown; appVersion?: unknown }
-  const code = typeof body.code === 'string' ? body.code.trim() : ''
+  const code = typeof body.code === 'string' ? normalizePairingCode(body.code) : ''
   const tenantId = tenantFromPairingCode(code)
   if (!tenantId) return posError(400, 'invalid', 'El código no es válido.')
   const db = getPosDb(tenantId, 'pos-pairing')

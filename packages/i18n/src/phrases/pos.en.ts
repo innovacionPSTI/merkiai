@@ -402,6 +402,9 @@ const posEn: Record<string, string> = {
   "● Sin conexión": "● Offline",
   "👤 Cliente (opcional)": "👤 Customer (optional)",
   "🔁 Cambio del tiquete": "🔁 Exchange of ticket",
+  "Código de emparejamiento": "Pairing code",
+  "Empieza por MKP- y tiene unos 49 caracteres. Cópialo y pégalo desde el panel. No es el PIN del cajero: el PIN se pide después.": "It starts with MKP- and is about 49 characters long. Copy and paste it from the panel. It is not the cashier PIN: the PIN is asked afterwards.",
+  "El código aún no está completo.": "The code is not complete yet.",
 }
 
 export default posEn
