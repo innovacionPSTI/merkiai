@@ -1,4 +1,5 @@
 import {
+  normalizePairingCode, isPairingCode,
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
   expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, applyModifierSelection, modifiersKey, canLogIn, normalizePosSettings, posSalesByDayAndMethod, DEFAULT_POS_SETTINGS, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
@@ -190,5 +191,18 @@ describe('caja: turnos, asesores y modificadores (HU-489…491)', () => {
   it('configuración: conteo a ciegas y cierre con supervisor', () => {
     expect(normalizePosSettings({ blindCount: true, closeRequiresSupervisor: true })).toMatchObject({ blindCount: true, closeRequiresSupervisor: true })
     expect(normalizePosSettings({})).toMatchObject({ blindCount: false, closeRequiresSupervisor: false })
+  })
+})
+
+describe('código de emparejamiento', () => {
+  const hex = '0123456789abcdef0123456789abcdef'
+  it('normaliza espacios y mayúsculas', () => {
+    expect(normalizePairingCode(`  mkp-${hex.toUpperCase()}-k7p3x9qm \n`)).toBe(`MKP-${hex}-K7P3X9QM`)
+  })
+  it('valida el formato completo', () => {
+    expect(isPairingCode(`MKP-${hex}-K7P3X9QM`)).toBe(true)
+    expect(isPairingCode('1234567890')).toBe(false)
+    expect(isPairingCode(`MKP-${hex}-K7P3X9Q`)).toBe(false)
+    expect(isPairingCode(`MKP-${hex}-K7P3X9Q1`)).toBe(false) // 1 no está en el alfabeto
   })
 })
