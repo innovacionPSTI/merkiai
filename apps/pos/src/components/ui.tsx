@@ -80,7 +80,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 }
 
 /** Teclado de PIN: acepta 4 a 8 dígitos (mismo rango que valida el panel al crear el PIN). */
-export function PinPad({ onSubmit, disabled, length = 6 }: { onSubmit: (pin: string) => void; disabled?: boolean; length?: number }) {
+export function PinPad({ onSubmit, disabled, length = 8 }: { onSubmit: (pin: string) => void; disabled?: boolean; length?: number }) {
   const [pin, setPin] = useState('')
   const pinRef = useRef('')
   pinRef.current = pin
