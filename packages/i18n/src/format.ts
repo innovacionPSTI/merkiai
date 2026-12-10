@@ -103,6 +103,8 @@ export function formatDate(value: DateInput | null | undefined, opts: DateOption
   const hasDate = DATE_FIELDS.some((k) => k in options)
   const hasTime = TIME_FIELDS.some((k) => k in options)
   const o: Intl.DateTimeFormatOptions = hasDate || hasTime ? options : { ...options, year: 'numeric', month: 'numeric', day: 'numeric' }
+  // toLocaleDateString lanza RangeError con `timeStyle`; en ese caso se formatea fecha+hora.
+  if ('timeStyle' in o) return d.toLocaleString(locale || DEFAULT_LOCALE, o)
   return d.toLocaleDateString(locale || DEFAULT_LOCALE, o)
 }
 
