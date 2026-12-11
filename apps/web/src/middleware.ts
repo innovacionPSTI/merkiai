@@ -79,7 +79,7 @@ async function getLocaleConfig(baseUrl: string, host: string): Promise<LocaleCon
 
 /** Rutas de PÁGINA sujetas a idioma (no API, assets, handler ni archivos). */
 function isLocalizablePage(pathname: string): boolean {
-  if (pathname.startsWith('/api/') || pathname.startsWith('/_next') || pathname.startsWith('/handler')) return false
+  if (pathname.startsWith('/api/') || pathname.startsWith('/_next') || pathname.startsWith('/handler') || pathname.startsWith('/archivos/')) return false
   if (pathname === '/maintenance' || pathname === '/servicio-pausado') return false
   return !/\.[a-z0-9]+$/i.test(pathname)
 }

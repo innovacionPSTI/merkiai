@@ -302,8 +302,11 @@ export const blockSchemas: Record<string, BlockSchema> = {
       filter_value: { label: 'Valor del filtro', type: 'text', storage: 'settings', help: 'Opcional. Solo se muestran registros cuyo campo coincida.' },
       layout: {
         label: 'Presentación', type: 'select', storage: 'settings', default: 'grid',
-        options: [{ value: 'grid', label: 'Rejilla' }, { value: 'list', label: 'Lista' }],
+        options: [{ value: 'grid', label: 'Rejilla' }, { value: 'list', label: 'Lista' }, { value: 'calendar', label: 'Calendario mensual (usa el campo fecha)' }],
       },
+      // HU-340 · filtros visibles para el visitante (p. ej. tipo de documento, dependencia).
+      facets: { label: 'Filtros para el visitante (claves)', type: 'text', storage: 'settings', help: 'Opcional. Hasta 4 claves de campos separadas por coma. Ej: tipo, dependencia, estado' },
+      end_date_field: { label: 'Campo fecha de fin (clave)', type: 'text', storage: 'settings', help: 'Opcional, para el calendario. Ej: fecha_fin' },
     },
   },
 

@@ -224,6 +224,7 @@ function RecordsManager({ collection, onError }: { collection: Collection; onErr
   const tx = useTx()
   const [items, setItems] = useState<CollectionItem[]>([])
   const [editing, setEditing] = useState<CollectionItem | 'new' | null>(null)
+  const [importing, setImporting] = useState(false) // HU-340
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/cms/collection-items?collection_key=${encodeURIComponent(collection.key)}`)
@@ -254,9 +255,11 @@ function RecordsManager({ collection, onError }: { collection: Collection; onErr
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <button onClick={() => setImporting(true)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Importar CSV</T></button>
         <button onClick={() => setEditing('new')} className="rounded-lg bg-brand-primary text-brand-cream px-4 py-2 text-sm hover:bg-brand-dark"><T>+ Nuevo registro</T></button>
       </div>
+      {importing && <CsvImport collection={collection} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void load() }} />}
       {editing !== null && (
         <RecordForm
           fields={collection.fields}
@@ -331,6 +334,56 @@ function RecordForm({ fields, initial, onCancel, onSave }: {
         <button onClick={() => onSave(form, 'published')} className="rounded-lg bg-brand-primary text-brand-cream px-4 py-2 text-sm hover:bg-brand-dark"><T>Publicar</T></button>
         <button onClick={() => onSave(form, 'draft')} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Guardar borrador</T></button>
         <button onClick={onCancel} className="text-sm text-slate-400 hover:text-slate-600 px-2"><T>Cancelar</T></button>
+      </div>
+    </div>
+  )
+}
+
+// ── HU-340 · importación masiva por CSV ──────────────────────────────────────
+function CsvImport({ collection, onClose, onDone }: { collection: Collection; onClose: () => void; onDone: () => void }) {
+  const tx = useTx()
+  const [csv, setCsv] = useState('')
+  const [name, setName] = useState('')
+  const [publish, setPublish] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ created: number; errors: Array<{ line: number; message: string }>; unknown: string[]; missingRequired: string[] } | null>(null)
+  const [error, setError] = useState('')
+  const headers = collection.fields.map((f) => f.label).join(',')
+  const template = () => {
+    const blob = new Blob([`\uFEFF${headers}\n`], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${collection.key}-plantilla.csv`; a.click(); URL.revokeObjectURL(a.href)
+  }
+  const run = async () => {
+    setBusy(true); setError(''); setResult(null)
+    const r = await fetch('/api/admin/cms/collection-items/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ collection_key: collection.key, csv, publish }) })
+    const d = await r.json().catch(() => ({}))
+    setBusy(false)
+    if (!r.ok) { setError(d.error ?? tx('No se pudo importar')); return }
+    setResult(d)
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-slate-800"><T>Importar registros desde CSV</T></h3>
+        <button type="button" onClick={template} className="text-xs text-brand-primary underline"><T>Descargar plantilla</T></button>
+      </div>
+      <p className="text-xs text-slate-500">{tx('La primera fila son los encabezados (nombre del campo o su clave): {h}. Acepta separador coma o punto y coma, fechas AAAA-MM-DD o DD/MM/AAAA y, en relaciones, el nombre del registro relacionado. Máximo 2000 filas.', { h: headers })}</p>
+      <label className="block text-xs font-medium text-slate-600"><T>Archivo CSV</T>
+        <input type="file" accept=".csv,text/csv" className="mt-1 block text-sm" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setName(f.name); void f.text().then(setCsv) }} />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> <T>Publicar los registros importados</T></label>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {result && (
+        <div className="space-y-1 text-xs" role="status">
+          <p className="text-emerald-700">{tx('{n} registro(s) creados.', { n: result.created })}</p>
+          {result.missingRequired.length > 0 && <p className="text-red-600">{tx('Faltan columnas obligatorias: {c}', { c: result.missingRequired.join(', ') })}</p>}
+          {result.unknown.length > 0 && <p className="text-amber-700">{tx('Columnas ignoradas: {c}', { c: result.unknown.join(', ') })}</p>}
+          {result.errors.length > 0 && <ul className="max-h-40 overflow-auto text-red-600">{result.errors.map((e) => <li key={`${e.line}-${e.message}`}>{tx('Línea {l}: {m}', { l: e.line, m: e.message })}</li>)}</ul>}
+        </div>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={result?.created ? onDone : onClose} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700">{result ? tx('Cerrar') : tx('Cancelar')}</button>
+        {!result && <button type="button" disabled={busy || !csv} onClick={() => void run()} className="rounded-lg bg-brand-primary px-4 py-1.5 text-sm text-brand-cream disabled:opacity-50">{busy ? tx('Importando…') : name ? tx('Importar «{f}»', { f: name }) : tx('Importar')}</button>}
       </div>
     </div>
   )

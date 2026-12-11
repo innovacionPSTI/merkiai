@@ -22,7 +22,7 @@ import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 import AIPageDialog from './AIPageDialog'
 
-interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null; access?: string; publish_at?: string | null; unpublish_at?: string | null }
+interface PageOption { key: string; label: string; slug: string; style?: unknown; page_type?: string; enabled?: boolean; meta_title?: string | null; meta_description?: string | null; show_in_footer?: boolean; og_image_url?: string | null; access?: string; access_groups?: number[] | null; publish_at?: string | null; unpublish_at?: string | null }
 
 // HU-350 AC-2 · etiquetas de tipo de página para el filtro de la lista.
 // HU-378 · <input type="datetime-local"> trabaja en hora local sin zona.
@@ -1021,7 +1021,9 @@ export default function ConstructorClient({
                             <option value="public">{tx('Todo el público')}</option>
                             <option value="authenticated">{tx('Solo usuarios con sesión')}</option>
                             <option value="members">{tx('Solo miembros con membresía activa')}</option>
+                            <option value="groups">{tx('Solo ciertos grupos')}</option>
                           </select>
+                          {cur.access === 'groups' && <PageGroupsPicker value={cur.access_groups ?? []} onChange={(ids) => savePageMeta({ access_groups: ids })} />}
                           <p className="text-[11px] text-slate-400 mt-1"><T>Las páginas privadas no aparecen en buscadores ni en el buscador del sitio.</T></p>
                         </div>
                       )}
@@ -1268,5 +1270,24 @@ export default function ConstructorClient({
         ] : []}
       />
     </div>
+  )
+}
+
+/** E23 · HU-343 · grupos de la intranet que pueden ver la página (Contenido → Intranet). */
+function PageGroupsPicker({ value, onChange }: { value: number[]; onChange: (ids: number[]) => void }) {
+  const [groups, setGroups] = useState<Array<{ id: number; name: string }> | null>(null)
+  useEffect(() => { void fetch('/api/admin/portal/groups').then((r) => (r.ok ? r.json() : { groups: [] })).then((d) => setGroups(d.groups ?? [])) }, [])
+  if (!groups) return null
+  if (!groups.length) return <p className="text-[11px] text-amber-700 mt-1"><T>Crea primero un grupo en Contenido → Intranet.</T></p>
+  return (
+    <fieldset className="mt-2 space-y-1">
+      <legend className="text-[11px] text-slate-500"><T>Grupos que pueden verla</T></legend>
+      {groups.map((g) => (
+        <label key={g.id} className="flex items-center gap-2 text-xs text-slate-700">
+          <input type="checkbox" checked={value.includes(g.id)} onChange={(e) => onChange(e.target.checked ? [...value, g.id] : value.filter((x) => x !== g.id))} /> {g.name}
+        </label>
+      ))}
+      {!value.length && <p className="text-[11px] text-amber-700"><T>Sin grupos marcados nadie puede verla.</T></p>}
+    </fieldset>
   )
 }

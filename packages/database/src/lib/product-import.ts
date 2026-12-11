@@ -180,7 +180,7 @@ export function productsToCsv(products: ExportProduct[]): string {
 // ── CSV parser (RFC4180 básico: comillas, comas y saltos dentro de comillas) ──
 
 /** Divide un texto CSV en filas de celdas. Tolera comillas dobles y CRLF. */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, delimiter = ','): string[][] {
   const rows: string[][] = []
   let row: string[] = []
   let field = ''
@@ -197,7 +197,7 @@ export function parseCsv(text: string): string[][] {
       } else field += c
     } else if (c === '"') {
       inQuotes = true
-    } else if (c === ',') {
+    } else if (c === delimiter) {
       row.push(field); field = ''
     } else if (c === '\n' || c === '\r') {
       if (c === '\r' && s[i + 1] === '\n') i++  // CRLF

@@ -95,9 +95,15 @@ const es = {
       count: '{n} resultados para «{q}»', empty: 'No encontramos resultados para «{q}».',
       kind_page: 'Página', kind_post: 'Blog', kind_record: 'Contenido', kind_product: 'Producto',
     },
+    collections: {
+      all: 'Todos', filter: 'Filtrar por {f}', results: '{n} resultado(s)', empty: 'No hay resultados con estos filtros.', clear: 'Quitar filtros',
+      prev_month: 'Mes anterior', next_month: 'Mes siguiente', no_events: 'No hay eventos este mes.', weekdays: 'Lun,Mar,Mié,Jue,Vie,Sáb,Dom',
+    },
     intranet: {
       login_title: 'Contenido para usuarios registrados', login_hint: 'Inicia sesión para ver esta página.', login_cta: 'Iniciar sesión',
       members_title: 'Contenido exclusivo para miembros', members_hint: 'Esta página está disponible para quienes tienen una membresía activa.', members_cta: 'Ver membresías',
+      group_title: 'Contenido restringido', group_hint: 'Tu cuenta no tiene acceso a esta página. Si crees que es un error, contacta al administrador del sitio.', home_cta: 'Volver al inicio',
+      file_title: 'Archivo no disponible', file_hint: 'El archivo no existe o tu cuenta no tiene acceso.',
     },
     loyalty: {
       title: 'Mis puntos', balance: '{points} puntos', value: 'Equivalen a {amount} en saldo a favor',

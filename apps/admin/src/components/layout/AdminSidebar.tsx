@@ -150,6 +150,8 @@ const NAV: NavNode[] = [
       { kind: 'leaf', href: '/colecciones', icon: <Icon name="list" />, label: 'Colecciones', section: 'contenido' },
       { kind: 'leaf', href: '/blog',       icon: <Icon name="blog" />,       label: 'Blog',       section: 'blog' },
       // E28 · HU-464 · editor de traducciones (la página explica si hay un solo idioma).
+      // E23 · HU-343 · intranet: grupos de acceso y archivos privados.
+      { kind: 'leaf', href: '/intranet', icon: <Icon name="users" />, label: 'Intranet', section: 'contenido' },
       { kind: 'leaf', href: '/traducciones', icon: <Icon name="domain" />, label: 'Traducciones', section: 'contenido' },
       { kind: 'leaf', href: '/newsletter', icon: <Icon name="newsletter" />, label: 'Newsletter', section: 'newsletter' },
     ],

@@ -13,7 +13,7 @@
  */
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getPageWithSections, canViewPage, normalizePageAccess, hasActiveMembership } from '@merkiai/database'
+import { getPageWithSections, canViewPage, normalizePageAccess, hasActiveMembership, viewerGroupIds } from '@merkiai/database'
 import Link from 'next/link'
 import { stackServerApp } from '@/stack'
 import { getT } from '@/lib/i18n-server'
@@ -78,17 +78,23 @@ export default async function CmsPage({ params }: Props) {
   if (access !== 'public' && !preview) {
     const user = await stackServerApp.getUser().catch(() => null)
     const email = user?.primaryEmail ?? null
-    const gate = canViewPage(access, { signedIn: !!email, activeMember: email && access === 'members' ? await hasActiveMembership(getMachineDb(ctx.tenantId), email) : false })
+    const gate = canViewPage(access, {
+      signedIn: !!email,
+      activeMember: email && access === 'members' ? await hasActiveMembership(getMachineDb(ctx.tenantId), email) : false,
+      groupIds: email && access === 'groups' ? await viewerGroupIds(getMachineDb(ctx.tenantId), ctx.tenantId, email) : [],
+    }, (pageData as { access_groups?: unknown }).access_groups)
     if (!gate.ok) {
       const t = await getT('web.intranet')
       return (
         <div className="bg-brand-cream min-h-screen pt-24 pb-16">
           <div role="status" className="max-w-md mx-auto px-4 sm:px-6 rounded-2xl bg-white p-8 shadow-sm text-center space-y-3">
-            <h1 className="font-display text-brand-primary text-2xl">{t(gate.reason === 'login' ? 'login_title' : 'members_title')}</h1>
-            <p className="font-brand text-sm text-brand-primary/70">{t(gate.reason === 'login' ? 'login_hint' : 'members_hint')}</p>
+            <h1 className="font-display text-brand-primary text-2xl">{t(gate.reason === 'login' ? 'login_title' : gate.reason === 'group' ? 'group_title' : 'members_title')}</h1>
+            <p className="font-brand text-sm text-brand-primary/70">{t(gate.reason === 'login' ? 'login_hint' : gate.reason === 'group' ? 'group_hint' : 'members_hint')}</p>
             {gate.reason === 'login'
               ? <Link href={`/login?returnTo=${encodeURIComponent(`/${slug}`)}`} className="inline-block rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream">{t('login_cta')}</Link>
-              : <Link href="/membresias" className="inline-block rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream">{t('members_cta')}</Link>}
+              : gate.reason === 'group'
+                ? <Link href="/" className="inline-block rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream">{t('home_cta')}</Link>
+                : <Link href="/membresias" className="inline-block rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream">{t('members_cta')}</Link>}
           </div>
         </div>
       )

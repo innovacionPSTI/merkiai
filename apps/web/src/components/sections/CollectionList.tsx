@@ -8,10 +8,12 @@
  */
 import Link from 'next/link'
 import {
-  resolveBlockFields, resolveCollectionList,
+  resolveBlockFields, resolveCollectionList, listCollectionItems,
   type SectionLike, type Collection, type CollectionItem,
 } from '@merkiai/database'
+import { parseFacetKeys, buildFacets, type CollectionViewItem } from '@merkiai/database/blocks'
 import { getRequestCatalogDb } from '@/lib/tenant-db'
+import CollectionBrowser from './CollectionBrowser'
 
 function pickImage(collection: Collection, it: CollectionItem): string | null {
   const f = collection.fields.find((x) => x.type === 'image' && typeof it.data?.[x.key] === 'string' && it.data[x.key])
@@ -35,18 +37,44 @@ export default async function CollectionList({
   const db = await getRequestCatalogDb().catch(() => null)
   if (!db) return null
 
+  // HU-340 · calendario y filtros para el visitante: se resuelve un conjunto amplio
+  // (el calendario navega por meses) y se filtra en el cliente.
+  const facetKeys = parseFacetKeys(f.facets)
+  const isCalendar = f.layout === 'calendar'
+  const browse = isCalendar || facetKeys.length > 0
   const { collection, items } = await resolveCollectionList(db, {
     collectionKey,
-    limit: Number(f.limit) || 6,
+    limit: browse ? 500 : Number(f.limit) || 6,
     orderBy: (f.order_by as 'recent' | 'oldest' | 'title' | 'manual' | 'date_asc' | 'date_desc') ?? 'recent',
     filterField: (f.filter_field as string) ?? null,
     filterValue: (f.filter_value as string) ?? null,
     dateField: (f.date_field as string) ?? null,
-    onlyUpcoming: f.only_upcoming === true,
+    onlyUpcoming: !isCalendar && f.only_upcoming === true,
   }).catch(() => ({ collection: null, items: [] }))
 
   if (!collection || items.length === 0) return null
   const title = (f.title as string) || collection.label
+
+  if (browse) {
+    const dateKey = (f.date_field as string)?.trim() || collection.fields.find((x) => x.type === 'date')?.key || ''
+    const endKey = (f.end_date_field as string)?.trim() || ''
+    const asDate = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
+    const view: CollectionViewItem[] = items.map((it) => ({
+      id: it.id, slug: it.slug, title: it.title, image: pickImage(collection, it), excerpt: pickExcerpt(collection, it),
+      date: dateKey ? asDate(it.data?.[dateKey]) : null, endDate: endKey ? asDate(it.data?.[endKey]) : null,
+      values: Object.fromEntries(facetKeys.map((k) => [k, it.data?.[k] == null ? '' : String(it.data[k])])),
+    }))
+    // Etiquetas de las relaciones (p. ej. dependencia): título del registro relacionado.
+    const relationLabels: Record<string, Record<string, string>> = {}
+    for (const key of facetKeys) {
+      const field = collection.fields.find((x) => x.key === key && x.type === 'relation' && x.relationTo)
+      if (!field) continue
+      const rel = await listCollectionItems(db, { collectionKey: field.relationTo!, onlyPublished: true }).catch(() => [])
+      relationLabels[key] = Object.fromEntries(rel.flatMap((r) => [[r.slug, r.title ?? r.slug], [String(r.id), r.title ?? r.slug]]))
+    }
+    const layout = isCalendar ? 'calendar' : f.layout === 'list' ? 'list' : 'grid'
+    return <CollectionBrowser title={title} collectionKey={collectionKey} items={view} facets={buildFacets(collection.fields, view, facetKeys, relationLabels)} layout={layout} />
+  }
   const isList = f.layout === 'list'
 
   return (

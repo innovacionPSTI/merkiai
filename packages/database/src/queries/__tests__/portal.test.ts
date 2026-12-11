@@ -1,4 +1,4 @@
-import { canViewPage, normalizePageAccess, normalizeQuery, makeExcerpt, scoreResult, rankResults, recordText, searchSite, PORTAL_COLLECTION_TEMPLATES, getPortalTemplate } from '../portal'
+import { canViewPage, normalizePageAccess, parseEmailList, detectPrivateFileType, safeFileName, normalizeQuery, makeExcerpt, scoreResult, rankResults, recordText, searchSite, PORTAL_COLLECTION_TEMPLATES, getPortalTemplate } from '../portal'
 import { normalizeFields } from '../collections'
 
 describe('acceso por página (HU-343)', () => {
@@ -110,5 +110,27 @@ describe('listado por fecha (HU-377)', () => {
     expect(r.map((x) => x.slug)).toEqual(['cerca', 'lejano'])
     expect(applyDateWindow(items, { dateField: 'fecha', order: 'desc' })[0].slug).toBe('lejano')
     expect(applyDateWindow(items, {})).toBe(items)
+  })
+})
+
+describe('HU-343 · grupos y archivos privados', () => {
+  it('páginas por grupo: con sesión y en al menos uno de los grupos; sin grupos, nadie', () => {
+    expect(canViewPage('groups', { signedIn: false, activeMember: false, groupIds: [1] }, [1])).toEqual({ ok: false, reason: 'login' })
+    expect(canViewPage('groups', { signedIn: true, activeMember: false, groupIds: [2] }, [1, 3])).toEqual({ ok: false, reason: 'group' })
+    expect(canViewPage('groups', { signedIn: true, activeMember: false, groupIds: [3] }, [1, 3])).toEqual({ ok: true })
+    expect(canViewPage('groups', { signedIn: true, activeMember: false, groupIds: [1] }, null)).toEqual({ ok: false, reason: 'group' })
+    expect(normalizePageAccess('groups')).toBe('groups')
+  })
+  it('lista de correos: normaliza, quita repetidos y separa inválidos', () => {
+    expect(parseEmailList('Ana@X.co, ana@x.co\nluis@y.org; malo')).toEqual({ emails: ['ana@x.co', 'luis@y.org'], invalid: ['malo'] })
+  })
+  it('tipo real por bytes y nombre seguro', () => {
+    const enc = (s: string) => new Uint8Array([...s].map((c) => c.charCodeAt(0)))
+    expect(detectPrivateFileType(enc('%PDF-1.7'), 'x.pdf')).toBe('application/pdf')
+    expect(detectPrivateFileType(new Uint8Array([0x50, 0x4b, 3, 4, 0]), 'acta.docx')).toMatch(/wordprocessingml/)
+    expect(detectPrivateFileType(new Uint8Array([0x50, 0x4b, 3, 4, 0]), 'virus.exe')).toBeNull()
+    expect(detectPrivateFileType(enc('<html>'), 'x.html')).toBeNull()
+    expect(detectPrivateFileType(enc('a,b\n1,2'), 'datos.csv')).toBe('text/csv')
+    expect(safeFileName('../../Acta Consejo Nº 3 (final).pdf')).toBe('Acta-Consejo-No-3-final-.pdf')
   })
 })
