@@ -821,7 +821,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como dueño, quiero que nadie pueda emparejar una caja de mi tienda adivinando códigos, aunque la URL de la caja sea la misma para todas las tiendas.
 
-**Estimación:** S (3 puntos) · **Módulo:** `POST /api/pos/pair` + límites + estado de la caja · **Estado:** 🔲 Pendiente (propuesta v359; mensajes genéricos ya hechos en v359)
+**Estimación:** S (3 puntos) · **Módulo:** `POST /api/pos/pair` + límites + estado de la caja · **Estado:** ✅ Hecho (v360) — tope por tienda 30/15 min desde cualquier IP con alerta y auditoría `pos.pairing_locked`, falla cerrada, aprobación opcional (`pos_settings.approve_new_devices`, estado `awaiting_approval`, e17/116)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -834,7 +834,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como dueño, quiero cambiar el rol de un cajero y limitar en qué sedes puede entrar, sin tener que borrarlo y crearlo de nuevo.
 
-**Estimación:** S (2 puntos) · **Módulo:** Punto de venta → Cajeros (la API y la columna `location_ids` ya existen) · **Estado:** 🔲 Pendiente
+**Estimación:** S (2 puntos) · **Módulo:** Punto de venta → Cajeros (la API y la columna `location_ids` ya existen) · **Estado:** ✅ Hecho (v360) — «Editar» en Cajeros (nombre, rol, sedes); la réplica ya filtra por sede
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -846,7 +846,7 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 > Como tienda que no lleva inventario por sede, quiero apartar productos con anticipo desde la caja igual que una tienda con inventario por sede.
 
-**Estimación:** S (3 puntos) · **Módulo:** `handleLayaway` (reserva sobre el stock de la variante cuando no hay `stock_item` por sede) · **Estado:** 🔲 Pendiente
+**Estimación:** S (3 puntos) · **Módulo:** `handleLayaway` (reserva sobre el stock de la variante cuando no hay `stock_item` por sede) · **Estado:** ✅ Hecho (v360) — reserva idempotente por línea (`receivable_lines.variant_reserved`, e17/117); sin existencias la caja rechaza el apartado
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

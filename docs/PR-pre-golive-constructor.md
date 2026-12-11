@@ -42,6 +42,9 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 18 | `e17/113_pos_store_value.sql` | Medios «saldo a favor» y «tarjeta de regalo» en la caja | después de la 52 y la 112 |
 | 19 | `e17/114_pos_settings.sql` | Configuración del punto de venta por tienda | después de la 110 |
 | 20 | `e17/115_pos_shift_seller.sql` | Conteo a ciegas, cierre con supervisor y asesores sin PIN | después de la 114 |
+| 21 | `e17/116_pos_pairing_guard.sql` | Aprobación opcional de cajas nuevas (estado «pendiente de aprobación») | después de la 110 y la 114 |
+| 22 | `e17/117_layaway_variant_reserve.sql` | Apartados de productos sin inventario por sede (reserva sobre la variante) | después de la 76 |
+| 23 | `e17/118_portal_intranet.sql` | Intranet: grupos de acceso, páginas por grupo, archivos privados y bucket privado | después de la 77 y la 95 |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -95,3 +98,8 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - **Turnos, asesores y modificadores (HU-489…491):** activar conteo a ciegas y cierre con supervisor → en la caja, «Cambio de turno» (pide supervisor, oculta el esperado, abre el siguiente turno y bloquea) → crear un asesor sin PIN y elegirlo en una venta → producto con modificadores (Operaciones) → venderlo con «Grande + queso» y ver el recibo, la comanda y el kardex del ítem del modificador.
 - **Caja en inglés (HU-492):** en la caja, Ajustes → Idioma → English → vender, cerrar caja y revisar recibo e interfaz en inglés.
 - **Desemparejar (HU-493):** con la caja cerrada, en la caja Ajustes → «Desemparejar este equipo» (PIN de supervisor) → vuelve a «Emparejar esta caja»; en el panel la caja figura «Sin emparejar», se genera un código nuevo y, tras emparejar, el siguiente tiquete continúa la numeración. Probar también «Desemparejar» desde el panel con un turno abierto (pide confirmar).
+- **Emparejamiento endurecido (HU-494):** en Configuración del POS activar «Aprobar las cajas nuevas» → emparejar una caja: muestra «Caja pendiente de aprobación» y el tablero lo alerta → «Aprobar» en Cajas → la caja pasa a la pantalla de PIN sola. Con más de 30 intentos fallidos en 15 min (desde cualquier IP) el emparejamiento se bloquea y aparece la alerta en el tablero.
+- **Editar cajeros (HU-495):** Cajeros → «Editar»: cambiar rol (a asesor quita el PIN; de asesor a cajero lo pide), limitar a una sede y verificar que en una caja de otra sede ya no aparece tras sincronizar.
+- **Apartados sin inventario por sede (HU-496):** en una tienda sin inventario por sede, apartar desde la caja → el stock del producto baja; anular el apartado → vuelve; saldarlo → queda entregado sin descontar de nuevo. Sin existencias, la caja rechaza el apartado.
+- **Intranet (HU-343):** Contenido → Intranet: crear «Docentes» con un correo de prueba, limitar una página a ese grupo en el Constructor y verificar con y sin ese correo; subir un PDF privado, copiar el enlace `/archivos/…` y comprobar que sin sesión pide iniciar sesión, con un usuario sin acceso responde «Archivo no disponible» y con acceso descarga.
+- **Portal (HU-340):** crear la colección «Eventos» desde plantilla, bloque «Listado de colección» con presentación «Calendario mensual» y navegar meses; en «Normativa» usar «Filtros para el visitante: tipo, estado»; importar un CSV de directorio (plantilla descargable) con un error a propósito y ver el reporte por línea.
