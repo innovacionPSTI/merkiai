@@ -201,6 +201,8 @@ async function route(request: NextRequest, reqHeaders: Headers): Promise<NextRes
     else activeLocale = lr.locale
     if (activeLocale) reqHeaders.set('x-locale', activeLocale)
   }
+  // E23 · HU-341 · ruta interna (tras quitar el prefijo de idioma) para resolver el sub-portal en el layout.
+  reqHeaders.set('x-pathname', pathname.slice(0, 300))
 
   // Rutas inmunes al modo mantenimiento
   const bypassMaintenance =
@@ -320,6 +322,7 @@ export async function middleware(request: NextRequest) {
   reqHeaders.set('x-nonce', nonce)
   // HU-463/462 · `x-locale` lo fija SOLO el middleware (nunca el cliente).
   reqHeaders.delete('x-locale')
+  reqHeaders.delete('x-pathname')
   reqHeaders.set('Content-Security-Policy', csp)
   const res = withCors(request, await route(request, reqHeaders))
   res.headers.set('Content-Security-Policy', csp)

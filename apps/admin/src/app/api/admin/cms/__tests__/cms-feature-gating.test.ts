@@ -4,6 +4,8 @@
  * HU-359 · AC-2 — bloques que el plan puede apagar: crear un `partial_ref` o un
  * `collection_list` se rechaza (403) solo si el plan apaga la capacidad.
  */
+// E23 · HU-341 · el alcance por sub-portal se prueba en lib/__tests__/subportal-scope.test.ts.
+jest.mock('@/lib/subportal-scope', () => ({ scopeOf: async () => null, guardPage: async () => null, guardPublish: async () => null }))
 jest.mock('@/lib/auth', () => ({ getAdminUser: jest.fn(async () => ({ id: 'u1', email: 'a@b.co', role: 'super_admin', tenantId: 't1' })) }))
 const insert = jest.fn(() => ({ select: () => ({ single: async () => ({ data: { id: 9 }, error: null }) }) }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({ from: () => ({ insert }) }) }))

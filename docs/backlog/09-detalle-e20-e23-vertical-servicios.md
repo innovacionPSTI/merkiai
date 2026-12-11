@@ -235,7 +235,15 @@
 
 > Varios sub-portales bajo un mismo dominio (p. ej. facultades), con navegación jerárquica de varios niveles y herencia de plantilla/tema.
 
-**Estado:** 🔲 Horizonte — ADR en borrador: `docs/adr/ADR-012-sub-portales.md` (recomienda prefijo de ruta; 5 preguntas abiertas para el dueño).
+**Estado:** ✅ Hecho (v361) — ADR-012 aceptado (ruta, un nivel, publicación directa o con aprobación por sub-portal, analítica por sub-portal, función y límite parametrizables en planes). Migración e17/119.
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Crear | En Contenido → Sub-portales el administrador crea un sub-portal con nombre y dirección (`/ingenieria`); se valida contra rutas del sistema, idiomas, colecciones y páginas; respeta `max_subportales` del plan y crea la portada en borrador y regiones propias vacías |
+| AC-2 | Sitio | `/<sub>` y `/<sub>/<página>` muestran el menú, encabezado/pie (si tienen bloques), color y logo del sub-portal, con enlace al portal principal; lo no definido se hereda |
+| AC-3 | Editores | Un gestor asignado por correo solo ve y edita las páginas, bloques y menú de su sub-portal (Constructor, Navegación y API) |
+| AC-4 | Publicación | Por sub-portal: directa (el editor publica) o con aprobación (el editor envía a aprobación y el administrador aprueba/rechaza; no se edita en vivo una página publicada) |
+| AC-5 | Analítica | Visitas por sub-portal y páginas más vistas (7/30/90 días), sin datos personales; el editor ve solo las de su sub-portal |
 
 > **Dimensionamiento (v322):** ya existen navegación jerárquica con profundidad por plan (`max_niveles_nav`, HU-367), estilo por página (HU-253) y multi-dominio por tienda (HU-279). **Falta** el concepto de *sub-portal*: un ámbito por prefijo de ruta (`/facultad-x/…`) con su propia navegación, región de encabezado/pie y tema heredado del portal raíz, y permisos de edición por sub-portal (editor de facultad). Toca el enrutamiento del storefront, el resolver de chrome (StoreShell), roles del panel y el sitemap → se decide en un ADR (prefijo de ruta vs. subdominio por sub-portal, herencia de tema, alcance de roles) antes de implementar. Estimación: L-XL.
 

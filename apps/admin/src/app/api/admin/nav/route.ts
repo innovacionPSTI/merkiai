@@ -3,7 +3,11 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
-import { listNavItemsResult, insertNavItem, patchNavItem, removeNavItem } from '@merkiai/database'
+import { listNavItemsResult, insertNavItem, patchNavItem, removeNavItem, navItemSubportal } from '@merkiai/database'
+import { scopeOf } from '@/lib/subportal-scope'
+
+/** E23 · HU-341 · ¿el ámbito (sub-portal o raíz = null) está permitido para el usuario? */
+const inScope = (scope: string[] | null, key: string | null | undefined) => scope === null || (!!key && scope.includes(key))
 
 /**
  * HU-367 AC-3 / HU-369 · niveles de navegación por plan (`max_niveles_nav`):
@@ -24,7 +28,8 @@ export async function GET() {
     const supabase = getAdminDb(adminUser.tenantId)
     const { data, error } = await listNavItemsResult(supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    return NextResponse.json(data)
+    const scope = await scopeOf(supabase, adminUser)
+    return NextResponse.json(scope ? ((data ?? []) as Array<{ subportal_key?: string | null }>).filter((n) => inScope(scope, n.subportal_key)) : data)
   } catch {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
@@ -36,7 +41,9 @@ export async function POST(req: NextRequest) {
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     const body = await req.json()
     const { label, href, enabled, order_index, parent_id } = body
+    const subportalKey = typeof body.subportal_key === 'string' && body.subportal_key ? body.subportal_key : null
     if (!label) return NextResponse.json({ error: 'label requerido' }, { status: 400 })
+    if (!inScope(await scopeOf(getAdminDb(adminUser.tenantId), adminUser), subportalKey)) return NextResponse.json({ error: 'Solo puedes editar el menú de tu sub-portal.' }, { status: 403 })
     const depthDenied = await navDepthDenied(adminUser.tenantId, parent_id)
     if (depthDenied) return NextResponse.json({ error: depthDenied, code: 'limit', key: LIMITS.MAX_NAV_DEPTH }, { status: 403 })
 
@@ -48,7 +55,8 @@ export async function POST(req: NextRequest) {
         enabled: enabled ?? true,
         order_index: order_index ?? 0,
         parent_id: parent_id ?? null,
-      }, supabase)
+        subportal_key: subportalKey,
+      } as never, supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data, { status: 201 })
   } catch {
@@ -67,6 +75,8 @@ export async function PATCH(req: NextRequest) {
     if (depthDenied) return NextResponse.json({ error: depthDenied, code: 'limit', key: LIMITS.MAX_NAV_DEPTH }, { status: 403 })
 
     const supabase = getAdminDb(adminUser.tenantId)
+    const scope = await scopeOf(supabase, adminUser)
+    if (scope && (!inScope(scope, await navItemSubportal(supabase, adminUser.tenantId, Number(id))) || ('subportal_key' in fields && !inScope(scope, fields.subportal_key)))) return NextResponse.json({ error: 'Solo puedes editar el menú de tu sub-portal.' }, { status: 403 })
     const { data, error } = await patchNavItem(id, { ...fields, updated_at: new Date().toISOString() }, supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data)
@@ -84,6 +94,8 @@ export async function DELETE(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'id requerido' }, { status: 400 })
 
     const supabase = getAdminDb(adminUser.tenantId)
+    const scope = await scopeOf(supabase, adminUser)
+    if (scope && !inScope(scope, await navItemSubportal(supabase, adminUser.tenantId, Number(id)))) return NextResponse.json({ error: 'Solo puedes editar el menú de tu sub-portal.' }, { status: 403 })
     const { error } = await removeNavItem(Number(id), supabase)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ ok: true })

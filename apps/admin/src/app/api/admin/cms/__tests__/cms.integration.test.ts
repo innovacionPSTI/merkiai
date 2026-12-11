@@ -14,6 +14,8 @@
 // Factories explícitas para evitar que Jest evalúe los módulos reales
 // (@stackframe/stack y jose son ESM-only e incompatibles con el runner de Jest)
 
+// E23 · HU-341 · el alcance por sub-portal se prueba en lib/__tests__/subportal-scope.test.ts.
+jest.mock('@/lib/subportal-scope', () => ({ scopeOf: async () => null, guardPage: async () => null, guardPublish: async () => null }))
 jest.mock('@/lib/auth', () => ({
   getAdminUser: jest.fn(),
 }))

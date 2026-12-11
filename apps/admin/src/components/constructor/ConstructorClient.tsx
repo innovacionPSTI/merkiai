@@ -93,6 +93,9 @@ export default function ConstructorClient({
   siteConfig,
   siteBlueprints = false,
   blueprints = [],
+  subportals = [],
+  defaultSubportal = null,
+  scoped = false,
 }: {
   pages: PageOption[]; initialPageKey: string; initialTemplate: string
   features?: ConstructorFeatures
@@ -100,6 +103,10 @@ export default function ConstructorClient({
   // HU-373 (admin) · estructuras de sitio seleccionables (solo con `site_blueprints`)
   siteBlueprints?: boolean
   blueprints?: Array<{ key: string; label: string; description?: string }>
+  /** E23 · HU-341 · sub-portales donde se pueden crear páginas (scoped = editor de sub-portal). */
+  subportals?: Array<{ key: string; label: string; slug: string }>
+  defaultSubportal?: string | null
+  scoped?: boolean
 }) {
   const tx = useTx()
   const [pageKey, setPageKey] = useState(initialPageKey)
@@ -132,7 +139,7 @@ export default function ConstructorClient({
   // HU-364 · modales de marca (reemplazan prompt/confirm nativos).
   const [confirmState, setConfirmState] = useState<null | { title: string; message?: ReactNode; danger?: boolean; confirmLabel?: string; onConfirm: () => void }>(null)
   const [promptState, setPromptState] = useState<null | { title: string; fields: import('@merkiai/ui').PromptField[]; submitLabel?: string; validate?: (v: Record<string, string>) => string | null; onSubmit: (v: Record<string, string>) => void }>(null)
-  const [newPage, setNewPage] = useState<null | { type: string; label: string; slug: string; seed: boolean }>(null) // wizard Nueva página
+  const [newPage, setNewPage] = useState<null | { type: string; label: string; slug: string; seed: boolean; subportal: string }>(null) // wizard Nueva página
   const [advOpen, setAdvOpen] = useState(false) // HU-365 · menú "···" de acciones avanzadas
   const [pageSettingsOpen, setPageSettingsOpen] = useState(false) // HU-365 AC-3 · drawer Ajustes de página
   const [navOpen, setNavOpen] = useState(false) // HU-367 · drawer Navegación
@@ -211,17 +218,24 @@ export default function ConstructorClient({
   function slugify(s: string) { return s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') }
 
   // HU-364 · "Nueva página" → wizard de marca (paso 1 tipo, paso 2 nombre/URL).
-  function openNewPage() { setNewPage({ type: 'content', label: '', slug: '', seed: true }) }
+  function openNewPage() { setNewPage({ type: 'content', label: '', slug: '', seed: true, subportal: defaultSubportal ?? (scoped ? subportals[0]?.key ?? '' : '') }) }
+  // E23 · HU-341 · clave y ruta de la página nueva según su ámbito (raíz o sub-portal).
+  function newPageIds(n: { label: string; slug: string; subportal: string }) {
+    const base = slugify(n.slug) || slugify(n.label)
+    const sp = subportals.find((x) => x.key === n.subportal)
+    return sp ? { key: `${sp.key}--${base || `pagina-${Date.now()}`}`, slug: `${sp.slug}/${base}`, subportal_key: sp.key } : { key: base, slug: base, subportal_key: null }
+  }
   async function doCreatePage() {
     if (!newPage) return
     const label = newPage.label.trim()
-    const slug = (newPage.slug.trim() || slugify(label)).replace(/^\//, '')
-    const key = slugify(slug) || `pagina-${Date.now()}`
+    const ids = newPageIds(newPage)
+    const slug = ids.slug
+    const key = ids.key || `pagina-${Date.now()}`
     const type = newPage.type
     const seedTypes = newPage.seed ? (PAGE_TYPE_SEED[type] ?? []) : []
     const res = await fetch('/api/admin/cms/pages', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, label, slug, page_type: type, enabled: false, show_in_footer: false }),
+      body: JSON.stringify({ key, label, slug, page_type: type, enabled: false, show_in_footer: false, ...(ids.subportal_key ? { subportal_key: ids.subportal_key } : {}) }),
     })
     if (!res.ok) { setTplMsg((await res.json().catch(() => ({}))).error || 'No se pudo crear la página'); return }
     // HU-374 · siembra la estructura de arranque del tipo (opt-out = "en blanco").
@@ -277,7 +291,16 @@ export default function ConstructorClient({
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key: pageKey, enabled }),
     })
-    if (!res.ok) { setTplMsg((await res.json().catch(() => ({}))).error || 'No se pudo actualizar el estado'); return }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}))
+      // E23 · HU-341 · sub-portal con aprobación: el editor envía la página a aprobación.
+      if (d.code === 'approval_required' && enabled) {
+        const r2 = await fetch('/api/admin/cms/pages', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: pageKey, review_requested: true }) })
+        setTplMsg(r2.ok ? tx('Enviada a aprobación: el administrador la revisará y la publicará ✓') : (d.error || 'No se pudo enviar a aprobación'))
+        return
+      }
+      setTplMsg(d.error || 'No se pudo actualizar el estado'); return
+    }
     setPageList((ps) => ps.map((p) => (p.key === pageKey ? { ...p, enabled } : p)))
     setTplMsg(enabled ? tx("Página publicada ✓") : tx("Página pasada a borrador ✓"))
     bump()
@@ -1239,7 +1262,7 @@ export default function ConstructorClient({
           },
           {
             title: 'Nombre y URL',
-            canAdvance: !!newPage.label.trim() && !pageList.some((p) => p.key === (slugify(newPage.slug) || slugify(newPage.label))),
+            canAdvance: !!newPage.label.trim() && !pageList.some((p) => p.key === newPageIds(newPage).key) && (!scoped || !!newPage.subportal),
             content: (
               <div className="space-y-3">
                 <div>
@@ -1252,9 +1275,18 @@ export default function ConstructorClient({
                   <input value={newPage.slug} onChange={(e) => setNewPage((n) => n && ({ ...n, slug: e.target.value }))}
                     placeholder={slugify(newPage.label) || 'mi-pagina'}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-xs" />
-                  <p className="text-[11px] text-slate-400 mt-0.5"><T>Se usará /</T>{slugify(newPage.slug) || slugify(newPage.label) || 'mi-pagina'}<T>. Nace como borrador.</T></p>
+                  <p className="text-[11px] text-slate-400 mt-0.5"><T>Se usará /</T>{newPageIds(newPage).slug || 'mi-pagina'}<T>. Nace como borrador.</T></p>
                 </div>
-                {pageList.some((p) => p.key === (slugify(newPage.slug) || slugify(newPage.label))) && newPage.label.trim() && (
+                {subportals.length > 0 && (
+                  <div>
+                    <label htmlFor="np-subportal" className="text-xs text-slate-500 block mb-1"><T>Sub-portal</T></label>
+                    <select id="np-subportal" value={newPage.subportal} onChange={(e) => setNewPage((n) => n && ({ ...n, subportal: e.target.value }))} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                      {!scoped && <option value="">{tx('Portal principal')}</option>}
+                      {subportals.map((sp) => <option key={sp.key} value={sp.key}>{sp.label} (/{sp.slug})</option>)}
+                    </select>
+                  </div>
+                )}
+                {pageList.some((p) => p.key === newPageIds(newPage).key) && newPage.label.trim() && (
                   <p className="text-xs text-red-500"><T>Ya existe una página con esa clave.</T></p>
                 )}
                 {/* HU-374 · sembrar la estructura típica del tipo (si la hay) */}

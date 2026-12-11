@@ -1,6 +1,6 @@
 # ADR-012 · Sub-portales dentro de un sitio (HU-341)
 
-> **Estado:** Borrador para revisión (dic-2026). **No implementar** hasta que el dueño decida las preguntas abiertas (§7).
+> **Estado:** ✅ Aceptado (dic-2026) e implementado en v361 (HU-341). Decisiones del dueño en §7; implementación en §9.
 > **Épica:** E23 · Portal institucional. **Relacionado:** navegación jerárquica con profundidad por plan (HU-367, `max_niveles_nav`), regiones de encabezado/pie (HU-372), estilo por página (HU-253/352), intranet por página (HU-343, `pages.access`), multi-dominio (HU-279), roles del panel (`apps/admin/src/lib/roles.ts`), Cloudflare for SaaS (ADR-008 §5).
 
 ---
@@ -86,14 +86,24 @@ La regla es **sobrescritura parcial**: un sub-portal solo define lo que cambia (
 
 ## 7. Preguntas para el dueño
 
-1. ¿Prefijo de ruta (A), subdominio (B) o ambos (C)?
-2. ¿Un solo nivel de sub-portal o anidados (facultad → programa)? Recomendación: un nivel en la primera versión.
-3. ¿Los editores de sub-portal pueden **publicar** o solo dejar en borrador para aprobación del admin?
-4. ¿La analítica (E22) debe separarse por sub-portal desde el inicio?
-5. ¿Qué planes lo incluyen y con qué límite de sub-portales?
+1. ¿Prefijo de ruta (A), subdominio (B) o ambos (C)? → **Prefijo de ruta (A) inicialmente.**
+2. ¿Un solo nivel de sub-portal o anidados? → **Un nivel en la primera versión.**
+3. ¿Los editores publican o dejan en borrador para aprobación? → **Ambas, configurable por sub-portal** (`publish_mode`: directa / con aprobación).
+4. ¿La analítica se separa por sub-portal desde el inicio? → **Sí.**
+5. ¿Qué planes lo incluyen y con qué límite? → **Parametrizable en los planes**: función `subportales` y límite `max_subportales` en el catálogo de entitlements.
 
 ## 8. Consecuencias
 
 - **Positivas:** habilita el vertical institucional sin un tenant por facultad (evita duplicar catálogo, usuarios y facturación); reutiliza regiones, estilo por página, intranet y colecciones.
 - **A vigilar:** choques de slug con rutas del sistema; complejidad del RLS por editor; la herencia de tema debe probarse visualmente (regresión de marca).
 - **Estimación:** L–XL (3 a 5 iteraciones), en este orden: modelo de datos y enrutamiento → chrome y tema → navegación y Constructor por ámbito → permisos por editor → entitlements.
+
+## 9. Implementación (v361 · HU-341, migración e17/119)
+
+- **Modelo:** `subportals` (clave = prefijo, un nivel, `publish_mode`, `style` parcial con acento y logo, `enabled`), `subportal_editors` (correos), `pages.subportal_key` + `review_requested_at/by`, `nav_items.subportal_key`, `page_view_daily` + RPC `page_view_hit`. Todo nulo por defecto: el portal raíz no cambia. Al crear un sub-portal se crean su portada (borrador, `/<slug>`) y sus regiones de encabezado y pie (vacías → se heredan las del raíz). El prefijo no se cambia después de creado (evita enlaces rotos); se valida contra rutas del sistema, idiomas, colecciones y páginas raíz.
+- **Enrutamiento:** el middleware deja la ruta interna (sin idioma) en `x-pathname`; `getSubportalContext()` resuelve el sub-portal por el primer segmento. La portada es la página con slug `<sub>`; sus páginas tienen slug `<sub>/<página>` y se sirven por `/[slug]/[item]` con prioridad sobre las colecciones.
+- **Chrome y tema:** `StoreShell` usa el menú del sub-portal (si no tiene, el del raíz), sus regiones si tienen bloques, su logo y nombre en la barra, su acento (variables CSS, misma forma que `pages.style`) y un enlace «← portal principal».
+- **Permisos:** el editor es un usuario del panel con rol de gestor cuyo correo figura en `subportal_editors`; administradores y gestores sin asignación ven todo. La API del CMS (páginas, bloques, ítems), la de navegación y el Constructor filtran y validan el ámbito (`lib/subportal-scope.ts`). El JWT del panel nunca llega al navegador, así que la capa de API es la frontera (RLS por editor queda como refuerzo futuro).
+- **Aprobación:** en modo `approval`, el editor no publica ni edita en vivo una página publicada; «Publicar» envía la página a aprobación (`review_requested`) y el administrador la aprueba o rechaza en Contenido → Sub-portales → Por aprobar.
+- **Analítica:** cada vista de página suma un contador diario por ruta y sub-portal (sin cookies ni datos personales; límite por IP). Informe por sub-portal con páginas más vistas (7/30/90 días); el editor ve solo los suyos.
+- **Pendiente (siguientes versiones):** subdominio por sub-portal (opción C), sub-portales anidados, buscador del sitio filtrable por sub-portal y RLS por editor.

@@ -45,6 +45,7 @@ Todas idempotentes; **ninguna probada aún en Postgres real** → correr primero
 | 21 | `e17/116_pos_pairing_guard.sql` | Aprobación opcional de cajas nuevas (estado «pendiente de aprobación») | después de la 110 y la 114 |
 | 22 | `e17/117_layaway_variant_reserve.sql` | Apartados de productos sin inventario por sede (reserva sobre la variante) | después de la 76 |
 | 23 | `e17/118_portal_intranet.sql` | Intranet: grupos de acceso, páginas por grupo, archivos privados y bucket privado | después de la 77 y la 95 |
+| 24 | `e17/119_subportals.sql` | Sub-portales: ámbitos con ruta, editores, aprobación, menú por ámbito y visitas por sub-portal | después de la 06 |
 | — | `platform/16_vertical_servicios.sql` | Plan/preset Servicios (BD de plataforma) | |
 
 Las anteriores de esta rama (e17/90–95) ya se verificaron en Postgres real.
@@ -103,3 +104,4 @@ Sin los pasos 3–4, en producción la IA responde `not_approved` y todo funcion
 - **Apartados sin inventario por sede (HU-496):** en una tienda sin inventario por sede, apartar desde la caja → el stock del producto baja; anular el apartado → vuelve; saldarlo → queda entregado sin descontar de nuevo. Sin existencias, la caja rechaza el apartado.
 - **Intranet (HU-343):** Contenido → Intranet: crear «Docentes» con un correo de prueba, limitar una página a ese grupo en el Constructor y verificar con y sin ese correo; subir un PDF privado, copiar el enlace `/archivos/…` y comprobar que sin sesión pide iniciar sesión, con un usuario sin acceso responde «Archivo no disponible» y con acceso descarga.
 - **Portal (HU-340):** crear la colección «Eventos» desde plantilla, bloque «Listado de colección» con presentación «Calendario mensual» y navegar meses; en «Normativa» usar «Filtros para el visitante: tipo, estado»; importar un CSV de directorio (plantilla descargable) con un error a propósito y ver el reporte por línea.
+- **Sub-portales (HU-341):** activar «Sub-portales» (y su límite) en el plan desde la consola → Contenido → Sub-portales → crear «Ingeniería» (/ingenieria) → editar y publicar su portada en el Constructor (filtrado por el sub-portal) → en Navegación elegir «Ingeniería» y crear su menú → abrir /ingenieria y una página /ingenieria/… (menú propio, color, «← portal»). Asignar un gestor como editor y comprobar que solo ve ese sub-portal; con «Con aprobación», «Publicar» lo envía a «Por aprobar» y el administrador lo aprueba. Revisar Visitas.
