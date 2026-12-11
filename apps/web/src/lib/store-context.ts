@@ -13,7 +13,8 @@
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { MissingTenantContextError, resolveFeature, FEATURES } from '@merkiai/tenancy'
-import { getStoreConfig, getFooterPages, getNavTree, getActiveTheme } from '@merkiai/database'
+import { headers } from 'next/headers'
+import { getStoreConfig, getFooterPages, getNavTree, getActiveTheme, listSubportals, subportalForPath, type Subportal } from '@merkiai/database'
 import { getRequestCatalogDb } from './tenant-db'
 import { resolveTenant } from './tenant-context'
 
@@ -53,3 +54,21 @@ export async function requireStoreContext(): Promise<StoreContext> {
     throw e
   }
 }
+
+/**
+ * E23 · HU-341 · sub-portal de la petición (por el primer segmento de la ruta,
+ * que el middleware deja en `x-pathname`) con su menú; sin sub-portal → null.
+ * Si el sub-portal aún no tiene menú propio, se usa el del portal principal.
+ */
+export const getSubportalContext = cache(async (): Promise<{ subportal: Subportal; navItems: StoreContext['navItems'] } | null> => {
+  const ctx = await getStoreContext().catch(() => null)
+  if (!ctx || !resolveFeature(ctx.entitlements, FEATURES.SUBPORTALS)) return null
+  const path = (await headers()).get('x-pathname')
+  if (!path || path === '/') return null
+  const list = await listSubportals(ctx.db, { onlyEnabled: true }).catch(() => [])
+  const key = subportalForPath(path, list)
+  const subportal = key ? list.find((x) => x.key === key) ?? null : null
+  if (!subportal) return null
+  const own = await getNavTree(ctx.db, subportal.key).catch(() => [])
+  return { subportal, navItems: own.length ? own : ctx.navItems }
+})

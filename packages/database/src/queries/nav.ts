@@ -25,7 +25,7 @@ export type UpdateNavItemInput = Partial<CreateNavItemInput>
  * - Cada ítem top-level tiene children[] con sus hijos en orden
  * Solo incluye ítems enabled = true.
  */
-export async function getNavTree(db: Db): Promise<NavItemWithChildren[]> {
+export async function getNavTree(db: Db, subportalKey: string | null = null): Promise<NavItemWithChildren[]> {
   const supabase = db
   const { data, error } = await supabase
     .from('nav_items')
@@ -34,7 +34,9 @@ export async function getNavTree(db: Db): Promise<NavItemWithChildren[]> {
     .order('order_index')
 
   if (error) throw error
-  const items = (data ?? []) as NavItem[]
+  // E23 · HU-341 · un menú por ámbito: raíz (sin sub-portal) o el del sub-portal.
+  // Se filtra en memoria para no depender de la columna antes de la migración e17/119.
+  const items = ((data ?? []) as Array<NavItem & { subportal_key?: string | null }>).filter((i) => (i.subportal_key ?? null) === subportalKey) as NavItem[]
 
   // Construir árbol: primero top-level, luego asignar hijos
   const topLevel = items.filter((i) => i.parent_id === null)

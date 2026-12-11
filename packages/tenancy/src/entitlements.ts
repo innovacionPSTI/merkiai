@@ -169,6 +169,8 @@ export const FEATURES = {
   POS: 'pos',
   /** E25 · HU-424 · servicio en sala (mesas, comandas, propinas, división). */
   POS_DINEIN: 'pos_sala',
+  /** E23 · HU-341 · sub-portales con ruta, menú, encabezado/pie, tema y editores propios. */
+  SUBPORTALS: 'subportales',
 } as const
 
 /** Claves de límite (cuantitativas; null = ilimitado). */
@@ -192,6 +194,8 @@ export const LIMITS = {
   MAX_NAV_DEPTH: 'max_niveles_nav',
   /** E28 · HU-461 · versiones de idioma (locales) publicables en la tienda. */
   MAX_LANGUAGES: 'max_idiomas',
+  /** E23 · HU-341 · sub-portales del sitio. */
+  MAX_SUBPORTALS: 'max_subportales',
 } as const
 
 export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
@@ -229,6 +233,7 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: FEATURES.SITE_BLUEPRINTS,   kind: 'feature', label: 'Estructuras de sitio',   description: 'Elegir entre estructuras de sitio (blueprints) por plan.', default: false },
   { key: FEATURES.MARKETS,           kind: 'feature', label: 'Mercados',              description: 'Vender en varios mercados (países) con su propia configuración de idiomas, precios y dominio.', default: false },
   { key: FEATURES.MULTI_CURRENCY,    kind: 'feature', label: 'Multimoneda',           description: 'Vender cada mercado en su moneda: precios locales (lista o tasa fija), IVA por país y reportes por moneda. Requiere mercados.', default: false },
+  { key: FEATURES.SUBPORTALS,        kind: 'feature', label: 'Sub-portales',          description: 'Portales dentro del sitio (p. ej. facultades) con su ruta, menú, encabezado/pie, tema, editores y analítica propios.', default: false },
   { key: LIMITS.PRODUCTS,             kind: 'limit', label: 'Productos',            description: 'Máximo de productos publicables.',        default: null },
   { key: LIMITS.USERS,                kind: 'limit', label: 'Usuarios del panel',   description: 'Máximo de usuarios del admin.',           default: null },
   { key: LIMITS.CATEGORIES,           kind: 'limit', label: 'Categorías',           description: 'Máximo de categorías.',                   default: null },
@@ -243,6 +248,7 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: LIMITS.MAX_MEDIA_MB,         kind: 'limit', label: 'Almacenamiento de medios (MB)', description: 'Tamaño máximo de la biblioteca de medios.', default: null },
   { key: LIMITS.MAX_NAV_DEPTH,        kind: 'limit', label: 'Niveles de navegación', description: 'Niveles permitidos en el menú (1 = sin subelementos).', default: null },
   // E28 · el plan base incluye 1 idioma (comportamiento histórico). es-CO y en-US cuentan como 2.
+  { key: LIMITS.MAX_SUBPORTALS,       kind: 'limit', label: 'Sub-portales',          description: 'Máximo de sub-portales del sitio (requiere la función Sub-portales).', default: null },
   { key: LIMITS.MAX_LANGUAGES,        kind: 'limit', label: 'Idiomas',               description: 'Versiones de idioma publicables (cada variante regional cuenta: es-CO y es-MX son 2).', default: 1 },
 ]
 

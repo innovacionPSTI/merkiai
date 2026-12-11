@@ -151,6 +151,8 @@ const NAV: NavNode[] = [
       { kind: 'leaf', href: '/blog',       icon: <Icon name="blog" />,       label: 'Blog',       section: 'blog' },
       // E28 · HU-464 · editor de traducciones (la página explica si hay un solo idioma).
       // E23 · HU-343 · intranet: grupos de acceso y archivos privados.
+      // E23 · HU-341 · sub-portales (facultades…), gated por la función `subportales`.
+      { kind: 'leaf', href: '/subportales', icon: <Icon name="grid" />, label: 'Sub-portales', section: 'contenido' },
       { kind: 'leaf', href: '/intranet', icon: <Icon name="users" />, label: 'Intranet', section: 'contenido' },
       { kind: 'leaf', href: '/traducciones', icon: <Icon name="domain" />, label: 'Traducciones', section: 'contenido' },
       { kind: 'leaf', href: '/newsletter', icon: <Icon name="newsletter" />, label: 'Newsletter', section: 'newsletter' },
@@ -221,7 +223,7 @@ function navKey(node: { label: string; href?: string }): string {
   return GROUP_KEYS[node.label] ?? node.label
 }
 
-function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, priceLists: boolean, quotes: boolean, multiLocation: boolean, receivables = false, pos = false): NavNode[] {
+function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, priceLists: boolean, quotes: boolean, multiLocation: boolean, receivables = false, pos = false, subportals = false): NavNode[] {
   const hidden = new Set<string>()
   // HU-368 · con el Constructor disponible, "Páginas" (/contenido) se retira; sin
   // él, se conserva "Páginas" como editor de respaldo (cero regresión por plan).
@@ -241,6 +243,7 @@ function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, 
   if (!receivables) hidden.add('/cartera')
   // E25 · «Punto de venta» se gatea por la feature `pos`.
   if (!pos) hidden.add('/pos')
+  if (!subportals) hidden.add('/subportales')
   if (hidden.size === 0) return NAV
   return NAV.map((node) => {
     if (node.kind === 'group') {
@@ -281,9 +284,9 @@ function getActiveGroupId(nodes: NavNode[], pathname: string): string | null {
 
 // ── Componente principal ─────────────────────────────────────────────────────
 
-interface Props { role: AdminRole; allowedSections?: AdminSection[]; pageBuilder?: boolean; collections?: boolean; inventory?: boolean; priceLists?: boolean; quotes?: boolean; multiLocation?: boolean; receivables?: boolean; pos?: boolean }
+interface Props { role: AdminRole; allowedSections?: AdminSection[]; pageBuilder?: boolean; collections?: boolean; inventory?: boolean; priceLists?: boolean; quotes?: boolean; multiLocation?: boolean; receivables?: boolean; pos?: boolean; subportals?: boolean }
 
-export default function AdminSidebar({ role, allowedSections: allowedSectionsProp, pageBuilder, collections, inventory, priceLists, quotes, multiLocation, receivables, pos }: Props) {
+export default function AdminSidebar({ role, allowedSections: allowedSectionsProp, pageBuilder, collections, inventory, priceLists, quotes, multiLocation, receivables, pos, subportals }: Props) {
   const tx = useTx()
   const pathname = usePathname()
   const app = useStackApp()
@@ -301,7 +304,8 @@ export default function AdminSidebar({ role, allowedSections: allowedSectionsPro
   const mlEnabled = multiLocation ?? false
   const rcEnabled = receivables ?? false
   const posEnabled = pos ?? false
-  const nav = useMemo(() => navFor(pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled), [pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled])
+  const spEnabled = subportals ?? false
+  const nav = useMemo(() => navFor(pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled, spEnabled), [pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled, spEnabled])
 
   // Drawer móvil
   const [drawerOpen, setDrawerOpen] = useState(false)

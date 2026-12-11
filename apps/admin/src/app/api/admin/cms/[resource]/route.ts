@@ -16,6 +16,8 @@ import { getAdminDb } from '@/lib/admin-db'
 import { validateSectionPayload, validateItemByItemType } from '@/lib/section-validation'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS, FEATURES, featureDeniedMessage } from '@/lib/entitlements'
 import { recordPageRevision, resolveRevisionPage, type RevisionTarget } from '@/lib/page-revisions'
+import { scopeOf, guardPage, guardPublish } from '@/lib/subportal-scope'
+import { requestPageReview, pageSubportal } from '@merkiai/database'
 import { seedDefaultFormFields } from '@merkiai/database'
 import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, getCmsPage, updateCmsRow, deleteCmsRow, normalizeSchedule, type SchedulablePage } from '@merkiai/database'
 
@@ -114,6 +116,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
   const { data, error } = await listCmsRows(supabase, config.table, filter)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  // E23 · HU-341 · el editor de sub-portal solo lista las páginas de su ámbito.
+  if (resource === 'pages') {
+    const scope = await scopeOf(supabase, adminUser!)
+    if (scope) return NextResponse.json(((data ?? []) as Array<{ subportal_key?: string | null }>).filter((p) => !!p.subportal_key && scope.includes(p.subportal_key)))
+  }
   return NextResponse.json(data ?? [])
 }
 
@@ -157,6 +164,24 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
   const now = new Date().toISOString()
   const supabase = getAdminDb(adminUser!.tenantId)
+
+  // E23 · HU-341 · alcance del editor de sub-portal: páginas nuevas solo en su
+  // ámbito; bloques e ítems solo en páginas de su ámbito.
+  const scope = await scopeOf(supabase, adminUser!)
+  if (scope) {
+    const denied = resource === 'pages'
+      ? (await guardPage(supabase, adminUser!, scope, null, typeof body.subportal_key === 'string' ? body.subportal_key : null))
+        ?? (body.enabled === true ? await guardPublish(supabase, adminUser!, scope, body.subportal_key) : null)
+      : await guardPage(supabase, adminUser!, scope, await resolveRevisionPage(supabase, revisionTarget(resource, body, null)))
+    if (denied) return denied
+    if (resource !== 'pages') {
+      const pk = await resolveRevisionPage(supabase, revisionTarget(resource, body, null))
+      const page = pk ? await pageSubportal(supabase, adminUser!.tenantId, pk) : null
+      if (page?.enabled && await guardPublish(supabase, adminUser!, scope, page.subportalKey)) {
+        return NextResponse.json({ error: 'La página está publicada y este sub-portal publica con aprobación: pásala a borrador para editarla y envíala de nuevo a aprobación.', code: 'approval_required' }, { status: 403 })
+      }
+    }
+  }
 
   // HU-359 · límite de páginas por plan (regla de negocio, fail-open: sin
   // control-plane/entitlements no bloquea). Aplica al alta de páginas, sea desde
@@ -216,6 +241,30 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const now = new Date().toISOString()
   const supabase = getAdminDb(adminUser!.tenantId)
 
+  // E23 · HU-341 · alcance del editor y publicación con aprobación.
+  const scope = await scopeOf(supabase, adminUser!)
+  if (scope) {
+    const pageKey = resource === 'pages' ? String(resolvedPk) : await resolveRevisionPage(supabase, revisionTarget(resource, null, resolvedPk))
+    const denied = await guardPage(supabase, adminUser!, scope, pageKey, resource === 'pages' && 'subportal_key' in fields ? (fields.subportal_key as string | null) : undefined)
+    if (denied) return denied
+    if (pageKey) {
+      const page = await pageSubportal(supabase, adminUser!.tenantId, pageKey)
+      // «Enviar a aprobación»: única acción de publicación del editor en modo aprobación.
+      if (resource === 'pages' && fields.review_requested === true) {
+        await requestPageReview(supabase, adminUser!.tenantId, pageKey, adminUser!.email)
+        return NextResponse.json({ ok: true, review_requested: true })
+      }
+      const publishing = resource === 'pages' && (fields.enabled === true || ('publish_at' in fields && fields.publish_at))
+      // Una página publicada en modo aprobación no se edita en vivo: se pasa a borrador o se pide al administrador.
+      const editingLive = resource !== 'pages' && page.enabled
+      if (publishing || editingLive) {
+        const pub = await guardPublish(supabase, adminUser!, scope, page.subportalKey)
+        if (pub) return editingLive ? NextResponse.json({ error: 'La página está publicada y este sub-portal publica con aprobación: pásala a borrador para editarla y envíala de nuevo a aprobación.', code: 'approval_required' }, { status: 403 }) : pub
+      }
+    }
+  }
+  if (resource === 'pages') delete (fields as Record<string, unknown>).review_requested
+
   // HU-378 · ventana de publicación de la página: fechas válidas y fin > inicio.
   if (resource === 'pages' && ('publish_at' in fields || 'unpublish_at' in fields)) {
     const { data: current } = await getCmsPage(supabase, String(resolvedPk))
@@ -274,6 +323,13 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   const resolvedPk = config.pkNumeric ? Number(pkValue) : pkValue
   const supabase = getAdminDb(adminUser!.tenantId)
+  // E23 · HU-341 · el editor de sub-portal solo borra en su ámbito.
+  const scope = await scopeOf(supabase, adminUser!)
+  if (scope) {
+    const pageKey = resource === 'pages' ? String(resolvedPk) : await resolveRevisionPage(supabase, revisionTarget(resource, null, resolvedPk))
+    const denied = await guardPage(supabase, adminUser!, scope, pageKey)
+    if (denied) return denied
+  }
   // HU-127: la página se resuelve ANTES de borrar (después ya no existe la fila).
   const revisionPage = resource === 'pages' ? null : await resolveRevisionPage(supabase, revisionTarget(resource, null, resolvedPk))
   const { error } = await deleteCmsRow(supabase, config.table, { field: config.pk, value: resolvedPk })

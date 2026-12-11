@@ -23,6 +23,7 @@ import SectionRenderer from '@/components/sections/SectionRenderer'
 import { groupSectionsIntoRows, cellSpanClass, cellResponsiveClasses } from '@/lib/section-rows'
 import PreviewBanner from '@/components/PreviewBanner'
 import { formatDate as i18nFormatDate } from '@merkiai/i18n'
+import CmsPage, { generateMetadata as cmsMetadata } from '../page'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,6 +41,8 @@ function firstByType(fields: CollectionField[], data: Record<string, unknown>, t
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, item } = await params
+  // E23 · HU-341 · página de un sub-portal (`/<sub-portal>/<página>`): tiene prioridad sobre la colección.
+  if (await isSubportalPage(slug, item)) return cmsMetadata({ params: Promise.resolve({ slug: `${slug}/${item}` }) })
   const db = await getRequestCatalogDb()
   const coll = await getCollection(slug, db).catch(() => null)
   if (!coll) return {}
@@ -63,7 +66,23 @@ function formatDate(v: string): string {
   return Number.isNaN(d.getTime()) ? v : i18nFormatDate(d, { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
+/**
+ * E23 · HU-341 · ¿`/<slug>/<item>` es una página de sub-portal? (prefijo de un
+ * sub-portal activo y una página con esa ruta; en preview también borradores).
+ */
+async function isSubportalPage(slug: string, item: string): Promise<boolean> {
+  const ctx = await getStoreContext().catch(() => null)
+  if (!ctx) return false
+  const preview = await isPreviewMode()
+  const page = await getPageWithSections(`${slug}/${item}`, !preview, preview ? getMachineDb(ctx.tenantId) : ctx.db).catch(() => null)
+  return !!page && !!(page as { subportal_key?: string | null }).subportal_key
+}
+
 export default async function CollectionItemPage({ params }: Props) {
+  {
+    const { slug, item } = await params
+    if (await isSubportalPage(slug, item)) return CmsPage({ params: Promise.resolve({ slug: `${slug}/${item}` }) })
+  }
   const { slug, item } = await params
   const preview = await isPreviewMode()
   const ctx = await getStoreContext().catch(() => null)

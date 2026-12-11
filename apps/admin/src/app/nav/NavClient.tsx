@@ -13,6 +13,8 @@ interface NavItemWithChildren extends NavItem {
 
 interface Props {
   initialItems: NavItem[]
+  /** E23 · HU-341 · ámbito del menú: sub-portal (clave) o null = portal principal. */
+  subportalKey?: string | null
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -53,7 +55,7 @@ function Toggle({ value, onChange }: { value: boolean; onChange: () => void }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-export default function NavClient({ initialItems }: Props) {
+export default function NavClient({ initialItems, subportalKey = null }: Props) {
   const tx = useTx()
   const [items, setItems] = useState<NavItem[]>(initialItems)
   const [saving, setSaving] = useState<number | null>(null)
@@ -174,6 +176,7 @@ export default function NavClient({ initialItems }: Props) {
           enabled: true,
           order_index: maxOrder,
           parent_id: newParentId,
+          ...(subportalKey ? { subportal_key: subportalKey } : {}),
         }),
       })
       const data = await res.json()

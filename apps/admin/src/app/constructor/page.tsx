@@ -8,7 +8,7 @@ import { getOnboardingOptions } from '@/lib/onboarding'
 import { resolveFeature, resolveLimit, featureAllowed, FEATURES, LIMITS } from '@merkiai/tenancy'
 import ConstructorClient from '@/components/constructor/ConstructorClient'
 import { T } from '@merkiai/ui'
-import { listPagesForBuilder, getStoreConfigRow } from '@merkiai/database'
+import { listPagesForBuilder, getStoreConfigRow, listSubportals, subportalScopeFor } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic'
  * `page_builder` del plan (HU-359) **o** el flag técnico legacy `pageBuilder`
  * (graduación sin pérdida de funcionalidad, AC-5). Convive con `/contenido`.
  */
-export default async function ConstructorPage() {
+export default async function ConstructorPage({ searchParams }: { searchParams?: Promise<{ subportal?: string; page?: string }> }) {
+  const sp = (await searchParams) ?? {}
   try {
     await getAdminUser()
   } catch {
@@ -74,7 +75,20 @@ export default async function ConstructorPage() {
     nav_show_auth: (cfg?.nav_show_auth as boolean) ?? true,
     nav_show_wishlist: (cfg?.nav_show_wishlist as boolean) ?? true,
   }
-  const pageOptions = (pages ?? []).map((p) => ({
+  // E23 · HU-341 · sub-portales: el editor de sub-portal solo ve y crea páginas de
+  // su ámbito; `?subportal=` acota la lista (atajo desde Contenido → Sub-portales).
+  const subportalsOn = resolveFeature(entitlements, FEATURES.SUBPORTALS)
+  const [allSubportals, scope] = subportalsOn
+    ? await Promise.all([listSubportals(supabase).catch(() => []), subportalScopeFor(supabase, adminUser.tenantId, adminUser).catch(() => null)])
+    : [[], null]
+  const subportalChoices = allSubportals.filter((x) => !scope || scope.includes(x.key)).map((x) => ({ key: x.key, label: x.label, slug: x.slug }))
+  const focusSubportal = sp.subportal && subportalChoices.some((x) => x.key === sp.subportal) ? sp.subportal : null
+  const visiblePages = (pages ?? []).filter((p) => {
+    const k = (p as { subportal_key?: string | null }).subportal_key ?? null
+    if (scope) return !!k && scope.includes(k)
+    return focusSubportal ? k === focusSubportal : true
+  })
+  const pageOptions = visiblePages.map((p) => ({
     key: p.key as string,
     label: p.label as string,
     slug: (p.slug as string) ?? '',
@@ -88,7 +102,7 @@ export default async function ConstructorPage() {
     access: ((p as { access?: string }).access),
     access_groups: ((p as { access_groups?: number[] | null }).access_groups ?? null),
   }))
-  const initialPageKey = pageOptions.find((p) => p.key === 'home')?.key ?? pageOptions[0]?.key ?? 'home'
+  const initialPageKey = (sp.page && pageOptions.some((p) => p.key === sp.page) ? sp.page : null) ?? pageOptions.find((p) => p.key === 'home')?.key ?? pageOptions[0]?.key ?? 'home'
   const initialTemplate = (cfg?.template as string | undefined) ?? 'default'
 
   return (
@@ -107,7 +121,7 @@ export default async function ConstructorPage() {
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-6 bg-slate-50">
         <div className="max-w-6xl mx-auto">
-          <ConstructorClient pages={pageOptions} initialPageKey={initialPageKey} initialTemplate={initialTemplate} features={constructorFeatures} siteConfig={siteConfig} siteBlueprints={siteBlueprints} blueprints={blueprints} />
+          <ConstructorClient pages={pageOptions} initialPageKey={initialPageKey} initialTemplate={initialTemplate} features={constructorFeatures} siteConfig={siteConfig} siteBlueprints={siteBlueprints} blueprints={blueprints} subportals={subportalChoices} defaultSubportal={focusSubportal} scoped={!!scope} />
         </div>
       </div>
     </div>

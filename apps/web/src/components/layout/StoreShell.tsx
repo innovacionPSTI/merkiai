@@ -12,8 +12,11 @@
 import Navbar from './Navbar'
 import Footer from './Footer'
 import SectionRenderer from '@/components/sections/SectionRenderer'
-import { requireStoreContext } from '@/lib/store-context'
-import { getSectionsWithItems } from '@merkiai/database'
+import { requireStoreContext, getSubportalContext } from '@/lib/store-context'
+import { pageStyleVars } from '@/lib/page-style'
+import PageViewBeacon from '@/components/analytics/PageViewBeacon'
+import Link from 'next/link'
+import { getSectionsWithItems, subportalRegionKey } from '@merkiai/database'
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import { LOCALE_INFO, type Locale } from '@merkiai/i18n'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
@@ -33,18 +36,28 @@ const FOOTER_REGION = 'region_footer'
 
 export default async function StoreShell({ children }: { children: React.ReactNode }) {
   // HU-229: si el host no resuelve a un tenant (modo estricto), 404 limpio.
-  const { config, navItems, footerPages, db, entitlements, ecommerceEnabled } = await requireStoreContext()
+  const { config, navItems: rootNav, footerPages, db, entitlements, ecommerceEnabled } = await requireStoreContext()
+  // E23 · HU-341 · dentro de un sub-portal: su menú, sus regiones (si tienen
+  // bloques), su color de acento y su logo; lo demás se hereda del portal.
+  const sp = await getSubportalContext().catch(() => null)
+  const navItems = sp?.navItems ?? rootNav
 
   // HU-372 · chrome editable por regiones, gated por plan. Solo se consultan las
   // regiones si la feature está activa; si no hay secciones se cae al chrome
   // config-driven (Navbar/Footer) → cero regresión.
   const editableChrome = resolveFeature(entitlements, FEATURES.EDITABLE_CHROME)
-  const [headerSections, footerSections] = editableChrome && db
-    ? await Promise.all([
-        getSectionsWithItems(HEADER_REGION, true, db).catch(() => []),
-        getSectionsWithItems(FOOTER_REGION, true, db).catch(() => []),
-      ])
-    : [[], []]
+  const region = async (root: string, kind: 'header' | 'footer') => {
+    if (sp) {
+      const own = await getSectionsWithItems(subportalRegionKey(kind, sp.subportal.key), true, db!).catch(() => [])
+      if (own.length) return { key: subportalRegionKey(kind, sp.subportal.key), sections: own }
+    }
+    return { key: root, sections: editableChrome ? await getSectionsWithItems(root, true, db!).catch(() => []) : [] }
+  }
+  const [headerRegion, footerRegion] = db
+    ? await Promise.all([region(HEADER_REGION, 'header'), region(FOOTER_REGION, 'footer')])
+    : [{ key: HEADER_REGION, sections: [] }, { key: FOOTER_REGION, sections: [] }]
+  const headerSections = headerRegion.sections
+  const footerSections = footerRegion.sections
   // Anti-recursión: ignora partials anidados dentro de la región.
   const headerBlocks = headerSections.filter((s) => s.section_type !== 'partial_ref')
 
@@ -54,23 +67,33 @@ export default async function StoreShell({ children }: { children: React.ReactNo
   const footerBlocks = footerSections.filter((s) => s.section_type !== 'partial_ref')
   const tc = await getT('common')
 
-  return (
+  const spStyle = sp?.subportal.style.accent ? pageStyleVars({ accent: sp.subportal.style.accent }) : null
+  const shell = (
     <>
       {/* HU-154 · enlace para saltar la navegación (visible al recibir foco por teclado). */}
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-brand-primary focus:px-4 focus:py-2 focus:font-brand focus:text-sm focus:text-brand-cream">
         {tc('skip_to_content')}
       </a>
       {localeOptions.length > 1 && <LocaleSuggest locales={localeOptions} current={currentLocale} />}
+      {/* E23 · HU-341 · visitas por página y sub-portal (agregadas, sin datos personales). */}
+      <PageViewBeacon />
+      {sp && (
+        <div className="bg-brand-dark text-brand-cream/90">
+          <div className="mx-auto max-w-7xl px-4 py-1.5">
+            <Link href="/" className="font-brand text-xs hover:underline">← {config?.store_name ?? '/'}</Link>
+          </div>
+        </div>
+      )}
       {headerBlocks.length > 0 ? (
         <header>
           {headerBlocks.map((s) => (
-            <SectionRenderer key={s.id} section={s} pageKey={HEADER_REGION} whatsappNumber={config?.whatsapp_number} />
+            <SectionRenderer key={s.id} section={s} pageKey={headerRegion.key} whatsappNumber={config?.whatsapp_number} />
           ))}
         </header>
       ) : (
       <Navbar
-        logoUrl={config?.logo_url}
-        storeName={config?.store_name}
+        logoUrl={sp?.subportal.style.logo_url ?? config?.logo_url}
+        storeName={sp?.subportal.label ?? config?.store_name}
         navItems={navItems}
         showCart={ecommerceEnabled && (config?.nav_show_cart ?? true)}
         showAuth={config?.nav_show_auth ?? true}
@@ -81,7 +104,7 @@ export default async function StoreShell({ children }: { children: React.ReactNo
       {footerBlocks.length > 0 ? (
         <footer>
           {footerBlocks.map((s) => (
-            <SectionRenderer key={s.id} section={s} pageKey={FOOTER_REGION} whatsappNumber={config?.whatsapp_number} />
+            <SectionRenderer key={s.id} section={s} pageKey={footerRegion.key} whatsappNumber={config?.whatsapp_number} />
           ))}
         </footer>
       ) : (
@@ -116,4 +139,5 @@ export default async function StoreShell({ children }: { children: React.ReactNo
       )}
     </>
   )
+  return spStyle ? <div style={spStyle}>{shell}</div> : shell
 }
