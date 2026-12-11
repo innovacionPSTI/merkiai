@@ -86,6 +86,7 @@ export default async function ConstructorPage() {
     show_in_footer: ((p as { show_in_footer?: boolean }).show_in_footer ?? false),
     og_image_url: ((p as { og_image_url?: string | null }).og_image_url),
     access: ((p as { access?: string }).access),
+    access_groups: ((p as { access_groups?: number[] | null }).access_groups ?? null),
   }))
   const initialPageKey = pageOptions.find((p) => p.key === 'home')?.key ?? pageOptions[0]?.key ?? 'home'
   const initialTemplate = (cfg?.template as string | undefined) ?? 'default'

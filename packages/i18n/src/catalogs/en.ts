@@ -94,6 +94,8 @@ const en = {
     intranet: {
       login_title: 'Content for registered users', login_hint: 'Sign in to see this page.', login_cta: 'Sign in',
       members_title: 'Members-only content', members_hint: 'This page is available to people with an active membership.', members_cta: 'See memberships',
+      group_title: 'Restricted content', group_hint: 'Your account does not have access to this page. If you think this is a mistake, contact the site administrator.', home_cta: 'Back to home',
+      file_title: 'File not available', file_hint: 'The file does not exist or your account does not have access.',
     },
     loyalty: {
       title: 'My points', balance: '{points} points', value: 'Worth {amount} in store credit',
