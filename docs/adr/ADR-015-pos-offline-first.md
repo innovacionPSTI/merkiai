@@ -240,6 +240,10 @@ Cada fase llega a producción detrás de su feature y con su prueba E2E. La de s
 - **Periféricos:** impresión del navegador o agente local (ESC/POS por HTTP en `localhost`), cajón por agente, lector como teclado o cámara (`BarcodeDetector`).
 - **Pendiente fuera de alcance:** contingencia fiscal con proveedor (HU-166 F2). (El canje de saldo/tarjetas quedó en v355 y la interfaz en inglés en v358.)
 
+### 7.12 Emparejamiento endurecido, cajeros y apartados (v360 · HU-494…496)
+
+`POST /api/pos/pair` aplica dos límites con **falla cerrada**: por IP (10 / 10 min, bloqueo 30 min) y por tienda desde cualquier IP (`pos.pair.tenant`, 30 / 15 min, bloqueo 15 min); al bloquearse registra `pos.pairing_locked` en Auditoría y el tablero lo alerta. Cualquier rechazo responde un único mensaje genérico; el motivo va al log. Con `pos_settings.approve_new_devices` la caja emparejada queda en `awaiting_approval`: `authenticatePosDevice` responde `403 awaiting_approval` (sin datos), la caja muestra una pantalla de espera que consulta sola, y el panel la aprueba (`pos.device_approve`). Cajeros: rol y sedes editables (asesor sin PIN; la réplica ya filtra por `location_ids`). Apartados sin inventario por sede: la línea libre con variante reserva sobre `product_variants.stock`, reclamando `receivable_lines.variant_reserved` para que reservar y liberar sean idempotentes.
+
 ### 7.11 Desemparejar (v359 · HU-493)
 
 Estado `pending` («Sin emparejar») reutilizado: la caja conserva nombre, sede, prefijo y periféricos. La credencial del equipo **no se borra** al desemparejar: `authenticatePosDevice` la reconoce y responde `403 unpaired`, con lo que el equipo borra sus datos igual que con `revoked` (la cola, si la hubiera, se conserva para exportar). Al re-emparejar se emite una credencial nueva. Desde el equipo (`POST /api/pos/device/unpair`) se exige supervisor activo, caja cerrada y cola vacía; desde el panel, turno abierto o pendientes requieren `force`. Solo se emiten códigos para cajas no activas. La réplica trae `ticketSeq` (mayor consecutivo de la caja en `orders.pos_ticket`) para que la numeración continúe en el equipo nuevo.

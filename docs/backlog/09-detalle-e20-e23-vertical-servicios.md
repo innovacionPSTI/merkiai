@@ -227,9 +227,9 @@
 
 > Noticias/eventos, dependencias/facultades, directorios de personas, normativa/documentos como tipos de contenido de primera clase, editables desde el panel.
 
-**Estado:** 🟡 Parcial (v322) — base lista. **Nota:** se apoya en el motor CMS schema-driven; el reto es el **volumen de tipos** y sus relaciones.
+**Estado:** ✅ Hecho (v360) — tipos de portal, calendario, filtros para el visitante, vigencia de normativa e importación CSV. **Nota:** se apoya en el motor CMS schema-driven.
 
-> **Dimensionamiento (v322):** el motor existe — **Colecciones** (HU-353: tipos con campos tipados, relaciones, registros publicados en `/<colección>/<registro>`, plantilla por tipo HU-354, listado dinámico, límites por plan). **Hecho:** `PORTAL_COLLECTION_TEMPLATES` (Noticias, Eventos, Dependencias, Directorio de personas, Normativa y documentos) con sus campos y relaciones (noticia/persona → dependencia); en **Contenido → Colecciones** aparecen como «Plantillas de portal» de un clic. **Pendiente (al priorizar E23):** vistas de calendario de eventos, filtros facetados por campo (tipo de documento, dependencia), versionado/vigencia de normativa, importación masiva por CSV para directorios grandes.
+> **Dimensionamiento (v322):** el motor existe — **Colecciones** (HU-353: tipos con campos tipados, relaciones, registros publicados en `/<colección>/<registro>`, plantilla por tipo HU-354, listado dinámico, límites por plan). **Hecho:** `PORTAL_COLLECTION_TEMPLATES` (Noticias, Eventos, Dependencias, Directorio de personas, Normativa y documentos) con sus campos y relaciones (noticia/persona → dependencia); en **Contenido → Colecciones** aparecen como «Plantillas de portal» de un clic. **v360:** ✅ calendario mensual de eventos (presentación «Calendario mensual» del listado, eventos de varios días), ✅ filtros para el visitante por campo (select, relación por título, texto, sí/no; con conteo), ✅ vigencia de normativa (estado vigente/modificada/derogada, vigente desde/hasta, «modificada o derogada por»), ✅ importación masiva por CSV en Colecciones → Registros (encabezados por etiqueta o clave, «;» o «,», fechas DD/MM/AAAA, relaciones por nombre, errores por línea, límite del plan). **Pendiente:** versionado histórico de cada norma (hoy se registra el estado y quién la modifica, no el historial de textos).
 
 ### HU-341 — Multiportal / sub-portales + navegación jerárquica profunda · E23 *(horizonte)*
 
@@ -251,9 +251,9 @@
 
 > Secciones privadas (intranet), **accesibilidad AA** (exigencia del sector público/educativo) y **multi-idioma** apoyándose en E2·i18n (HU-114).
 
-**Estado:** 🟡 Parcial (v322) — intranet básica hecha; AA e idiomas ya cubiertos por E28/HU-154.
+**Estado:** ✅ Hecho (v360) — intranet por sesión, membresía o grupos, archivos privados; AA e idiomas cubiertos por E28/HU-154.
 
-> **Implementación (v322):** migración **e17/95** `pages.access` (`public` | `authenticated` | `members`). En el Constructor, «Quién puede verla» por página. El storefront exige sesión o **membresía activa/en prueba (E20)**, muestra un aviso con «Iniciar sesión» (vuelve a la página) o «Ver membresías», marca `noindex` y excluye esas páginas del buscador. **Accesibilidad AA**: HU-154/248 (axe en E2E + lint a11y). **Multi-idioma**: E28 (HU-460…468). **Pendiente:** grupos/roles de intranet más finos que «miembro» (p. ej. docentes vs. estudiantes) y archivos privados (hoy los adjuntos de una página privada siguen siendo URLs públicas del bucket).
+> **Implementación (v322):** migración **e17/95** `pages.access` (`public` | `authenticated` | `members`). En el Constructor, «Quién puede verla» por página. El storefront exige sesión o **membresía activa/en prueba (E20)**, muestra un aviso con «Iniciar sesión» (vuelve a la página) o «Ver membresías», marca `noindex` y excluye esas páginas del buscador. **Accesibilidad AA**: HU-154/248 (axe en E2E + lint a11y). **Multi-idioma**: E28 (HU-460…468). **v360:** ✅ grupos de intranet por correo (Contenido → Intranet) y páginas limitadas a grupos («Solo ciertos grupos»; sin grupos, nadie la ve); ✅ archivos privados en un bucket privado, servidos por `/archivos/<id>` con URL firmada de 60 s tras validar sesión, membresía o grupo (404 idéntico si no existe o no hay acceso), e17/118.
 
 ---
 
