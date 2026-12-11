@@ -1,6 +1,6 @@
 import {
   newPosDeviceToken, tenantFromPosToken, newPairingCode, tenantFromPairingCode, validatePin, hashPin, posLimitCheck,
-  normalizePeripherals, summarizePosSales, processPosEvents, isSupportedPosContract, sha256, unpairPosDevice,
+  normalizePeripherals, summarizePosSales, processPosEvents, isSupportedPosContract, sha256, unpairPosDevice, updatePosOperator,
 } from '../pos'
 import { pbkdf2Sync } from 'crypto'
 
@@ -216,5 +216,38 @@ describe('HU-493 · desemparejar caja', () => {
     await expect(unpairPosDevice(fakeDb({ id: 4, status: 'revoked' }, []).db, T, 4)).rejects.toThrow(/revocada/)
     await expect(unpairPosDevice(fakeDb({ id: 4, status: 'pending' }, []).db, T, 4)).rejects.toThrow(/sin emparejar/)
     await expect(unpairPosDevice(fakeDb(null, []).db, T, 4)).rejects.toThrow(/no encontrada/)
+  })
+})
+
+describe('HU-495 · editar cajero', () => {
+  function fakeDb(current: Record<string, unknown> | null) {
+    const updates: Array<Record<string, unknown>> = []
+    const from = () => {
+      const q: Record<string, unknown> = {
+        select: () => q, eq: () => q,
+        maybeSingle: async () => ({ data: current, error: null }),
+        update: (patch: Record<string, unknown>) => { updates.push(patch); return q },
+        then: (res: (v: unknown) => void) => res({ error: null }),
+      }
+      return q
+    }
+    return { db: { from } as never, updates }
+  }
+  it('pasar a asesor borra el PIN', async () => {
+    const f = fakeDb({ pin_hash: 'h' })
+    await updatePosOperator(f.db, T, 1, { role: 'seller' })
+    expect(f.updates[0]).toMatchObject({ role: 'seller', pin_salt: null, pin_hash: null })
+  })
+  it('de asesor a cajero exige PIN', async () => {
+    await expect(updatePosOperator(fakeDb({ pin_hash: null }).db, T, 1, { role: 'cashier' })).rejects.toThrow(/PIN/)
+    const f = fakeDb({ pin_hash: null })
+    await updatePosOperator(f.db, T, 1, { role: 'cashier', pin: '4821' })
+    expect(f.updates[0]).toMatchObject({ role: 'cashier' })
+    expect(typeof f.updates[0].pin_hash).toBe('string')
+  })
+  it('sedes y nombre', async () => {
+    const f = fakeDb({ pin_hash: 'h' })
+    await updatePosOperator(f.db, T, 1, { name: ' Ana ', locationIds: [] })
+    expect(f.updates[0]).toMatchObject({ name: 'Ana', location_ids: null })
   })
 })

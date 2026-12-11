@@ -22,7 +22,7 @@ import { tx, setLocale } from '@/lib/client/i18n'
 
 const SYNC_MS = 30_000
 const REFRESH_MS = 5 * 60_000
-type Phase = 'loading' | 'pair' | 'revoked' | 'lock' | 'main'
+type Phase = 'loading' | 'pair' | 'revoked' | 'awaiting' | 'lock' | 'main'
 type Toast = { msg: string; kind: 'ok' | 'error' } | null
 
 export default function PosApp() {
@@ -43,7 +43,7 @@ export default function PosApp() {
   const [exchange, setExchange] = useState<ExchangeDraft | null>(null)
 
   const decide = useCallback(() => {
-    if (engine.paired) setPhase(operator && keys ? 'main' : 'lock')
+    if (engine.paired) setPhase(engine.awaiting ? 'awaiting' : operator && keys ? 'main' : 'lock')
     else setPhase(engine.pending > 0 ? 'revoked' : 'pair')
   }, [engine, operator, keys])
 
@@ -71,8 +71,9 @@ export default function PosApp() {
     const r = await engine.refresh()
     if (r === 'revoked') { lock(); notify(tx("Esta caja fue revocada desde el panel."), 'error') }
     else if (r === 'unpaired') { lock(); notify(tx("Esta caja se desemparejó desde el panel."), 'error') }
+    else if (r === 'awaiting') setPhase('awaiting')
     else if (r === 'offline') setOnline(false)
-    else if (r === 'ok') setOnline(true)
+    else if (r === 'ok') { setOnline(true); setPhase((p) => (p === 'awaiting' ? 'lock' : p)) }
     bump()
   }, [engine, bump, lock, notify])
 
@@ -110,6 +111,7 @@ export default function PosApp() {
 
   if (phase === 'loading') return <div className="center"><p className="muted">{tx("Cargando caja…")}</p></div>
   if (phase === 'pair') return <PairScreen engine={engine} onPaired={() => { decide(); sync() }} />
+  if (phase === 'awaiting') return <AwaitingScreen onRetry={refresh} />
   if (phase === 'revoked') return <RevokedScreen engine={engine} onDone={() => setPhase('pair')} />
   if (phase === 'lock' || !operator || !keys) {
     return <LockScreen engine={engine} onUnlock={(op, k) => { setOperator(op); setKeys(k); setPhase('main') }} />
@@ -272,6 +274,22 @@ function RevokedScreen({ engine, onDone }: { engine: PosEngine; onDone: () => vo
         {!sups.some((s) => s.role === 'supervisor') && <p className="muted">No hay supervisores guardados en el equipo; contacta al administrador.</p>}
       </div>
       {asking && <SupervisorModal reason="Exportar eventos pendientes de una caja revocada." operators={sups} onDone={(op) => { setAsking(false); if (op) setAuthorized(true) }} />}
+    </div>
+  )
+}
+
+/** HU-494 · la caja quedó emparejada, pero un administrador debe aprobarla en el panel. */
+function AwaitingScreen({ onRetry }: { onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const retry = useCallback(async () => { setBusy(true); try { await onRetry() } finally { setBusy(false) } }, [onRetry])
+  useEffect(() => { const h = setInterval(() => void onRetry(), 20_000); return () => clearInterval(h) }, [onRetry])
+  return (
+    <div className="center">
+      <div className="card narrow col">
+        <h1 style={{ margin: 0, fontSize: 24 }}>{tx("Caja pendiente de aprobación")}</h1>
+        <p className="muted" style={{ margin: 0 }}>{tx("Un administrador debe aprobar esta caja en el panel de la tienda. La pantalla se actualiza sola.")}</p>
+        <button className="btn primary big" disabled={busy} onClick={() => void retry()}>{busy ? tx('Comprobando…') : tx('Comprobar ahora')}</button>
+      </div>
     </div>
   )
 }

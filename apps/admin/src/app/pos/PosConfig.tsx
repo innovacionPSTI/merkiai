@@ -6,7 +6,7 @@ import { T, useTx } from '@merkiai/ui'
 interface Settings {
   maxDiscountPct: number; lockAfterMinutes: number; maxPinAttempts: number; customerRetentionMonths: number
   receiptHeader: string | null; receiptFooter: string; tipPercents: number[]; alertOfflineMinutes: number; alertSessionHours: number
-  blindCount: boolean; closeRequiresSupervisor: boolean
+  blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean
 }
 
 const input = 'mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
@@ -55,6 +55,13 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
             <span><T>Conteo a ciegas</T><span className="block text-xs text-gray-500"><T>El cajero no ve el efectivo esperado: cuenta, registra y solo después ve la diferencia.</T></span></span></label>
           <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={s.closeRequiresSupervisor} disabled={!canEdit} onChange={(e) => set('closeRequiresSupervisor', e.target.checked)} />
             <span><T>El cierre requiere supervisor</T><span className="block text-xs text-gray-500"><T>Cerrar la caja o cambiar de turno pide el PIN de un supervisor, que queda registrado en el arqueo.</T></span></span></label>
+        </div>
+      </div>
+      <div>
+        <h2 className="font-semibold text-gray-800"><T>Seguridad de las cajas</T></h2>
+        <div className="mt-3 space-y-2">
+          <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={!!s.approveNewDevices} disabled={!canEdit} onChange={(e) => set('approveNewDevices', e.target.checked)} />
+            <span><T>Aprobar las cajas nuevas</T><span className="block text-xs text-gray-500"><T>Una caja recién emparejada no recibe el catálogo ni vende hasta que la apruebes en Cajas.</T></span></span></label>
         </div>
       </div>
       <div>

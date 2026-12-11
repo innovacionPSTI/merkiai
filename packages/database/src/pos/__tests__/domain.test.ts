@@ -215,3 +215,19 @@ describe('HU-493 · consecutivo de tiquete', () => {
     expect(ticketSeqOf('C01', 'C01-abc')).toBe(0)
   })
 })
+
+describe('HU-494 · emparejamiento endurecido', () => {
+  it('alerta de caja pendiente de aprobación y de bloqueo del emparejamiento', () => {
+    const a = posAlerts({
+      now: Date.parse('2026-12-10T12:00:00Z'), openSessions: [], closedSessions: [], flaggedOrders: [],
+      devices: [{ id: 3, name: 'Caja 3', status: 'awaiting_approval', lastSeenAt: null, pendingEvents: 0 }],
+      pairingLocks: [{ at: '2026-12-10T10:00:00Z' }, { at: '2026-12-10T11:30:00Z' }],
+    })
+    expect(a.map((x) => x.kind)).toEqual(['device_awaiting', 'pairing_locked'])
+    expect(a[1].message).toContain('2026-12-10 11:30')
+  })
+  it('aprobar cajas nuevas: apagado por defecto y se normaliza', () => {
+    expect(normalizePosSettings(null).approveNewDevices).toBe(false)
+    expect(normalizePosSettings({ approveNewDevices: true }).approveNewDevices).toBe(true)
+  })
+})

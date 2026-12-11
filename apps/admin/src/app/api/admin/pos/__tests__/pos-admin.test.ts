@@ -10,6 +10,7 @@ const mockCreateDevice = jest.fn()
 const mockIssue = jest.fn()
 const mockRevoke = jest.fn()
 const mockUnpair = jest.fn()
+const mockApprove = jest.fn()
 const mockPeriph = jest.fn()
 const mockCreateOp = jest.fn()
 jest.mock('@/lib/pos-guard', () => ({ requirePos: () => mockGuard() }))
@@ -23,6 +24,7 @@ jest.mock('@merkiai/database', () => {
     issuePairingCode: (...a: unknown[]) => mockIssue(...a),
     revokePosDevice: (...a: unknown[]) => mockRevoke(...a),
     unpairPosDevice: (...a: unknown[]) => mockUnpair(...a),
+    approvePosDevice: (...a: unknown[]) => mockApprove(...a),
     setPosDevicePeripherals: (...a: unknown[]) => mockPeriph(...a),
     createPosOperator: (...a: unknown[]) => mockCreateOp(...a),
     listPosOperators: async () => [],
@@ -85,4 +87,11 @@ it('HU-493 · desemparejar: 409 si hay turno abierto, force lo permite y queda a
   expect((await ACT(req('POST', { action: 'unpair', force: true }), { params })).status).toBe(200)
   expect(mockUnpair.mock.calls[1][3]).toEqual({ force: true })
   expect(mockAudit.mock.calls.map((c) => c[1].action)).toEqual(['pos.device_unpair'])
+})
+
+it('HU-494 · aprobar una caja pendiente queda auditado', async () => {
+  mockApprove.mockReset().mockResolvedValue(undefined)
+  expect((await ACT(req('POST', { action: 'approve' }), { params })).status).toBe(200)
+  expect(mockApprove).toHaveBeenCalledWith({}, 't1', 1)
+  expect(mockAudit.mock.calls.map((c) => c[1].action)).toEqual(['pos.device_approve'])
 })

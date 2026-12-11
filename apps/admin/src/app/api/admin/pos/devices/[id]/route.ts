@@ -4,11 +4,12 @@
  *   POST { action: 'revoke' }       → revoca (la caja borra sus datos al contactar)
  *   POST { action: 'unpair', force? } → HU-493 · «Sin emparejar»: conserva nombre, sede y
  *                                      numeración; 409 si hay turno abierto o pendientes
+ *   POST { action: 'approve' }      → HU-494 · aprueba una caja pendiente de aprobación
  *   PATCH { peripherals }           → configuración de periféricos (HU-425)
  */
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { issuePairingCode, revokePosDevice, unpairPosDevice, setPosDevicePeripherals, normalizePeripherals, logAudit } from '@merkiai/database'
+import { issuePairingCode, revokePosDevice, unpairPosDevice, approvePosDevice, setPosDevicePeripherals, normalizePeripherals, logAudit } from '@merkiai/database'
 import { requirePos } from '@/lib/pos-guard'
 
 const idOf = async (p: Promise<{ id: string }>) => { const n = Number((await p).id); return Number.isInteger(n) && n > 0 ? n : null }
@@ -28,6 +29,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (body.action === 'revoke') {
       await revokePosDevice(g.db, g.user.tenantId, id)
       await logAudit(g.db, { tenantId: g.user.tenantId, actorEmail: g.user.email, actorRole: g.user.role, action: 'pos.device_revoke', entity: 'pos_device', entityId: id, summary: 'Caja revocada' })
+      return NextResponse.json({ ok: true })
+    }
+    if (body.action === 'approve') {
+      await approvePosDevice(g.db, g.user.tenantId, id)
+      await logAudit(g.db, { tenantId: g.user.tenantId, actorEmail: g.user.email, actorRole: g.user.role, action: 'pos.device_approve', entity: 'pos_device', entityId: id, summary: 'Caja aprobada' })
       return NextResponse.json({ ok: true })
     }
     if (body.action === 'unpair') {

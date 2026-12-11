@@ -318,9 +318,11 @@ export interface PosAlertInput {
   closedSessions: Array<{ id: number; deviceName: string; closedAt: string; difference: number | null }>
   flaggedOrders: Array<{ id: number; ticket: string | null; flags: string[] }>
   thresholds?: { offlineMinutes?: number; sessionHours?: number; differenceTolerance?: number }
+  /** HU-494 · bloqueos del emparejamiento por exceso de intentos (recientes). */
+  pairingLocks?: Array<{ at: string }>
 }
 
-export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending'; severity: 'warning' | 'critical'; message: string; ref?: number }
+export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending' | 'device_awaiting' | 'pairing_locked'; severity: 'warning' | 'critical'; message: string; ref?: number }
 
 /** Alertas operativas del POS. PURA. */
 export function posAlerts(i: PosAlertInput): PosAlert[] {
@@ -332,7 +334,10 @@ export function posAlerts(i: PosAlertInput): PosAlert[] {
     const seen = d.lastSeenAt ? Date.parse(d.lastSeenAt) : 0
     if (d.status === 'revoked' && d.pendingEvents > 0) out.push({ kind: 'revoked_pending', severity: 'critical', message: `${d.name}: revocada con ${d.pendingEvents} eventos sin sincronizar`, ref: d.id })
     else if (d.status === 'active' && d.pendingEvents > 0 && i.now - seen > offlineMs) out.push({ kind: 'offline_queue', severity: 'critical', message: `${d.name}: ${d.pendingEvents} eventos sin sincronizar`, ref: d.id })
+    else if (d.status === 'awaiting_approval') out.push({ kind: 'device_awaiting', severity: 'warning', message: `${d.name}: emparejada, pendiente de aprobación`, ref: d.id })
   }
+  const lock = (i.pairingLocks ?? []).map((x) => x.at).sort().pop()
+  if (lock) out.push({ kind: 'pairing_locked', severity: 'critical', message: `Emparejamiento bloqueado por exceso de intentos fallidos (${lock.slice(0, 16).replace('T', ' ')}). Revisa Auditoría.` })
   for (const s of i.openSessions) if (i.now - Date.parse(s.openedAt) > sessionMs) out.push({ kind: 'session_open', severity: 'warning', message: `${s.deviceName}: caja abierta desde ${s.openedAt.slice(0, 16).replace('T', ' ')}`, ref: s.id })
   for (const s of i.closedSessions) if (s.difference != null && Math.abs(s.difference) > tol) out.push({ kind: 'cash_difference', severity: 'warning', message: `${s.deviceName}: descuadre de ${s.difference} al cerrar`, ref: s.id })
   for (const o of i.flaggedOrders) {
@@ -570,11 +575,13 @@ export interface PosSettings {
   alertSessionHours: number
   blindCount: boolean
   closeRequiresSupervisor: boolean
+  /** HU-494 · las cajas recién emparejadas esperan aprobación en el panel. */
+  approveNewDevices: boolean
 }
 
 export const DEFAULT_POS_SETTINGS: PosSettings = {
   maxDiscountPct: 10, lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: 12,
-  receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16, blindCount: false, closeRequiresSupervisor: false,
+  receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16, blindCount: false, closeRequiresSupervisor: false, approveNewDevices: false,
 }
 
 /** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
@@ -597,6 +604,7 @@ export function normalizePosSettings(input: Partial<PosSettings> | null | undefi
     alertSessionHours: int(i.alertSessionHours, d.alertSessionHours, 1, 72),
     blindCount: typeof i.blindCount === 'boolean' ? i.blindCount : d.blindCount,
     closeRequiresSupervisor: typeof i.closeRequiresSupervisor === 'boolean' ? i.closeRequiresSupervisor : d.closeRequiresSupervisor,
+    approveNewDevices: typeof i.approveNewDevices === 'boolean' ? i.approveNewDevices : d.approveNewDevices,
   }
 }
 

@@ -11,7 +11,7 @@
 import { createHash, pbkdf2Sync, randomBytes, randomInt } from 'crypto'
 import type { Db } from '../client'
 import { sealCredentials, openCredentials } from '../lib/secret-box'
-import { applyStockForOrder, restoreStockForOrder, restoreStockForLines, getStockForVariants } from '../lib/stock'
+import { applyStockForOrder, restoreStockForOrder, restoreStockForLines, getStockForVariants, type VariantStock as VariantStockRow } from '../lib/stock'
 import { resolveVariantConsumptions } from './sale-ledger'
 import { appendMovement } from './stock-movements'
 import { listMarkets, defaultMarket } from './markets'
@@ -132,7 +132,7 @@ export async function issuePairingCode(db: Db, tenantId: string, deviceId: numbe
   if (!dev) throw new Error('Caja no encontrada.')
   if ((dev as { status: string }).status === 'revoked') throw new Error('La caja está revocada; crea una nueva.')
   // HU-493 · una caja activa se desempareja primero (así el equipo anterior borra sus datos).
-  if ((dev as { status: string }).status === 'active') throw new Error('La caja está emparejada con un equipo; desemparéjala primero.')
+  if (['active', 'awaiting_approval'].includes((dev as { status: string }).status)) throw new Error('La caja está emparejada con un equipo; desemparéjala primero.')
   await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
   const code = newPairingCode(tenantId)
   const expiresAt = new Date(Date.now() + ttlMinutes * 60_000).toISOString()
@@ -171,6 +171,12 @@ export async function unpairPosDevice(db: Db, tenantId: string, deviceId: number
   if (error) throw new Error('No se pudo desemparejar la caja.')
   await t(db).from('pos_pairing_codes').delete().eq('tenant_id', tenantId).eq('device_id', deviceId).is('used_at', null)
   return { ok: true }
+}
+
+/** HU-494 · aprueba una caja emparejada que esperaba aprobación. */
+export async function approvePosDevice(db: Db, tenantId: string, deviceId: number): Promise<void> {
+  const { data } = await t(db).from('pos_devices').update({ status: 'active' }).eq('tenant_id', tenantId).eq('id', deviceId).eq('status', 'awaiting_approval').select('id')
+  if (!data?.length) throw new Error('La caja no está pendiente de aprobación.')
 }
 
 /** ¿El operador es un supervisor activo de la tienda? (autoriza acciones de la caja). */
@@ -230,10 +236,20 @@ export async function createPosOperator(db: Db, tenantId: string, input: { name:
 export async function updatePosOperator(db: Db, tenantId: string, id: number, patch: { name?: string; role?: OperatorRole; pin?: string; active?: boolean; locationIds?: number[] | null }): Promise<void> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
   if (patch.name !== undefined) { const n = patch.name.trim().slice(0, 60); if (n.length < 2) throw new Error('Nombre inválido.'); row.name = n }
-  if (patch.role !== undefined) row.role = patch.role === 'supervisor' ? 'supervisor' : patch.role === 'seller' ? 'seller' : 'cashier'
+  if (patch.role !== undefined) {
+    // HU-495 · cambiar de rol: el asesor no lleva PIN; pasar de asesor a cajero/supervisor lo exige.
+    const role: OperatorRole = patch.role === 'supervisor' ? 'supervisor' : patch.role === 'seller' ? 'seller' : 'cashier'
+    row.role = role
+    if (role === 'seller') Object.assign(row, { pin_salt: null, pin_hash: null })
+    else if (patch.pin === undefined) {
+      const { data: cur } = await t(db).from('pos_operators').select('pin_hash').eq('tenant_id', tenantId).eq('id', id).maybeSingle()
+      if (!cur) throw new Error('Cajero no encontrado.')
+      if (!(cur as { pin_hash: string | null }).pin_hash) throw new Error('Asigna un PIN para este rol.')
+    }
+  }
   if (patch.active !== undefined) row.active = !!patch.active
   if (patch.locationIds !== undefined) row.location_ids = patch.locationIds?.length ? patch.locationIds : null
-  if (patch.pin !== undefined) {
+  if (patch.pin !== undefined && row.role !== 'seller') {
     const bad = validatePin(patch.pin)
     if (bad) throw new Error(bad)
     const salt = randomBytes(16).toString('base64')
@@ -282,7 +298,7 @@ export type PairResult =
   | { ok: true; token: string; device: { id: number; name: string; prefix: string; locationId: number; tenantId: string }; dataKey: string }
   | { ok: false; reason: 'invalid' | 'expired' | 'used' | 'revoked' }
 
-export async function pairPosDevice(db: Db, tenantId: string, code: string, info: { appVersion?: string | null; contract?: number | null }): Promise<PairResult> {
+export async function pairPosDevice(db: Db, tenantId: string, code: string, info: { appVersion?: string | null; contract?: number | null; requireApproval?: boolean }): Promise<PairResult> {
   const { data: pc } = await t(db).from('pos_pairing_codes').select('id, device_id, expires_at, used_at').eq('tenant_id', tenantId).eq('code_hash', sha256(code.trim())).maybeSingle()
   if (!pc) return { ok: false, reason: 'invalid' }
   const p = pc as { id: number; device_id: number; expires_at: string; used_at: string | null }
@@ -295,20 +311,22 @@ export async function pairPosDevice(db: Db, tenantId: string, code: string, info
   const { data: claimed } = await t(db).from('pos_pairing_codes').update({ used_at: new Date().toISOString() }).eq('id', p.id).is('used_at', null).select('id')
   if (!claimed?.length) return { ok: false, reason: 'used' }
   const token = newPosDeviceToken(tenantId)
-  await t(db).from('pos_devices').update({ token_hash: sha256(token), status: 'active', paired_at: new Date().toISOString(), app_version: info.appVersion?.slice(0, 40) ?? null, contract_version: info.contract ?? null }).eq('id', d.id)
+  await t(db).from('pos_devices').update({ token_hash: sha256(token), status: info.requireApproval ? 'awaiting_approval' : 'active', paired_at: new Date().toISOString(), app_version: info.appVersion?.slice(0, 40) ?? null, contract_version: info.contract ?? null }).eq('id', d.id)
   const dek = String(openCredentials(d.data_key).dek ?? '')
   return { ok: true, token, device: { id: d.id, name: d.name, prefix: d.prefix, locationId: d.location_id, tenantId }, dataKey: dek }
 }
 
 export interface AuthedDevice { id: number; name: string; prefix: string; locationId: number; tenantId: string; status: string; peripherals: PeripheralConfig; dataKey: string }
 
-export async function authenticatePosDevice(db: Db, tenantId: string, token: string): Promise<AuthedDevice | { revoked: true; unpaired?: boolean } | null> {
+export async function authenticatePosDevice(db: Db, tenantId: string, token: string): Promise<AuthedDevice | { revoked: true; unpaired?: boolean } | { awaiting: true } | null> {
   const { data } = await t(db).from('pos_devices').select('id, name, prefix, location_id, status, peripherals, data_key').eq('tenant_id', tenantId).eq('token_hash', sha256(token)).maybeSingle()
   if (!data) return null
   const d = data as { id: number; name: string; prefix: string; location_id: number; status: string; peripherals: PeripheralConfig; data_key: unknown }
   if (d.status === 'revoked' || d.status === 'blocked') return { revoked: true }
   // HU-493 · desemparejada: el equipo debe borrar sus datos y volver a emparejar.
   if (d.status === 'pending') return { revoked: true, unpaired: true }
+  // HU-494 · emparejada pero sin aprobar: no recibe datos ni vende.
+  if (d.status === 'awaiting_approval') return { awaiting: true }
   return { id: d.id, name: d.name, prefix: d.prefix, locationId: d.location_id, tenantId, status: d.status, peripherals: d.peripherals ?? {}, dataKey: String(openCredentials(d.data_key).dek ?? '') }
 }
 
@@ -762,6 +780,15 @@ async function handleLayaway(ctx: SyncCtx, ev: PosEvent<LayawayPayload>): Promis
   // Variantes enlazadas a inventario se reservan; las demás quedan como línea libre.
   const { data: vrows } = await t(db).from('product_variants').select('id, stock_item_id').in('id', [...new Set(p.lines.map((l) => l.variantId))])
   const itemOf = new Map(((vrows ?? []) as Array<{ id: number; stock_item_id: number | null }>).map((v) => [v.id, v.stock_item_id]))
+  // HU-496 · sin inventario por sede: se reserva sobre el stock de la variante; si no alcanza, no se aparta.
+  const free = p.lines.filter((l) => !itemOf.get(l.variantId))
+  if (free.length) {
+    const rows: VariantStockRow[] = await getStockForVariants(free.map((l) => l.variantId)).catch(() => [])
+    const stock = new Map(rows.map((v) => [v.variant_id, v] as const))
+    const need = new Map<number, number>()
+    for (const l of free) need.set(l.variantId, (need.get(l.variantId) ?? 0) + l.qty)
+    for (const [vid, q] of need) { const v = stock.get(vid); if (v && !v.allow_backorder && v.stock < q) reject(`sin existencias para apartar (${free.find((l) => l.variantId === vid)?.name ?? vid})`) }
+  }
   let doc
   try {
     doc = await createReceivableDocument(db, device.tenantId, {
@@ -1091,7 +1118,9 @@ export async function getPosDashboard(db: Db, tenantId: string, opts: { since: s
   const dn = new Map(devices.map((d) => [d.id, d.name]))
   const s = summarizePosSales((orders ?? []) as never, { devices: dn, operators: new Map(operators.map((o) => [o.id, o.name])) })
   const settings = await getPosSettings(db, tenantId)
+  const { data: locks } = await t(db).from('audit_log').select('created_at').eq('tenant_id', tenantId).eq('action', 'pos.pairing_locked').gte('created_at', new Date(Date.now() - 86400_000).toISOString()).limit(20)
   const alerts = posAlerts({
+    pairingLocks: ((locks ?? []) as Array<{ created_at: string }>).map((x) => ({ at: x.created_at })),
     now, thresholds: { offlineMinutes: settings.alertOfflineMinutes, sessionHours: settings.alertSessionHours },
     devices: devices.map((d) => ({ id: d.id, name: d.name, status: d.status, lastSeenAt: d.last_seen_at, pendingEvents: d.pending_events })),
     openSessions: ((open ?? []) as Array<{ id: number; device_id: number; opened_at: string }>).map((x) => ({ id: x.id, deviceName: dn.get(x.device_id) ?? `#${x.device_id}`, openedAt: x.opened_at })),
@@ -1103,7 +1132,7 @@ export async function getPosDashboard(db: Db, tenantId: string, opts: { since: s
 
 // ── HU-486 · Configuración de la caja ────────────────────────────────────────
 
-const SETTINGS_COLS = 'max_discount_pct, lock_after_minutes, max_pin_attempts, customer_retention_months, receipt_header, receipt_footer, tip_percents, alert_offline_minutes, alert_session_hours, blind_count, close_requires_supervisor'
+const SETTINGS_COLS = 'max_discount_pct, lock_after_minutes, max_pin_attempts, customer_retention_months, receipt_header, receipt_footer, tip_percents, alert_offline_minutes, alert_session_hours, blind_count, close_requires_supervisor, approve_new_devices'
 
 export async function getPosSettings(db: Db, tenantId: string): Promise<PosSettings> {
   const { data } = await t(db).from('pos_settings').select(SETTINGS_COLS).eq('tenant_id', tenantId).maybeSingle()
@@ -1113,7 +1142,7 @@ export async function getPosSettings(db: Db, tenantId: string): Promise<PosSetti
     maxDiscountPct: Number(r.max_discount_pct), lockAfterMinutes: Number(r.lock_after_minutes), maxPinAttempts: Number(r.max_pin_attempts),
     customerRetentionMonths: Number(r.customer_retention_months), receiptHeader: (r.receipt_header as string | null) ?? null, receiptFooter: String(r.receipt_footer ?? ''),
     tipPercents: (r.tip_percents as number[] | null) ?? undefined, alertOfflineMinutes: Number(r.alert_offline_minutes), alertSessionHours: Number(r.alert_session_hours),
-    blindCount: r.blind_count === true, closeRequiresSupervisor: r.close_requires_supervisor === true,
+    blindCount: r.blind_count === true, closeRequiresSupervisor: r.close_requires_supervisor === true, approveNewDevices: r.approve_new_devices === true,
   })
 }
 
@@ -1122,7 +1151,7 @@ export async function savePosSettings(db: Db, tenantId: string, input: Partial<P
   const { error } = await t(db).from('pos_settings').upsert({
     tenant_id: tenantId, max_discount_pct: s.maxDiscountPct, lock_after_minutes: s.lockAfterMinutes, max_pin_attempts: s.maxPinAttempts,
     customer_retention_months: s.customerRetentionMonths, receipt_header: s.receiptHeader, receipt_footer: s.receiptFooter, tip_percents: s.tipPercents,
-    alert_offline_minutes: s.alertOfflineMinutes, alert_session_hours: s.alertSessionHours, blind_count: s.blindCount, close_requires_supervisor: s.closeRequiresSupervisor, updated_at: new Date().toISOString(),
+    alert_offline_minutes: s.alertOfflineMinutes, alert_session_hours: s.alertSessionHours, blind_count: s.blindCount, close_requires_supervisor: s.closeRequiresSupervisor, approve_new_devices: s.approveNewDevices, updated_at: new Date().toISOString(),
   }, { onConflict: 'tenant_id' })
   if (error) throw new Error(error.message)
   return s

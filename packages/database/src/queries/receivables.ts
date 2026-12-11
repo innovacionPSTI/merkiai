@@ -22,6 +22,7 @@ import { createTransfer, receiveTransfer } from './stock-transfer'
 import { addStoreCredit } from './gift-cards'
 import { createProductionOrder } from './production'
 import { listPriceLists, resolveEffectivePrice, type PriceListItem } from './price-lists'
+import { reserveVariantUnits, releaseVariantUnits } from '../lib/stock'
 
 // Tablas nuevas (e17/76) aún no están en los tipos generados.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,6 +93,8 @@ export interface ReceivableLine {
   qty_delivered: number
   qty_returned: number
   qty_sold: number
+  /** HU-496 · reservada sobre el stock de la variante (sin inventario por sede). */
+  variant_reserved?: boolean
 }
 
 export interface ReceivableMovement {
@@ -379,6 +382,11 @@ export async function createReceivableDocument(db: Db, tenantId: string, input: 
     }
   }
 
+  // HU-496 · apartado de productos sin inventario por sede: reserva sobre la variante.
+  if (input.modality === 'layaway') {
+    for (const line of docLines) if (line.kind === 'free' && line.variant_id) await reserveVariantLine(db, line)
+  }
+
   await emitInvoiceIfConfigured(db, tenantId, doc, 'on_document', total, `rdoc:${doc.id}:inv:document`)
   if (input.modality === 'credit_sale' || input.modality === 'consignment') {
     await emitInvoiceIfConfigured(db, tenantId, doc, 'on_delivery', total, `rdoc:${doc.id}:inv:delivery`)
@@ -450,6 +458,8 @@ async function onSettled(db: Db, tenantId: string, doc: ReceivableDocument): Pro
     const lines = await loadLines(db, doc.id)
     const physical = await physicalItems(db, lines.filter((l) => l.stock_item_id).map((l) => l.stock_item_id!))
     for (const line of lines) {
+      // HU-496 · la reserva sobre la variante ya descontó el stock: pasa a entregada.
+      if (line.kind === 'free' && line.variant_reserved && line.qty_delivered < line.qty) { await t(db).from('receivable_lines').update({ qty_delivered: line.qty }).eq('id', line.id); continue }
       if (line.kind !== 'item' || !line.stock_item_id || line.qty_delivered >= line.qty) continue
       if (physical.has(line.stock_item_id)) {
         await stockMove(db, tenantId, doc, line, line.qty, 'release', doc.location_id, `rdoc:${doc.id}:line:${line.id}:release`)
@@ -596,6 +606,7 @@ async function releaseReservation(db: Db, tenantId: string, doc: ReceivableDocum
   const lines = await loadLines(db, doc.id)
   const physical = await physicalItems(db, lines.filter((l) => l.stock_item_id).map((l) => l.stock_item_id!))
   for (const line of lines) {
+    if (line.kind === 'free' && line.variant_id && line.variant_reserved && line.qty_delivered < line.qty) await releaseVariantLine(db, line)
     if (line.kind === 'item' && line.stock_item_id && physical.has(line.stock_item_id) && line.qty_delivered < line.qty) {
       await stockMove(db, tenantId, doc, line, line.qty, 'release', doc.location_id, `rdoc:${doc.id}:line:${line.id}:release`)
     }
@@ -772,4 +783,21 @@ export async function listPastDueOpenDocumentIds(db: Db, today: string): Promise
   const { data } = await t(db).from('receivable_documents').select('id')
     .in('payment_status', ['open', 'partial']).lt('due_date', today)
   return ((data ?? []) as Array<{ id: number }>).map((d) => d.id)
+}
+
+// ─── HU-496 · reserva sobre la variante (sin inventario por sede) ─────────────
+
+/** Reclama la línea (variant_reserved false→true) y descuenta; si no hay stock, deshace el reclamo. */
+async function reserveVariantLine(db: Db, line: ReceivableLine): Promise<boolean> {
+  const { data } = await t(db).from('receivable_lines').update({ variant_reserved: true }).eq('id', line.id).eq('variant_reserved', false).select('id')
+  if (!data?.length) return true
+  const ok = await reserveVariantUnits(Number(line.variant_id), Number(line.qty)).catch(() => false)
+  if (!ok) await t(db).from('receivable_lines').update({ variant_reserved: false }).eq('id', line.id)
+  return ok
+}
+
+/** Reclama la liberación (variant_reserved true→false) y repone la variante, una sola vez. */
+async function releaseVariantLine(db: Db, line: ReceivableLine): Promise<void> {
+  const { data } = await t(db).from('receivable_lines').update({ variant_reserved: false }).eq('id', line.id).eq('variant_reserved', true).select('id')
+  if (data?.length) await releaseVariantUnits(Number(line.variant_id), Number(line.qty)).catch(() => undefined)
 }

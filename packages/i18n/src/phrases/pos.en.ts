@@ -420,6 +420,10 @@ const posEn: Record<string, string> = {
   "Sin conexión. Inténtalo de nuevo.": "Offline. Try again.",
   "Demasiados intentos. Espera unos minutos.": "Too many attempts. Wait a few minutes.",
   "No se pudo emparejar. Verifica el código o solicita uno nuevo.": "Pairing failed. Check the code or request a new one.",
+  "Caja pendiente de aprobación": "Register pending approval",
+  "Un administrador debe aprobar esta caja en el panel de la tienda. La pantalla se actualiza sola.": "An administrator must approve this register in the store panel. This screen updates by itself.",
+  "Comprobando…": "Checking…",
+  "Comprobar ahora": "Check now",
 }
 
 export default posEn
