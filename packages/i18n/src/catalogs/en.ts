@@ -91,6 +91,10 @@ const en = {
       count: '{n} results for “{q}”', empty: 'No results found for “{q}”.',
       kind_page: 'Page', kind_post: 'Blog', kind_record: 'Content', kind_product: 'Product',
     },
+    collections: {
+      all: 'All', filter: 'Filter by {f}', results: '{n} result(s)', empty: 'No results with these filters.', clear: 'Clear filters',
+      prev_month: 'Previous month', next_month: 'Next month', no_events: 'No events this month.', weekdays: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
+    },
     intranet: {
       login_title: 'Content for registered users', login_hint: 'Sign in to see this page.', login_cta: 'Sign in',
       members_title: 'Members-only content', members_hint: 'This page is available to people with an active membership.', members_cta: 'See memberships',

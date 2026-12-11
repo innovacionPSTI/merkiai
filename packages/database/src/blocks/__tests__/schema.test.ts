@@ -211,3 +211,25 @@ describe('variantes de PDP y carrito (HU-122b/c)', () => {
     expect(getTemplateVariant('inexistente', 'product_gallery')).toBe('lightbox')
   })
 })
+
+import { parseFacetKeys, buildFacets, applyFacets, monthGrid, itemsInMonth, type CollectionViewItem } from '../collection-views'
+
+describe('HU-340 · vistas del listado de colección', () => {
+  const it0 = (id: number, date: string | null, values: Record<string, string>, endDate: string | null = null): CollectionViewItem => ({ id, slug: `r${id}`, title: `R${id}`, image: null, excerpt: null, date, endDate, values })
+  const items = [it0(1, '2026-12-03', { tipo: 'acuerdo', estado: 'vigente' }), it0(2, '2026-12-03', { tipo: 'resolucion', estado: 'derogada' }, '2026-12-05'), it0(3, '2027-01-10', { tipo: 'acuerdo', estado: 'vigente' })]
+  it('facetas con conteo y orden de las opciones del select', () => {
+    const fields = [{ key: 'tipo', label: 'Tipo', type: 'select', options: [{ value: 'resolucion', label: 'Resolución' }, { value: 'acuerdo', label: 'Acuerdo' }] }]
+    expect(parseFacetKeys('tipo, estado ,x-y')).toEqual(['tipo', 'estado'])
+    expect(buildFacets(fields, items, ['tipo', 'nada'])).toEqual([{ key: 'tipo', label: 'Tipo', options: [{ value: 'resolucion', label: 'Resolución', count: 1 }, { value: 'acuerdo', label: 'Acuerdo', count: 2 }] }])
+    expect(applyFacets(items, { tipo: 'acuerdo', estado: '' }).map((i) => i.id)).toEqual([1, 3])
+  })
+  it('calendario: semanas de lunes a domingo y eventos de varios días', () => {
+    const weeks = monthGrid(2026, 11, items)
+    expect(weeks[0][0].date).toBeNull() // dic-2026 empieza en martes
+    expect(weeks[0][1].date).toBe('2026-12-01')
+    const day = (d: string) => weeks.flat().find((c) => c.date === d)!
+    expect(day('2026-12-03').items.map((i) => i.id)).toEqual([1, 2])
+    expect(day('2026-12-05').items.map((i) => i.id)).toEqual([2])
+    expect(itemsInMonth(2026, 11, items).map((i) => i.id)).toEqual([1, 2])
+  })
+})

@@ -2809,6 +2809,17 @@ const adminEn: Record<string, string> = {
   "Crea primero un grupo en Contenido → Intranet.": "First create a group in Content → Intranet.",
   "Grupos que pueden verla": "Groups that can see it",
   "Sin grupos marcados nadie puede verla.": "With no groups checked nobody can see it.",
+  "No se pudo importar": "Could not import",
+  "Importar registros desde CSV": "Import records from CSV",
+  "Descargar plantilla": "Download template",
+  "La primera fila son los encabezados (nombre del campo o su clave): {h}. Acepta separador coma o punto y coma, fechas AAAA-MM-DD o DD/MM/AAAA y, en relaciones, el nombre del registro relacionado. Máximo 2000 filas.": "The first row holds the headers (field name or key): {h}. Comma or semicolon separators, YYYY-MM-DD or DD/MM/YYYY dates and, for relations, the related record's name are accepted. Up to 2000 rows.",
+  "Archivo CSV": "CSV file",
+  "Publicar los registros importados": "Publish the imported records",
+  "{n} registro(s) creados.": "{n} record(s) created.",
+  "Faltan columnas obligatorias: {c}": "Missing required columns: {c}",
+  "Columnas ignoradas: {c}": "Ignored columns: {c}",
+  "Línea {l}: {m}": "Line {l}: {m}",
+  "Importar «{f}»": "Import “{f}”",
 }
 
 export default adminEn

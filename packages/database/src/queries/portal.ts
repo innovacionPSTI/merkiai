@@ -236,6 +236,11 @@ export const PORTAL_COLLECTION_TEMPLATES: PortalCollectionTemplate[] = [
       { key: 'tipo', label: 'Tipo', type: 'select', options: [{ value: 'acuerdo', label: 'Acuerdo' }, { value: 'resolucion', label: 'Resolución' }, { value: 'reglamento', label: 'Reglamento' }, { value: 'circular', label: 'Circular' }, { value: 'otro', label: 'Otro' }] },
       { key: 'numero', label: 'Número', type: 'text' },
       { key: 'fecha', label: 'Fecha de expedición', type: 'date' },
+      // HU-340 · vigencia: estado, desde cuándo rige y qué norma la modifica o deroga.
+      { key: 'estado', label: 'Estado', type: 'select', options: [{ value: 'vigente', label: 'Vigente' }, { value: 'modificada', label: 'Modificada' }, { value: 'derogada', label: 'Derogada' }] },
+      { key: 'vigente_desde', label: 'Vigente desde', type: 'date' },
+      { key: 'vigente_hasta', label: 'Vigente hasta', type: 'date' },
+      { key: 'modificada_por', label: 'Modificada o derogada por (número)', type: 'text' },
       { key: 'archivo', label: 'Archivo', type: 'file', required: true },
       { key: 'resumen', label: 'Resumen', type: 'textarea' },
     ],
