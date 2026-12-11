@@ -2774,6 +2774,19 @@ const adminEn: Record<string, string> = {
   "Caja desemparejada. Genera un código para emparejarla en un equipo.": "Register unpaired. Generate a code to pair it on a device.",
   "Desemparejar": "Unpair",
   "¿Revocar la caja? Es definitivo: úsalo solo si el equipo se perdió o está comprometido. Dejará de vender y borrará sus datos al conectarse.": "Revoke the register? This is permanent: use it only if the device was lost or compromised. It will stop selling and erase its data when it connects.",
+  "Caja aprobada.": "Register approved.",
+  "Sedes: {s}": "Locations: {s}",
+  "Todas las sedes": "All locations",
+  "Cajero actualizado.": "Cashier updated.",
+  "Editar cajero": "Edit cashier",
+  "Como asesor ya no entra a la caja: su PIN se elimina.": "As an advisor they no longer sign in to the register: their PIN is removed.",
+  "Sedes donde puede entrar": "Locations where they can sign in",
+  "Sin ninguna marcada puede entrar en todas las sedes.": "With none checked they can sign in at every location.",
+  "Las cajas reciben los cambios en su siguiente sincronización.": "Registers receive the changes on their next sync.",
+  "Seguridad de las cajas": "Register security",
+  "Aprobar las cajas nuevas": "Approve new registers",
+  "Una caja recién emparejada no recibe el catálogo ni vende hasta que la apruebes en Cajas.": "A newly paired register does not get the catalog or sell until you approve it in Registers.",
+  "Pendiente de aprobación": "Pending approval",
 }
 
 export default adminEn

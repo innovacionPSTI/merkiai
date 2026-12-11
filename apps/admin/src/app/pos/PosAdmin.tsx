@@ -47,6 +47,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
   const [editing, setEditing] = useState<Device | null>(null)
   const [detail, setDetail] = useState<number | null>(null)
   const [pinFor, setPinFor] = useState<Operator | null>(null)
+  const [editOp, setEditOp] = useState<Operator | null>(null)
 
   const get = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null))
   async function load() {
@@ -167,13 +168,14 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
               <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-gray-800"><strong>{d.prefix}</strong> · {d.name} · {d.location_name ?? `#${d.location_id}`}</p>
-                  <p className="text-xs text-gray-500">{tx({ pending: 'Sin emparejar', active: 'Activa', revoked: 'Revocada', blocked: 'Bloqueada' }[d.status] ?? d.status)}{d.last_seen_at ? ` · ${tx('último contacto {d}', { d: formatDateTime(d.last_seen_at, { dateStyle: 'short', timeStyle: 'short' }) })}` : ''}{d.pending_events ? ` · ${tx('{n} eventos pendientes', { n: d.pending_events })}` : ''}{d.app_version ? ` · v${d.app_version}` : ''}</p>
+                  <p className="text-xs text-gray-500">{tx({ pending: 'Sin emparejar', awaiting_approval: 'Pendiente de aprobación', active: 'Activa', revoked: 'Revocada', blocked: 'Bloqueada' }[d.status] ?? d.status)}{d.last_seen_at ? ` · ${tx('último contacto {d}', { d: formatDateTime(d.last_seen_at, { dateStyle: 'short', timeStyle: 'short' }) })}` : ''}{d.pending_events ? ` · ${tx('{n} eventos pendientes', { n: d.pending_events })}` : ''}{d.app_version ? ` · v${d.app_version}` : ''}</p>
                 </div>
                 {canEdit && d.status !== 'revoked' && (
                   <>
-                    {d.status !== 'active' && <button type="button" className={btn} disabled={busy} onClick={async () => { const r = await call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'pairing_code' }); if (r?.code) setCode({ device: d.name, code: r.code, expiresAt: r.expiresAt }) }}><T>Código de emparejamiento</T></button>}
+                    {d.status === 'awaiting_approval' && <button type="button" className={`${btn} border-emerald-600 text-emerald-700`} disabled={busy} onClick={() => void call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'approve' }, tx('Caja aprobada.'))}><T>Aprobar</T></button>}
+                    {d.status === 'pending' && <button type="button" className={btn} disabled={busy} onClick={async () => { const r = await call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'pairing_code' }); if (r?.code) setCode({ device: d.name, code: r.code, expiresAt: r.expiresAt }) }}><T>Código de emparejamiento</T></button>}
                     <button type="button" className={btn} onClick={() => setEditing(d)}><T>Periféricos</T></button>
-                    {d.status === 'active' && <button type="button" className={btn} disabled={busy} onClick={() => void unpair(d)}><T>Desemparejar</T></button>}
+                    {(d.status === 'active' || d.status === 'awaiting_approval') && <button type="button" className={btn} disabled={busy} onClick={() => void unpair(d)}><T>Desemparejar</T></button>}
                     <button type="button" className={`${btn} text-red-700`} disabled={busy} onClick={() => { if (confirm(tx('¿Revocar la caja? Es definitivo: úsalo solo si el equipo se perdió o está comprometido. Dejará de vender y borrará sus datos al conectarse.'))) void call(`/api/admin/pos/devices/${d.id}`, 'POST', { action: 'revoke' }, tx('Caja revocada.')) }}><T>Revocar</T></button>
                   </>
                 )}
@@ -229,7 +231,10 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
           <ul className="divide-y divide-gray-100 text-sm">
             {operators.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="flex-1 text-gray-800">{o.name} · {o.role === 'supervisor' ? tx('Supervisor') : o.role === 'seller' ? tx('Asesor') : tx('Cajero')}{!o.active ? ` · ${tx('inactivo')}` : ''}</span>
+                <span className="flex-1 text-gray-800">{o.name} · {o.role === 'supervisor' ? tx('Supervisor') : o.role === 'seller' ? tx('Asesor') : tx('Cajero')}{!o.active ? ` · ${tx('inactivo')}` : ''}
+                  <span className="block text-xs text-gray-500">{o.location_ids?.length ? tx('Sedes: {s}', { s: o.location_ids.map((id) => locations.find((l) => l.id === id)?.name ?? `#${id}`).join(', ') }) : tx('Todas las sedes')}</span>
+                </span>
+                {canEdit && <button type="button" className={btn} disabled={busy} onClick={() => setEditOp(o)}><T>Editar</T></button>}
                 {canEdit && o.role !== 'seller' && <button type="button" className={btn} disabled={busy} onClick={() => setPinFor(o)}><T>Restablecer PIN</T></button>}
                 {canEdit && <button type="button" className={btn} disabled={busy} onClick={() => void call(`/api/admin/pos/operators/${o.id}`, 'PATCH', { active: !o.active })}>{o.active ? tx('Desactivar') : tx('Activar')}</button>}
               </li>
@@ -261,6 +266,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
       )}
 
       {detail !== null && <SessionDetail id={detail} methods={METHOD} onClose={() => setDetail(null)} />}
+      {editOp && <OperatorEditModal op={editOp} locations={locations} busy={busy} onClose={() => setEditOp(null)} onSave={async (patch) => { if (await call(`/api/admin/pos/operators/${editOp.id}`, 'PATCH', patch, tx('Cajero actualizado.'))) setEditOp(null) }} />}
       {pinFor && <PinResetModal name={pinFor.name} busy={busy} onClose={() => setPinFor(null)} onSave={async (pin) => { if (await call(`/api/admin/pos/operators/${pinFor.id}`, 'PATCH', { pin }, tx('PIN restablecido.'))) setPinFor(null) }} />}
       {tab === 'reportes' && <PosReport methods={METHOD} />}
       {tab === 'config' && <PosConfig canEdit={canEdit} />}
@@ -320,6 +326,68 @@ function PinResetModal({ name, busy, onClose, onSave }: { name: string; busy: bo
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className={btn} onClick={onClose}><T>Cancelar</T></button>
           <button type="submit" disabled={!valid || !match || busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar PIN</T></button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+/** HU-495 · editar cajero: nombre, rol y sedes (vacío = todas). Pasar de asesor a otro rol exige PIN. */
+function OperatorEditModal({ op, locations, busy, onClose, onSave }: { op: Operator; locations: Array<{ id: number; name: string }>; busy: boolean; onClose: () => void; onSave: (patch: Record<string, unknown>) => void }) {
+  const tx = useTx()
+  const [name, setName] = useState(op.name)
+  const [role, setRole] = useState<Operator['role']>(op.role)
+  const [pin, setPin] = useState('')
+  const [sedes, setSedes] = useState<number[]>(op.location_ids ?? [])
+  const needsPin = op.role === 'seller' && role !== 'seller'
+  const valid = name.trim().length >= 2 && (!needsPin || PIN_RE.test(pin))
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const submit = () => {
+    if (!valid || busy) return
+    const patch: Record<string, unknown> = {}
+    if (name.trim() !== op.name) patch.name = name.trim()
+    if (role !== op.role) patch.role = role
+    if (needsPin) patch.pin = pin
+    const before = [...(op.location_ids ?? [])].sort().join(',')
+    if ([...sedes].sort().join(',') !== before) patch.locationIds = sedes
+    if (!Object.keys(patch).length) { onClose(); return }
+    onSave(patch)
+  }
+  return (
+    <div role="dialog" aria-modal="true" aria-label={tx('Editar cajero')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <form className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl" onSubmit={(e) => { e.preventDefault(); submit() }}>
+        <h2 className="text-lg font-semibold text-gray-900">{tx('Editar cajero')}</h2>
+        <label className="block text-xs font-medium text-gray-600"><T>Nombre</T>
+          <input className={input} value={name} autoFocus maxLength={60} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="block text-xs font-medium text-gray-600"><T>Rol</T>
+          <select className={input} value={role} onChange={(e) => setRole(e.target.value as Operator['role'])}>
+            <option value="cashier">{tx('Cajero')}</option><option value="supervisor">{tx('Supervisor')}</option><option value="seller">{tx('Asesor (sin acceso a la caja)')}</option>
+          </select>
+        </label>
+        {role === 'seller' && op.role !== 'seller' && <p className="text-xs text-amber-700"><T>Como asesor ya no entra a la caja: su PIN se elimina.</T></p>}
+        {needsPin && (
+          <label className="block text-xs font-medium text-gray-600"><T>PIN (4 a 8 dígitos)</T>
+            <input className={input} type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={pin} onChange={(e) => setPin(pinDigits(e.target.value))} />
+          </label>
+        )}
+        <fieldset className="space-y-1">
+          <legend className="text-xs font-medium text-gray-600"><T>Sedes donde puede entrar</T></legend>
+          {locations.map((l) => (
+            <label key={l.id} className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={sedes.includes(l.id)} onChange={(e) => setSedes(e.target.checked ? [...sedes, l.id] : sedes.filter((x) => x !== l.id))} /> {l.name}
+            </label>
+          ))}
+          <p className="text-xs text-gray-500"><T>Sin ninguna marcada puede entrar en todas las sedes.</T></p>
+        </fieldset>
+        <p className="text-xs text-gray-500"><T>Las cajas reciben los cambios en su siguiente sincronización.</T></p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className={btn} onClick={onClose}><T>Cancelar</T></button>
+          <button type="submit" disabled={!valid || busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar</T></button>
         </div>
       </form>
     </div>

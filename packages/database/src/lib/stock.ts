@@ -156,3 +156,18 @@ export async function restoreStockForLines(orderNumber: string, lines: OrderItem
   for (const it of valid) await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: it.qty })
   await returnLedgerLinesForOrder(supabase, orderNumber, valid, key)
 }
+
+/**
+ * HU-496 · Reserva / libera unidades sobre el stock de la variante (productos sin
+ * inventario por sede). NO es idempotente: el llamador reclama antes la línea.
+ * `reserveVariantUnits` devuelve false si no hay existencias (y no se permite
+ * venta sin stock).
+ */
+export async function reserveVariantUnits(variantId: number, qty: number): Promise<boolean> {
+  const { data } = await createServerClient().rpc('decrement_variant_stock', { p_variant_id: variantId, p_qty: qty })
+  return data !== false
+}
+
+export async function releaseVariantUnits(variantId: number, qty: number): Promise<void> {
+  await createServerClient().rpc('restore_variant_stock', { p_variant_id: variantId, p_qty: qty })
+}

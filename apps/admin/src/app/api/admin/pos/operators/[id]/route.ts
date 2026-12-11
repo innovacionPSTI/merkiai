@@ -18,7 +18,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(typeof b.active === 'boolean' ? { active: b.active } : {}),
       ...(Array.isArray(b.locationIds) ? { locationIds: b.locationIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) } : {}),
     })
-    await logAudit(g.db, { tenantId: g.user.tenantId, actorEmail: g.user.email, actorRole: g.user.role, action: 'pos.operator_update', entity: 'pos_operator', entityId: id, summary: typeof b.pin === 'string' && b.pin ? 'PIN restablecido' : 'Cajero actualizado' })
+    await logAudit(g.db, { tenantId: g.user.tenantId, actorEmail: g.user.email, actorRole: g.user.role, action: 'pos.operator_update', entity: 'pos_operator', entityId: id, summary: [typeof b.role === 'string' ? `rol: ${b.role}` : null, Array.isArray(b.locationIds) ? 'sedes' : null, typeof b.name === 'string' ? 'nombre' : null, typeof b.pin === 'string' && b.pin ? 'PIN restablecido' : null, typeof b.active === 'boolean' ? (b.active ? 'activado' : 'desactivado') : null].filter(Boolean).join(' · ') || 'Cajero actualizado' })
     return NextResponse.json({ ok: true })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'No se pudo actualizar' }, { status: 400 })

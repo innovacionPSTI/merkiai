@@ -23,6 +23,7 @@ export async function authDevice(req: Request): Promise<DeviceCtx | { res: NextR
   const db = getPosDb(tenantId)
   const device = await authenticatePosDevice(db, tenantId, token).catch(() => null)
   if (!device) return { res: posError(401, 'unauthorized', 'Credencial de caja inválida.') }
+  if ('awaiting' in device) return { res: posError(403, 'awaiting_approval', 'Esta caja espera la aprobación de un administrador.') }
   if ('revoked' in device) return { res: device.unpaired
     ? posError(403, 'unpaired', 'Esta caja se desemparejó; vuelve a emparejarla con un código nuevo.')
     : posError(403, 'revoked', 'Esta caja fue revocada desde el panel.') }

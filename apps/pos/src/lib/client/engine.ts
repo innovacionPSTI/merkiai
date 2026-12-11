@@ -46,12 +46,15 @@ export class PosEngine {
     this.tabs = (await this.store.get<Record<string, Tab>>('tabs')) ?? {}
     this.movements = (await this.store.get<CashMove[]>('movements')) ?? []
     this.rejected = (await this.store.get<typeof this.rejected>('rejected')) ?? []
+    this.awaiting = (await this.store.get<boolean>('awaiting')) === true
     const q = await this.store.get<Sealed>('queue')
     this.queueCache = q ? await openJson<PosEvent[]>(dk, q) : []
   }
 
   get paired() { return !!this.device && !!this.token }
   get pending() { return this.queueCache.length }
+  /** HU-494 · emparejada pero esperando la aprobación del administrador. */
+  awaiting = false
   queue(): readonly PosEvent[] { return this.queueCache }
 
   private async saveQueue() { await this.store.set('queue', await sealJson(await deviceKey(this.store), this.queueCache)) }
@@ -85,12 +88,17 @@ export class PosEngine {
   }
 
   /** Baja la réplica (catálogo, precios, cajeros, mesas, clientes cifrados). */
-  async refresh(): Promise<'ok' | 'offline' | 'revoked' | 'unpaired' | 'error'> {
+  async refresh(): Promise<'ok' | 'offline' | 'revoked' | 'unpaired' | 'awaiting' | 'error'> {
     if (!this.token) return 'error'
     let res: Response
     try { res = await this.http(`${this.base}/api/pos/bootstrap`, { headers: this.headers() }) } catch { return 'offline' }
-    if (res.status === 403) { const code = await this.lostAccess(res); if (code) return code }
+    if (res.status === 403) {
+      const code = await this.lostAccess(res)
+      if (code === 'awaiting') { this.awaiting = true; await this.store.set('awaiting', true); return 'awaiting' }
+      if (code) return code
+    }
     if (!res.ok) return 'error'
+    if (this.awaiting) { this.awaiting = false; await this.store.del('awaiting') }
     const b = await res.json() as Replica & { customers: PosCustomer[]; dataKey: string; ticketSeq?: number }
     // HU-493 · al re-emparejar (otro equipo o tras borrar datos) la numeración sigue donde iba.
     if (Number(b.ticketSeq) > ((await this.store.get<number>('ticketSeq')) ?? 0)) await this.store.set('ticketSeq', Number(b.ticketSeq))
@@ -119,7 +127,7 @@ export class PosEngine {
       try { res = await this.http(`${this.base}/api/pos/sync`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ events: batch }) }) }
       catch { return { ok: false, reason: 'offline', pending: this.pending } }
       if (res.status === 426) return { ok: false, reason: 'update_required', pending: this.pending }
-      if (res.status === 403) { const code = await this.lostAccess(res); if (code) return { ok: false, reason: code, pending: this.pending } }
+      if (res.status === 403) { const code = await this.lostAccess(res); if (code && code !== 'awaiting') return { ok: false, reason: code, pending: this.pending } }
       if (!res.ok) return { ok: false, reason: 'error', pending: this.pending }
       const { results } = await res.json() as { results: PosEventResult[] }
       const done = new Set<string>()
@@ -144,9 +152,10 @@ export class PosEngine {
   }
 
   /** 403 `revoked` / `unpaired` (HU-493): la caja perdió el acceso → borra sus datos. */
-  private async lostAccess(res: Response): Promise<'revoked' | 'unpaired' | null> {
+  private async lostAccess(res: Response): Promise<'revoked' | 'unpaired' | 'awaiting' | null> {
     const e = await res.json().catch(() => ({})) as { error?: { code?: string } }
     const code = e.error?.code
+    if (code === 'awaiting_approval') return 'awaiting'
     if (code !== 'revoked' && code !== 'unpaired') return null
     await this.wipe()
     return code
