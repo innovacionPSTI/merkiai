@@ -9,7 +9,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
-  type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup,
+  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover,
+  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
@@ -39,7 +40,24 @@ const modsDelta = (m?: Modifiers) => (m ?? []).reduce((n, x) => n + x.priceDelta
 
 const labelOf = (l: { name: string; variantLabel?: string }) => (l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name)
 
+/** HU-499 · promociones vigentes (+ cupón) sobre el carrito; corre en la caja, sin conexión. */
+export function useBenefits(lines: CartLine[], coupon: PosCoupon | null = null): PosBenefits {
+  const { engine, decimals } = usePos()
+  const catalog = engine.replica?.catalog
+  const promotions = engine.replica?.config.promotions
+  const byVariant = useMemo(() => new Map((catalog ?? []).map((c) => [c.variantId, c])), [catalog])
+  return useMemo(() => computePosBenefits(lines, (id) => byVariant.get(id), promotions ?? [], coupon, decimals), [lines, byVariant, promotions, coupon, decimals])
+}
+
+/** Etiquetas del desglose de beneficios (recibo y carrito). */
+export const benefitLabels = (b: Pick<PosBenefits, 'promotions' | 'coupon'>) => [
+  ...b.promotions.map((p) => ({ label: p.name, amount: p.amount })),
+  ...(b.coupon ? [{ label: tx('Cupón {c}', { c: b.coupon.code }), amount: b.coupon.amount }] : []),
+]
+
 interface FinalizeInput {
+  /** `discount` es solo el descuento manual; `benefits` trae promociones y cupón (HU-499). */
+  benefits?: PosBenefits
   lines: CartLine[]; discount: number; tip: number; tenders: SaleTender[]; customer: PosCustomer | null; tableLabel?: string | null
   /** HU-480 · cambio: crédito del tiquete original y qué hacer con el saldo que sobre. */
   exchange?: { draft: ExchangeDraft; leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null }
@@ -54,12 +72,16 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
     variantId: l.variantId, name: l.name, qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice,
     ...(l.variantLabel ? { variantLabel: l.variantLabel } : {}), ...(l.modifiers?.length ? { modifiers: l.modifiers } : {}), ...(l.note ? { note: l.note } : {}),
   }))
-  const gross = computeSaleTotals(lines, input.discount, input.tip, [], ctx.decimals)
+  const auto = input.benefits?.total ?? 0
+  const discount = input.discount + auto
+  const gross = computeSaleTotals(lines, discount, input.tip, [], ctx.decimals)
   const settle = input.exchange ? exchangeSettlement(input.exchange.draft.credit, gross.total, ctx.decimals) : null
   const tenders: SaleTender[] = [...input.tenders.filter((t) => t.amount > 0), ...(settle && settle.applied > 0 ? [{ method: 'exchange_credit' as TenderMethod, amount: settle.applied }] : [])]
   const draft: SalePayload = {
     ticket: ticketNumber(engine.device!.prefix, 1), sessionRef: engine.session.ref, operatorId: operator.id, lines,
-    discount: input.discount, tip: input.tip, tenders, customerId: PosEngine.customerRef(input.customer?.id ?? input.exchange?.draft.customerId),
+    discount, tip: input.tip, tenders,
+    ...(input.benefits?.promotions.length ? { promotions: input.benefits.promotions } : {}), ...(input.benefits?.coupon ? { coupon: input.benefits.coupon } : {}),
+    customerId: PosEngine.customerRef(input.customer?.id ?? input.exchange?.draft.customerId),
     tableLabel: input.tableLabel ?? null, catalogVersion: replica.catalogVersion, salespersonId: ctx.salesperson?.id ?? null,
   }
   const invalid = validateSalePayload(draft, ctx.decimals)
@@ -99,6 +121,9 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
     eventId, ticket: payload.ticket, sessionRef: payload.sessionRef, at: occurredAt, total: totals.total, change: totals.change, tip: totals.tip,
     lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l) + modsLabel(l.modifiers), qty: l.qty, price: l.unitPrice + modsDelta(l.modifiers) })),
     tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0,
+    ...(input.benefits && input.benefits.total > 0 ? { benefits: benefitLabels(input.benefits) } : {}),
+    // HU-500 · puntos estimados (el servidor los registra al sincronizar con la misma regla).
+    ...(input.customer && replica.config.loyalty ? { points: posPointsEarned(loyaltyBase(totals.total, totals.tip, payload.tenders), replica.config.loyalty) } : {}),
   }
   await engine.addHistory(sale)
   if (creditPart > 0 && input.customer) await engine.adjustCustomerDebt(ctx.keys, input.customer.id, creditPart)
@@ -122,6 +147,7 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
     receipt: receiptLines({
       storeName: cfg.storeName, t: tx, header: cfg.receiptHeader ?? null, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
       lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, amount: l.qty * l.price })), totals, tenders: sale.tenders as SaleTender[], footer: cfg.receiptFooter, money: ctx.money,
+      benefits: sale.benefits, pointsEarned: sale.points,
       fiscalNote: tx('Documento equivalente POS. Si necesitas factura electrónica, solicítala con este tiquete.'),
     }, ctx.devices.width),
     gift: giftReceiptLines({ t: tx, storeName: cfg.storeName, locationName: cfg.locationName, ticket: sale.ticket, date, lines: sale.lines, footer: cfg.receiptFooter }, ctx.devices.width),
@@ -225,7 +251,7 @@ function StoreValuePanel({ due, customer, onRedeemed }: { due: number; customer:
   const { engine, money } = usePos()
   const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
-  const [info, setInfo] = useState<{ storeCredit: number | null; giftCard: { id: number; balance: number; redeemable: boolean; reason: string | null } | null } | null>(null)
+  const [info, setInfo] = useState<{ storeCredit: number | null; giftCard: { id: number; balance: number; redeemable: boolean; reason: string | null } | null; points?: { balance: number; pointValue: number; minRedeemPoints: number } | null } | null>(null)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const cur = engine.replica?.config.currency ?? ''
@@ -259,7 +285,27 @@ function StoreValuePanel({ due, customer, onRedeemed }: { due: number; customer:
     } catch { setMsg(tx("Sin conexión: no se aplicó nada.")) }
     setBusy(false)
   }
-  if (!open) return <button className="btn" onClick={() => setOpen(true)}>{tx("Saldo a favor o tarjeta de regalo")}</button>
+  // HU-500 · puntos → saldo a favor aplicado a esta venta (en línea, idempotente por clave).
+  const redeemPoints = async () => {
+    const pts = info?.points
+    if (!pts || !customer) return
+    const points = pointsToCover(due, pts.balance, { spendPerPoint: 1, pointValue: pts.pointValue, minRedeemPoints: pts.minRedeemPoints })
+    if (!(points > 0)) return
+    setBusy(true); setMsg('')
+    const key = uuid()
+    try {
+      const r = await engine.request('/api/pos/value/points', { method: 'POST', body: JSON.stringify({ key, customerId: PosEngine.customerRef(customer.id), points, due }) })
+      const d = await r.json()
+      if (!r.ok) setMsg(d.error?.message ?? tx('No se pudo canjear los puntos.'))
+      else {
+        const credit = Number(d.storeCreditApplied ?? 0)
+        if (credit > 0) onRedeemed({ key, giftCardId: null, gift: 0, credit })
+        setInfo(null)
+      }
+    } catch { setMsg(tx("Sin conexión: no se aplicó nada.")) }
+    setBusy(false)
+  }
+  if (!open) return <button className="btn" onClick={() => setOpen(true)}>{engine.replica?.config.loyalty ? tx("Saldo a favor, puntos o tarjeta de regalo") : tx("Saldo a favor o tarjeta de regalo")}</button>
   return (
     <div className="card col" style={{ padding: 10 }}>
       <div className="row">
@@ -270,9 +316,60 @@ function StoreValuePanel({ due, customer, onRedeemed }: { due: number; customer:
       {info?.storeCredit != null && (
         <div className="row"><span style={{ flex: 1 }}>{tx("Saldo a favor:")} <strong>{money(info.storeCredit)}</strong></span><button className="btn primary" disabled={busy || !(info.storeCredit > 0)} onClick={() => void redeem('credit')}>{tx('Usar {m}', { m: money(Math.min(info.storeCredit, due)) })}</button></div>
       )}
+      {info?.points && (() => {
+        const p = info.points
+        const pts = pointsToCover(due, p.balance, { spendPerPoint: 1, pointValue: p.pointValue, minRedeemPoints: p.minRedeemPoints })
+        return (
+          <div className="row">
+            <span style={{ flex: 1 }}>{tx("Puntos:")} <strong>{p.balance}</strong> <span className="muted">({money(p.balance * p.pointValue)})</span>{pts === 0 && <span className="muted"> · {tx('mínimo {n} para canjear', { n: p.minRedeemPoints })}</span>}</span>
+            <button className="btn primary" disabled={busy || pts === 0} onClick={() => void redeemPoints()}>{tx('Canjear {n} puntos', { n: pts })}</button>
+          </div>
+        )
+      })()}
       {info?.giftCard && (
         <div className="row"><span style={{ flex: 1 }}>{tx("Tarjeta:")} <strong>{money(info.giftCard.balance)}</strong>{!info.giftCard.redeemable && <span className="error"> · {tx(info.giftCard.reason ?? '')}</span>}</span><button className="btn primary" disabled={busy || !info.giftCard.redeemable} onClick={() => void redeem('gift')}>{tx('Usar {m}', { m: money(Math.min(info.giftCard.balance, due)) })}</button></div>
       )}
+      {msg && <p className="error" role="alert" style={{ margin: 0 }}>{msg}</p>}
+    </div>
+  )
+}
+
+/** HU-499 · cupón: se valida en línea y la caja recalcula su monto si cambia el carrito. */
+function CouponRow({ coupon, applied, belowMin, subtotal, onChange }: { coupon: PosCoupon | null; applied: number; belowMin: boolean; subtotal: number; onChange: (c: PosCoupon | null) => void }) {
+  const { engine, money } = usePos()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const check = async () => {
+    if (!code.trim()) return
+    setBusy(true); setMsg('')
+    try {
+      const q = new URLSearchParams({ code: code.trim(), subtotal: String(subtotal), currency: engine.replica?.config.currency ?? '' })
+      const r = await engine.request(`/api/pos/coupon?${q}`)
+      const d = await r.json()
+      if (!r.ok) setMsg(d.error?.message ?? tx('No se pudo validar el cupón.'))
+      else if (!d.ok) setMsg(tx(d.reason ?? 'Cupón no válido.'))
+      else { onChange(d.coupon as PosCoupon); setOpen(false); setCode('') }
+    } catch { setMsg(tx('Sin conexión: el cupón solo se valida en línea.')) }
+    setBusy(false)
+  }
+  if (coupon) {
+    return (
+      <div className="line">
+        <span>{tx('Cupón {c}', { c: coupon.code })}{belowMin ? <span className="error"> · {tx('mínimo {m}', { m: money(coupon.minOrderAmount) })}</span> : null}</span>
+        <span className="row" style={{ gap: 6 }}>−{money(applied)}<button className="btn" aria-label={tx('Quitar cupón')} onClick={() => onChange(null)}>✕</button></span>
+      </div>
+    )
+  }
+  if (!open) return <button className="btn" onClick={() => setOpen(true)} disabled={!(subtotal > 0)}>{tx('Cupón')}</button>
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <div className="row">
+        <input className="input" style={{ flex: 1 }} placeholder={tx('Código del cupón')} aria-label={tx('Código del cupón')} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void check() }} />
+        <button className="btn" disabled={busy || !code.trim()} onClick={() => void check()}>{tx('Validar')}</button>
+        <button className="btn" aria-label={tx('Cerrar')} onClick={() => { setOpen(false); setMsg('') }}>✕</button>
+      </div>
       {msg && <p className="error" role="alert" style={{ margin: 0 }}>{msg}</p>}
     </div>
   )
@@ -542,18 +639,24 @@ export default function Sell() {
   const [paying, setPaying] = useState(false)
   const [print, setPrint] = useState<Printable | null>(null)
   const [layaway, setLayaway] = useState(false)
+  const [coupon, setCoupon] = useState<PosCoupon | null>(null)
   const creditOn = !!engine.replica?.config.credit
-  const totals = computeSaleTotals(lines, discount, 0, [], decimals)
+  const loyalty = engine.replica?.config.loyalty ?? null
+  // HU-499 · promociones y cupón (los cambios de un cambio/devolución no los llevan).
+  const benefits = useBenefits(exchange ? [] : lines, exchange ? null : coupon)
+  const manualMax = Math.max(0, computeSaleTotals(lines, 0, 0, [], decimals).subtotal - benefits.total)
+  const manual = Math.min(discount, manualMax)
+  const totals = computeSaleTotals(lines, manual + benefits.total, 0, [], decimals)
   const settle = exchange ? exchangeSettlement(exchange.credit, totals.total, decimals) : null
   const applyDiscount = () => {
     const raw = discountInput.trim()
     const v = raw.endsWith('%') ? Math.round(totals.subtotal * num(raw) / 100) : num(raw)
-    setDiscount(Math.max(0, Math.min(v, totals.subtotal)))
+    setDiscount(Math.max(0, Math.min(v, manualMax)))
   }
-  const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null); setMobileCart(false) }
+  const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null); setCoupon(null); setMobileCart(false) }
   const done = (p: Printable) => { setPaying(false); setPrint(p); clear(); ctx.bump() }
   const finish = async (tenders: SaleTender[], leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null = null) => {
-    const r = await finalizeSale(ctx, { lines, discount: totals.discount, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}) })
+    const r = await finalizeSale(ctx, { lines, discount: manual, benefits, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}) })
     if (!r.ok) return r.message
     done(r.print)
     return null
@@ -593,9 +696,12 @@ export default function Sell() {
             <input className="input" style={{ flex: 1 }} placeholder={tx("Descuento (monto o %)")} aria-label={tx("Descuento")} value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') applyDiscount() }} />
             <button className="btn" onClick={applyDiscount} disabled={!lines.length}>{tx("Aplicar")}</button>
           </div>
-          {totals.discount > 0 && <div className="line"><span>{tx("Descuento")}</span><span>−{money(totals.discount)}</span></div>}
+          {benefits.promotions.map((p) => <div key={p.promotionId} className="line success"><span>🏷 {p.name}</span><span>−{money(p.amount)}</span></div>)}
+          {!exchange && <CouponRow coupon={coupon} applied={benefits.coupon?.amount ?? 0} belowMin={benefits.couponBelowMin} subtotal={totals.subtotal} onChange={setCoupon} />}
+          {manual > 0 && <div className="line"><span>{tx("Descuento")}</span><span>−{money(manual)}</span></div>}
           {settle && <div className="line"><span>{tx("Crédito por cambio")}</span><span>−{money(settle.applied)}</span></div>}
           <div className="line grand"><span>{settle ? (settle.due > 0 ? tx('A cobrar') : tx('Saldo a favor')) : tx('Total')}</span><span>{money(settle ? (settle.due > 0 ? settle.due : settle.leftover) : totals.total)}</span></div>
+          {customer && loyalty && !exchange && totals.total > 0 && <p className="muted" style={{ margin: 0 }}>{tx('Esta compra suma {n} puntos.', { n: posPointsEarned(totals.total, loyalty) })}</p>}
           <button className="btn primary big block" disabled={!lines.length} onClick={() => setPaying(true)}>{settle ? (settle.due > 0 ? tx('Cobrar diferencia') : tx('Registrar cambio')) : tx('Cobrar')}</button>
           {creditOn && !exchange && (
             <button className="btn block" disabled={!lines.length} onClick={() => (customer ? setLayaway(true) : (ctx.notify(tx("Elige el cliente para apartar."), 'error'), setPicking(true)))}>{tx("Apartar con anticipo")}</button>

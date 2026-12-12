@@ -878,6 +878,110 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-2 | Tablet y escritorio | Catálogo y carrito lado a lado desde 721 px (tablet vertical incluida) |
 | AC-3 | Altura real | La caja usa la altura visible del dispositivo (`dvh`), sin cortes por la barra del navegador móvil |
 
+### HU-499 — Promociones automáticas y cupones en la caja · E25 (usa E10)
+
+> Como cajero, quiero que la caja aplique sola las promociones vigentes de la tienda y acepte cupones, para que el cliente reciba el mismo beneficio que en la tienda en línea.
+
+**Estimación:** M (5 puntos) · **Módulo:** réplica de promociones, carrito de la caja (Vender y Mesas), venta en el servidor · **Estado:** ✅ Hecho (v363) · migración `e17/120`
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Promociones automáticas | Las promociones vigentes (% al carrito, monto fijo, % por categoría, lleva N paga M) viajan en la réplica y se calculan en el equipo con el mismo motor de la tienda; funcionan sin conexión. El carrito muestra cada promoción aplicada |
+| AC-2 | Cupón | «Cupón» en el carrito valida el código en línea (vigencia, mínimo, usos). Sin conexión se informa que no se puede validar. Se puede quitar |
+| AC-3 | Servidor | Al sincronizar la venta, el servidor recalcula promociones y cupón; si difieren de lo enviado, la venta se registra tal como se cobró y se marca para revisión. El uso del cupón se cuenta una sola vez por venta |
+| AC-4 | Recibo y reportes | El recibo y el detalle de la venta muestran promociones y cupón por separado del descuento manual |
+
+### HU-500 — Puntos de fidelización en la caja · E25 (usa HU de puntos E10)
+
+> Como cliente registrado, quiero acumular y redimir mis puntos también cuando compro en la tienda física.
+
+**Estimación:** M (5 puntos) · **Módulo:** réplica (programa de puntos), cobro, venta y devoluciones en el servidor · **Estado:** ✅ Hecho (v363) · migración `e17/120`
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Ver saldo | Al asignar un cliente en la caja se ve su saldo de puntos (consultado en línea; si no hay red, el último conocido) |
+| AC-2 | Acumular | Las ventas de la caja con cliente asignado acumulan puntos con la misma regla del programa (monto pagado / gasto por punto), una sola vez por venta, al sincronizar |
+| AC-3 | Redimir | En el cobro, «Canjear N puntos» (en línea; mínimo y saldo validados) convierte los puntos necesarios en saldo a favor y lo aplica a la venta como medio «Saldo a favor». Si sobra, queda como saldo del cliente; si se cancela el cobro, el saldo vuelve al cliente (no se reconvierte en puntos). Sin conexión no se ofrece |
+| AC-4 | Devolución | Al devolver una venta de la caja se revierten los puntos ganados proporcionalmente |
+
+### HU-501 — Entregar en caja pedidos web (compra en línea, recoge en tienda) · E25 · 🔲
+
+> Como cajero, quiero buscar un pedido web por número o cliente y marcarlo como entregado, cobrando el saldo si quedó pendiente.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-502 — Devolver en tienda compras en línea · E25 · 🔲
+
+> Como cliente, quiero devolver en la tienda física un producto comprado en línea.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente — reembolso al medio original o saldo a favor; reingreso al stock de la sede
+
+### HU-503 — Pedir a otra sede (pasillo infinito) · E25 (toca E18) · 🔲
+
+> Como cajero, quiero vender un producto agotado en mi sede y que se despache desde otra sede o bodega.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-504 — Historial del cliente en la caja · E25 · 🔲
+
+> Como asesor, quiero ver las compras recientes, tallas y preferencias del cliente para atenderlo mejor (con custodia de datos).
+
+**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-505 — Cobro con QR (Bre-B, Nequi, Daviplata) · E25 · 🔲
+
+> Como cajero, quiero mostrar un QR de pago y que la venta se confirme sola al recibir el pago.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente — depende de pasarela
+
+### HU-506 — Datáfono integrado · E25 · 🔲
+
+> Como cajero, quiero enviar el monto al datáfono y recibir la aprobación sin digitarla.
+
+**Estimación:** L (8 puntos) · **Estado:** 🔲 Pendiente — adaptador por proveedor
+
+### HU-507 — Recibo digital por WhatsApp o correo · E25 · 🔲
+
+> Como cliente, quiero recibir el recibo en mi teléfono o correo en lugar de papel.
+
+**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-508 — Recepción de mercancía y conteos desde la caja · E25 (toca E18) · 🔲
+
+> Como encargado de sede, quiero registrar llegadas de mercancía y conteos cíclicos con el lector de la caja.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-509 — Etiquetas con código de barras · E25 · 🔲
+
+> Como encargado, quiero imprimir etiquetas de precio con código de barras para los productos que no lo traen.
+
+**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-510 — Venta por peso o granel · E25 · 🔲
+
+> Como cajero de mercado, quiero vender por kilo o gramo, leyendo la báscula o etiquetas con peso embebido.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-511 — Seriales, lotes y vencimientos en la venta · E25 (toca E18) · 🔲
+
+> Como cajero, quiero registrar el serial o lote vendido para garantías y trazabilidad.
+
+**Estimación:** L (8 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-512 — Metas y comisiones por asesor · E25 · 🔲
+
+> Como dueño, quiero fijar metas por asesor y ver su avance y comisión desde las ventas atribuidas.
+
+**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+
+### HU-513 — Pantalla para el cliente · E25 · 🔲
+
+> Como cliente, quiero ver en una segunda pantalla lo que se registra y el total a pagar.
+
+**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---

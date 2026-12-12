@@ -25,14 +25,17 @@ import { logAudit } from './audit'
 import { objectsToCsv } from '../lib/product-import'
 import { createReceivableDocument, registerPayment } from './receivables'
 import { getGiftCardByCode, isGiftCardRedeemable, getStoreCreditBalance, redeemStoreValue, refundStoreValue } from './gift-cards'
+import { listActivePromotions, computePromotions } from './promotions'
+import { getCouponByCode, validateCoupon, incrementCouponUsage } from './coupons'
+import { getLoyaltyProgram, getLoyaltyBalance, redeemLoyaltyPoints } from './loyalty'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, exchangeCredit, creditCheck, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
-  type OperatorRole, type PosAlert, type PosSettings, type PosReportRow, type PosModifierGroup,
+  type OperatorRole, type PosAlert, type PosCoupon, type PosLoyalty, type PosSettings, type PosReportRow, type PosModifierGroup,
 } from '../pos/domain'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -413,7 +416,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
     listMarkets(db, tenantId).catch(() => []),
     getStoreEmailSettings(db).catch(() => null),
     t(db).from('locations').select('id, name').eq('id', device.locationId).maybeSingle(),
-    t(db).from('products').select('id, name, active, images, category:categories(name), variants:product_variants(id, price, stock, sku, active, attributes, weight, image_url)').eq('tenant_id', tenantId).eq('active', true).limit(5000),
+    t(db).from('products').select('id, name, active, images, category_id, category:categories(name), variants:product_variants(id, price, stock, sku, active, attributes, weight, image_url)').eq('tenant_id', tenantId).eq('active', true).limit(5000),
     listPriceLists(db, { activeOnly: true }).catch(() => []),
     t(db).from('pos_operators').select('id, name, role, pin_salt, pin_hash, pin_iterations, location_ids').eq('tenant_id', tenantId).eq('active', true),
   ])
@@ -431,7 +434,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   const allVariantIds = ((products ?? []) as Array<{ variants: Array<{ id: number }> }>).flatMap((p) => (p.variants ?? []).map((v) => v.id))
   const atLocation = await locationAvailability(db, allVariantIds, device.locationId).catch(() => new Map<number, number>())
   const catalog: PosCatalogItem[] = []
-  for (const p of (products ?? []) as Array<{ id: number; name: string; images: unknown; category: { name: string } | null; variants: Array<{ id: number; price: number; stock: number | null; sku: string | null; active: boolean; attributes: unknown; weight: string | null; image_url: string | null }> }>) {
+  for (const p of (products ?? []) as Array<{ id: number; name: string; images: unknown; category_id: number | null; category: { name: string } | null; variants: Array<{ id: number; price: number; stock: number | null; sku: string | null; active: boolean; attributes: unknown; weight: string | null; image_url: string | null }> }>) {
     const img = Array.isArray(p.images) && typeof p.images[0] === 'string' ? (p.images[0] as string) : null
     for (const v of p.variants ?? []) {
       if (v.active === false) continue
@@ -439,7 +442,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
         variantId: v.id, productId: p.id, name: p.name, variantLabel: variantLabelOf(v.attributes, v.weight), sku: v.sku, barcode: v.sku,
         price: resolveEffectivePrice(Number(v.price), { productId: p.id, variantId: v.id, items, listPriority: priority }),
         stock: atLocation.get(v.id) ?? v.stock, allowBackorder: backorder.get(p.id) ?? false, category: p.category?.name ?? null, image: v.image_url ?? img,
-        options: optionsOf(v.attributes),
+        options: optionsOf(v.attributes), categoryId: p.category_id ?? null,
       })
     }
   }
@@ -460,6 +463,12 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       }
     }
   }
+  // HU-499 / HU-500 · promociones activas y programa de puntos (fallan abiertos: sin ellos se vende igual).
+  const [promotions, loyaltyProgram] = await Promise.all([
+    listActivePromotions(db).catch(() => []),
+    getLoyaltyProgram(db, tenantId).catch(() => null),
+  ])
+  const loyalty: PosLoyalty | null = loyaltyProgram?.enabled ? { spendPerPoint: loyaltyProgram.spendPerPoint, pointValue: loyaltyProgram.pointValue, minRedeemPoints: loyaltyProgram.minRedeemPoints } : null
   const catalogVersion = sha256(JSON.stringify(catalog.map((c) => [c.variantId, c.price]))).slice(0, 16)
 
   const operators: PosOperator[] = ((ops ?? []) as Array<{ id: number; name: string; role: OperatorRole; pin_salt: string; pin_hash: string; pin_iterations: number; location_ids: number[] | null }>)
@@ -489,6 +498,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
       currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
+      promotions, loyalty,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
     ticketSeq: await lastTicketSeq(db, device).catch(() => 0),
@@ -568,6 +578,9 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   const prio = new Map(lists.map((l) => [l.id, l.priority]))
   const serverPrices = new Map(((vrows ?? []) as Array<{ id: number; price: number; product_id: number }>).map((v) => [v.id, resolveEffectivePrice(Number(v.price), { productId: v.product_id, variantId: v.id, items: lItems, listPriority: prio })]))
   if (priceMismatches(p.lines, serverPrices).length && !authorized) flags.push('price_mismatch')
+  // HU-499 · promociones y cupón recalculados en el servidor (sobre lo cobrado): si difieren, se marca.
+  const benefits = await serverBenefits(db, p, variantIds, decimals).catch(() => null)
+  if (benefits) flags.push(...benefitsMismatch(p, benefits))
   // HU-491 · modificadores: el ajuste de precio debe coincidir con el de la opción.
   const modIds = [...new Set(p.lines.flatMap((l) => (l.modifiers ?? []).map((m) => m.id).filter((x): x is number => Number.isInteger(x))))]
   let modRows: Array<{ id: number; price_delta: number; consume_stock_item_id: number | null; consume_qty: number | null }> = []
@@ -632,7 +645,8 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     qty: l.qty, price: roundMoney(l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0), decimals),
     ...(lineRates[i] != null ? { tax_rate: lineRates[i] } : {}), ...(l.note ? { note: l.note.slice(0, 200) } : {}),
   }))
-  const { data: order, error } = await t(db).from('orders').insert({
+  const insertOrder = (row: Record<string, unknown>) => t(db).from('orders').insert(row).select('id, order_number').single()
+  const row: Record<string, unknown> = {
     tenant_id: tenantId, order_number: num, client_ref: ev.eventId, channel: 'pos', pos_device_id: device.id, cash_session_id: session!.id,
     pos_operator_id: operator!.id, salesperson_id: salesperson?.id ?? operator!.id, pos_ticket: p.ticket, customer_id: customer?.id ?? null,
     ...(extra.exchangeOf ? { exchange_of: extra.exchangeOf } : {}),
@@ -642,8 +656,14 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     currency, tax_amount: tax.tax, ...(breakdown ? { tax_breakdown: breakdown } : {}),
     payment_method: 'manual', payment_status: 'approved', status: 'delivered', fulfillment_method: 'pickup', fulfillment_location_id: device.locationId,
     pickup_location_id: device.locationId, billing: p.billing ?? null, table_label: p.tableLabel?.slice(0, 20) ?? null, pos_flags: flags,
-    created_at: ev.occurredAt,
-  }).select('id, order_number').single()
+    created_at: ev.occurredAt, ...discountFields(p, totals.discount, decimals),
+  }
+  let { data: order, error } = await insertOrder(row)
+  // Sin e17/120 aplicada: se registra sin el desglose (el descuento total ya está en `discount`).
+  if (error && String(error.message ?? '').includes('discount_detail')) {
+    delete row.discount_detail
+    ;({ data: order, error } = await insertOrder(row))
+  }
   if (error) {
     if (String(error.message ?? '').includes('duplicate')) {
       const { data: again } = await t(db).from('orders').select('id, order_number').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
@@ -669,7 +689,61 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     }
   }
   const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, o, creditAmount) : null
-  return { orderId: o.id, orderNumber: o.order_number, flags, ...(credit ? { receivable: credit } : {}) }
+  // HU-499 · un uso del cupón por venta (la venta es idempotente: un reintento sale antes por `existing`).
+  if (p.coupon?.code) await incrementCouponUsage(p.coupon.code.slice(0, 60), db).catch(() => undefined)
+  // HU-500 · puntos de la venta (sin propina ni lo pagado con saldo de la tienda); único por pedido.
+  const points = customer ? await earnPosPoints(db, tenantId, customer.id, o, loyaltyBase(totals.total, totals.tip, p.tenders)).catch(() => 0) : 0
+  return { orderId: o.id, orderNumber: o.order_number, flags, ...(points ? { points } : {}), ...(credit ? { receivable: credit } : {}) }
+}
+
+/** HU-499 · promociones y cupón según el servidor, sobre las líneas tal como se cobraron. */
+async function serverBenefits(db: Db, p: SalePayload, variantIds: number[], decimals: number): Promise<{ promotions: number; coupon: number | null }> {
+  const lineTotal = (l: SalePayload['lines'][number]) => l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0)
+  const subtotal = roundMoney(p.lines.reduce((n, l) => n + l.qty * lineTotal(l), 0), decimals)
+  let promo = 0
+  const promos = await listActivePromotions(db).catch(() => [])
+  if (promos.length) {
+    const { data } = await t(db).from('product_variants').select('id, product_id, products!inner(category_id)').in('id', variantIds)
+    const meta = new Map(((data ?? []) as Array<{ id: number; product_id: number; products: { category_id: number | null } | Array<{ category_id: number | null }> }>).map((v) => {
+      const prod = Array.isArray(v.products) ? v.products[0] : v.products
+      return [v.id, { product_id: v.product_id, category_id: prod?.category_id ?? null }]
+    }))
+    const cart = p.lines.flatMap((l) => { const m = meta.get(l.variantId); return m ? [{ variant_id: l.variantId, ...m, qty: l.qty, price: lineTotal(l) }] : [] })
+    promo = roundMoney(computePromotions(cart, promos).discount, decimals)
+  }
+  let coupon: number | null = null
+  if (p.coupon?.code) {
+    const c = await getCouponByCode(p.coupon.code.slice(0, 60), db).catch(() => null)
+    const r = c ? validateCoupon(c, subtotal) : null
+    coupon = r?.valid ? Math.min(roundMoney(r.discount, decimals), Math.max(0, subtotal - promo)) : null
+  }
+  return { promotions: promo, coupon }
+}
+
+/** HU-499 · desglose del descuento para el pedido (promociones, cupón y manual). */
+function discountFields(p: SalePayload, discount: number, decimals: number): Record<string, unknown> {
+  if (!p.promotions?.length && !p.coupon) return {}
+  const auto = benefitsAmount(p)
+  return {
+    discount_detail: {
+      promotions: (p.promotions ?? []).slice(0, 20).map((x) => ({ promotion_id: x.promotionId, name: String(x.name).slice(0, 80), amount: roundMoney(x.amount, decimals) })),
+      ...(p.coupon ? { coupon: { code: p.coupon.code.slice(0, 60), amount: roundMoney(p.coupon.amount, decimals) } } : {}),
+      manual: roundMoney(Math.max(0, discount - auto), decimals),
+    },
+    ...(p.coupon?.code ? { coupon_code: p.coupon.code.slice(0, 60) } : {}),
+  }
+}
+
+/** HU-500 · registra los puntos de una venta del POS (único por pedido). Devuelve los puntos. */
+async function earnPosPoints(db: Db, tenantId: string, customerId: string, order: { id: number; order_number: string }, base: number): Promise<number> {
+  const prog = await getLoyaltyProgram(db, tenantId)
+  if (!prog.enabled) return 0
+  const pts = posPointsEarned(base, prog)
+  if (pts <= 0) return 0
+  const { error } = await t(db).from('loyalty_ledger').insert({ tenant_id: tenantId, customer_id: customerId, delta: pts, reason: 'earn', order_id: order.id, note: `Pedido ${order.order_number}` })
+  // Duplicado (reintento o trigger anterior a e17/120): ya estaban registrados.
+  if (error && !String(error.message ?? '').includes('duplicate')) throw new Error(error.message)
+  return pts
 }
 
 /**
@@ -707,7 +781,43 @@ export async function posStoreValue(db: Db, tenantId: string, q: { customerId?: 
       giftCard = { id: gc.id, balance: Number(gc.balance), redeemable: ok, reason: ok ? null : wrongCurrency ? 'otra moneda' : !gc.active ? 'inactiva' : Number(gc.balance) <= 0 ? 'sin saldo' : 'vencida' }
     }
   }
-  return { storeCredit, giftCard }
+  // HU-500 · puntos del cliente (solo con programa activo).
+  let points: { balance: number; pointValue: number; minRedeemPoints: number } | null = null
+  if (q.customerId) {
+    const ctx = { db, device: { tenantId } } as unknown as SyncCtx
+    const c = await resolveCustomerId(ctx, q.customerId)
+    const prog = c ? await getLoyaltyProgram(db, tenantId).catch(() => null) : null
+    if (c && prog?.enabled) points = { balance: Math.max(0, await getLoyaltyBalance(db, tenantId, c.id)), pointValue: prog.pointValue, minRedeemPoints: prog.minRedeemPoints }
+  }
+  return { storeCredit, giftCard, points }
+}
+
+/**
+ * HU-500 · canje de puntos en la caja: los puntos pasan a saldo a favor (RPC
+ * atómica) y de inmediato se aplica ese saldo a la venta como «saldo a favor»
+ * con la misma clave (el servidor lo verifica al sincronizar). Idempotente.
+ */
+export async function posRedeemPoints(db: Db, device: AuthedDevice, input: { key: string; customerId: string; points: number; due: number }) {
+  if (!/^[0-9a-f-]{36}$/i.test(input.key)) throw new Error('clave inválida')
+  const ctx = { db, device } as unknown as SyncCtx
+  const customer = await resolveCustomerId(ctx, input.customerId)
+  if (!customer) return { ok: false as const, reason: 'customer' as const }
+  const r = await redeemLoyaltyPoints(db, { tenantId: device.tenantId, customerId: customer.id, points: input.points, idempotencyKey: `pos-pts:${input.key}` })
+  if (!r.ok) return r
+  const applied = await posRedeemValue(db, device, { key: input.key, customerId: input.customerId, giftCardId: null, giftAmount: 0, creditAmount: Math.min(r.credit, Math.max(0, input.due)) })
+  return { ok: true as const, points: r.points, credit: r.credit, ...applied }
+}
+
+/** HU-499 · cupón para la caja (validado en línea; la caja recalcula el monto con el carrito). */
+export async function posCouponCheck(db: Db, code: string, subtotal: number, currency: string | null): Promise<{ ok: true; coupon: PosCoupon; amount: number } | { ok: false; reason: string }> {
+  const c = await getCouponByCode(code.trim().slice(0, 60), db).catch(() => null)
+  if (!c) return { ok: false, reason: 'Cupón no válido.' }
+  const own = (c as { currency?: string | null }).currency
+  if (c.type === 'fixed' && own && currency && own.toUpperCase() !== currency.toUpperCase()) return { ok: false, reason: 'Cupón no válido.' }
+  const r = validateCoupon(c, subtotal)
+  if (r.valid === false) return { ok: false, reason: r.error }
+  const coupon: PosCoupon = { code: c.code, type: c.type === 'percentage' ? 'percentage' : 'fixed', value: Number(c.value), minOrderAmount: Number(c.min_order_amount ?? 0) }
+  return { ok: true, coupon, amount: posCouponAmount(coupon, subtotal) }
 }
 
 /**
@@ -838,7 +948,26 @@ async function handleReturn(ctx: SyncCtx, ev: PosEvent<ReturnPayload>): Promise<
   if (p.method === 'cash') {
     await t(db).from('cash_movements').insert({ tenant_id: tenantId, session_id: session!.id, client_ref: ev.eventId, kind: 'out', amount: p.amount, reason: `Devolución ${o.order_number}`, operator_id: p.operatorId, created_at: ev.occurredAt })
   }
+  // HU-500 · reverso proporcional de los puntos ganados (el total lo hace el trigger al quedar reembolsado).
+  if (o.customer_id) await reversePosPoints(db, tenantId, o, p.amount, ev.eventId).catch(() => undefined)
   return { orderNumber: o.order_number, returnId: ret.id ?? null, restocked: full }
+}
+
+/** HU-500 · reverso parcial de puntos por devolución (idempotente por evento). */
+async function reversePosPoints(db: Db, tenantId: string, o: { id: number; order_number: string; total: number; customer_id: string | null }, amount: number, eventId: string): Promise<void> {
+  const { data: rows } = await t(db).from('loyalty_ledger').select('delta, reason, note').eq('tenant_id', tenantId).eq('order_id', o.id)
+  const ledger = (rows ?? []) as Array<{ delta: number; reason: string; note: string | null }>
+  const earned = ledger.find((r) => r.reason === 'earn')?.delta ?? 0
+  if (earned <= 0 || ledger.some((r) => r.reason === 'reversal')) return
+  const note = `Devolución POS ${eventId}`
+  if (ledger.some((r) => r.note === note)) return
+  const already = -ledger.filter((r) => r.reason === 'adjust' && r.delta < 0).reduce((n, r) => n + r.delta, 0)
+  // Si la devolución completa el pedido, el trigger revierte el resto al quedar reembolsado.
+  const pts = Math.min(earned - already, Math.floor((earned * Math.min(amount, Number(o.total))) / Math.max(1, Number(o.total))))
+  if (pts <= 0) return
+  const { data: fresh } = await t(db).from('orders').select('payment_status').eq('id', o.id).maybeSingle()
+  if ((fresh as { payment_status?: string } | null)?.payment_status === 'refunded') return
+  await t(db).from('loyalty_ledger').insert({ tenant_id: tenantId, customer_id: o.customer_id, delta: -pts, reason: 'adjust', order_id: o.id, note })
 }
 
 /**
