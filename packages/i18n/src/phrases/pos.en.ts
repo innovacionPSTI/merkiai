@@ -424,6 +424,13 @@ const posEn: Record<string, string> = {
   "Un administrador debe aprobar esta caja en el panel de la tienda. La pantalla se actualiza sola.": "An administrator must approve this register in the store panel. This screen updates by itself.",
   "Comprobando…": "Checking…",
   "Comprobar ahora": "Check now",
+  "Ver carrito ({n}) · {t}": "View cart ({n}) · {t}",
+  "← Seguir vendiendo": "← Keep selling",
+  "Catálogo": "Catalog",
+  "Mostrar imágenes de los productos": "Show product images",
+  "Útil para encontrar rápido en cafés y restaurantes; en tiendas que venden con lector de códigos la lista sin imágenes es más ágil. Sin conexión se ven las imágenes ya cargadas; las demás muestran las iniciales.": "Helps find items fast in cafés and restaurants; in stores that sell with a barcode scanner the text list is quicker. Offline, already loaded images still show; the rest show initials.",
+  "Ver cuenta ({n}) · {t}": "View bill ({n}) · {t}",
+  "← Volver a la mesa": "← Back to the table",
 }
 
 export default posEn

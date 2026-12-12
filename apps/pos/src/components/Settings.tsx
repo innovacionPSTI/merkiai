@@ -16,6 +16,8 @@ const TYPE_LABEL: Record<string, string> = { sale: tx('Venta'), return: tx('Devo
 export default function Settings({ online, onRefresh }: { online: boolean; onRefresh: () => Promise<void> }) {
   const { engine, devices, notify, sync, supervisor, lock, operator } = usePos()
   const [unpairing, setUnpairing] = useState(false)
+  const [showImages, setShowImagesState] = useState(false)
+  useEffect(() => { void engine.showImages().then(setShowImagesState) }, [engine])
   const [unpairError, setUnpairError] = useState('')
   const [scan, setScan] = useState('')
   const [camera, setCamera] = useState(false)
@@ -86,6 +88,11 @@ export default function Settings({ online, onRefresh }: { online: boolean; onRef
               ? <p className="muted" style={{ margin: 0 }}>{tx("Hay una versión nueva lista: se instala al cerrar la caja.")}</p>
               : <button className="btn primary" onClick={() => { if (!applyUpdate()) notify(tx("No hay actualización pendiente."), 'error') }}>{tx("Actualizar ahora")}</button>
           )}
+        </section>
+        <section className="card col">
+          <h2 style={{ margin: 0, fontSize: 18 }}>{tx("Catálogo")}</h2>
+          <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={showImages} onChange={(e) => { setShowImagesState(e.target.checked); void engine.setShowImages(e.target.checked) }} style={{ width: 22, height: 22 }} /> {tx("Mostrar imágenes de los productos")}</label>
+          <p className="muted" style={{ margin: 0 }}>{tx("Útil para encontrar rápido en cafés y restaurantes; en tiendas que venden con lector de códigos la lista sin imágenes es más ágil. Sin conexión se ven las imágenes ya cargadas; las demás muestran las iniciales.")}</p>
         </section>
         <section className="card col">
           <h2 style={{ margin: 0, fontSize: 18 }}>{tx("Idioma")}</h2>

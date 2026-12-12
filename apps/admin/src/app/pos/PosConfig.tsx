@@ -1,5 +1,6 @@
 'use client'
 /** E25 · HU-486 · Configuración de la caja (descuentos, bloqueo, PIN, clientes, recibo, propinas, alertas). */
+import { makeThumbnail } from '@/lib/thumbnail'
 import { useEffect, useState } from 'react'
 import { T, useTx } from '@merkiai/ui'
 
@@ -57,6 +58,7 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
             <span><T>El cierre requiere supervisor</T><span className="block text-xs text-gray-500"><T>Cerrar la caja o cambiar de turno pide el PIN de un supervisor, que queda registrado en el arqueo.</T></span></span></label>
         </div>
       </div>
+      <ThumbnailsBackfill canEdit={canEdit} />
       <div>
         <h2 className="font-semibold text-gray-800"><T>Seguridad de las cajas</T></h2>
         <div className="mt-3 space-y-2">
@@ -89,5 +91,44 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
       {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
       {canEdit && <button type="button" disabled={busy} onClick={() => void save()} className="rounded-full bg-brand-primary px-5 py-2 text-sm text-white disabled:opacity-50"><T>Guardar configuración</T></button>}
     </section>
+  )
+}
+
+/**
+ * HU-497 · genera en el navegador las miniaturas que falten (imágenes subidas
+ * antes de esta función): descarga cada original, lo reduce a 160 px y lo sube.
+ */
+function ThumbnailsBackfill({ canEdit }: { canEdit: boolean }) {
+  const tx = useTx()
+  const [state, setState] = useState<{ running: boolean; done: number; total: number; failed: number; msg: string }>({ running: false, done: 0, total: 0, failed: 0, msg: '' })
+  const run = async () => {
+    setState({ running: true, done: 0, total: 0, failed: 0, msg: tx('Buscando imágenes sin miniatura…') })
+    const r = await fetch('/api/admin/pos/thumbnails').then((x) => (x.ok ? x.json() : null)).catch(() => null) as { total: number; missing: string[] } | null
+    if (!r) { setState((s) => ({ ...s, running: false, msg: tx('No se pudo consultar el catálogo.') })); return }
+    let done = 0, failed = 0
+    setState({ running: true, done, total: r.missing.length, failed, msg: '' })
+    for (const url of r.missing) {
+      try {
+        const blob = await fetch(url, { mode: 'cors' }).then((x) => (x.ok ? x.blob() : null))
+        const thumb = blob ? await makeThumbnail(blob) : null
+        if (!thumb) throw new Error('thumb')
+        const fd = new FormData(); fd.append('url', url); fd.append('thumb', thumb, 'thumb.webp')
+        const up = await fetch('/api/admin/upload', { method: 'PUT', body: fd })
+        if (!up.ok) throw new Error('upload')
+      } catch { failed++ }
+      done++
+      setState({ running: true, done, total: r.missing.length, failed, msg: '' })
+    }
+    setState({ running: false, done, total: r.missing.length, failed, msg: r.missing.length ? tx('Listo: {n} miniatura(s) generadas, {f} con error.', { n: done - failed, f: failed }) : tx('Todas las imágenes del catálogo ya tienen miniatura.') })
+  }
+  return (
+    <div>
+      <h2 className="font-semibold text-gray-800"><T>Imágenes en la caja</T></h2>
+      <p className="mt-1 text-xs text-gray-500"><T>La caja muestra una miniatura liviana (160 px) de cada producto. Las imágenes nuevas la generan al subirse; para las anteriores, genéralas aquí una vez. Cada caja decide en Ajustes si muestra imágenes.</T></p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <button type="button" disabled={!canEdit || state.running} onClick={() => void run()} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">{state.running ? tx('Generando… {d}/{t}', { d: state.done, t: state.total }) : tx('Generar miniaturas faltantes')}</button>
+        {state.msg && <span role="status" className="text-xs text-gray-600">{state.msg}</span>}
+      </div>
+    </div>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { appendThumbnail } from '@/lib/thumbnail'
 import { useState, useRef, useCallback } from 'react'
 import type { MediaAsset } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
@@ -66,6 +67,7 @@ export default function MediaClient({ initialAssets, pickerMode = false, onSelec
         fd.append('bucket', 'media')
         fd.append('register', 'true')
         fd.append('alt_text', '')
+        await appendThumbnail(fd, file) // HU-497 · miniatura para la caja
 
         const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
         const json = await res.json()

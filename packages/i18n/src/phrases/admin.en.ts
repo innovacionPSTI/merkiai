@@ -2869,6 +2869,14 @@ const adminEn: Record<string, string> = {
   "Portales dentro del sitio (p. ej. facultades) con su dirección, menú, encabezado y pie, color, editores y visitas propios.": "Portals inside the site (e.g. schools) with their own address, menu, header and footer, color, editors and visits.",
   "Enviada a aprobación: el administrador la revisará y la publicará ✓": "Sent for approval: the administrator will review and publish it ✓",
   "Sub-portal": "Sub-portal",
+  "Buscando imágenes sin miniatura…": "Looking for images without a thumbnail…",
+  "No se pudo consultar el catálogo.": "Could not read the catalog.",
+  "Listo: {n} miniatura(s) generadas, {f} con error.": "Done: {n} thumbnail(s) generated, {f} failed.",
+  "Todas las imágenes del catálogo ya tienen miniatura.": "Every catalog image already has a thumbnail.",
+  "Imágenes en la caja": "Images on the register",
+  "La caja muestra una miniatura liviana (160 px) de cada producto. Las imágenes nuevas la generan al subirse; para las anteriores, genéralas aquí una vez. Cada caja decide en Ajustes si muestra imágenes.": "The register shows a light thumbnail (160 px) of each product. New images get one when uploaded; for older ones, generate them here once. Each register chooses in Settings whether to show images.",
+  "Generando… {d}/{t}": "Generating… {d}/{t}",
+  "Generar miniaturas faltantes": "Generate missing thumbnails",
 }
 
 export default adminEn

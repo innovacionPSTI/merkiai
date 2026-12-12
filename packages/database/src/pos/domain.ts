@@ -669,3 +669,25 @@ export function normalizePairingCode(raw: string): string {
 
 /** ¿Tiene el formato completo `MKP-<32 hex>-<8 caracteres>`? PURA. */
 export const isPairingCode = (raw: string) => /^MKP-[0-9a-f]{32}-[A-HJ-NP-Z2-9]{8}$/.test(normalizePairingCode(raw))
+
+// ── Miniaturas del catálogo (HU-497) ─────────────────────────────────────────
+
+/**
+ * URL de la miniatura (160 px, WebP) de una imagen del catálogo: el admin la
+ * genera al subir la imagen como `<archivo>.thumb.webp`. Sin imagen o con una
+ * URL que no es de imagen → null (la caja muestra las iniciales). PURA.
+ */
+export function thumbUrlFor(url: string | null | undefined): string | null {
+  if (!url || !/^https:\/\//.test(url)) return null
+  const clean = url.split(/[?#]/)[0]
+  if (clean.endsWith('.thumb.webp')) return clean
+  return /\.(jpe?g|png|webp|gif)$/i.test(clean) ? `${clean}.thumb.webp` : null
+}
+
+const INITIALS_SKIP = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'con', 'para', 'por', 'and', 'the', 'of', 'with'])
+
+/** Iniciales para el recuadro sin imagen («Café de origen» → «CO»). PURA. */
+export function productInitials(name: string): string {
+  const words = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter((w) => (w.length > 1 || /\d/.test(w)) && !INITIALS_SKIP.has(w.toLowerCase()))
+  return ((words[0]?.[0] ?? name[0] ?? '?') + (words[1]?.[0] ?? '')).toUpperCase()
+}

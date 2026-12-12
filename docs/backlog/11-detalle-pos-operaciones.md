@@ -854,6 +854,30 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-2 | Cierre | Al completar el pago se entrega (descuenta); al cancelar o vencer, la reserva se libera |
 | AC-3 | Consistencia | Mismo comportamiento y reportes que con inventario por sede (HU-454); idempotente por evento |
 
+### HU-497 — Imágenes de producto en la caja · E25
+
+> Como cajero de un café o restaurante, quiero ver la foto de cada producto para encontrarlo rápido, sin que la caja se vuelva lenta.
+
+**Estimación:** S (3 puntos) · **Módulo:** miniaturas en el admin + catálogo de la caja · **Estado:** ✅ Hecho (v362)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Miniatura | Al subir una imagen (producto o biblioteca), el navegador del admin genera una miniatura 160×160 WebP (~5–10 KB) que se guarda junto al original (`<archivo>.thumb.webp`, caché de un año). Sin dependencias en el servidor |
+| AC-2 | Anteriores | Punto de venta → Configuración → «Generar miniaturas faltantes» crea las de las imágenes ya subidas (consulta cuáles faltan y las genera una por una) |
+| AC-3 | Caja | Ajustes → «Mostrar imágenes de los productos», por equipo (por defecto sí con sala, no en retail). Sin miniatura o sin red se muestran iniciales con color estable; nunca bloquea la venta |
+
+### HU-498 — Caja responsiva (teléfono, tablet y escritorio) · E25
+
+> Como dueño, quiero poder vender desde un teléfono o una tablet sin perder acceso al carrito ni al cobro.
+
+**Estimación:** S (2 puntos) · **Módulo:** estilos y vistas de Vender y Mesas · **Estado:** ✅ Hecho (v362)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Teléfono (≤ 720 px) | El catálogo ocupa la pantalla con una barra fija «Ver carrito (n) · total»; el carrito (o la cuenta de la mesa) se abre como vista aparte con «← Seguir vendiendo» y el botón Cobrar siempre visible |
+| AC-2 | Tablet y escritorio | Catálogo y carrito lado a lado desde 721 px (tablet vertical incluida) |
+| AC-3 | Altura real | La caja usa la altura visible del dispositivo (`dvh`), sin cortes por la barra del navegador móvil |
+
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
 ---

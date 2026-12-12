@@ -5,9 +5,9 @@
  * asesor, cobro mixto, cambio en un solo paso y recibo (normal o de regalo).
  * Todo funciona sin conexión: la venta se encola y se sincroniza después.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  TENDER_METHODS, CASHIER_TENDERS, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
+  TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
   type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup,
 } from '@merkiai/database/pos'
@@ -347,7 +347,7 @@ function VariantPicker({ variants, onPick, onClose }: { variants: PosCatalogItem
   )
 }
 
-export function CatalogPicker({ onPick: emit }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers) => void }) {
+export function CatalogPicker({ onPick: emit, footer }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers) => void; footer?: ReactNode }) {
   const { engine, money, notify, devices } = usePos()
   const [q, setQ] = useState('')
   const [camera, setCamera] = useState(false)
@@ -356,6 +356,9 @@ export function CatalogPicker({ onPick: emit }: { onPick: (i: PosCatalogItem, mo
   // HU-491 · productos con modificadores abren la selección antes de agregarse.
   const onPick = useCallback((i: PosCatalogItem) => { if (engine.replica?.config.modifierGroups?.[i.productId]?.length) setModFor(i); else emit(i) }, [engine, emit])
   const catalog = engine.replica?.catalog ?? []
+  // HU-497 · imágenes en el catálogo (preferencia de este equipo).
+  const [showImages, setShowImages] = useState(false)
+  useEffect(() => { void engine.showImages().then(setShowImages) }, [engine])
   const results = useMemo(() => searchCatalog(catalog, q, 400), [catalog, q])
   const groups = useMemo(() => {
     const exact = q.trim() && results.length === 1 && (results[0].barcode === q.trim() || results[0].sku === q.trim())
@@ -383,7 +386,8 @@ export function CatalogPicker({ onPick: emit }: { onPick: (i: PosCatalogItem, mo
           const tracked = g.variants.filter((v) => v.stock !== null)
           const stock = tracked.length ? tracked.reduce((n, v) => n + Math.max(0, v.stock ?? 0), 0) : null
           return (
-            <button key={g.productId} role="listitem" className="product" onClick={() => open(g.variants)}>
+            <button key={g.productId} role="listitem" className={`product${showImages ? ' with-thumb' : ''}`} onClick={() => open(g.variants)}>
+              {showImages && <Thumb src={g.variants.find((v) => v.image)?.image ?? null} name={g.name} />}
               <span className="name">{g.name}{g.variants.length === 1 && g.variants[0].variantLabel ? <span className="muted"> · {g.variants[0].variantLabel}</span> : g.variants.length > 1 ? <span className="muted"> · {g.variants.length} opciones</span> : null}</span>
               <span className="row" style={{ justifyContent: 'space-between' }}>
                 <span className="price">{money(Math.min(...prices))}{new Set(prices).size > 1 ? '+' : ''}</span>
@@ -394,6 +398,7 @@ export function CatalogPicker({ onPick: emit }: { onPick: (i: PosCatalogItem, mo
         })}
         {!groups.length && <p className="muted">{tx("Sin resultados.")}</p>}
       </div>
+      {footer}
       {picking && <VariantPicker variants={picking} onClose={() => setPicking(null)} onPick={(v) => { onPick(v); setPicking(null) }} />}
       {camera && <CameraScan onCode={(c) => { setCamera(false); byCode(c) }} onClose={() => setCamera(false)} />}
       {modFor && <ModifierPicker item={modFor} groups={engine.replica?.config.modifierGroups?.[modFor.productId] ?? []} onClose={() => setModFor(null)} onDone={(m) => { emit(modFor, m); setModFor(null) }} />}
@@ -525,6 +530,8 @@ function ExchangeSettleModal({ leftover, canStoreCredit, onClose, onConfirm }: {
 }
 
 export default function Sell() {
+  // HU-498 · en pantallas angostas el carrito se abre como vista aparte.
+  const [mobileCart, setMobileCart] = useState(false)
   const ctx = usePos()
   const { engine, money, decimals, goTo, exchange, setExchange } = ctx
   const [lines, setLines] = useState<CartLine[]>([])
@@ -543,7 +550,7 @@ export default function Sell() {
     const v = raw.endsWith('%') ? Math.round(totals.subtotal * num(raw) / 100) : num(raw)
     setDiscount(Math.max(0, Math.min(v, totals.subtotal)))
   }
-  const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null) }
+  const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null); setMobileCart(false) }
   const done = (p: Printable) => { setPaying(false); setPrint(p); clear(); ctx.bump() }
   const finish = async (tenders: SaleTender[], leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null = null) => {
     const r = await finalizeSale(ctx, { lines, discount: totals.discount, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}) })
@@ -560,10 +567,13 @@ export default function Sell() {
     )
   }
 
+  const itemCount = lines.reduce((n, l) => n + l.qty, 0)
   return (
-    <div className="sell">
-      <CatalogPicker onPick={(i, m) => setLines((l) => addToCart(l, i, m))} />
-      <aside className="cart">
+    <div className={`sell${mobileCart ? ' cart-open' : ''}`}>
+      <CatalogPicker onPick={(i, m) => setLines((l) => addToCart(l, i, m))}
+        footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileCart(true)} disabled={!lines.length}>{tx('Ver carrito ({n}) · {t}', { n: itemCount, t: money(settle ? settle.due : totals.total) })}</button></div>} />
+      <aside className="cart" aria-label={tx('Carrito')}>
+        <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Seguir vendiendo')}</button></div>
         {exchange && (
           <div className="row" style={{ padding: 10, background: 'var(--card)', borderBottom: '1px solid var(--line)' }} role="status">
             <span style={{ flex: 1 }}>{tx("🔁 Cambio del tiquete")} <strong>{exchange.originalTicket}</strong>: {tx('devuelve {d}', { d: exchange.lines.map((l) => `${l.qty} × ${l.name}`).join(', ') })} · {tx('crédito')} <strong>{money(exchange.credit)}</strong></span>
@@ -611,4 +621,20 @@ export default function Sell() {
       {print && <ReceiptModal print={print} onClose={() => setPrint(null)} />}
     </div>
   )
+}
+
+/** Miniaturas que fallaron en esta sesión (no se reintentan en cada render). */
+const brokenThumbs = new Set<string>()
+
+/**
+ * HU-497 · miniatura del producto (160 px, caché HTTP de un año): si no existe o
+ * no hay red, muestra las iniciales con un color estable por nombre.
+ */
+function Thumb({ src, name }: { src: string | null; name: string }) {
+  const url = thumbUrlFor(src)
+  const [broken, setBroken] = useState(() => !url || brokenThumbs.has(url))
+  const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+  if (broken || !url) return <span className="thumb initials" aria-hidden="true" style={{ background: `hsl(${hue} 35% 28%)` }}>{productInitials(name)}</span>
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="thumb" src={url} alt="" loading="lazy" decoding="async" width={64} height={64} crossOrigin="anonymous" onError={() => { brokenThumbs.add(url); setBroken(true) }} />
 }
