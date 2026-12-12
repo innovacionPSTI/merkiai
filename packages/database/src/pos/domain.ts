@@ -4,6 +4,8 @@
  * Contrato de sincronización v1: `POS_CONTRACT_VERSION`.
  */
 
+import { computePromotions, type Promotion } from '../queries/promotions'
+
 export const POS_CONTRACT_VERSION = 1
 /** Versiones de contrato que el servidor acepta (actual y anterior). */
 export const POS_SUPPORTED_CONTRACTS = [1]
@@ -46,6 +48,8 @@ export interface PosCatalogItem {
   image: string | null
   /** HU-481 · atributos de la variante (p. ej. { Talla: '40', Color: 'Negro' }). */
   options?: Record<string, string> | null
+  /** HU-499 · categoría (id) para las promociones por categoría. */
+  categoryId?: number | null
 }
 
 export interface PosOperator { id: number; name: string; role: OperatorRole; pinSalt: string; pinHash: string; pinIterations: number }
@@ -87,7 +91,17 @@ export interface PosConfig {
   locale?: string
   /** HU-491 · grupos de modificadores por producto (opciones con ajuste de precio). */
   modifierGroups?: Record<number, PosModifierGroup[]>
+  /** HU-499 · promociones activas de la tienda (el motor corre en la caja, sin conexión). */
+  promotions?: PosPromotion[]
+  /** HU-500 · programa de puntos (null = sin programa activo). */
+  loyalty?: PosLoyalty | null
 }
+
+export type PosPromotion = Promotion
+export interface PosLoyalty { spendPerPoint: number; pointValue: number; minRedeemPoints: number }
+/** HU-499 · cupón validado en línea (la caja recalcula el monto si cambia el carrito). */
+export interface PosCoupon { code: string; type: 'percentage' | 'fixed'; value: number; minOrderAmount: number }
+export interface AppliedPosPromotion { promotionId: number; name: string; amount: number }
 
 export interface PosModifierGroup { id: number; name: string; min: number; max: number; required: boolean; options: Array<{ id: number; name: string; priceDelta: number }> }
 
@@ -131,6 +145,9 @@ export interface SalePayload {
   catalogVersion: string
   /** HU-483 · asesor que atendió (si no, el cajero). */
   salespersonId?: number | null
+  /** HU-499 · parte de `discount` que viene de promociones y del cupón (el resto es manual). */
+  promotions?: AppliedPosPromotion[]
+  coupon?: { code: string; amount: number } | null
 }
 
 /**
@@ -223,11 +240,19 @@ export function computeSaleTotals(lines: Array<Pick<PosSaleLine, 'qty' | 'unitPr
   return { subtotal, discount: d, tip: t, total, paid, change, due: roundMoney(Math.max(0, total - paid), decimals) }
 }
 
-/** ¿Requiere supervisor? (descuento sobre el umbral o precio distinto al de lista). PURA. */
-export function saleNeedsSupervisor(sale: Pick<SalePayload, 'lines' | 'discount'>, maxDiscountPct: number): string[] {
+/** Parte automática del descuento (promociones + cupón). PURA. */
+export const benefitsAmount = (sale: Pick<SalePayload, 'promotions' | 'coupon'>) =>
+  (sale.promotions ?? []).reduce((n, p) => n + Math.max(0, p.amount), 0) + Math.max(0, sale.coupon?.amount ?? 0)
+
+/**
+ * ¿Requiere supervisor? (descuento MANUAL sobre el umbral o precio distinto al de
+ * lista). Las promociones y el cupón no cuentan: los configuró la tienda. PURA.
+ */
+export function saleNeedsSupervisor(sale: Pick<SalePayload, 'lines' | 'discount' | 'promotions' | 'coupon'>, maxDiscountPct: number): string[] {
   const reasons: string[] = []
   const subtotal = sale.lines.reduce((n, l) => n + l.qty * l.unitPrice, 0)
-  if (subtotal > 0 && (sale.discount / subtotal) * 100 > maxDiscountPct) reasons.push('discount')
+  const manual = Math.max(0, sale.discount - benefitsAmount(sale))
+  if (subtotal > 0 && (manual / subtotal) * 100 > maxDiscountPct) reasons.push('discount')
   if (sale.lines.some((l) => l.unitPrice < l.listPrice)) reasons.push('price_override')
   return reasons
 }
@@ -248,6 +273,90 @@ export function validateSalePayload(p: SalePayload, decimals = 2): string | null
   const totals = computeSaleTotals(p.lines, p.discount ?? 0, p.tip ?? 0, p.tenders, decimals)
   if (totals.due > 0) return 'pago incompleto'
   return null
+}
+
+// ── HU-499 · promociones y cupón ─────────────────────────────────────────────
+
+/** Monto de un cupón sobre el subtotal (misma regla que la tienda en línea). PURA. */
+export function posCouponAmount(c: PosCoupon, subtotal: number, decimals = 2): number {
+  if (!(subtotal > 0) || subtotal < (c.minOrderAmount ?? 0)) return 0
+  const raw = c.type === 'percentage' ? (subtotal * Math.max(0, Math.min(100, c.value))) / 100 : Math.max(0, c.value)
+  return roundMoney(Math.min(raw, subtotal), decimals)
+}
+
+export interface PosBenefits {
+  promotions: AppliedPosPromotion[]
+  coupon: { code: string; amount: number } | null
+  /** El cupón no alcanza el mínimo con el carrito actual. */
+  couponBelowMin: boolean
+  total: number
+}
+
+/**
+ * Promociones vigentes + cupón sobre el carrito de la caja. El motor es el mismo
+ * de la tienda en línea (`computePromotions`); el cupón se calcula sobre el
+ * subtotal y la suma nunca supera el subtotal. PURA (funciona sin conexión).
+ */
+export function computePosBenefits(
+  lines: Array<Pick<PosSaleLine, 'variantId' | 'qty' | 'unitPrice' | 'modifiers'>>,
+  itemOf: (variantId: number) => { productId: number; categoryId?: number | null } | undefined,
+  promotions: PosPromotion[],
+  coupon: PosCoupon | null,
+  decimals = 2,
+  now: Date = new Date(),
+): PosBenefits {
+  const cart = lines.flatMap((l) => {
+    const it = itemOf(l.variantId)
+    const price = l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0)
+    return it ? [{ variant_id: l.variantId, product_id: it.productId, category_id: it.categoryId ?? null, qty: l.qty, price }] : []
+  })
+  const subtotal = roundMoney(lines.reduce((n, l) => n + l.qty * (l.unitPrice + (l.modifiers ?? []).reduce((m, x) => m + x.priceDelta, 0)), 0), decimals)
+  const promo = promotions.length ? computePromotions(cart, promotions, now) : { discount: 0, applied: [] }
+  const applied = promo.applied.filter((a) => a.amount > 0).map((a) => ({ promotionId: a.promotion_id, name: a.name, amount: roundMoney(a.amount, decimals) }))
+  const promoTotal = roundMoney(applied.reduce((n, a) => n + a.amount, 0), decimals)
+  const couponRaw = coupon ? posCouponAmount(coupon, subtotal, decimals) : 0
+  const couponAmount = roundMoney(Math.min(couponRaw, Math.max(0, subtotal - promoTotal)), decimals)
+  return {
+    promotions: applied,
+    coupon: coupon && couponAmount > 0 ? { code: coupon.code, amount: couponAmount } : null,
+    couponBelowMin: !!coupon && subtotal < (coupon.minOrderAmount ?? 0),
+    total: roundMoney(promoTotal + couponAmount, decimals),
+  }
+}
+
+/**
+ * Compara lo que aplicó la caja con lo que calcula el servidor. Devuelve los
+ * motivos de diferencia (`promo_mismatch`, `coupon_mismatch`). PURA.
+ */
+export function benefitsMismatch(sent: Pick<SalePayload, 'promotions' | 'coupon'>, server: { promotions: number; coupon: number | null }, tolerance = 1): string[] {
+  const out: string[] = []
+  const sentPromo = (sent.promotions ?? []).reduce((n, p) => n + p.amount, 0)
+  if (Math.abs(sentPromo - server.promotions) > tolerance) out.push('promo_mismatch')
+  if (sent.coupon && (server.coupon == null || Math.abs(sent.coupon.amount - server.coupon) > tolerance)) out.push('coupon_mismatch')
+  return out
+}
+
+// ── HU-500 · puntos ──────────────────────────────────────────────────────────
+
+/** Medios que no generan puntos (ya son saldo de la tienda). */
+export const NO_POINTS_TENDERS: TenderMethod[] = ['gift_card', 'store_credit', 'exchange_credit']
+
+/** Base que acumula puntos: lo cobrado sin propina ni lo pagado con saldo de la tienda. PURA. */
+export function loyaltyBase(total: number, tip: number, tenders: SaleTender[]): number {
+  const fromStore = tenders.filter((t) => NO_POINTS_TENDERS.includes(t.method)).reduce((n, t) => n + Math.max(0, t.amount), 0)
+  return Math.max(0, total - Math.max(0, tip) - fromStore)
+}
+
+/** Puntos que gana una venta. PURA. */
+export const posPointsEarned = (base: number, loyalty: Pick<PosLoyalty, 'spendPerPoint'> | null | undefined) =>
+  loyalty && loyalty.spendPerPoint > 0 ? Math.floor(Math.max(0, base) / loyalty.spendPerPoint) : 0
+
+/** Puntos a canjear para cubrir `due` (respeta saldo y mínimo; 0 si no alcanza). PURA. */
+export function pointsToCover(due: number, balance: number, loyalty: PosLoyalty): number {
+  if (!(due > 0) || !(loyalty.pointValue > 0)) return 0
+  const want = Math.min(Math.floor(balance), Math.ceil(due / loyalty.pointValue))
+  if (want >= loyalty.minRedeemPoints) return want
+  return balance >= loyalty.minRedeemPoints ? loyalty.minRedeemPoints : 0
 }
 
 /** Diferencias de precio contra el catálogo del servidor (ADR-015 §2.7). PURA. */
@@ -322,7 +431,7 @@ export interface PosAlertInput {
   pairingLocks?: Array<{ at: string }>
 }
 
-export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending' | 'device_awaiting' | 'pairing_locked'; severity: 'warning' | 'critical'; message: string; ref?: number }
+export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending' | 'device_awaiting' | 'pairing_locked' | 'benefit_mismatch'; severity: 'warning' | 'critical'; message: string; ref?: number }
 
 /** Alertas operativas del POS. PURA. */
 export function posAlerts(i: PosAlertInput): PosAlert[] {
@@ -343,6 +452,7 @@ export function posAlerts(i: PosAlertInput): PosAlert[] {
   for (const o of i.flaggedOrders) {
     if (o.flags.includes('oversold')) out.push({ kind: 'oversold', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: sobreventa`, ref: o.id })
     if (o.flags.includes('price_mismatch')) out.push({ kind: 'price_mismatch', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: precio distinto al de lista sin autorización`, ref: o.id })
+    if (o.flags.includes('promo_mismatch') || o.flags.includes('coupon_mismatch')) out.push({ kind: 'benefit_mismatch', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: promoción o cupón distinto al vigente en el servidor`, ref: o.id })
   }
   return out
 }
@@ -366,6 +476,10 @@ export interface ReceiptInput {
   money: (n: number) => string
   /** HU-492 · traductor de etiquetas del recibo (por defecto, español). */
   t?: (s: string) => string
+  /** HU-499 · desglose del descuento (promociones y cupón); el resto se muestra como descuento manual. */
+  benefits?: Array<{ label: string; amount: number }>
+  /** HU-500 · puntos ganados con la compra. */
+  pointsEarned?: number
 }
 
 const pad = (left: string, right: string, width: number) => {
@@ -383,11 +497,15 @@ export function receiptLines(r: ReceiptInput, width: 32 | 42 | 48 = 42): string[
   out.push(hr)
   for (const l of r.lines) out.push(pad(`${l.qty} x ${l.name}`, r.money(l.amount), width))
   out.push(hr, pad(t('Subtotal'), r.money(r.totals.subtotal), width))
-  if (r.totals.discount) out.push(pad(t('Descuento'), `-${r.money(r.totals.discount)}`, width))
+  const auto = (r.benefits ?? []).filter((b) => b.amount > 0)
+  for (const b of auto) out.push(pad(b.label, `-${r.money(b.amount)}`, width))
+  const manual = roundMoney(r.totals.discount - auto.reduce((n, b) => n + b.amount, 0), 2)
+  if (manual > 0.001) out.push(pad(t('Descuento'), `-${r.money(manual)}`, width))
   if (r.totals.tip) out.push(pad(t('Propina'), r.money(r.totals.tip), width))
   out.push(pad(t('TOTAL'), r.money(r.totals.total), width))
   for (const x of r.tenders) out.push(pad(t(TENDER_METHODS[x.method] ?? x.method), r.money(x.amount), width))
   if (r.totals.change) out.push(pad(t('Cambio'), r.money(r.totals.change), width))
+  if (r.pointsEarned) out.push(pad(t('Puntos ganados'), String(r.pointsEarned), width))
   if (r.fiscalNote) out.push(hr, ...wrap(r.fiscalNote, width))
   if (r.footer) out.push(hr, ...wrap(r.footer, width))
   return out

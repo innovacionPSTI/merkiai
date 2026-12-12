@@ -247,3 +247,65 @@ describe('HU-497 · miniaturas del catálogo', () => {
     expect(productInitials('Cerveza 330 ml')).toBe('C3')
   })
 })
+
+// ── HU-499 / HU-500 · promociones, cupón y puntos en la caja ─────────────────
+import { computePosBenefits, posCouponAmount, benefitsMismatch, saleNeedsSupervisor as needsSup, loyaltyBase, posPointsEarned, pointsToCover, receiptLines as rLines } from '../domain'
+
+describe('HU-499 · beneficios en la caja', () => {
+  const promo = (o: Record<string, unknown>) => ({ id: 1, name: '10% café', type: 'category_percent', config: { category_id: 7, percent: 10 }, active: true, priority: 1, combinable: true, starts_at: null, ends_at: null, ...o }) as never
+  const items = new Map([[1, { productId: 10, categoryId: 7 }], [2, { productId: 20, categoryId: 8 }]])
+  const lines = [{ variantId: 1, qty: 2, unitPrice: 10000 }, { variantId: 2, qty: 1, unitPrice: 5000 }]
+
+  it('aplica la promoción por categoría con el mismo motor de la tienda', () => {
+    const b = computePosBenefits(lines, (id) => items.get(id), [promo({})], null, 0)
+    expect(b.promotions).toEqual([{ promotionId: 1, name: '10% café', amount: 2000 }])
+    expect(b.total).toBe(2000)
+  })
+  it('ignora promociones vencidas', () => {
+    const b = computePosBenefits(lines, (id) => items.get(id), [promo({ ends_at: '2000-01-01T00:00:00Z' })], null, 0)
+    expect(b.total).toBe(0)
+  })
+  it('cupón sobre el subtotal, con mínimo y tope', () => {
+    expect(posCouponAmount({ code: 'X', type: 'percentage', value: 10, minOrderAmount: 0 }, 25000, 0)).toBe(2500)
+    expect(posCouponAmount({ code: 'X', type: 'fixed', value: 99999, minOrderAmount: 0 }, 25000, 0)).toBe(25000)
+    const b = computePosBenefits(lines, (id) => items.get(id), [], { code: 'X', type: 'fixed', value: 5000, minOrderAmount: 30000 }, 0)
+    expect(b.coupon).toBeNull()
+    expect(b.couponBelowMin).toBe(true)
+  })
+  it('promoción + cupón nunca superan el subtotal', () => {
+    const b = computePosBenefits(lines, (id) => items.get(id), [promo({ type: 'cart_percent', config: { percent: 90 } })], { code: 'X', type: 'percentage', value: 50, minOrderAmount: 0 }, 0)
+    expect(b.total).toBe(25000)
+  })
+  it('el descuento automático no pide supervisor; el manual sí', () => {
+    const base = { lines: [{ variantId: 1, name: 'a', qty: 1, unitPrice: 10000, listPrice: 10000 }] }
+    expect(needsSup({ ...base, discount: 5000, promotions: [{ promotionId: 1, name: 'p', amount: 5000 }] }, 10)).toEqual([])
+    expect(needsSup({ ...base, discount: 7000, promotions: [{ promotionId: 1, name: 'p', amount: 5000 }] }, 10)).toEqual(['discount'])
+  })
+  it('marca diferencias con el servidor', () => {
+    expect(benefitsMismatch({ promotions: [{ promotionId: 1, name: 'p', amount: 2000 }] }, { promotions: 2000, coupon: null })).toEqual([])
+    expect(benefitsMismatch({ promotions: [{ promotionId: 1, name: 'p', amount: 2000 }], coupon: { code: 'X', amount: 100 } }, { promotions: 0, coupon: null })).toEqual(['promo_mismatch', 'coupon_mismatch'])
+  })
+  it('el recibo separa promociones, cupón y descuento manual', () => {
+    const out = rLines({ storeName: 'T', locationName: 'S', ticket: 'A-1', date: 'd', operator: 'o', lines: [{ name: 'x', qty: 1, amount: 10000 }],
+      totals: { subtotal: 10000, discount: 3000, tip: 0, total: 7000, paid: 7000, change: 0, due: 0 }, tenders: [{ method: 'cash', amount: 7000 }], money: String,
+      benefits: [{ label: 'Promo', amount: 2000 }], pointsEarned: 7 }, 32).join('\n')
+    expect(out).toMatch(/Promo +-2000/)
+    expect(out).toMatch(/Descuento +-1000/)
+    expect(out).toMatch(/Puntos ganados +7/)
+  })
+})
+
+describe('HU-500 · puntos en la caja', () => {
+  it('la base excluye propina y lo pagado con saldo de la tienda', () => {
+    expect(loyaltyBase(60000, 5000, [{ method: 'cash', amount: 40000 }, { method: 'store_credit', amount: 20000, reference: 'k' }])).toBe(35000)
+    expect(posPointsEarned(35000, { spendPerPoint: 1000 })).toBe(35)
+    expect(posPointsEarned(35000, null)).toBe(0)
+  })
+  it('canje: cubre lo que falta respetando saldo y mínimo', () => {
+    const l = { spendPerPoint: 1000, pointValue: 10, minRedeemPoints: 100 }
+    expect(pointsToCover(5000, 1000, l)).toBe(500)
+    expect(pointsToCover(5000, 300, l)).toBe(300)
+    expect(pointsToCover(500, 300, l)).toBe(100)
+    expect(pointsToCover(5000, 50, l)).toBe(0)
+  })
+})

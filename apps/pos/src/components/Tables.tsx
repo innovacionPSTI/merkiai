@@ -5,7 +5,7 @@
  * propina al cobrar.
  */
 import { useState } from 'react'
-import { computeSaleTotals, type PosCustomer } from '@merkiai/database/pos'
+import { computeSaleTotals, computePosBenefits, type PosCustomer } from '@merkiai/database/pos'
 import type { Tab } from '@/lib/client/engine'
 import { usePos } from './ui'
 import { CatalogPicker, CartLines, PayModal, ReceiptModal, addToCart, finalizeSale, type CartLine, type Printable } from './Sell'
@@ -72,7 +72,10 @@ export default function Tables() {
   }
 
   const cart = toCart(tab)
-  const totals = computeSaleTotals(cart, 0, 0, [], decimals)
+  // HU-499 · promociones vigentes también en la cuenta de la mesa.
+  const catalog = engine.replica?.catalog ?? []
+  const benefits = computePosBenefits(cart, (id) => catalog.find((c) => c.variantId === id), engine.replica?.config.promotions ?? [], null, decimals)
+  const totals = computeSaleTotals(cart, benefits.total, 0, [], decimals)
   const unsent = tab.lines.some((l) => unsentQty(l) > 0)
   const itemCount = cart.reduce((n, l) => n + l.qty, 0)
   return (
@@ -97,6 +100,7 @@ export default function Tables() {
         <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Volver a la mesa')}</button></div>
         <CartLines lines={cart} onChange={(l) => void save(tab.tableLabel, { ...tab, lines: fromCart(l) })} />
         <div className="totals">
+          {benefits.promotions.map((p) => <div key={p.promotionId} className="line success"><span>🏷 {p.name}</span><span>−{money(p.amount)}</span></div>)}
           <div className="line grand"><span>{tx("Cuenta")}</span><span>{money(totals.total)}</span></div>
           <button className="btn primary big block" disabled={!cart.length} onClick={() => (engine.session ? setPaying(true) : goTo('cash'))}>{engine.session ? tx('Cobrar') : tx('Abre la caja para cobrar')}</button>
         </div>
@@ -104,7 +108,7 @@ export default function Tables() {
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}
       {paying && (
         <PayModal total={totals.total} allowTip customer={customer} onClose={() => setPaying(false)} onPay={async (tenders, tip) => {
-          const r = await finalizeSale(ctx, { lines: cart, discount: 0, tip, tenders, customer, tableLabel: tab.tableLabel })
+          const r = await finalizeSale(ctx, { lines: cart, discount: 0, benefits, tip, tenders, customer, tableLabel: tab.tableLabel })
           if (!r.ok) return r.message
           await save(tab.tableLabel, null)
           setPaying(false); setReceipt(r.print); setCustomer(null); setOpen(null); setMobileCart(false)
