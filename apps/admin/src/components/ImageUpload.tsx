@@ -1,5 +1,6 @@
 'use client'
 
+import { appendThumbnail } from '@/lib/thumbnail'
 import { useState, useRef } from 'react'
 import { Icon } from '@merkiai/ui'
 import MediaPicker from './MediaPicker'
@@ -42,6 +43,7 @@ export default function ImageUpload({
     const fd = new FormData()
     fd.append('file', file)
     fd.append('bucket', bucket)
+    await appendThumbnail(fd, file) // HU-497 · miniatura para la caja
 
     const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
     const data = await res.json()

@@ -76,3 +76,22 @@ export function getStorageProvider(config: StorageProviderConfig): StorageProvid
       return new SupabaseStorageProvider(config.client, config.defaultTenantId, config.ensureBuckets ?? true)
   }
 }
+
+// ── Miniaturas (E25 · HU-497) ────────────────────────────────────────────────
+
+/** Sufijo de la miniatura de una imagen: `<archivo>.thumb.webp` junto al original. */
+export const THUMB_SUFFIX = '.thumb.webp'
+
+/**
+ * Carpeta, tenant y archivo de una URL pública de nuestro almacenamiento
+ * (`…/<carpeta>/<tenant>/<archivo>`), o null si no lo es. PURA.
+ */
+export function storageUrlParts(url: string): { folder: StorageFolder; tenantId: string; filename: string } | null {
+  let u: URL
+  try { u = new URL(url) } catch { return null }
+  const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  if (seg.length < 3) return null
+  const [folder, tenantId, filename] = seg.slice(-3)
+  if (!isStorageFolder(folder) || !/^[0-9a-f-]{36}$/i.test(tenantId) || !/^[\w.-]{1,200}$/.test(filename) || filename.endsWith(THUMB_SUFFIX)) return null
+  return { folder, tenantId, filename }
+}

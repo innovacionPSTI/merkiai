@@ -30,6 +30,8 @@ export interface StorageUploadInput {
   contentType: string
   /** Contenido del archivo. */
   body: ArrayBuffer | Uint8Array | Blob
+  /** Segundos de caché HTTP del objeto público (p. ej. miniaturas inmutables). */
+  cacheControlSeconds?: number
 }
 
 export interface StorageObject {

@@ -223,6 +223,13 @@ export class PosEngine {
   }
 
   /** HU-492 · idioma elegido en este equipo (null = el de la tienda). */
+  /** HU-497 · ¿mostrar imágenes en el catálogo? (por equipo; null = automático: con sala sí). */
+  async showImages(): Promise<boolean> {
+    const v = await this.store.get<boolean>('showImages')
+    return typeof v === 'boolean' ? v : !!this.replica?.config.dineIn
+  }
+  async setShowImages(v: boolean): Promise<void> { await this.store.set('showImages', v) }
+
   async deviceLocale(): Promise<string | null> { return (await this.store.get<string>('locale')) ?? null }
   async setDeviceLocale(locale: string | null): Promise<void> { if (locale) await this.store.set('locale', locale); else await this.store.del('locale') }
 

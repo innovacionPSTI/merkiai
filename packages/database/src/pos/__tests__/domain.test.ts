@@ -1,5 +1,5 @@
 import {
-  normalizePairingCode, isPairingCode, ticketSeqOf,
+  normalizePairingCode, isPairingCode, ticketSeqOf, thumbUrlFor, productInitials,
   computeSaleTotals, validateSalePayload, saleNeedsSupervisor, priceMismatches, ticketNumber, nextDevicePrefix,
   expectedByMethod, cashDifference, posAlerts, receiptLines, escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, searchCatalog, splitEvenly, applyModifierSelection, modifiersKey, canLogIn, normalizePosSettings, posSalesByDayAndMethod, DEFAULT_POS_SETTINGS, creditCheck, NON_CASH_TENDERS, exchangeCredit, exchangeSettlement, variantMatrix, groupByProduct, giftReceiptLines, CASHIER_TENDERS,
   type SalePayload, type PosCatalogItem,
@@ -229,5 +229,21 @@ describe('HU-494 · emparejamiento endurecido', () => {
   it('aprobar cajas nuevas: apagado por defecto y se normaliza', () => {
     expect(normalizePosSettings(null).approveNewDevices).toBe(false)
     expect(normalizePosSettings({ approveNewDevices: true }).approveNewDevices).toBe(true)
+  })
+})
+
+describe('HU-497 · miniaturas del catálogo', () => {
+  it('URL de miniatura junto al original; sin imagen → null', () => {
+    expect(thumbUrlFor('https://x.supabase.co/storage/v1/object/public/products/t/1-a.jpg')).toBe('https://x.supabase.co/storage/v1/object/public/products/t/1-a.jpg.thumb.webp')
+    expect(thumbUrlFor('https://cdn.x/a.png?v=2')).toBe('https://cdn.x/a.png.thumb.webp')
+    expect(thumbUrlFor('https://cdn.x/a.jpg.thumb.webp')).toBe('https://cdn.x/a.jpg.thumb.webp')
+    expect(thumbUrlFor('http://inseguro/a.jpg')).toBeNull()
+    expect(thumbUrlFor('https://cdn.x/archivo.pdf')).toBeNull()
+    expect(thumbUrlFor(null)).toBeNull()
+  })
+  it('iniciales del producto', () => {
+    expect(productInitials('Café de origen')).toBe('CO')
+    expect(productInitials('Tinto')).toBe('T')
+    expect(productInitials('Cerveza 330 ml')).toBe('C3')
   })
 })

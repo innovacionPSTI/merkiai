@@ -23,6 +23,7 @@ export default function Tables() {
   const { engine, money, decimals, sync, notify, bump, goTo } = ctx
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [mobileCart, setMobileCart] = useState(false) // HU-498 · cuenta como vista aparte en pantallas angostas
   const [paying, setPaying] = useState(false)
   const [customer, setCustomer] = useState<PosCustomer | null>(null)
   const [picking, setPicking] = useState(false)
@@ -73,8 +74,9 @@ export default function Tables() {
   const cart = toCart(tab)
   const totals = computeSaleTotals(cart, 0, 0, [], decimals)
   const unsent = tab.lines.some((l) => unsentQty(l) > 0)
+  const itemCount = cart.reduce((n, l) => n + l.qty, 0)
   return (
-    <div className="sell">
+    <div className={`sell${mobileCart ? ' cart-open' : ''}`}>
       <div className="catalog">
         <div className="row"><button className="btn" onClick={() => { setOpen(null); setAdding(false) }}>{tx("← Mesas")}</button><h2 style={{ margin: 0 }}>{tx('Mesa {l}', { l: tab.tableLabel })}</h2></div>
         {adding ? (
@@ -89,8 +91,10 @@ export default function Tables() {
             <button className="btn" onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name}` : tx('👤 Cliente (opcional)')}</button>
           </div>
         )}
+        <div className="cart-bar"><button className="btn primary" onClick={() => setMobileCart(true)}>{tx('Ver cuenta ({n}) · {t}', { n: itemCount, t: money(totals.total) })}</button></div>
       </div>
-      <aside className="cart">
+      <aside className="cart" aria-label={tx('Cuenta')}>
+        <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Volver a la mesa')}</button></div>
         <CartLines lines={cart} onChange={(l) => void save(tab.tableLabel, { ...tab, lines: fromCart(l) })} />
         <div className="totals">
           <div className="line grand"><span>{tx("Cuenta")}</span><span>{money(totals.total)}</span></div>
@@ -103,7 +107,7 @@ export default function Tables() {
           const r = await finalizeSale(ctx, { lines: cart, discount: 0, tip, tenders, customer, tableLabel: tab.tableLabel })
           if (!r.ok) return r.message
           await save(tab.tableLabel, null)
-          setPaying(false); setReceipt(r.print); setCustomer(null); setOpen(null)
+          setPaying(false); setReceipt(r.print); setCustomer(null); setOpen(null); setMobileCart(false)
           return null
         }} />
       )}

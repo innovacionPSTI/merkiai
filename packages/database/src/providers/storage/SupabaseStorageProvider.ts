@@ -16,7 +16,7 @@ import type { StorageProvider, StorageUploadInput, StorageObject } from './types
 
 // Cliente mínimo que necesitamos (evita acoplar a un tipo concreto de SDK).
 interface StorageBucketApi {
-  upload(path: string, body: unknown, opts?: { contentType?: string; upsert?: boolean }): Promise<{ error: { message: string } | null }>
+  upload(path: string, body: unknown, opts?: { contentType?: string; upsert?: boolean; cacheControl?: string }): Promise<{ error: { message: string } | null }>
   remove(paths: string[]): Promise<{ error: { message: string } | null }>
   getPublicUrl(path: string): { data: { publicUrl: string } }
 }
@@ -57,7 +57,7 @@ export class SupabaseStorageProvider implements StorageProvider {
     return tenantId === this.defaultTenantId
   }
 
-  async upload({ tenantId, folder, filename, contentType, body }: StorageUploadInput): Promise<StorageObject> {
+  async upload({ tenantId, folder, filename, contentType, body, cacheControlSeconds }: StorageUploadInput): Promise<StorageObject> {
     const bucket = folder
     const path = this.objectPath(tenantId, filename)
 
@@ -69,7 +69,7 @@ export class SupabaseStorageProvider implements StorageProvider {
       if (error) throw new Error(`No se pudo crear el bucket: ${error.message}`)
     }
 
-    const { error } = await this.client.storage.from(bucket).upload(path, body, { contentType, upsert: false })
+    const { error } = await this.client.storage.from(bucket).upload(path, body, { contentType, upsert: false, ...(cacheControlSeconds ? { cacheControl: String(cacheControlSeconds) } : {}) })
     if (error) throw new Error(error.message)
 
     const { data } = this.client.storage.from(bucket).getPublicUrl(path)

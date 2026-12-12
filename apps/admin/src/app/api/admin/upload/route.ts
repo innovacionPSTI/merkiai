@@ -1,4 +1,4 @@
-import { createServerClient, getStorageProvider, s3ConfigFromEnv, isStorageFolder, getStorageUsage, recordStorageObject, removeStorageObject, checkStorageQuota, registerMediaAsset } from '@merkiai/database'
+import { createServerClient, getStorageProvider, s3ConfigFromEnv, isStorageFolder, getStorageUsage, recordStorageObject, removeStorageObject, checkStorageQuota, registerMediaAsset, storageUrlParts, THUMB_SUFFIX } from '@merkiai/database'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
 import { sniffImageType } from '@merkiai/tenancy/security'
 import { NextRequest } from 'next/server'
@@ -91,6 +91,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Error al subir' }, { status: 500 })
   }
 
+  // HU-497 · miniatura para la caja (generada en el navegador): WebP ≤ 60 KB,
+  // junto al original como `<archivo>.thumb.webp`, con caché larga (inmutable).
+  const thumb = formData.get('thumb')
+  if (thumb instanceof File && thumb.size > 0 && thumb.size <= 60 * 1024) {
+    const tb = new Uint8Array(await thumb.arrayBuffer())
+    if (sniffImageType(tb) === 'image/webp') {
+      await storage.upload({ tenantId: adminUser.tenantId, folder, filename: `${filename}${THUMB_SUFFIX}`, contentType: 'image/webp', body: tb, cacheControlSeconds: 31536000 })
+        .then((o) => recordStorageObject(db, { tenantId: adminUser.tenantId, provider: storage.name, key: o.key, folder, sizeBytes: tb.length, contentType: 'image/webp' }))
+        .catch((e) => console.error('[upload] miniatura no subida', e instanceof Error ? e.message : e))
+    }
+  }
+
   // HU-432 · inventario para medir el uso (best-effort: la subida ya es válida).
   await recordStorageObject(db, {
     tenantId: adminUser.tenantId, provider: storage.name, key: object.key, folder, sizeBytes: file.size, contentType: file.type,
@@ -137,4 +149,31 @@ export async function DELETE(req: NextRequest) {
   await removeStorageObject(getAdminDb(adminUser.tenantId), adminUser.tenantId, key)
     .catch((e) => console.error('[upload] no se descontó el uso', e instanceof Error ? e.message : e))
   return NextResponse.json({ ok: true })
+}
+
+/**
+ * PUT /api/admin/upload — HU-497 · miniatura de una imagen YA subida (generación
+ * de las que faltan): multipart { url, thumb }. La URL debe ser del almacenamiento
+ * del propio tenant; la miniatura, WebP ≤ 60 KB. Si ya existe, responde ok.
+ */
+export async function PUT(req: NextRequest) {
+  const adminUser = await getAdminUser()
+  if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const form = await req.formData().catch(() => null)
+  const parts = storageUrlParts(String(form?.get('url') ?? ''))
+  if (!parts || parts.tenantId !== adminUser.tenantId) return NextResponse.json({ error: 'Imagen no válida' }, { status: 400 })
+  const thumb = form?.get('thumb')
+  if (!(thumb instanceof File) || thumb.size === 0 || thumb.size > 60 * 1024) return NextResponse.json({ error: 'Miniatura no válida' }, { status: 400 })
+  const tb = new Uint8Array(await thumb.arrayBuffer())
+  if (sniffImageType(tb) !== 'image/webp') return NextResponse.json({ error: 'Miniatura no válida' }, { status: 400 })
+  try {
+    const storage = storageForRequest(adminUser.tenantId)
+    const o = await storage.upload({ tenantId: adminUser.tenantId, folder: parts.folder, filename: `${parts.filename}${THUMB_SUFFIX}`, contentType: 'image/webp', body: tb, cacheControlSeconds: 31536000 })
+    await recordStorageObject(getAdminDb(adminUser.tenantId), { tenantId: adminUser.tenantId, provider: storage.name, key: o.key, folder: parts.folder, sizeBytes: tb.length, contentType: 'image/webp' }).catch(() => undefined)
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    if (/exist|duplicate/i.test(msg)) return NextResponse.json({ ok: true, existed: true })
+    return NextResponse.json({ error: 'No se pudo subir la miniatura' }, { status: 500 })
+  }
 }
