@@ -358,6 +358,18 @@ export async function POST(req: NextRequest) {
     // − VIP. El crédito (gift card/saldo) se resta después. El cliente no decide
     // el total; `discount`/`total`/`subtotal` recibidos se ignoran.
     const extraDiscount = promoDiscount + vipDiscount
+    // HU-499 · trazabilidad del descuento: cupón aplicado y desglose (promociones, cupón, VIP).
+    const discountOrderFields = (serverCouponDiscount > 0 || promoApplied.length || vipDiscount > 0)
+      ? {
+          ...(serverCouponDiscount > 0 && coupon_code ? { coupon_code: String(coupon_code).trim().slice(0, 60) } : {}),
+          discount_detail: {
+            promotions: promoApplied,
+            ...(serverCouponDiscount > 0 && coupon_code ? { coupon: { code: String(coupon_code).trim().slice(0, 60), amount: serverCouponDiscount } } : {}),
+            ...(vipDiscount > 0 ? { vip: vipDiscount } : {}),
+            manual: 0,
+          },
+        }
+      : {}
     const effectiveDiscount = serverCouponDiscount + extraDiscount
     let effectiveTotal = Math.max(0, serverSubtotal + serverShipping - serverCouponDiscount - extraDiscount)
     // ── HU-467 AC-4 · impuesto del país: incluido (se discrimina) o agregado al total.
@@ -559,7 +571,7 @@ export async function POST(req: NextRequest) {
         payment_status: 'approved',
         skydropx_rate_id,
         carrier_name,
-        ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
+        ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields, ...discountOrderFields,
       }, mdb)
       await applyStockForOrder(order.order_number).catch((e) => console.error('[checkout] applyStock credit:', e instanceof Error ? e.message : e))
       orderWasCreated = true
@@ -586,7 +598,7 @@ export async function POST(req: NextRequest) {
         payment_method: 'manual',
         skydropx_rate_id,
         carrier_name,
-        ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
+        ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields, ...discountOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
       await autoSaveAddress(order.order_number)
@@ -624,7 +636,7 @@ export async function POST(req: NextRequest) {
         customer_id: customerId,
         customer_name: name, customer_email: email, customer_phone: phone ?? null,
         shipping_addr: shippingAddr, locale: orderLocale, ...fulfillmentFields, items: orderItems, subtotal: serverSubtotal, shipping_cost: serverShipping, discount: effectiveDiscount, total: effectiveTotal,
-        payment_method: 'tucompra', skydropx_rate_id, carrier_name, ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
+        payment_method: 'tucompra', skydropx_rate_id, carrier_name, ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields, ...discountOrderFields,
       }, getMachineDb(tenantId))
       orderWasCreated = true
       await autoSaveAddress(order.order_number)
@@ -755,7 +767,7 @@ export async function POST(req: NextRequest) {
       payment_method: gatewayMethod(activeProvider) as 'wompi' | 'mercadopago' | 'tucompra' | 'bold' | 'payzen',
       skydropx_rate_id,
       carrier_name,
-      ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields,
+      ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields, ...discountOrderFields,
     }, getMachineDb(tenantId))
     orderWasCreated = true
 

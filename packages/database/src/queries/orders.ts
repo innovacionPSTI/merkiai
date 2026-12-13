@@ -1,6 +1,6 @@
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Db } from '../client'
-import type { Database, Order, OrderItem, ShippingAddress } from '../types'
+import type { Database, Json, Order, OrderItem, ShippingAddress } from '../types'
 
 export interface CreateOrderInput {
   /** HU-467 · moneda fija del pedido, impuesto, tasa usada y mercado. */
@@ -24,6 +24,8 @@ export interface CreateOrderInput {
   skydropx_rate_id?: string | null
   carrier_name?: string | null
   coupon_code?: string | null
+  /** HU-499 · desglose del descuento (promociones, cupón, VIP, manual). */
+  discount_detail?: Json | null
   /** HU-148 · pago con gift card / saldo a favor. */
   gift_card_code?: string | null
   gift_card_amount?: number

@@ -309,3 +309,47 @@ describe('HU-500 · puntos en la caja', () => {
     expect(pointsToCover(5000, 50, l)).toBe(0)
   })
 })
+
+// ── HU-501/504/507/509 ───────────────────────────────────────────────────────
+import { summarizeCustomerOrders, whatsappReceiptLink } from '../domain'
+import { code128Values, code128Modules, code128Svg, expandLabels, isCode128Text } from '../barcode'
+
+describe('HU-509 · Code 128', () => {
+  it('codifica "Wikipedia" en juego B con su dígito de control', () => {
+    expect(code128Values('Wikipedia')).toEqual([104, 55, 73, 75, 73, 80, 69, 68, 73, 65, 88, 106])
+  })
+  it('usa juego C para números pares', () => {
+    expect(code128Values('1234').slice(0, 3)).toEqual([105, 12, 34])
+  })
+  it('cambia a C en un tramo largo de dígitos', () => {
+    const v = code128Values('AB123456')
+    expect(v.slice(0, 3)).toEqual([104, 33, 34])
+    expect(v).toContain(99)
+  })
+  it('cada símbolo mide 11 módulos (parada 13) + zonas mudas', () => {
+    const n = code128Values('SKU-001').length
+    expect(code128Modules('SKU-001')).toHaveLength(20 + (n - 1) * 11 + 13)
+    expect(code128Svg('SKU-001')).toContain('<svg')
+  })
+  it('rechaza texto no imprimible y separa etiquetas sin código', () => {
+    expect(isCode128Text('café')).toBe(false)
+    const r = expandLabels([{ name: 'a', price: '$1', code: 'A1', copies: 3 }, { name: 'b', price: '$1', code: null, copies: 2 }])
+    expect(r.labels).toHaveLength(3)
+    expect(r.missing).toHaveLength(1)
+  })
+})
+
+describe('HU-504 / HU-507', () => {
+  it('resume el historial del cliente', () => {
+    const s = summarizeCustomerOrders([
+      { orderNumber: '1', channel: 'pos', createdAt: '2026-01-02', total: 100, items: [{ name: 'Café', label: null, qty: 2 }] },
+      { orderNumber: '2', channel: 'web', createdAt: '2026-03-01', total: 50, items: [{ name: 'Café', label: null, qty: 1 }, { name: 'Taza', label: null, qty: 1 }] },
+    ])
+    expect(s).toEqual({ totalSpent: 150, ordersCount: 2, lastPurchaseAt: '2026-03-01', topItems: [{ name: 'Café', qty: 3 }, { name: 'Taza', qty: 1 }] })
+  })
+  it('arma el enlace de WhatsApp', () => {
+    expect(whatsappReceiptLink('300 123 4567', 'Hola')).toBe('https://wa.me/573001234567?text=Hola')
+    expect(whatsappReceiptLink('+52 55 1234 5678', 'x')).toBe('https://wa.me/525512345678?text=x')
+    expect(whatsappReceiptLink('123', 'x')).toBeNull()
+  })
+})

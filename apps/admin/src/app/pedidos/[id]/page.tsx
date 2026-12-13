@@ -3,6 +3,7 @@ import { getReturnsForOrder, findOrderById, listShippingLocations, ensureOrderRi
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import OrderStatusUpdater from './OrderStatusUpdater'
 import OrderNotes from './OrderNotes'
 import ReconcileBoldButton from './ReconcileBoldButton'
@@ -15,6 +16,20 @@ import { formatMoney, formatAddress, formatPhone } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Detalle de pedido' }
+
+interface DiscountDetail { promotions?: Array<{ promotion_id?: number; name?: string; amount?: number }>; coupon?: { code?: string; amount?: number }; vip?: number; manual?: number }
+
+/** HU-499 · filas del desglose del descuento (vacío en pedidos sin detalle). */
+function discountRows(o: { discount_detail?: DiscountDetail | null }): Array<{ key: string; label: ReactNode; amount: number }> {
+  const d = o.discount_detail
+  if (!d) return []
+  const rows: Array<{ key: string; label: ReactNode; amount: number }> = []
+  for (const [i, p] of (d.promotions ?? []).entries()) if (Number(p.amount) > 0) rows.push({ key: `p${i}`, label: <><T>Promoción</T>: {p.name}</>, amount: Number(p.amount) })
+  if (d.coupon && Number(d.coupon.amount) > 0) rows.push({ key: 'c', label: <><T>Cupón</T> {d.coupon.code}</>, amount: Number(d.coupon.amount) })
+  if (Number(d.vip) > 0) rows.push({ key: 'v', label: <T>Precio VIP</T>, amount: Number(d.vip) })
+  if (Number(d.manual) > 0) rows.push({ key: 'm', label: <T>Descuento manual</T>, amount: Number(d.manual) })
+  return rows
+}
 
 const TIMELINE_STEPS = [
   { status: 'pending', label: 'Pedido recibido' },
@@ -113,6 +128,10 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
               <div className="flex justify-between"><span className="text-brand-primary/50"><T>Subtotal</T></span><span>{fmt(order.subtotal)}</span></div>
               <div className="flex justify-between"><span className="text-brand-primary/50"><T>Envío</T></span><span>{fmt(order.shipping_cost)}</span></div>
               {order.discount > 0 && <div className="flex justify-between"><span className="text-green-600"><T>Descuento</T></span><span className="text-green-600">-{fmt(order.discount)}</span></div>}
+              {/* HU-499 · desglose del descuento (promociones, cupón, VIP y manual) */}
+              {order.discount > 0 && discountRows(order as { discount_detail?: DiscountDetail | null }).map((r) => (
+                <div key={r.key} className="flex justify-between text-xs text-green-600/80 pl-3"><span>{r.label}</span><span>-{fmt(r.amount)}</span></div>
+              ))}
               {Number((order as { tax_amount?: number }).tax_amount ?? 0) > 0 && <div className="flex justify-between"><span className="text-brand-primary/50"><T>Impuestos</T></span><span>{fmt(Number((order as { tax_amount?: number }).tax_amount))}</span></div>}
               {/* HU-149 · desglose por impuesto y tarifa */}
               {((order as { tax_breakdown?: Array<{ name: string; rate: number; base: number; tax: number }> | null }).tax_breakdown ?? []).map((b) => (

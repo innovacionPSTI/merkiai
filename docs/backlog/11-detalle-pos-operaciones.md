@@ -904,11 +904,18 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-3 | Redimir | En el cobro, «Canjear N puntos» (en línea; mínimo y saldo validados) convierte los puntos necesarios en saldo a favor y lo aplica a la venta como medio «Saldo a favor». Si sobra, queda como saldo del cliente; si se cancela el cobro, el saldo vuelve al cliente (no se reconvierte en puntos). Sin conexión no se ofrece |
 | AC-4 | Devolución | Al devolver una venta de la caja se revierten los puntos ganados proporcionalmente |
 
-### HU-501 — Entregar en caja pedidos web (compra en línea, recoge en tienda) · E25 · 🔲
+### HU-501 — Entregar en caja pedidos web (compra en línea, recoge en tienda) · E25
 
 > Como cajero, quiero buscar un pedido web por número o cliente y marcarlo como entregado, cobrando el saldo si quedó pendiente.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** M (5 puntos) · **Módulo:** pestaña «Pedidos web» de la caja + evento `pickup_deliver` · **Estado:** ✅ Hecho (v364)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Lista | La caja ve los pedidos web con retiro en SU sede, no entregados ni cancelados; busca por número o nombre. Muestra productos, total, si está pagado y solo los 4 últimos dígitos del teléfono (sin dirección ni correo). En línea |
+| AC-2 | Entregar | Confirmando la verificación de identidad, el pedido pasa a «Retirado», queda en auditoría y el cliente recibe el correo «Pedido retirado». Evento idempotente (sirve sin conexión después de consultar) |
+| AC-3 | Cobro | Si no estaba pagado, se cobra el total (efectivo, datáfono o transferencia), entra al arqueo por su medio, el pago queda aprobado y el inventario sale en ese momento |
+| AC-4 | Otra sede | Un pedido de otra sede no se puede entregar desde esta caja |
 
 ### HU-502 — Devolver en tienda compras en línea · E25 · 🔲
 
@@ -922,11 +929,16 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 **Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
 
-### HU-504 — Historial del cliente en la caja · E25 · 🔲
+### HU-504 — Historial del cliente en la caja · E25
 
 > Como asesor, quiero ver las compras recientes, tallas y preferencias del cliente para atenderlo mejor (con custodia de datos).
 
-**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** S (3 puntos) · **Módulo:** Clientes y carrito (🕘) · **Estado:** ✅ Hecho (v364)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Historial | En la ficha del cliente y con el botón 🕘 del carrito: últimas 10 compras pagadas (tienda y en línea) con productos y talla/variante, número de compras, total, última compra, lo que más compra, puntos y saldo a favor. En línea; nada se guarda en el equipo |
+| AC-2 | Custodia | La consulta de la ficha sigue registrándose (HU-429) |
 
 ### HU-505 — Cobro con QR (Bre-B, Nequi, Daviplata) · E25 · 🔲
 
@@ -940,11 +952,16 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 **Estimación:** L (8 puntos) · **Estado:** 🔲 Pendiente — adaptador por proveedor
 
-### HU-507 — Recibo digital por WhatsApp o correo · E25 · 🔲
+### HU-507 — Recibo digital por WhatsApp o correo · E25
 
 > Como cliente, quiero recibir el recibo en mi teléfono o correo en lugar de papel.
 
-**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** S (3 puntos) · **Módulo:** ventana «Venta registrada» · plantilla `pos.receipt` · **Estado:** ✅ Hecho (v364)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Correo | Campo de correo (precargado con el del cliente) y «Enviar por correo»: el servidor envía la plantilla editable «Recibo de compra en tienda» y lo registra en el log de correos. Máx. 60 envíos por hora por caja |
+| AC-2 | WhatsApp | Campo de celular (precargado) y «Enviar por WhatsApp»: abre WhatsApp con el recibo; con 10 dígitos en tienda COP antepone 57. No usa proveedor ni guarda nada |
 
 ### HU-508 — Recepción de mercancía y conteos desde la caja · E25 (toca E18) · 🔲
 
@@ -952,11 +969,17 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 **Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
 
-### HU-509 — Etiquetas con código de barras · E25 · 🔲
+### HU-509 — Etiquetas con código de barras · E25
 
 > Como encargado, quiero imprimir etiquetas de precio con código de barras para los productos que no lo traen.
 
-**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** S (3 puntos) · **Módulo:** admin Punto de venta → Etiquetas · Code 128 puro · **Estado:** ✅ Hecho (v364)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Elegir | Buscar por nombre o SKU, agregar variantes y fijar copias (hasta 500 c/u) |
+| AC-2 | Imprimir | Tamaños 50×25, 40×30 y 60×40 mm, con o sin precio; nombre, variante, precio, código de barras Code 128 del SKU y el SKU legible. Se imprime desde el navegador |
+| AC-3 | Sin SKU | Las variantes sin SKU (o con caracteres no imprimibles) no se pueden agregar y se avisa |
 
 ### HU-510 — Venta por peso o granel · E25 · 🔲
 

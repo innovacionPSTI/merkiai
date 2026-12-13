@@ -11,7 +11,7 @@ import { tx, getLocale } from '@/lib/client/i18n'
 
 const METHODS: Array<[CashInMethod, string]> = [['cash', tx('Efectivo')], ['card_terminal', tx('Datáfono')], ['transfer', tx('Transferencia')]]
 
-function MethodPicker({ value, onChange }: { value: CashInMethod; onChange: (m: CashInMethod) => void }) {
+export function MethodPicker({ value, onChange }: { value: CashInMethod; onChange: (m: CashInMethod) => void }) {
   return (
     <div className="row" role="radiogroup" aria-label={tx("Medio de pago")}>
       {METHODS.map(([m, l]) => <button key={m} role="radio" aria-checked={value === m} className={`btn ${value === m ? 'primary' : ''}`} onClick={() => onChange(m)}>{l}</button>)}

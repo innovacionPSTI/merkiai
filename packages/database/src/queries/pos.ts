@@ -28,11 +28,14 @@ import { getGiftCardByCode, isGiftCardRedeemable, getStoreCreditBalance, redeemS
 import { listActivePromotions, computePromotions } from './promotions'
 import { getCouponByCode, validateCoupon, incrementCouponUsage } from './coupons'
 import { getLoyaltyProgram, getLoyaltyBalance, redeemLoyaltyPoints } from './loyalty'
+import { resolveEmailConfig } from '../lib/email-config'
+import { sendTemplatedEmail } from '../lib/email'
+import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
-  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
   type OperatorRole, type PosAlert, type PosCoupon, type PosLoyalty, type PosSettings, type PosReportRow, type PosModifierGroup,
@@ -878,6 +881,131 @@ async function handleReceivablePayment(ctx: SyncCtx, ev: PosEvent<ReceivablePaym
   return { applied: r.applied, surplus: r.surplus }
 }
 
+// ── HU-509 · etiquetas con código de barras ─────────────────────────────────
+
+/** Variantes activas para imprimir etiquetas (búsqueda por nombre o SKU). */
+export async function listLabelVariants(db: Db, tenantId: string, q = '', limit = 60): Promise<Array<{ variantId: number; name: string; variantLabel: string; sku: string | null; price: number }>> {
+  const term = q.trim().replace(/[%,()]/g, ' ').slice(0, 60).trim()
+  let pq = t(db).from('products').select('id, name, variants:product_variants(id, price, sku, active, attributes, weight)').eq('tenant_id', tenantId).eq('active', true).order('name').limit(limit)
+  if (term) {
+    const { data: bySku } = await t(db).from('product_variants').select('product_id').ilike('sku', `%${term}%`).limit(limit)
+    const ids = [...new Set(((bySku ?? []) as Array<{ product_id: number }>).map((r) => r.product_id))]
+    pq = ids.length ? pq.or(`name.ilike.%${term}%,id.in.(${ids.join(',')})`) : pq.ilike('name', `%${term}%`)
+  }
+  const { data } = await pq
+  const out: Array<{ variantId: number; name: string; variantLabel: string; sku: string | null; price: number }> = []
+  for (const p of (data ?? []) as Array<{ id: number; name: string; variants: Array<{ id: number; price: number; sku: string | null; active: boolean; attributes: unknown; weight: string | null }> }>) {
+    for (const v of p.variants ?? []) if (v.active !== false) out.push({ variantId: v.id, name: p.name, variantLabel: variantLabelOf(v.attributes, v.weight), sku: v.sku, price: Number(v.price) })
+  }
+  return out.slice(0, 200)
+}
+
+// ── HU-501 · pedidos web con retiro en la sede ──────────────────────────────
+
+const PICKUP_COLS = 'id, order_number, customer_name, customer_phone, total, currency, payment_status, status, created_at, items, channel, fulfillment_method, pickup_location_id, customer_email, locale, shipping_addr'
+type PickupRow = { id: number; order_number: string; customer_name: string; customer_phone: string | null; total: number; currency?: string | null; payment_status: string; status: string; created_at: string; items: Array<{ product_name?: string; variant_label?: string; qty?: number }> | null; channel: string; fulfillment_method: string; pickup_location_id: number | null; customer_email: string; locale?: string | null; shipping_addr?: { address?: string } | null }
+
+const toPickup = (o: PickupRow): PosPickupOrder => ({
+  id: o.id, orderNumber: o.order_number, customerName: o.customer_name, phoneTail: o.customer_phone ? o.customer_phone.replace(/\D/g, '').slice(-4) : null,
+  total: Number(o.total), paid: o.payment_status === 'approved', status: o.status, createdAt: o.created_at,
+  items: (o.items ?? []).map((i) => ({ name: [i.product_name, i.variant_label].filter(Boolean).join(' · '), qty: Number(i.qty ?? 0) })),
+})
+
+/**
+ * Pedidos web por entregar en la sede de la caja (no entregados ni cancelados).
+ * `q` busca por número de pedido o nombre del cliente. Sin dirección ni correo.
+ */
+export async function listPosPickups(db: Db, device: AuthedDevice, q = ''): Promise<PosPickupOrder[]> {
+  let query = t(db).from('orders').select(PICKUP_COLS).eq('tenant_id', device.tenantId).eq('fulfillment_method', 'pickup').eq('pickup_location_id', device.locationId)
+    .neq('channel', 'pos').not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).limit(50)
+  const term = q.trim().replace(/[%,()]/g, ' ').slice(0, 60).trim()
+  if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%`)
+  const { data } = await query
+  return ((data ?? []) as PickupRow[]).map(toPickup)
+}
+
+async function handlePickupDeliver(ctx: SyncCtx, ev: PosEvent<PickupDeliverPayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const p = ev.payload
+  if (!Number.isInteger(p?.orderId)) reject('pedido inválido')
+  if (!(await operatorById(ctx, p.operatorId))) reject('cajero desconocido')
+  const { data } = await t(db).from('orders').select(PICKUP_COLS).eq('tenant_id', device.tenantId).eq('id', p.orderId).maybeSingle()
+  const o = data as PickupRow | null
+  if (!o || o.fulfillment_method !== 'pickup' || o.channel === 'pos') reject('pedido no encontrado')
+  if (o!.status === 'delivered') return { orderNumber: o!.order_number, duplicate: true }
+  if (o!.status === 'cancelled') reject('el pedido está cancelado')
+  if (o!.pickup_location_id !== device.locationId) reject('el pedido se retira en otra sede')
+  const decimals = currencyDecimals(String(o!.currency ?? 'COP'))
+  const patch: Record<string, unknown> = { status: 'delivered', updated_at: new Date().toISOString() }
+  if (o!.payment_status !== 'approved') {
+    const c = p.collected
+    if (!c || !['cash', 'card_terminal', 'transfer'].includes(c.method) || c.amount + 1 / 10 ** decimals < Number(o!.total)) reject('falta cobrar el pedido')
+    await recordCashIn(ctx, ev, p.sessionRef, roundMoney(Number(o!.total), decimals), c!.method, `Pedido web ${o!.order_number}`, p.operatorId)
+    patch.payment_status = 'approved'
+    patch.payment_method = 'manual'
+  }
+  const { error } = await t(db).from('orders').update(patch).eq('tenant_id', device.tenantId).eq('id', o!.id)
+  if (error) throw new Error(error.message)
+  // Pagado en la caja: el inventario sale ahora (idempotente si ya había salido).
+  if (patch.payment_status) await applyStockForOrder(o!.order_number).catch(() => undefined)
+  await logAudit(db, { tenantId: device.tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'order.picked_up', entity: 'order', entityId: o!.order_number, summary: `Pedido ${o!.order_number} entregado en caja ${device.prefix}`, metadata: { collected: !!patch.payment_status } }).catch(() => undefined)
+  // Aviso al cliente (plantilla «Pedido retirado»); nunca bloquea la entrega.
+  await notifyOrderEmail(db, device.tenantId, o!, 'order.picked_up').catch(() => undefined)
+  return { orderNumber: o!.order_number, collected: !!patch.payment_status }
+}
+
+async function notifyOrderEmail(db: Db, tenantId: string, o: Pick<PickupRow, 'customer_email' | 'customer_name' | 'order_number' | 'locale'>, type: string): Promise<void> {
+  if (!o.customer_email || o.customer_email.endsWith('.invalid')) return
+  const ec = await resolveEmailConfig(db, tenantId)
+  if (!ec) return
+  const r = await sendTemplatedEmail(db, { tenantId, type, to: o.customer_email, locale: o.locale ?? undefined, vars: { customer_name: o.customer_name, order_number: o.order_number } },
+    { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials })
+  await recordEmail(db, { tenantId, to: o.customer_email, type, provider: ec.provider, status: r.status === 'sent' ? 'sent' : 'suppressed', entity: o.order_number }).catch(() => undefined)
+}
+
+// ── HU-507 · recibo digital por correo ──────────────────────────────────────
+
+export type ReceiptEmailResult = { ok: true } | { ok: false; reason: 'invalid' | 'no_email' | 'suppressed' | 'error' }
+
+/** Envía el recibo de la caja (texto ya formateado) con la plantilla «Recibo de compra». */
+export async function posSendReceiptEmail(db: Db, device: AuthedDevice, input: { to: string; ticket: string; customerName?: string | null; receipt: string[]; locale?: string | null }): Promise<ReceiptEmailResult> {
+  const to = input.to.trim().toLowerCase()
+  if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(to) || !/^[A-Z0-9]{1,6}-\d{1,9}$/.test(input.ticket)) return { ok: false, reason: 'invalid' }
+  const receipt = input.receipt.slice(0, 120).map((l) => String(l).slice(0, 64)).join('\n')
+  const ec = await resolveEmailConfig(db, device.tenantId)
+  if (!ec) return { ok: false, reason: 'no_email' }
+  try {
+    const r = await sendTemplatedEmail(db, { tenantId: device.tenantId, type: 'pos.receipt', to, locale: input.locale ?? undefined, vars: { customer_name: input.customerName?.trim() || '', ticket: input.ticket, receipt } },
+      { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider, credentials: ec.credentials })
+    await recordEmail(db, { tenantId: device.tenantId, to, type: 'pos.receipt', provider: ec.provider, status: r.status === 'sent' ? 'sent' : 'suppressed', entity: input.ticket }).catch(() => undefined)
+    return r.status === 'sent' ? { ok: true } : { ok: false, reason: 'suppressed' }
+  } catch (e) {
+    await recordEmail(db, { tenantId: device.tenantId, to, type: 'pos.receipt', provider: ec.provider, status: 'failed', entity: input.ticket, error: e instanceof Error ? e.message : String(e) }).catch(() => undefined)
+    return { ok: false, reason: 'error' }
+  }
+}
+
+// ── HU-504 · historial del cliente en la caja ───────────────────────────────
+
+/** Últimas compras del cliente (web y caja), productos más comprados, puntos y saldo. */
+export async function posCustomerHistory(db: Db, device: AuthedDevice, customerRef: string): Promise<PosCustomerHistory | null> {
+  const ctx = { db, device } as unknown as SyncCtx
+  const c = await resolveCustomerId(ctx, customerRef)
+  if (!c) return null
+  const { data } = await t(db).from('orders').select('order_number, channel, created_at, total, items, status, payment_status')
+    .eq('tenant_id', device.tenantId).eq('customer_id', c.id).neq('status', 'cancelled').eq('payment_status', 'approved').order('created_at', { ascending: false }).limit(20)
+  const orders = ((data ?? []) as Array<{ order_number: string; channel: string | null; created_at: string; total: number; items: Array<{ product_name?: string; variant_label?: string; qty?: number }> | null }>).map((o) => ({
+    orderNumber: o.order_number, channel: o.channel ?? 'web', createdAt: o.created_at, total: Number(o.total),
+    items: (o.items ?? []).map((i) => ({ name: String(i.product_name ?? ''), label: i.variant_label || null, qty: Number(i.qty ?? 0) })),
+  }))
+  const prog = await getLoyaltyProgram(db, device.tenantId).catch(() => null)
+  const [points, storeCredit] = await Promise.all([
+    prog?.enabled ? getLoyaltyBalance(db, device.tenantId, c.id).catch(() => null) : Promise.resolve(null),
+    getStoreCreditBalance(c.id, db).catch(() => 0),
+  ])
+  return { orders: orders.slice(0, 10), ...summarizeCustomerOrders(orders), points, storeCredit: Math.max(0, Number(storeCredit)) }
+}
+
 async function handleLayaway(ctx: SyncCtx, ev: PosEvent<LayawayPayload>): Promise<Record<string, unknown>> {
   const { db, device } = ctx
   const p = ev.payload
@@ -1069,6 +1197,7 @@ async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, u
     case 'sale': return handleSale(ctx, ev as PosEvent<SalePayload>)
     case 'exchange': return handleExchange(ctx, ev as PosEvent<ExchangePayload>)
     case 'receivable_payment': return handleReceivablePayment(ctx, ev as PosEvent<ReceivablePaymentPayload>)
+    case 'pickup_deliver': return handlePickupDeliver(ctx, ev as PosEvent<PickupDeliverPayload>)
     case 'layaway': return handleLayaway(ctx, ev as PosEvent<LayawayPayload>)
     case 'value_void': return handleValueVoid(ctx, ev as PosEvent<ValueVoidPayload>)
     case 'return': return handleReturn(ctx, ev as PosEvent<ReturnPayload>)
