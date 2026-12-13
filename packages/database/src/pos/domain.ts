@@ -195,6 +195,34 @@ export interface ValueVoidPayload { key: string; giftCardId?: number | null; gif
 export type CashInMethod = 'cash' | 'card_terminal' | 'transfer'
 /** HU-457 · abono a la cartera de un cliente recibido en caja. */
 export interface ReceivablePaymentPayload { customerId: string; amount: number; method: CashInMethod; reference?: string | null; sessionRef: string; operatorId: number }
+/** HU-501 · entrega en caja de un pedido web con retiro en tienda (cobra el saldo si no estaba pagado). */
+export interface PickupDeliverPayload { orderId: number; orderNumber: string; sessionRef: string; operatorId: number; collected?: { amount: number; method: CashInMethod; reference?: string | null } | null }
+/** HU-501 · pedido web por entregar en la sede (lo que ve la caja; sin dirección ni correo completo). */
+export interface PosPickupOrder { id: number; orderNumber: string; customerName: string; phoneTail: string | null; total: number; paid: boolean; status: string; createdAt: string; items: Array<{ name: string; qty: number }> }
+/** HU-504 · historial del cliente en la caja (compras recientes de todos los canales). */
+export interface PosCustomerHistory { orders: Array<{ orderNumber: string; channel: string; createdAt: string; total: number; items: Array<{ name: string; label: string | null; qty: number }> }>; totalSpent: number; ordersCount: number; lastPurchaseAt: string | null; topItems: Array<{ name: string; qty: number }>; points: number | null; storeCredit: number }
+
+/** HU-504 · resumen del historial (productos más comprados). PURA. */
+export function summarizeCustomerOrders(orders: PosCustomerHistory['orders']): Pick<PosCustomerHistory, 'totalSpent' | 'ordersCount' | 'lastPurchaseAt' | 'topItems'> {
+  const qty = new Map<string, number>()
+  for (const o of orders) for (const it of o.items) qty.set(it.name, (qty.get(it.name) ?? 0) + it.qty)
+  return {
+    totalSpent: orders.reduce((n, o) => n + o.total, 0), ordersCount: orders.length,
+    lastPurchaseAt: orders.map((o) => o.createdAt).sort().pop() ?? null,
+    topItems: [...qty].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([name, n]) => ({ name, qty: n })),
+  }
+}
+
+/** HU-507 · enlace de WhatsApp con el recibo (número internacional; 10 dígitos → indicativo por defecto). PURA. */
+export function whatsappReceiptLink(phone: string, text: string, defaultCountryCode = '57'): string | null {
+  const raw = phone.trim()
+  let digits = raw.replace(/\D/g, '')
+  if (!digits) return null
+  if (!raw.startsWith('+') && digits.length === 10 && defaultCountryCode) digits = defaultCountryCode + digits
+  if (digits.length < 8 || digits.length > 15) return null
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text.slice(0, 3500))}`
+}
+
 /** HU-457 · apartado: reserva productos con un anticipo; se entrega al quedar pagado. */
 export interface LayawayPayload {
   customerId: string
@@ -206,7 +234,7 @@ export interface LayawayPayload {
   note?: string | null
 }
 
-export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'value_void' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open'
+export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'value_void' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open' | 'pickup_deliver'
 
 export interface PosEvent<T = unknown> {
   eventId: string

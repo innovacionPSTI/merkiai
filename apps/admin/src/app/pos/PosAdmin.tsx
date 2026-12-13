@@ -8,10 +8,11 @@ import { useEffect, useState } from 'react'
 import { T, useTx } from '@merkiai/ui'
 import { formatMoney, formatDate, formatDateTime } from '@merkiai/i18n'
 import PosConfig from './PosConfig'
+import PosLabels from './PosLabels'
 import PosReport from './PosReport'
 import SessionDetail from './SessionDetail'
 
-type Tab = 'tablero' | 'reportes' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'config'
+type Tab = 'tablero' | 'reportes' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'etiquetas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
 interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string } }
 interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null }
@@ -96,7 +97,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
 
   const devName = (id: number) => devices.find((d) => d.id === id)?.name ?? `#${id}`
   const money = (n: number | null | undefined) => formatMoney(Number(n ?? 0))
-  const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['reportes', tx('Reportes')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : []), ['config', tx('Configuración')]]
+  const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['reportes', tx('Reportes')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : []), ['etiquetas', tx('Etiquetas')], ['config', tx('Configuración')]]
 
   return (
     <div className="space-y-5">
@@ -270,6 +271,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
       {pinFor && <PinResetModal name={pinFor.name} busy={busy} onClose={() => setPinFor(null)} onSave={async (pin) => { if (await call(`/api/admin/pos/operators/${pinFor.id}`, 'PATCH', { pin }, tx('PIN restablecido.'))) setPinFor(null) }} />}
       {tab === 'reportes' && <PosReport methods={METHOD} />}
       {tab === 'config' && <PosConfig canEdit={canEdit} />}
+      {tab === 'etiquetas' && <PosLabels />}
 
       {tab === 'mesas' && dineIn && (
         <section className="space-y-4 rounded-2xl bg-white p-6 shadow-sm">

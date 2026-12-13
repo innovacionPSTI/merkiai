@@ -258,6 +258,7 @@ export type Database = {
           tucompra_codigo_seguimiento: string | null
           tucompra_numero_transaccion: string | null
           coupon_code: string | null
+          discount_detail: Json | null
           gift_card_code: string | null
           gift_card_amount: number
           store_credit_amount: number
@@ -309,6 +310,7 @@ export type Database = {
           tucompra_codigo_seguimiento?: string | null
           tucompra_numero_transaccion?: string | null
           coupon_code?: string | null
+          discount_detail?: Json | null
           gift_card_code?: string | null
           gift_card_amount?: number
           store_credit_amount?: number
@@ -360,6 +362,7 @@ export type Database = {
           tucompra_codigo_seguimiento?: string | null
           tucompra_numero_transaccion?: string | null
           coupon_code?: string | null
+          discount_detail?: Json | null
           gift_card_code?: string | null
           gift_card_amount?: number
           store_credit_amount?: number

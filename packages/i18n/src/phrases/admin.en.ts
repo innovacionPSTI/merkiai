@@ -2877,6 +2877,21 @@ const adminEn: Record<string, string> = {
   "La caja muestra una miniatura liviana (160 px) de cada producto. Las imágenes nuevas la generan al subirse; para las anteriores, genéralas aquí una vez. Cada caja decide en Ajustes si muestra imágenes.": "The register shows a light thumbnail (160 px) of each product. New images get one when uploaded; for older ones, generate them here once. Each register chooses in Settings whether to show images.",
   "Generando… {d}/{t}": "Generating… {d}/{t}",
   "Generar miniaturas faltantes": "Generate missing thumbnails",
+  "Promoción": "Promotion",
+  "Precio VIP": "VIP price",
+  "Descuento manual": "Manual discount",
+  "Cupón": "Coupon",
+  "Etiquetas": "Labels",
+  "{n} productos sin SKU válido no se imprimieron.": "{n} products without a valid SKU were not printed.",
+  "Permite las ventanas emergentes para imprimir.": "Allow pop-ups to print.",
+  "Imprime etiquetas de precio con el código de barras del SKU. La caja las lee con el lector o la cámara.": "Print price labels with the SKU barcode. The till reads them with the scanner or the camera.",
+  "Buscar producto o SKU": "Search product or SKU",
+  "sin SKU": "no SKU",
+  "Copias": "Copies",
+  "Tamaño": "Size",
+  "Mostrar precio": "Show price",
+  "Imprimir {n} etiquetas": "Print {n} labels",
+  "Sin resultados.": "No results.",
 }
 
 export default adminEn

@@ -14,6 +14,7 @@ export type EmailTemplateType =
   | 'account.welcome' | 'account.recovery'
   | 'cart.abandoned'
   | 'order.ready_for_pickup' | 'order.picked_up'
+  | 'pos.receipt'
 
 export interface EmailTemplateDef {
   type: EmailTemplateType
@@ -60,6 +61,10 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
   { type: 'order.picked_up', label: 'Pedido retirado', vars: ['customer_name', 'order_number'],
     subject: 'Recogiste tu pedido {{order_number}}',
     body: 'Hola {{customer_name}},\n\nConfirmamos que recogiste tu pedido {{order_number}}. ¡Gracias por tu compra!' },
+  // HU-507 · recibo digital de la caja.
+  { type: 'pos.receipt', label: 'Recibo de compra en tienda', vars: ['customer_name', 'ticket', 'receipt'],
+    subject: 'Tu recibo de compra {{ticket}}',
+    body: 'Hola {{customer_name}},\n\nGracias por tu compra. Este es tu recibo:\n\n{{receipt}}' },
   // HU-109 · carrito abandonado.
   { type: 'cart.abandoned', label: 'Carrito abandonado', vars: ['customer_name', 'items_summary', 'recovery_url', 'unsubscribe_url'],
     subject: '¿Olvidaste algo? Tu carrito te espera',
@@ -94,6 +99,8 @@ const EMAIL_TEMPLATE_TEXT: Record<string, Partial<Record<EmailTemplateType, { la
       body: 'Hi {{customer_name}},\n\nYour order {{order_number}} is ready. You can pick it up at: {{pickup_place}}.\n\nPlease bring your order number and an ID.' },
     'order.picked_up': { label: 'Order picked up', subject: 'You picked up your order {{order_number}}',
       body: 'Hi {{customer_name}},\n\nWe confirm you picked up your order {{order_number}}. Thank you for your purchase!' },
+    'pos.receipt': { label: 'In-store purchase receipt', subject: 'Your receipt {{ticket}}',
+      body: 'Hi {{customer_name}},\n\nThank you for your purchase. Here is your receipt:\n\n{{receipt}}' },
     'cart.abandoned': { label: 'Abandoned cart', subject: 'Forgot something? Your cart is waiting',
       body: 'Hi {{customer_name}},\n\nYou left this in your cart: {{items_summary}}.\n\nPick up where you left off: {{recovery_url}}\n\nTo stop these reminders: {{unsubscribe_url}}' },
   },

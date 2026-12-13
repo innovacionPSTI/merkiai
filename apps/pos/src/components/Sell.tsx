@@ -9,20 +9,24 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
-  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover,
+  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink,
   type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { listenKeyboardScanner } from '@/lib/client/peripherals'
 import { Modal, num, usePos, type PosCtx, type ExchangeDraft } from './ui'
-import { CustomerPicker } from './Customers'
+import { CustomerPicker, CustomerHistoryPanel } from './Customers'
 import { CameraScan } from './CameraScan'
 import { LayawayModal } from './Receivables'
 import { tx, getLocale } from '@/lib/client/i18n'
 
 export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean }
-export interface Printable { receipt: string[]; gift: string[] }
+export interface Printable {
+  receipt: string[]; gift: string[]
+  /** HU-507 · datos para enviar el recibo digital (correo / WhatsApp). */
+  meta?: { ticket: string; customerName: string | null; email: string | null; phone: string | null }
+}
 
 export type Modifiers = Array<{ id?: number; name: string; priceDelta: number }>
 export const lineFromItem = (i: PosCatalogItem, modifiers?: Modifiers): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty: 1, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder, ...(modifiers?.length ? { modifiers } : {}) })
@@ -128,6 +132,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   await engine.addHistory(sale)
   if (creditPart > 0 && input.customer) await engine.adjustCustomerDebt(ctx.keys, input.customer.id, creditPart)
   const print = printableFor(ctx, sale, input.customer?.name ?? null)
+  print.meta = { ticket: sale.ticket, customerName: input.customer?.name ?? null, email: input.customer?.email ?? null, phone: input.customer?.phone ?? null }
   if (settle && settle.leftover > 0) print.receipt.push(tx(`Saldo a favor (${input.exchange!.leftoverMethod === 'store_credit' ? 'saldo en la tienda' : input.exchange!.leftoverMethod === 'card_terminal' ? 'datáfono' : 'efectivo'}): ${ctx.money(settle.leftover)}`))
   if (input.exchange) print.receipt.push(tx(`Cambio del tiquete ${input.exchange.draft.originalTicket}`))
   const cashOut = payload.tenders.some((t) => t.method === 'cash') || (!!settle && settle.leftover > 0 && input.exchange?.leftoverMethod === 'cash')
@@ -334,6 +339,43 @@ function StoreValuePanel({ due, customer, onRedeemed }: { due: number; customer:
   )
 }
 
+/**
+ * HU-507 · recibo digital: por correo (lo envía el servidor con la plantilla de
+ * la tienda) o por WhatsApp (abre WhatsApp con el recibo; no requiere conexión
+ * a ningún proveedor). Funciona con o sin cliente asignado.
+ */
+function DigitalReceipt({ print, meta }: { print: Printable; meta: NonNullable<Printable['meta']> }) {
+  const { engine } = usePos()
+  const [email, setEmail] = useState(meta.email ?? '')
+  const [phone, setPhone] = useState(meta.phone ?? '')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const cc = engine.replica?.config.currency === 'COP' ? '57' : ''
+  const send = async () => {
+    setBusy(true); setMsg(null)
+    try {
+      const r = await engine.request('/api/pos/receipt/email', { method: 'POST', body: JSON.stringify({ to: email.trim(), ticket: meta.ticket, customerName: meta.customerName, receipt: print.receipt, locale: getLocale() }) })
+      const d = await r.json().catch(() => ({}))
+      setMsg(r.ok ? { ok: true, text: tx('Recibo enviado a {e}', { e: email.trim() }) } : { ok: false, text: d.error?.message ?? tx('No se pudo enviar el correo.') })
+    } catch { setMsg({ ok: false, text: tx('Sin conexión: el correo se envía solo en línea.') }) }
+    setBusy(false)
+  }
+  const wa = phone.trim() ? whatsappReceiptLink(phone, '```\n' + print.receipt.join('\n') + '\n```', cc) : null
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <div className="row">
+        <input className="input" style={{ flex: 1 }} type="email" inputMode="email" placeholder={tx('Correo del cliente')} aria-label={tx('Correo para el recibo')} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button className="btn" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())} onClick={() => void send()}>{tx('Enviar por correo')}</button>
+      </div>
+      <div className="row">
+        <input className="input" style={{ flex: 1 }} type="tel" inputMode="tel" placeholder={tx('Celular (WhatsApp)')} aria-label={tx('Celular para el recibo')} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        {wa ? <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">{tx('Enviar por WhatsApp')}</a> : <button className="btn" disabled>{tx('Enviar por WhatsApp')}</button>}
+      </div>
+      {msg && <p className={msg.ok ? 'success' : 'error'} role="status" style={{ margin: 0 }}>{msg.text}</p>}
+    </div>
+  )
+}
+
 /** HU-499 · cupón: se valida en línea y la caja recalcula su monto si cambia el carrito. */
 function CouponRow({ coupon, applied, belowMin, subtotal, onChange }: { coupon: PosCoupon | null; applied: number; belowMin: boolean; subtotal: number; onChange: (c: PosCoupon | null) => void }) {
   const { engine, money } = usePos()
@@ -380,6 +422,7 @@ export function ReceiptModal({ print, onClose }: { print: Printable; onClose: ()
   return (
     <Modal title={tx("Venta registrada")} onClose={onClose}>
       <pre className="receipt">{print.receipt.join('\n')}</pre>
+      {print.meta && <DigitalReceipt print={print} meta={print.meta} />}
       <div className="row">
         <button className="btn" onClick={() => void devices.printer.print(print.receipt)}>{tx("Reimprimir")}</button>
         <button className="btn" onClick={() => void devices.printer.print(print.gift)}>{tx("Recibo de regalo")}</button>
@@ -640,6 +683,7 @@ export default function Sell() {
   const [print, setPrint] = useState<Printable | null>(null)
   const [layaway, setLayaway] = useState(false)
   const [coupon, setCoupon] = useState<PosCoupon | null>(null)
+  const [history, setHistory] = useState(false)
   const creditOn = !!engine.replica?.config.credit
   const loyalty = engine.replica?.config.loyalty ?? null
   // HU-499 · promociones y cupón (los cambios de un cambio/devolución no los llevan).
@@ -685,6 +729,7 @@ export default function Sell() {
         )}
         <div className="row" style={{ padding: 10 }}>
           <button className="btn" style={{ flex: 1, textAlign: 'left' }} onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name ?? customer.documentNumber}` : tx('👤 Cliente (opcional)')}</button>
+          {customer && <button className="btn" aria-label={tx("Historial del cliente")} title={tx("Historial del cliente")} onClick={() => setHistory(true)}>🕘</button>}
           {customer && <button className="btn" aria-label={tx("Quitar cliente")} onClick={() => setCustomer(null)}>✕</button>}
           <button className="btn danger" disabled={!lines.length} onClick={clear}>{tx("Vaciar")}</button>
         </div>
@@ -724,6 +769,7 @@ export default function Sell() {
             return { variantId: l.variantId, name: labelOf(l), qty: l.qty, unitPrice: Math.round(l.unitPrice * f * 10 ** decimals) / 10 ** decimals }
           })} />
       )}
+      {history && customer && <Modal title={tx('Historial de {n}', { n: customer.name ?? tx('cliente') })} onClose={() => setHistory(false)}><CustomerHistoryPanel customer={customer} /></Modal>}
       {print && <ReceiptModal print={print} onClose={() => setPrint(null)} />}
     </div>
   )
