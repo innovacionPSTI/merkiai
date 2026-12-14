@@ -3,6 +3,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { listAllCategories, insertCategory } from '@merkiai/database'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 export async function GET() {
   const adminUser = await getAdminUser()
@@ -13,7 +14,7 @@ export async function GET() {
   return NextResponse.json(data)
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
@@ -35,3 +36,6 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)

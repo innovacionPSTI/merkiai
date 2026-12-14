@@ -7,6 +7,8 @@ import InfraForm from './infra-form'
 import InfraSecretsForm from './infra-secrets-form'
 import { btn } from '@/lib/styles'
 import HostingTokenForm from './hosting-token-form'
+import HostingPilot, { type PilotRow } from './hosting-pilot'
+import { listHostingDomains, activationSeconds, activationStats } from '@merkiai/database/platform/custom-domains'
 import { getSetting, HOSTING_TOKEN_REF_KEY } from '@/lib/platform-settings'
 import { managedProviderId } from '@/lib/hosting'
 import { T } from '@merkiai/ui'
@@ -20,11 +22,19 @@ const statusTone = (s: InfraConfigStatus): BadgeTone =>
 
 export default async function InfraestructuraPage() {
   const tx = await getConsoleTx()
-  const [tenants, configs, tokenRef] = await Promise.all([
+  const [tenants, configs, tokenRef, hostingDomains] = await Promise.all([
     listTenantNames(platformDb()),
     listTenantInfra(),
     getSetting(platformDb(), HOSTING_TOKEN_REF_KEY).catch(() => null),
+    listHostingDomains(platformDb()).catch(() => []),
   ])
+  // HU-516 · dominios agrupados por comercio para el piloto de Cloudflare.
+  const pilot = new Map<string, PilotRow>()
+  for (const d of hostingDomains) {
+    const r = pilot.get(d.tenantId) ?? { tenantId: d.tenantId, tenantName: d.tenantName, provider: d.tenantProvider, domains: [] }
+    r.domains.push({ domain: d.domain, status: d.status, activeAt: d.activeAt, activationSec: activationSeconds(d) })
+    pilot.set(d.tenantId, r)
+  }
   const hosting = {
     provider: managedProviderId(),
     zone: Boolean(process.env.HOSTING_ZONE_ID),
@@ -56,6 +66,10 @@ export default async function InfraestructuraPage() {
           <Icon name="alert" size={14} />
           <T>Con Cloudflare for SaaS cada dominio queda certificado y enrutado sin depender del proyecto de cómputo. El token se guarda cifrado (AWS KMS) y nunca se vuelve a mostrar.</T>
         </p>
+      </PanelCard>
+
+      <PanelCard title={tx("Piloto de dominios en Cloudflare")}>
+        <HostingPilot rows={[...pilot.values()]} globalProvider={hosting.provider} stats={activationStats(hostingDomains)} />
       </PanelCard>
 
       <PanelCard title={tx("Agregar tenant")}>

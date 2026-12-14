@@ -9,7 +9,7 @@ import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { requestDomain } from '@/lib/domain-service'
 import { expectedTxtName, expectedTxtValue } from '@/lib/domain-verification'
-import { getHostingProvider } from '@/lib/hosting'
+import { hostingForTenant } from '@/lib/hosting'
 import { getTenant } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   // Registros DNS + estado del aprovisionamiento desde la abstracción de hosting
   // (no se expone qué infraestructura es). Incluye el TXT de propiedad.
-  const provider = getHostingProvider()
+  const provider = (await hostingForTenant(id))
   const provision = await provider.getStatus(domain)
   return NextResponse.json({
     ...publicData,
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const res = await requestDomain(platformDb(), id, String(body.domain ?? ''))
   // Da de alta el dominio en la infraestructura de inmediato (idempotente).
   if (res.ok && res.domain) {
-    const link = await getHostingProvider().linkDomain(res.domain)
+    const link = await (await hostingForTenant(id)).linkDomain(res.domain)
     if (!link.ok && link.internalDetail) console.warn(`[hosting] link ${res.domain}: ${link.internalDetail}`)
   }
   return NextResponse.json(res, { status: res.ok ? 200 : 400 })

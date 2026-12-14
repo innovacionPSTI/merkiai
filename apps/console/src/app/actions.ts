@@ -481,6 +481,58 @@ async function saveHostingToken__impl(_prev: PagosActionState, formData: FormDat
   return { ok: true, message: 'Token guardado y cifrado.' }
 }
 
+/**
+ * HU-516 · piloto de dominios en Cloudflare for SaaS: pasa un comercio (y todos
+ * sus dominios propios) a Cloudflare, o lo devuelve al proveedor global. El alta
+ * en Cloudflare emite el certificado antes de que el comerciante cambie su DNS.
+ */
+async function setTenantHosting__impl(_prev: PagosActionState, formData: FormData): Promise<PagosActionState> {
+  await requirePlatformOperator()
+  const tenantId = String(formData.get('tenant_id') ?? '')
+  const target = String(formData.get('provider') ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId)) return { ok: false, error: 'Comercio inválido.' }
+  const provider = target === 'cloudflare' ? 'cloudflare' as const : null
+  const { setTenantHostingProvider, listDomains, markDomainHosting } = await import('@merkiai/database/platform/custom-domains')
+  const { getHostingProvider } = await import('@/lib/hosting')
+  const db = platformDb()
+  try {
+    await setTenantHostingProvider(db, tenantId, provider)
+    if (provider) {
+      const hp = getHostingProvider({ hosting_provider: provider })
+      const domains = (await listDomains(db, tenantId)).filter((d) => d.status !== 'pending')
+      let fails = 0
+      for (const d of domains) {
+        const r = await hp.linkDomain(d.domain)
+        if (r.ok) await markDomainHosting(db, d.id, { provider, linked: true }).catch(() => undefined)
+        else { fails++; if (r.internalDetail) console.warn(`[hosting] piloto ${d.domain}: ${r.internalDetail}`) }
+      }
+      revalidatePath('/infraestructura')
+      return fails ? { ok: false, error: `Comercio en Cloudflare, pero ${fails} dominio(s) no se pudieron dar de alta. Revisa la zona y el token.` } : { ok: true, message: `Comercio en Cloudflare: ${domains.length} dominio(s) dados de alta.` }
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'No se pudo cambiar el proveedor.' }
+  }
+  revalidatePath('/infraestructura')
+  return { ok: true, message: 'El comercio vuelve al proveedor global.' }
+}
+
+/** HU-516 · consulta el estado (TLS/DNS) de los dominios en Cloudflare y registra la primera activación. */
+async function refreshHostingStatus__impl(_prev: PagosActionState, _formData: FormData): Promise<PagosActionState> {
+  await requirePlatformOperator()
+  const { listHostingDomains, markDomainHosting } = await import('@merkiai/database/platform/custom-domains')
+  const { getHostingProvider } = await import('@/lib/hosting')
+  const db = platformDb()
+  const rows = (await listHostingDomains(db)).filter((d) => (d.tenantProvider ?? d.hostingProvider) === 'cloudflare' && !d.activeAt)
+  const hp = getHostingProvider({ hosting_provider: 'cloudflare' })
+  let active = 0
+  for (const d of rows.slice(0, 50)) {
+    const st = await hp.getStatus(d.domain).catch(() => null)
+    if (st?.active) { active++; await markDomainHosting(db, d.id, { provider: 'cloudflare', active: true }).catch(() => undefined) }
+  }
+  revalidatePath('/infraestructura')
+  return { ok: true, message: `Revisados ${rows.length} dominio(s); ${active} quedaron activos.` }
+}
+
 // HU-466 F6 · los mensajes de cada acción vuelven en el idioma del panel.
 export async function createTenant(...args: Parameters<typeof createTenant__impl>): ReturnType<typeof createTenant__impl> {
   return localizeForPanel(await createTenant__impl(...args))
@@ -526,4 +578,10 @@ export async function saveMerkiaiAccount(...args: Parameters<typeof saveMerkiaiA
 }
 export async function saveHostingToken(...args: Parameters<typeof saveHostingToken__impl>): ReturnType<typeof saveHostingToken__impl> {
   return localizeForPanel(await saveHostingToken__impl(...args))
+}
+export async function setTenantHosting(...args: Parameters<typeof setTenantHosting__impl>): ReturnType<typeof setTenantHosting__impl> {
+  return localizeForPanel(await setTenantHosting__impl(...args))
+}
+export async function refreshHostingStatus(...args: Parameters<typeof refreshHostingStatus__impl>): ReturnType<typeof refreshHostingStatus__impl> {
+  return localizeForPanel(await refreshHostingStatus__impl(...args))
 }

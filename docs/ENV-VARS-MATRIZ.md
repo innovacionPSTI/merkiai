@@ -59,6 +59,7 @@
 | `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` *(opcional, HU-434)* | Rate limit en **Redis** (Upstash REST) para cupones, gift cards y pago de saldo. Sin ellas se usa la RPC de Postgres (y memoria como último recurso) | recomendado | opcional | omitir |
 | `NEXT_PUBLIC_VITALS_SAMPLE_RATE` *(opcional, HU-155)* | Fracción de visitas que envían Core Web Vitals (0–1). Default 1 | `1` (o `0.3` con mucho tráfico) | `1` | `0` |
 | `MAINTENANCE_MODE` | Cierra la tienda si `true` | `false` | `false` | `false` |
+| `CDN_HTML_TTL` · `CDN_API_TTL` · `CDN_CRAWL_TTL` *(opcionales, HU-515)* | Segundos de caché en el borde de Cloudflare (`CDN-Cache-Control`): HTML público y anónimo (default `0` = apagado, máx. 600), APIs públicas de lectura (default 60) y robots/sitemap (default 3600). Sin Cloudflare delante no tienen efecto | `120` (tras activar Cloudflare) | `0` | `0` |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | Observabilidad opcional (guarded) | opcional | omitir | omitir |
 | ~~`DRAFT_SECRET`~~ | **Muerta** (reemplazada por preview por-tenant HU-128) | borrar | borrar | borrar |
 | ~~`DEFAULT_TENANT_ID`~~ | Fallback single-tenant; no se usa en modo estricto | omitir | omitir | omitir |
@@ -98,6 +99,7 @@
 | `STORAGE_PUBLIC_BASE_URL` *(solo r2/s3)* | Dominio público del bucket (URL de los archivos). Mismo valor en web | media prod | media dev | — |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
 | `RETENTION_AUDIT_DAYS` · `RETENTION_EMAIL_DAYS` *(opcionales, HU-185)* | Días que se conservan la auditoría (mín. 365, default 400) y el registro de correos (mín. 30, default 180) | vacío | vacío | vacío |
+| `CLOUDFLARE_CDN_ZONE_ID` · `CLOUDFLARE_CDN_API_TOKEN` *(opcionales, HU-515)* | Zona de Cloudflare delante del storefront y token con permiso **Zone → Cache Purge** solo sobre esa zona. Al publicar en el panel se purga el caché de los hosts del comercio. Sin ellas no se purga (no-op) | zona prod | zona staging | omitir |
 
 ## merkiai-console (control plane / plataforma)
 

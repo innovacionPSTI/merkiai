@@ -80,7 +80,7 @@ GUC `app.tenant_id`** + rol dedicado (ADR-001); migraciones aplicables a ambos d
 
 **Módulo:** CDN/borde (Cloudflare) + **ISR** + R2 para el storefront; **Redis** (Upstash →
 ElastiCache) para estado distribuido (rate-limit HU-300, caché `resolve-tenant`/entitlements,
-`cacheHandler` ISR multi-instancia). Ver ADR-008 §5B. **Estado:** 🟡 parcial (v270): AC-2 rate-limit en Redis (Upstash REST, claves `rl:<tenant>:…`) entregado y opcional por env; caché de resolución/entitlements, ISR y borde pendientes.
+`cacheHandler` ISR multi-instancia). Ver ADR-008 §5B. **Estado:** 🟡 parcial (v270 · v365): AC-2 rate-limit en Redis (Upstash REST, claves `rl:<tenant>:…`) entregado y opcional por env; **AC-1 y AC-3 (borde por comercio) entregados en HU-515**; caché de resolución/entitlements e ISR multi-instancia pendientes.
 
 | # | Escenario | Resultado |
 |---|-----------|-----------|
@@ -330,3 +330,80 @@ antes de que Supabase anuncie fecha de retiro del legacy secret, o al abrir la p
 | AC-4 | Dedicados | El destino de un tenant dedicado entrega su propia llave (`jwtKey`) desde el vault; fail-closed si falta |
 | AC-5 | Secretos | La llave privada vive solo en el vault/variables de servidor; nunca en el repo ni en el cliente; la pública se puede publicar (JWKS) |
 | AC-6 | Pruebas | Unitarias de firma/verificación ES256 y prueba contra Postgres/PostgREST (job de CI) de que el token asimétrico pasa la RLS |
+
+---
+
+# Ola «Merkiai distribuida» — entrega, red e infraestructura (v365)
+
+> Ciclo DevOps completo para reducir fallos en producción, costo de servir contenido y
+> tiempo para habilitar comercios y ambientes. No cambia funcionalidades de negocio.
+> Runbook de Cloudflare: `docs/CDN-CLOUDFLARE.md`.
+
+## HU-514 — Gate de promoción por flujos críticos E2E · E26
+
+> Como equipo, quiero que una promoción (pruebas → staging → producción) se bloquee
+> si falla un flujo crítico, para que los errores no lleguen a producción.
+
+**Estado:** ✅ código (v365) · **Falta:** activar la protección de ramas con el script.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Flujos críticos | Etiqueta `@critical`: compra con pago aprobado, no sobreventa (409), venta → ledger, aislamiento entre comercios (panel y RLS). Datos de prueba idempotentes; sin pagos reales |
+| AC-2 | Orden | El workflow E2E corre primero `pnpm test:critical`; si falla, el job falla antes del resto de la suite |
+| AC-3 | Promoción | E2E corre en PR a `develop` (contra pruebas) y a `main` (contra staging); el job «Gate de promoción» es el check único |
+| AC-4 | Protección | `scripts/setup-branch-protection.mjs` aplica las reglas (`develop`: CI + RLS + Gate; `main`: + Infra + 1 aprobación), idempotente, con `--dry-run` y pruebas |
+
+## HU-515 — Caché del storefront en Cloudflare por comercio · E26 (cierra HU-434 AC-1/AC-3)
+
+> Como plataforma, quiero servir desde el borde lo público de cada tienda sin mezclar
+> comercios ni cachear datos personales, para bajar latencia y costo de origen.
+
+**Estado:** ✅ código (v365) · **Falta:** zona, Cache Rule y token en cada ambiente.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Política | `edgeCachePolicy` (pura): robots/sitemap y APIs públicas de lectura con TTL; HTML público solo si `CDN_HTML_TTL>0` (apagado por el nonce de la CSP); checkout, carrito, cuenta, pagos, archivos, APIs, sesión, vista previa y `Set-Cookie` → `no-store` explícito en el borde |
+| AC-2 | Por comercio | Llave de caché por host (default de Cloudflare) + `Cache-Tag: host:<host>`; prueba de aislamiento entre dos comercios |
+| AC-3 | Invalidación | Al guardar contenido, productos, categorías, menú, temas o configuración se purgan los hosts del comercio (subdominio, dominio propio, `www`) por la API de Cloudflare, después de responder y con antirrebote de 10 s; no-op sin credenciales |
+| AC-4 | Seguridad administrada | WAF administrado y anti-DDoS de Cloudflare + medios en R2 (HU-432) documentados en el runbook; sin reglas a la medida ni Workers |
+
+## HU-516 — Dominios en Cloudflare for SaaS: piloto y estado desde la consola · E26 (extiende HU-431)
+
+> Como operador, quiero pasar un grupo piloto de comercios a Cloudflare for SaaS y ver
+> el estado y el tiempo de activación de sus dominios, sin migrar a todos de golpe.
+
+**Estado:** ✅ código (v365) · migración `platform/17_hosting_pilot.sql` · **Falta:** probar con un dominio real.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Proveedor por comercio | `tenants.hosting_provider` (null = global `HOSTING_PROVIDER`); todas las rutas de dominios usan el proveedor del comercio |
+| AC-2 | Piloto | Consola → Infraestructura → «Piloto de dominios en Cloudflare»: pasar/volver un comercio; al pasar, da de alta sus dominios (TXT + TLS antes del DNS) |
+| AC-3 | Estado | «Consultar estado en Cloudflare» registra la primera activación; panel con mediana y p90 del tiempo alta → TLS listo |
+
+## HU-517 — Infraestructura AWS como código con CDK revisable en el PR · E26
+
+> Como equipo, quiero que KMS, IAM y S3 de cada ambiente vivan como código y se revisen
+> en el mismo flujo que la aplicación, para evitar cambios manuales y deriva.
+
+**Estado:** ✅ código (v365) · **Falta:** desplegar `MerkiaiStorage-<env>` y `MerkiaiCiDiff`; variable `AWS_CDK_DIFF_ROLE_ARN`.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Stacks por ambiente | `MerkiaiKmsVault-<env>` (KEK + IAM mínimo), `MerkiaiStorage-<env>` (S3 de respaldos con KMS propio, versionado, solo TLS, sin acceso público, ciclo de vida, IAM que solo escribe/lee `backups/`), prod retiene recursos |
+| AC-2 | Pruebas | Aserciones CDK sobre los templates (sin comodines en IAM, cifrado, TLS, retención, OIDC limitado al repo) |
+| AC-3 | En cada PR | Workflow **Infra**: type-check + pruebas + `cdk synth` de test/dev/prod (check «Infra · CDK synth y pruebas») |
+| AC-4 | Diff y deriva | Con el rol OIDC de solo lectura: `cdk diff` publicado en el PR y revisión semanal de deriva en prod |
+
+## HU-518 — Métricas DORA e indicadores por componente · E26
+
+> Como equipo, quiero medir el antes y el después del ciclo DevOps con métricas
+> estándar y con indicadores de cada componente.
+
+**Estado:** ✅ código (v365) · **Falta:** primera corrida en GitHub (línea base real).
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | DORA | `scripts/lib/dora.mjs` (puro, con pruebas): frecuencia de despliegue, tiempo de entrega (mediana/p90), tasa de fallo de cambios (despliegue fallido, smoke fallido o *revert*), tiempo de restauración y banda DORA |
+| AC-2 | Fuente | `scripts/dora-metrics.mjs` (GitHub API, solo lectura): deployments de Producción o merges a `main`; workflow mensual **Métricas DORA** con artefacto |
+| AC-3 | Indicadores | CI y E2E (éxito, bloqueos, duración), deriva de infraestructura, proporción de caché en el borde (Cloudflare GraphQL) y activación de dominios (consola) |
+| AC-4 | Latencia | `scripts/edge-probe.mjs`: p50/p95, `cf-cache-status` y cabeceras de caché por URL para la línea base y la comparación |

@@ -20,6 +20,7 @@ import { scopeOf, guardPage, guardPublish } from '@/lib/subportal-scope'
 import { requestPageReview, pageSubportal } from '@merkiai/database'
 import { seedDefaultFormFields } from '@merkiai/database'
 import { listCmsRows, countTenantPages, insertCmsRow, getCmsNodeType, getCmsPage, updateCmsRow, deleteCmsRow, normalizeSchedule, type SchedulablePage } from '@merkiai/database'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 /** HU-359 · tipos de bloque cuya creación depende de una capacidad del plan. */
 const SECTION_FEATURE: Record<string, string> = {
@@ -126,7 +127,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
 // ── POST ──────────────────────────────────────────────────────────────────────
 
-export async function POST(req: NextRequest, { params }: RouteParams) {
+async function handlePOST(req: NextRequest, { params }: RouteParams) {
   const { adminUser, error: authError } = await requireAdmin()
   if (authError) return authError
 
@@ -214,7 +215,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
 // ── PATCH ─────────────────────────────────────────────────────────────────────
 
-export async function PATCH(req: NextRequest, { params }: RouteParams) {
+async function handlePATCH(req: NextRequest, { params }: RouteParams) {
   const { adminUser, error: authError } = await requireAdmin()
   if (authError) return authError
 
@@ -306,7 +307,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
 // ── DELETE ────────────────────────────────────────────────────────────────────
 
-export async function DELETE(req: NextRequest, { params }: RouteParams) {
+async function handleDELETE(req: NextRequest, { params }: RouteParams) {
   const { adminUser, error: authError } = await requireAdmin()
   if (authError) return authError
 
@@ -338,3 +339,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   if (revisionPage) await recordPageRevision(supabase, adminUser!, { pageKey: revisionPage })
   return NextResponse.json({ ok: true })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)
+export const PATCH = withStorefrontPurge(handlePATCH)
+export const DELETE = withStorefrontPurge(handleDELETE)

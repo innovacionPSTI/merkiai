@@ -6,10 +6,11 @@ import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { scheduleProductIndex } from '@/lib/ai-index'
 import { countTenantProducts, insertProduct, insertVariants } from '@merkiai/database'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 type VariantInsert = Database['public']['Tables']['product_variants']['Insert']
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   // HU-158 Etapa 2: cliente RLS del admin acotado al tenant que administra
   // (getAdminUser().tenantId), NO service-role.
   const adminUser = await getAdminUser()
@@ -84,3 +85,6 @@ export async function POST(req: NextRequest) {
   scheduleProductIndex(tenantId, [product.id])
   return NextResponse.json(product, { status: 201 })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)

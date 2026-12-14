@@ -10,7 +10,7 @@ import { SEEDED_PRODUCT, SEEDED_COMPONENT_KEY, CO_ADDRESS, adminApi } from '../l
  * Si la tienda de prueba tiene una pasarela activa, el pedido queda pendiente de
  * pago y la aprobación manual lo confirma igual.
  */
-test('pedido confirmado descuenta el componente al_vender en el ledger', async ({ request }) => {
+test('pedido confirmado descuenta el componente al_vender en el ledger @critical', async ({ request }) => {
   const admin = await adminApi()
 
   // Producto sembrado → id y primera variante (vía admin).

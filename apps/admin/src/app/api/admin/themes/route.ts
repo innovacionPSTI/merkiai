@@ -3,6 +3,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { listThemes, insertTheme } from '@merkiai/database'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -26,7 +27,7 @@ export async function GET() {
 }
 
 /** POST /api/admin/themes — crea un nuevo tema */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const { user, error } = await requireAdmin()
   if (error) return error
 
@@ -71,3 +72,6 @@ export async function POST(req: NextRequest) {
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ theme: data }, { status: 201 })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)

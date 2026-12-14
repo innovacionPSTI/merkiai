@@ -8,6 +8,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { importTemplatePackage, TemplatePackageError } from '@merkiai/database'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -18,7 +19,7 @@ async function requireAdmin() {
   return { user, error: null }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const { user, error } = await requireAdmin()
   if (error) return error
 
@@ -39,3 +40,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Error al importar' }, { status: 500 })
   }
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)

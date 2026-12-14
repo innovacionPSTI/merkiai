@@ -10,7 +10,8 @@
     "./client": "./src/client.ts",
     "./context": "./src/context.ts",
     "./entitlements": "./src/entitlements.ts",
-    "./security": "./src/security.ts"
+    "./security": "./src/security.ts",
+    "./edge-cache": "./src/edge-cache.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.0",

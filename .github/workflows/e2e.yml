@@ -3,7 +3,10 @@ name: E2E
 # Pruebas end-to-end (Playwright) contra el entorno desplegado.
 # - push a `test`     → valida el entorno de pruebas (Environment `test`).
 # - push a `develop`  → valida staging (Environment `staging`, mismos nombres de secretos).
-# - PR hacia `develop`→ gate antes de integrar a staging.
+# - PR hacia `develop`→ gate antes de integrar a staging (contra pruebas).
+# - PR hacia `main`   → gate antes de producción (contra staging).
+# HU-514 · primero corren los flujos CRÍTICOS (`@critical`); si fallan, el job
+# termina en rojo y la protección de ramas bloquea la promoción.
 # Los E2E corren contra URLs ya desplegadas (Vercel) para no reconstruir el stack
 # completo (Next + Stack Auth + control-plane) dentro del runner. La DB de prueba
 # se migra/siembra con `scripts/db-apply.sh` + el seed del tenant de prueba.
@@ -11,7 +14,7 @@ on:
   push:
     branches: [test, develop]
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   workflow_dispatch:
 
 concurrency:
@@ -23,7 +26,7 @@ jobs:
     name: Playwright (entorno de pruebas / staging)
     runs-on: ubuntu-latest
     # push a `develop` → entorno de staging; el resto (push a `test`, PR) → pruebas.
-    environment: ${{ github.event_name == 'push' && github.ref_name == 'develop' && 'staging' || 'test' }}
+    environment: ${{ ((github.event_name == 'push' && github.ref_name == 'develop') || (github.event_name == 'pull_request' && github.base_ref == 'main')) && 'staging' || 'test' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,7 +63,8 @@ jobs:
 
       # 3) Correr la suite contra el entorno de pruebas. global-setup siembra el
       #    tenant (preset + entitlements) e inicia sesión (storageState).
-      - name: Correr E2E
+      - name: Flujos críticos (bloquean la promoción)
+        id: critical
         working-directory: apps/e2e
         env:
           E2E_WEB_URL: ${{ vars.E2E_WEB_URL }}
@@ -74,7 +78,23 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           E2E_INTERNAL_SECRET: ${{ secrets.E2E_INTERNAL_SECRET }}
           E2E_SEED: '1'
-        run: pnpm test
+        run: pnpm test:critical
+
+      - name: Resto de la suite E2E
+        working-directory: apps/e2e
+        env:
+          E2E_WEB_URL: ${{ vars.E2E_WEB_URL }}
+          E2E_ADMIN_URL: ${{ vars.E2E_ADMIN_URL }}
+          # E25 · opcional: sin la URL de la caja, las specs del POS se saltan.
+          E2E_POS_URL: ${{ vars.E2E_POS_URL }}
+          E2E_CONSOLE_URL: ${{ vars.E2E_CONSOLE_URL }}
+          E2E_TENANT_ID: ${{ vars.E2E_TENANT_ID }}
+          E2E_TENANT_HOST: ${{ vars.E2E_TENANT_HOST }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_INTERNAL_SECRET: ${{ secrets.E2E_INTERNAL_SECRET }}
+          E2E_SEED: '1'
+        run: pnpm test --grep-invert @critical
 
       - name: Publicar reporte
         if: always()
@@ -83,3 +103,15 @@ jobs:
           name: playwright-report
           path: apps/e2e/playwright-report
           retention-days: 7
+
+  gate:
+    # HU-514 · check único para la protección de ramas: «E2E / Gate de promoción».
+    name: Gate de promoción
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resultado de los E2E
+        run: |
+          echo "E2E: ${{ needs.e2e.result }}"
+          test "${{ needs.e2e.result }}" = "success"

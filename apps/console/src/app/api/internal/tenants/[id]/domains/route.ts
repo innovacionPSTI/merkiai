@@ -9,7 +9,7 @@ import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { listDomains, addDomain } from '@/lib/custom-domains'
 import { expectedTxtName, expectedTxtValue } from '@/lib/domain-verification'
-import { getHostingProvider } from '@/lib/hosting'
+import { hostingForTenant } from '@/lib/hosting'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const res = await addDomain(platformDb(), id, String(body.domain ?? ''))
   // Alta en la infraestructura de inmediato (idempotente).
   if (res.ok && res.domain) {
-    const link = await getHostingProvider().linkDomain(res.domain)
+    const link = await (await hostingForTenant(id)).linkDomain(res.domain)
     if (!link.ok && link.internalDetail) console.warn(`[hosting] link ${res.domain}: ${link.internalDetail}`)
   }
   return NextResponse.json(res, { status: res.ok ? 200 : 400 })

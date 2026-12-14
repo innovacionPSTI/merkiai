@@ -3,6 +3,7 @@ import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { activateTheme, patchTheme, getTheme, removeTheme } from '@merkiai/database'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 async function requireAdmin() {
   const user = await getAdminUser()
@@ -20,7 +21,7 @@ type Params = { params: Promise<{ id: string }> }
  * Acepta campos de color/fuente para actualizar, y/o:
  *   { setActive: true } → activa este tema (desactiva todos los demás)
  */
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function handlePATCH(req: NextRequest, { params }: Params) {
   const { user, error } = await requireAdmin()
   if (error) return error
 
@@ -70,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE /api/admin/themes/[id] — elimina un tema no activo y no por defecto */
-export async function DELETE(_req: NextRequest, { params }: Params) {
+async function handleDELETE(_req: NextRequest, { params }: Params) {
   const { user, error } = await requireAdmin()
   if (error) return error
 
@@ -90,3 +91,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const PATCH = withStorefrontPurge(handlePATCH)
+export const DELETE = withStorefrontPurge(handleDELETE)

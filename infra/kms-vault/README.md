@@ -1,4 +1,15 @@
-# infra/kms-vault — AWS KMS para el EnvelopeVault (HU-362 · ADR-007)
+# infra/kms-vault — Infraestructura AWS como código (HU-362 · HU-517)
+
+> Desde HU-517 esta app CDK contiene **tres stacks** por entorno (`-c env=test|dev|prod`):
+> `MerkiaiKmsVault-<env>` (KEK + IAM del vault, abajo), `MerkiaiStorage-<env>` (bucket S3 de
+> respaldos: KMS propio, versionado, solo TLS, sin acceso público, ciclo de vida 90/365 días y
+> usuario IAM que solo escribe/lee `backups/`) y, una vez por cuenta, `MerkiaiCiDiff`
+> (`-c githubRepo=owner/repo`): rol OIDC de **solo lectura** para `cdk diff` en los PR.
+> Pruebas: `npm test` (aserciones sobre el template). En CI, el workflow **Infra** corre
+> pruebas + `cdk synth` en cada PR y, si existe la variable `AWS_CDK_DIFF_ROLE_ARN`,
+> publica el `cdk diff` en el PR y revisa la deriva de prod cada semana.
+
+## KMS para el EnvelopeVault (HU-362 · ADR-007)
 
 Stack **AWS CDK** standalone (fuera del workspace pnpm). Crea, **por entorno**, la
 KEK y el usuario IAM de alcance mínimo que el **console** usa para cifrar/descifrar

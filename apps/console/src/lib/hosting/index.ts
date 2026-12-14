@@ -16,6 +16,8 @@ export * from './types'
 export interface TenantInfra {
   /** IP del host dedicado, si el plan/tenant corre en VPS propia. */
   dedicated_host_ip?: string | null
+  /** HU-516 · proveedor de dominios fijado para el comercio (piloto). null = el global. */
+  hosting_provider?: 'cloudflare' | 'vercel' | null
 }
 
 /**
@@ -46,9 +48,16 @@ export function getHostingProvider(tenant?: TenantInfra | null): HostingProvider
   if (tenant?.dedicated_host_ip) {
     return new ManualHostingProvider(tenant.dedicated_host_ip, (name) => resolve4(name))
   }
-  return managedProviderId() === 'cloudflare'
+  return (tenant?.hosting_provider ?? managedProviderId()) === 'cloudflare'
     ? new CloudflareSaasHostingProvider(cloudflareTokenFromVault)
     : new VercelHostingProvider()
+}
+
+/** HU-516 · proveedor de dominios del comercio (lee `tenants.hosting_provider`; sin columna → el global). */
+export async function hostingForTenant(tenantId: string): Promise<HostingProvider> {
+  const [{ platformDb }, { getTenantHostingProvider }] = await Promise.all([import('../platform-db'), import('@merkiai/database/platform/custom-domains')])
+  const provider = await getTenantHostingProvider(platformDb(), tenantId).catch(() => null)
+  return getHostingProvider({ hosting_provider: provider })
 }
 
 /** Mensaje genérico para el comerciante según el código abstracto (sin infra). */

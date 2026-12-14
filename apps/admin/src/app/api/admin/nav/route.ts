@@ -5,6 +5,7 @@ import { getAdminDb } from '@/lib/admin-db'
 import { getTenantEntitlements, resolveLimit, LIMITS } from '@/lib/entitlements'
 import { listNavItemsResult, insertNavItem, patchNavItem, removeNavItem, navItemSubportal } from '@merkiai/database'
 import { scopeOf } from '@/lib/subportal-scope'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 /** E23 · HU-341 · ¿el ámbito (sub-portal o raíz = null) está permitido para el usuario? */
 const inScope = (scope: string[] | null, key: string | null | undefined) => scope === null || (!!key && scope.includes(key))
@@ -35,7 +36,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   try {
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -85,7 +86,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   try {
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -103,3 +104,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)
+export const PATCH = withStorefrontPurge(handlePATCH)
+export const DELETE = withStorefrontPurge(handleDELETE)

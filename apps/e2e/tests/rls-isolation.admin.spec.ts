@@ -6,13 +6,13 @@ import { test, expect } from '@playwright/test'
  * (global-setup) es la del tenant A.
  */
 test.describe('Seguridad · Aislamiento de tenant', () => {
-  test('la sesión admin carga su propio panel (scoping ok)', async ({ page }) => {
+  test('la sesión admin carga su propio panel (scoping ok) @critical', async ({ page }) => {
     await page.goto('/operaciones')
     await expect(page, 'no debe redirigir a login').not.toHaveURL(/sign-in/)
     await expect(page.getByRole('heading', { name: 'Operaciones' })).toBeVisible()
   })
 
-  test('no se puede editar un recurso que no pertenece al tenant (RLS)', async ({ request }) => {
+  test('no se puede editar un recurso que no pertenece al tenant (RLS) @critical', async ({ request }) => {
     // Un id altísimo no existe para este tenant → RLS/consulta no devuelve fila →
     // el PATCH no puede ser 2xx. (El cross-tenant real con un id del tenant B se
     // cubre sembrando B; aquí validamos que no hay fuga por id arbitrario.)
