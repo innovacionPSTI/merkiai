@@ -5,6 +5,7 @@ import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { scheduleProductIndex } from '@/lib/ai-index'
 import { userCanManageData } from '@/lib/roles'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 type BatchAction = 'activate' | 'deactivate' | 'feature' | 'unfeature' | 'set_category' | 'delete'
 
@@ -13,7 +14,7 @@ type BatchAction = 'activate' | 'deactivate' | 'feature' | 'unfeature' | 'set_ca
  * (getAdminDb): un `.in('id', ids)` solo alcanza los productos del tenant.
  * Body: { ids: number[], action, category_id? }
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   if (!userCanManageData(adminUser)) return NextResponse.json({ error: 'Permisos insuficientes para acciones masivas' }, { status: 403 })
@@ -65,3 +66,6 @@ export async function POST(req: NextRequest) {
   scheduleProductIndex(adminUser.tenantId, ids)
   return NextResponse.json({ ok: true, affected: ids.length, action })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)

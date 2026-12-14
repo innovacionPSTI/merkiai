@@ -3,6 +3,7 @@ import { stackServerApp } from './stack'
 import { consoleUrl } from './lib/console-url'
 import { isCrossSiteMutation, generateNonce, corsDecision, corsHeaders, parseAllowedOrigins } from '@merkiai/tenancy/security'
 import { contentSecurityPolicy } from './lib/csp'
+import { edgeCachePolicy, edgeCacheOptionsFromEnv } from '@merkiai/tenancy/edge-cache'
 import { resolveLocaleRoute, localizedPath, LOCALE_COOKIE, type LocaleConfig } from './lib/locale-routing'
 
 /**
@@ -315,6 +316,8 @@ async function route(request: NextRequest, reqHeaders: Headers): Promise<NextRes
  * layout lo toma de `x-nonce` para los scripts de Stack Auth. La misma política
  * se devuelve en la respuesta (todas las ramas: next, rewrite, redirect, 403).
  */
+const EDGE_CACHE = edgeCacheOptionsFromEnv(process.env)
+
 export async function middleware(request: NextRequest) {
   const nonce = generateNonce()
   const csp = contentSecurityPolicy(nonce)
@@ -326,6 +329,15 @@ export async function middleware(request: NextRequest) {
   reqHeaders.set('Content-Security-Policy', csp)
   const res = withCors(request, await route(request, reqHeaders))
   res.headers.set('Content-Security-Policy', csp)
+  // HU-515 · caché de borde (Cloudflare) por comercio: solo lo público y anónimo;
+  // todo lo demás queda `no-store` en el borde. El navegador no ve esta cabecera.
+  const edge = edgeCachePolicy({
+    method: request.method, pathname: request.nextUrl.pathname, search: request.nextUrl.search, host: request.nextUrl.host,
+    cookieNames: request.cookies.getAll().map((c) => c.name), status: res.status,
+    setsCookie: res.headers.has('set-cookie'), contentType: null,
+  }, EDGE_CACHE)
+  res.headers.set('CDN-Cache-Control', edge.cdnCacheControl)
+  if (edge.cacheTag) res.headers.set('Cache-Tag', edge.cacheTag)
   return res
 }
 

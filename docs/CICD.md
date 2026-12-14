@@ -96,6 +96,14 @@ propio para no duplicar los despliegues de Vercel.
 
 ## 4. Protección de ramas (GitHub → Settings → Branches)
 
+> **HU-514 · automatizado:** `GITHUB_TOKEN=<token admin> node scripts/setup-branch-protection.mjs owner/repo`
+> aplica estas reglas (usa `--dry-run` para verlas). `develop` exige `Lint · Type-check · Unit`,
+> `RLS · Postgres real` y **`Gate de promoción`** (E2E críticos); `main` además
+> `Infra · CDK synth y pruebas` y 1 aprobación. **Ojo:** con la protección activa ya no se puede
+> hacer *push* directo a `develop`/`main`; la promoción pasa a ser por *pull request*.
+> El workflow **E2E** corre primero `@critical` (compra con pago aprobado, no sobreventa,
+> venta → ledger, aislamiento entre comercios) y el job «Gate de promoción» resume el resultado.
+
 Reglas recomendadas para `develop` y `main`:
 
 - **Require a pull request before merging** (sin push directo).

@@ -4,6 +4,7 @@ import { getStoreConfig, updateStoreConfig, setActiveThemeTemplate } from '@merk
 import type { UpdateStoreConfigInput } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 function maskSecret(value: string | null): string | null {
   if (!value) return null
@@ -28,7 +29,7 @@ export async function GET() {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   try {
     const adminUser = await getAdminUser()
     if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -63,3 +64,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Error guardando configuración' }, { status: 500 })
   }
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const PATCH = withStorefrontPurge(handlePATCH)

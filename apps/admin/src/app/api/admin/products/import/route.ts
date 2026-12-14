@@ -7,6 +7,7 @@ import { logAudit } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { userCanManageData } from '@/lib/roles'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 type VariantInsert = Database['public']['Tables']['product_variants']['Insert']
 
@@ -28,7 +29,7 @@ export async function GET() {
  * (getAdminDb), respeta el tope de productos del plan y omite slugs existentes.
  * Body: { csv: string } o { preview: true, csv } para solo validar.
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   if (!userCanManageData(adminUser)) return NextResponse.json({ error: 'Permisos insuficientes para importar datos' }, { status: 403 })
@@ -203,3 +204,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json(summary, { status: 201 })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const POST = withStorefrontPurge(handlePOST)

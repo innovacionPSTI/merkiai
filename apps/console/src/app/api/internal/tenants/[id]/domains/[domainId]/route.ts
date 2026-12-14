@@ -10,7 +10,7 @@ import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { getDomainById, removeDomain, listDomains } from '@/lib/custom-domains'
 import { expectedTxtName, expectedTxtValue } from '@/lib/domain-verification'
-import { getHostingProvider } from '@/lib/hosting'
+import { hostingForTenant } from '@/lib/hosting'
 import { syncPrimaryDomainColumn } from '../_sync'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id, domainId } = await params
   const d = await getDomainById(platformDb(), id, domainId)
   if (!d) return NextResponse.json({ error: 'not_found' }, { status: 404 })
-  const provision = await getHostingProvider().getStatus(d.domain) // { state, records, active }
+  const provision = await (await hostingForTenant(id)).getStatus(d.domain) // { state, records, active }
   return NextResponse.json({
     id: d.id, domain: d.domain, status: d.status, isPrimary: d.isPrimary,
     ...(d.status === 'pending' && d.verifyToken
@@ -41,7 +41,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!res.ok) return NextResponse.json(res, { status: 400 })
 
   // Baja del hosting (idempotente, best-effort).
-  const unlink = await getHostingProvider().unlinkDomain(d.domain).catch(() => ({ ok: false }))
+  const unlink = await (await hostingForTenant(id)).unlinkDomain(d.domain).catch(() => ({ ok: false }))
   if (!('ok' in unlink) || !unlink.ok) console.warn(`[hosting] unlink ${d.domain} falló (best-effort)`)
 
   // Si era el primario, el nuevo canónico es el siguiente primario de la tabla (o null).

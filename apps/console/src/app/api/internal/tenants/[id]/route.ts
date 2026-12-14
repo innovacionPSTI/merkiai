@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
-import { getHostingProvider, type ProvisionResult } from '@/lib/hosting'
+import { hostingForTenant, type ProvisionResult } from '@/lib/hosting'
 import { getTenant, getPlanRow, updateTenantReturning } from '@merkiai/database/platform/tenants'
 
 export const dynamic = 'force-dynamic'
@@ -111,7 +111,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // técnico va a logs; al panel solo llega un código abstracto.
   let provision: { ok: boolean; code?: string } | undefined
   if (vercelAction) {
-    const provider = getHostingProvider()
+    const provider = (await hostingForTenant(id))
     const res: ProvisionResult = vercelAction.kind === 'add'
       ? await provider.linkDomain(vercelAction.domain)
       : await provider.unlinkDomain(vercelAction.domain)

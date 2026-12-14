@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { platformDb } from '@/lib/platform-db'
 import { hasInternalSecret } from '@/lib/auth'
 import { setPrimaryDomain, getDomainById } from '@/lib/custom-domains'
-import { getHostingProvider } from '@/lib/hosting'
+import { hostingForTenant } from '@/lib/hosting'
 import { syncPrimaryDomainColumn } from '../../_sync'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!res.ok) return NextResponse.json(res, { status: 409 })
   const d = await getDomainById(db, id, domainId)
   if (d?.domain) {
-    const link = await getHostingProvider().linkDomain(d.domain)
+    const link = await (await hostingForTenant(id)).linkDomain(d.domain)
     if (!link.ok && link.internalDetail) console.warn(`[hosting] link ${d.domain}: ${link.internalDetail}`)
     await syncPrimaryDomainColumn(db, id, d.domain)
   }

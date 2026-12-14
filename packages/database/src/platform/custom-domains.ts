@@ -130,3 +130,61 @@ export async function removeDomain(db: Db, tenantId: string, domainId: string): 
   if (error) return { ok: false, error: error.message }
   return { ok: true }
 }
+
+// ── HU-516 · dominios por proveedor (piloto Cloudflare) e indicador de activación ──
+
+export type HostingProviderId = 'cloudflare' | 'vercel'
+
+export interface HostingDomainRow {
+  id: string; tenantId: string; tenantName: string | null; domain: string; status: CustomDomainStatus; isPrimary: boolean
+  tenantProvider: HostingProviderId | null; hostingProvider: HostingProviderId | null; linkedAt: string | null; activeAt: string | null
+}
+
+/** Segundos entre el alta en el proveedor y el primer «activo» (null si aún no). PURA. */
+export function activationSeconds(d: Pick<HostingDomainRow, 'linkedAt' | 'activeAt'>): number | null {
+  if (!d.linkedAt || !d.activeAt) return null
+  const s = (Date.parse(d.activeAt) - Date.parse(d.linkedAt)) / 1000
+  return Number.isFinite(s) && s >= 0 ? Math.round(s) : null
+}
+
+/** Mediana y p90 de los tiempos de activación (segundos). PURA. */
+export function activationStats(rows: Array<Pick<HostingDomainRow, 'linkedAt' | 'activeAt'>>): { count: number; medianSec: number | null; p90Sec: number | null } {
+  const v = rows.map(activationSeconds).filter((x): x is number => x != null).sort((a, b) => a - b)
+  const q = (p: number) => (v.length ? v[Math.min(v.length - 1, Math.ceil(p * v.length) - 1)] : null)
+  return { count: v.length, medianSec: q(0.5), p90Sec: q(0.9) }
+}
+
+/** Todos los dominios propios con su comercio y proveedor (panel de la consola). */
+export async function listHostingDomains(db: Db): Promise<HostingDomainRow[]> {
+  const { data, error } = await db.from('tenant_custom_domains')
+    .select('id, tenant_id, domain, status, is_primary, hosting_provider, hosting_linked_at, hosting_active_at, tenant:tenants(name, hosting_provider)')
+    .order('created_at', { ascending: true }).limit(500)
+  if (error) throw error
+  return ((data ?? []) as Array<Row & { hosting_provider: HostingProviderId | null; hosting_linked_at: string | null; hosting_active_at: string | null; tenant: { name: string | null; hosting_provider: HostingProviderId | null } | null }>).map((r) => ({
+    id: r.id, tenantId: r.tenant_id, tenantName: r.tenant?.name ?? null, domain: r.domain, status: r.status, isPrimary: r.is_primary,
+    tenantProvider: r.tenant?.hosting_provider ?? null, hostingProvider: r.hosting_provider, linkedAt: r.hosting_linked_at, activeAt: r.hosting_active_at,
+  }))
+}
+
+/** Proveedor de dominios fijado para un comercio (null = el global). Tolerante si falta la migración 17. */
+export async function getTenantHostingProvider(db: Db, tenantId: string): Promise<HostingProviderId | null> {
+  const { data, error } = await db.from('tenants').select('hosting_provider').eq('id', tenantId).maybeSingle()
+  if (error) return null
+  const p = (data as { hosting_provider?: string | null } | null)?.hosting_provider
+  return p === 'cloudflare' || p === 'vercel' ? p : null
+}
+
+export async function setTenantHostingProvider(db: Db, tenantId: string, provider: HostingProviderId | null): Promise<void> {
+  const { error } = await db.from('tenants').update({ hosting_provider: provider }).eq('id', tenantId)
+  if (error) throw error
+}
+
+/** Registra el alta en el proveedor (reinicia el reloj de activación) o el primer «activo». */
+export async function markDomainHosting(db: Db, domainId: string, ev: { provider: HostingProviderId; linked?: boolean; active?: boolean }, now = new Date()): Promise<void> {
+  const patch: Record<string, unknown> = { hosting_provider: ev.provider }
+  if (ev.linked) { patch.hosting_linked_at = now.toISOString(); patch.hosting_active_at = null }
+  let q = db.from('tenant_custom_domains').update(patch).eq('id', domainId)
+  if (ev.active) { q = db.from('tenant_custom_domains').update({ hosting_provider: ev.provider, hosting_active_at: now.toISOString() }).eq('id', domainId).is('hosting_active_at', null) }
+  const { error } = await q
+  if (error) throw error
+}

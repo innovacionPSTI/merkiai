@@ -5,6 +5,7 @@ import { resolveEmailConfig, getStoreDefaultLocale, notifyBackInStock, suggestRe
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { scheduleProductIndex } from '@/lib/ai-index'
+import { withStorefrontPurge } from '@/lib/cdn'
 
 type ProductUpdate = Database['public']['Tables']['products']['Update']
 type VariantUpsert = Database['public']['Tables']['product_variants']['Insert']
@@ -19,7 +20,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return NextResponse.json(data)
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -136,7 +137,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   return NextResponse.json(product)
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -147,3 +148,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
+
+// HU-515 · al publicar cambios se invalida el caché de borde del storefront.
+export const PATCH = withStorefrontPurge(handlePATCH)
+export const DELETE = withStorefrontPurge(handleDELETE)

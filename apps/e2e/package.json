@@ -5,6 +5,7 @@
   "description": "Pruebas end-to-end (Playwright) del flujo real: storefront + admin + webhooks → ledger.",
   "scripts": {
     "test": "playwright test",
+    "test:critical": "playwright test --grep @critical",
     "test:ui": "playwright test --ui",
     "test:headed": "playwright test --headed",
     "report": "playwright show-report",
