@@ -31,7 +31,7 @@ jobs:
           CLOUDFLARE_CDN_ZONE_ID: ${{ vars.CLOUDFLARE_CDN_ZONE_ID }}
         run: node scripts/dora-metrics.mjs ${{ github.repository }} --days ${{ inputs.days || '30' }} --out dora-report
       - run: cat dora-report/dora.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dora-report
           path: dora-report
