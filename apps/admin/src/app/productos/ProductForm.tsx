@@ -49,6 +49,10 @@ interface Variant {
   length_cm: string
   width_cm: string
   height_cm: string
+  /** HU-510 · venta por peso en la caja (undefined = la base aún no tiene los campos). */
+  sold_by_weight?: boolean
+  weight_unit?: 'kg' | 'g' | 'lb'
+  scale_plu?: string | null
   _delete?: boolean
 }
 
@@ -107,6 +111,7 @@ function parseExistingVariants(product: any): Variant[] {
     length_cm: v.length_cm?.toString() ?? '',
     width_cm:  v.width_cm?.toString()  ?? '',
     height_cm: v.height_cm?.toString() ?? '',
+    ...(v.sold_by_weight !== undefined ? { sold_by_weight: !!v.sold_by_weight, weight_unit: v.weight_unit ?? 'kg', scale_plu: v.scale_plu ?? '' } : {}),
   }))
 }
 
@@ -733,6 +738,25 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
                         </div>
                       )}
 
+                      {/* HU-510 · venta por peso o granel en la caja */}
+                      <div className="flex flex-wrap items-end gap-3">
+                        <label className="flex items-center gap-2 font-brand text-[11px] text-brand-primary/70">
+                          <input type="checkbox" checked={!!variant.sold_by_weight} onChange={(e) => { updateVariant(idx, 'sold_by_weight', e.target.checked); if (e.target.checked && !variant.weight_unit) updateVariant(idx, 'weight_unit', 'kg') }} />
+                          <T>Se vende por peso en la caja</T>
+                        </label>
+                        {variant.sold_by_weight && (
+                          <>
+                            <label className="font-brand text-[10px] text-brand-primary/40"><T>Precio por</T>
+                              <select className="ml-1 border border-gray-200 rounded-lg px-2 py-1 font-brand text-xs text-brand-primary" value={variant.weight_unit ?? 'kg'} onChange={(e) => updateVariant(idx, 'weight_unit', e.target.value)}>
+                                <option value="kg">kg</option><option value="g">g</option><option value="lb">lb</option>
+                              </select>
+                            </label>
+                            <label className="font-brand text-[10px] text-brand-primary/40"><T>PLU de báscula</T>
+                              <input className="ml-1 w-24 border border-gray-200 rounded-lg px-2 py-1 font-brand text-xs text-brand-primary" inputMode="numeric" maxLength={6} placeholder="00123" value={variant.scale_plu ?? ''} onChange={(e) => updateVariant(idx, 'scale_plu', e.target.value.replace(/\D/g, ''))} />
+                            </label>
+                          </>
+                        )}
+                      </div>
                       {/* Dimensiones de envío (colapsables) */}
                       <div className="pt-1 border-t border-gray-100">
                         <button

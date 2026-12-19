@@ -1,5 +1,6 @@
 import type { Database } from '@merkiai/database'
 import { NextRequest } from 'next/server'
+import { variantWeightFields } from '@merkiai/database/pos'
 import { NextResponse } from '@/lib/api-response'
 import { getTenantEntitlements, enforceLimit, EntitlementError, LIMITS } from '@/lib/entitlements'
 import { getAdminUser } from '@/lib/auth'
@@ -9,6 +10,16 @@ import { countTenantProducts, insertProduct, insertVariants } from '@merkiai/dat
 import { withStorefrontPurge } from '@/lib/cdn'
 
 type VariantInsert = Database['public']['Tables']['product_variants']['Insert']
+
+/** HU-510 · campos de venta por peso válidos de una variante (los inválidos los frena `weightError`). */
+function weightFieldsOf(v: Record<string, unknown>) {
+  const r = variantWeightFields(v)
+  return 'error' in r ? {} : r
+}
+const weightError = (variants: unknown[]): string | null => {
+  for (const v of variants ?? []) { const r = variantWeightFields((v ?? {}) as Record<string, unknown>); if ('error' in r) return r.error }
+  return null
+}
 
 async function handlePOST(req: NextRequest) {
   // HU-158 Etapa 2: cliente RLS del admin acotado al tenant que administra
@@ -22,6 +33,8 @@ async function handlePOST(req: NextRequest) {
 
   if (!name?.trim() || !slug?.trim())
     return NextResponse.json({ error: 'Nombre y slug son requeridos' }, { status: 400 })
+  const wErr = weightError(variants)
+  if (wErr) return NextResponse.json({ error: wErr }, { status: 400 })
   if (variants.length === 0)
     return NextResponse.json({ error: 'El producto debe tener al menos una variante' }, { status: 400 })
 
@@ -77,6 +90,8 @@ async function handlePOST(req: NextRequest) {
     width_cm:  v.width_cm  ? Number(v.width_cm)  : null,
     height_cm: v.height_cm ? Number(v.height_cm) : null,
     attributes: v.attributes && Object.keys(v.attributes).length > 0 ? v.attributes : null,
+    // HU-510 · venta por peso (solo si el panel envía los campos).
+    ...weightFieldsOf(v),
   }))
 
   const { error: variantError } = await insertVariants(variantRows, supabase)

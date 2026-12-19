@@ -25,16 +25,17 @@ export default function Inventory() {
   const [error, setError] = useState('')
   const [mobileList, setMobileList] = useState(false)
 
-  const add = (i: PosCatalogItem) => {
+  const add = (i: PosCatalogItem, weight?: number) => {
     setExpected(null)
+    const step = weight ?? 1
     setLines((ls) => {
       const at = ls.findIndex((l) => l.variantId === i.variantId)
-      if (at >= 0) return ls.map((l, j) => (j === at ? { ...l, qty: l.qty + 1 } : l))
+      if (at >= 0) return ls.map((l, j) => (j === at ? { ...l, qty: Math.round((l.qty + step) * 1000) / 1000 } : l))
       if (ls.length >= MAX_STOCK_LINES) { notify(tx('Máximo {n} productos por registro.', { n: MAX_STOCK_LINES }), 'error'); return ls }
-      return [...ls, { variantId: i.variantId, name: i.variantLabel ? `${i.name} · ${i.variantLabel}` : i.name, qty: 1 }]
+      return [...ls, { variantId: i.variantId, name: (i.variantLabel ? `${i.name} · ${i.variantLabel}` : i.name) + (i.byWeight ? ` (${i.byWeight})` : ''), qty: step }]
     })
   }
-  const setQty = (i: number, qty: number) => { setExpected(null); setLines((ls) => ls.map((l, j) => (j === i ? { ...l, qty: Math.max(0, Math.min(100000, Math.round(qty) || 0)) } : l))) }
+  const setQty = (i: number, qty: number) => { setExpected(null); setLines((ls) => ls.map((l, j) => (j === i ? { ...l, qty: Math.max(0, Math.min(100000, Math.round(qty * 1000) / 1000 || 0)) } : l))) }
   const remove = (i: number) => { setExpected(null); setLines((ls) => ls.filter((_, j) => j !== i)) }
   const switchMode = (m: Mode) => { setMode(m); setLines([]); setExpected(null); setError('') }
 
@@ -75,7 +76,7 @@ export default function Inventory() {
 
   return (
     <div className={`sell${mobileList ? ' cart-open' : ''}`}>
-      <CatalogPicker onPick={(i) => add(i)}
+      <CatalogPicker onPick={(i, _m, w) => add(i, w)}
         footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileList(true)} disabled={!lines.length}>{tx('Ver lista ({n})', { n: itemCount })}</button></div>} />
       <aside className="cart" aria-label={mode === 'receive' ? tx('Recepción') : tx('Conteo')}>
         <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileList(false)}>{tx('← Seguir escaneando')}</button></div>
@@ -99,7 +100,7 @@ export default function Inventory() {
                     : <div className={a.diff === 0 ? 'muted' : 'error'}>{tx('Esperado {e} · diferencia {d}', { e: a.expected ?? 0, d: a.diff > 0 ? `+${a.diff}` : String(a.diff) })}</div>)}
                 </div>
                 <div className="col" style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <input className="input" style={{ width: 90, textAlign: 'right' }} type="number" inputMode="numeric" min={0} max={100000} aria-label={tx('Cantidad de {n}', { n: l.name })} value={l.qty} onChange={(e) => setQty(i, Number(e.target.value))} />
+                  <input className="input" style={{ width: 90, textAlign: 'right' }} type="number" inputMode="decimal" step="any" min={0} max={100000} aria-label={tx('Cantidad de {n}', { n: l.name })} value={l.qty} onChange={(e) => setQty(i, Number(e.target.value))} />
                   <button className="btn" onClick={() => remove(i)} aria-label={tx('Quitar {n}', { n: l.name })}>✕</button>
                 </div>
               </div>

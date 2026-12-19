@@ -50,7 +50,15 @@ export interface PosCatalogItem {
   options?: Record<string, string> | null
   /** HU-499 · categoría (id) para las promociones por categoría. */
   categoryId?: number | null
+  /** HU-510 · se vende por peso: el precio es por unidad de peso y la cantidad es el peso. */
+  byWeight?: WeightUnit | null
+  /** HU-510 · código del producto en las etiquetas de la báscula (PLU). */
+  plu?: string | null
 }
+
+/** HU-510 · unidad en que se vende un producto a granel. */
+export type WeightUnit = 'kg' | 'g' | 'lb'
+export const WEIGHT_UNITS: WeightUnit[] = ['kg', 'g', 'lb']
 
 export interface PosOperator { id: number; name: string; role: OperatorRole; pinSalt: string; pinHash: string; pinIterations: number }
 export interface PosTable { id: number; label: string; seats: number }
@@ -95,6 +103,8 @@ export interface PosConfig {
   promotions?: PosPromotion[]
   /** HU-500 · programa de puntos (null = sin programa activo). */
   loyalty?: PosLoyalty | null
+  /** HU-510 · formato de las etiquetas con peso o precio embebido. */
+  scaleBarcode?: ScaleBarcodeConfig
 }
 
 export type PosPromotion = Promotion
@@ -109,6 +119,8 @@ export interface PeripheralConfig {
   printer?: { adapter: 'browser' | 'agent' | 'none'; width?: 32 | 42 | 48; agentUrl?: string }
   drawer?: { adapter: 'agent' | 'none'; agentUrl?: string }
   scanner?: { adapter: 'keyboard' | 'camera' | 'none' }
+  /** HU-510 · báscula por puerto serie (Web Serial) o digitación manual del peso. */
+  scale?: { adapter: 'serial' | 'none'; baudRate?: number; command?: string }
 }
 
 // ── Eventos que suben ────────────────────────────────────────────────────────
@@ -209,7 +221,8 @@ export function validateStockLines(lines: unknown, key: 'qty' | 'counted'): stri
   for (const l of lines as Array<Record<string, unknown>>) {
     if (!Number.isInteger(l?.variantId) || Number(l.variantId) <= 0) return 'producto inválido'
     const n = Number(l[key])
-    if (!Number.isInteger(n) || n < 0 || n > 100000) return 'cantidad inválida'
+    // HU-510 · hasta 3 decimales (productos por peso).
+    if (!Number.isFinite(n) || n < 0 || n > 100000 || Math.abs(Math.round(n * 1000) - n * 1000) > 1e-6) return 'cantidad inválida'
     if (key === 'qty' && n === 0) return 'cantidad inválida'
   }
   return null
@@ -831,11 +844,22 @@ export interface PosSettings {
   closeRequiresSupervisor: boolean
   /** HU-494 · las cajas recién emparejadas esperan aprobación en el panel. */
   approveNewDevices: boolean
+  /** HU-510 · etiquetas de báscula (EAN-13 con peso o precio embebido). */
+  scaleBarcode: ScaleBarcodeConfig
 }
+
+/**
+ * HU-510 · EAN-13 de báscula: `prefijo` + PLU + valor + dígito de control.
+ * El valor es el peso (con `weightDecimals` decimales, en la unidad del
+ * producto) o el precio de la etiqueta (en unidades de la moneda).
+ */
+export interface ScaleBarcodeConfig { enabled: boolean; prefix: string; pluDigits: number; value: 'weight' | 'price'; weightDecimals: number }
+export const DEFAULT_SCALE_BARCODE: ScaleBarcodeConfig = { enabled: false, prefix: '20', pluDigits: 5, value: 'weight', weightDecimals: 3 }
 
 export const DEFAULT_POS_SETTINGS: PosSettings = {
   maxDiscountPct: 10, lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: 12,
   receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16, blindCount: false, closeRequiresSupervisor: false, approveNewDevices: false,
+  scaleBarcode: DEFAULT_SCALE_BARCODE,
 }
 
 /** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
@@ -859,7 +883,85 @@ export function normalizePosSettings(input: Partial<PosSettings> | null | undefi
     blindCount: typeof i.blindCount === 'boolean' ? i.blindCount : d.blindCount,
     closeRequiresSupervisor: typeof i.closeRequiresSupervisor === 'boolean' ? i.closeRequiresSupervisor : d.closeRequiresSupervisor,
     approveNewDevices: typeof i.approveNewDevices === 'boolean' ? i.approveNewDevices : d.approveNewDevices,
+    scaleBarcode: normalizeScaleBarcode(i.scaleBarcode),
   }
+}
+
+/** HU-510 · normaliza el formato de etiquetas de báscula (deja al menos 4 dígitos para el valor). PURA. */
+export function normalizeScaleBarcode(input: Partial<ScaleBarcodeConfig> | null | undefined): ScaleBarcodeConfig {
+  const d = DEFAULT_SCALE_BARCODE
+  const i = input ?? {}
+  const prefix = typeof i.prefix === 'string' && /^2[0-9]?$/.test(i.prefix) ? i.prefix : d.prefix
+  const n = Math.round(Number(i.pluDigits))
+  const pluDigits = Number.isFinite(n) ? Math.min(12 - prefix.length - 4, Math.max(4, n)) : Math.min(d.pluDigits, 12 - prefix.length - 4)
+  const w = Math.round(Number(i.weightDecimals))
+  return {
+    enabled: i.enabled === true, prefix, pluDigits,
+    value: i.value === 'price' ? 'price' : 'weight',
+    weightDecimals: Number.isFinite(w) ? Math.min(3, Math.max(0, w)) : d.weightDecimals,
+  }
+}
+
+/** HU-510 · dígito de control EAN-13 de los 12 primeros dígitos. PURA. */
+export function ean13CheckDigit(first12: string): number {
+  let sum = 0
+  for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3)
+  return (10 - (sum % 10)) % 10
+}
+
+/**
+ * HU-510 · lee una etiqueta de báscula. Devuelve el PLU y el peso o el precio
+ * embebidos, o null si el código no es una etiqueta válida de ese formato. PURA.
+ */
+export function parseScaleBarcode(code: string, cfg: ScaleBarcodeConfig): { plu: string; weight?: number; price?: number } | null {
+  if (!cfg.enabled) return null
+  const c = code.trim()
+  if (!/^\d{13}$/.test(c) || !c.startsWith(cfg.prefix)) return null
+  if (ean13CheckDigit(c.slice(0, 12)) !== Number(c[12])) return null
+  const plu = c.slice(cfg.prefix.length, cfg.prefix.length + cfg.pluDigits)
+  const raw = Number(c.slice(cfg.prefix.length + cfg.pluDigits, 12))
+  if (!(raw > 0)) return null
+  return cfg.value === 'price' ? { plu, price: raw } : { plu, weight: raw / 10 ** cfg.weightDecimals }
+}
+
+/** HU-510 · normaliza un PLU para compararlo (sin ceros a la izquierda). PURA. */
+export const normalizePlu = (plu: string | null | undefined): string | null => {
+  const d = (plu ?? '').trim()
+  if (!/^\d{1,6}$/.test(d)) return null
+  return String(Number(d))
+}
+
+/** HU-510 · cantidad para una línea por peso: 3 decimales, entre 0,001 y 10.000. PURA. */
+export function weightQty(weight: number): number | null {
+  const q = Math.round(Number(weight) * 1000) / 1000
+  return Number.isFinite(q) && q >= 0.001 && q <= 10_000 ? q : null
+}
+
+/** HU-510 · cantidad a partir del precio de una etiqueta (precio / precio por unidad de peso). PURA. */
+export function weightFromLabelPrice(price: number, unitPrice: number): number | null {
+  if (!(unitPrice > 0)) return null
+  return weightQty(price / unitPrice)
+}
+
+/**
+ * HU-510 · interpreta la lectura de una báscula (p. ej. «ST,GS,+  0.350kg»,
+ * «0,35 kg», «350 g», «1.20 lb») y la lleva a la unidad del producto. PURA.
+ */
+export function parseScaleReading(text: string, unit: WeightUnit): number | null {
+  const m = /([-+]?\d+(?:[.,]\d+)?)\s*(kg|g|lb)?/i.exec(text.replace(/\s+/g, ' '))
+  if (!m) return null
+  const n = Number(m[1].replace(',', '.'))
+  if (!(n > 0)) return null
+  const from = (m[2]?.toLowerCase() as WeightUnit | undefined) ?? unit
+  const kg = from === 'kg' ? n : from === 'g' ? n / 1000 : n * 0.45359237
+  const out = unit === 'kg' ? kg : unit === 'g' ? kg * 1000 : kg / 0.45359237
+  return weightQty(out)
+}
+
+/** HU-510 · texto de la cantidad (peso con su unidad o unidades). PURA. */
+export function qtyLabel(qty: number, unit?: WeightUnit | null): string {
+  if (!unit) return String(qty)
+  return `${Number(qty.toFixed(unit === 'g' ? 0 : 3))} ${unit}`
 }
 
 // ── Reportes del POS (HU-487) ────────────────────────────────────────────────
@@ -944,4 +1046,66 @@ const INITIALS_SKIP = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'con
 export function productInitials(name: string): string {
   const words = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter((w) => (w.length > 1 || /\d/.test(w)) && !INITIALS_SKIP.has(w.toLowerCase()))
   return ((words[0]?.[0] ?? name[0] ?? '?') + (words[1]?.[0] ?? '')).toUpperCase()
+}
+
+// ── HU-513 · pantalla para el cliente ────────────────────────────────────────
+
+/** Lo que ve el cliente en la segunda pantalla (sin datos personales ni del cajero). */
+export type CustomerDisplayState =
+  | { phase: 'idle'; storeName: string; currency: string; decimals: number; locale?: string | null }
+  | {
+    phase: 'cart'; storeName: string; currency: string; decimals: number; locale?: string | null
+    lines: Array<{ name: string; qty: number; price: number; total: number }>
+    subtotal: number; discounts: Array<{ label: string; amount: number }>; total: number; credit?: number; due: number
+  }
+  | { phase: 'thanks'; storeName: string; currency: string; decimals: number; locale?: string | null; total: number; paid: number; change: number; points?: number | null }
+
+export const MAX_DISPLAY_LINES = 60
+
+/**
+ * HU-513 · estado de la pantalla del cliente a partir del carrito. Muestra las
+ * últimas líneas (las nuevas abajo), los descuentos por separado y lo que se
+ * cobra. PURA.
+ */
+export function customerDisplayCart(input: {
+  storeName: string; currency: string; decimals: number; locale?: string | null
+  lines: Array<{ name: string; qty: number; unitPrice: number }>
+  promotions?: Array<{ name: string; amount: number }>; coupon?: { code: string; amount: number } | null
+  manualDiscount?: number; discountLabel?: string; credit?: number | null
+}): CustomerDisplayState {
+  const base = { storeName: input.storeName, currency: input.currency, decimals: input.decimals, locale: input.locale ?? null }
+  if (!input.lines.length) return { phase: 'idle', ...base }
+  const lines = input.lines.map((l) => ({ name: l.name, qty: l.qty, price: roundMoney(l.unitPrice, input.decimals), total: roundMoney(l.qty * l.unitPrice, input.decimals) }))
+  const subtotal = roundMoney(lines.reduce((n, l) => n + l.total, 0), input.decimals)
+  const discounts = [
+    ...(input.promotions ?? []).filter((p) => p.amount > 0).map((p) => ({ label: p.name, amount: roundMoney(p.amount, input.decimals) })),
+    ...(input.coupon && input.coupon.amount > 0 ? [{ label: input.coupon.code, amount: roundMoney(input.coupon.amount, input.decimals) }] : []),
+    ...((input.manualDiscount ?? 0) > 0 ? [{ label: input.discountLabel ?? 'Descuento', amount: roundMoney(input.manualDiscount!, input.decimals) }] : []),
+  ]
+  const total = roundMoney(Math.max(0, subtotal - discounts.reduce((n, d) => n + d.amount, 0)), input.decimals)
+  const credit = input.credit && input.credit > 0 ? roundMoney(Math.min(input.credit, total), input.decimals) : 0
+  return {
+    phase: 'cart', ...base, lines: lines.slice(-MAX_DISPLAY_LINES), subtotal, discounts, total,
+    ...(credit ? { credit } : {}), due: roundMoney(total - credit, input.decimals),
+  }
+}
+
+/**
+ * HU-510 · campos de venta por peso de una variante para guardarla desde el
+ * panel. Solo devuelve las llaves que vienen en la solicitud, así un panel que
+ * no las envía (o una base sin la migración 122) no se ve afectado. PURA.
+ */
+export function variantWeightFields(v: { sold_by_weight?: unknown; weight_unit?: unknown; scale_plu?: unknown }): { sold_by_weight?: boolean; weight_unit?: WeightUnit; scale_plu?: string | null } | { error: string } {
+  const out: { sold_by_weight?: boolean; weight_unit?: WeightUnit; scale_plu?: string | null } = {}
+  if (v.sold_by_weight !== undefined) out.sold_by_weight = v.sold_by_weight === true
+  if (v.weight_unit !== undefined) {
+    if (!(WEIGHT_UNITS as unknown[]).includes(v.weight_unit)) return { error: 'Unidad de peso inválida.' }
+    out.weight_unit = v.weight_unit as WeightUnit
+  }
+  if (v.scale_plu !== undefined) {
+    const plu = typeof v.scale_plu === 'string' ? v.scale_plu.trim() : v.scale_plu == null ? '' : String(v.scale_plu)
+    if (plu && !/^\d{1,6}$/.test(plu)) return { error: 'El PLU de báscula son de 1 a 6 dígitos.' }
+    out.scale_plu = plu || null
+  }
+  return out
 }

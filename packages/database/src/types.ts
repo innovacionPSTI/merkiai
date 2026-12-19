@@ -167,6 +167,9 @@ export type Database = {
           height_cm: number | null
           attributes: Json | null
           stock_item_id: number | null
+          sold_by_weight?: boolean
+          weight_unit?: string
+          scale_plu?: string | null
         }
         Insert: {
           tenant_id?: string
@@ -185,6 +188,9 @@ export type Database = {
           height_cm?: number | null
           attributes?: Json | null
           stock_item_id?: number | null
+          sold_by_weight?: boolean
+          weight_unit?: string
+          scale_plu?: string | null
         }
         Update: {
           tenant_id?: string
@@ -203,6 +209,9 @@ export type Database = {
           height_cm?: number | null
           attributes?: Json | null
           stock_item_id?: number | null
+          sold_by_weight?: boolean
+          weight_unit?: string
+          scale_plu?: string | null
         }
         Relationships: [
           {

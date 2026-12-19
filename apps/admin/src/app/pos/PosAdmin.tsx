@@ -14,7 +14,7 @@ import SessionDetail from './SessionDetail'
 
 type Tab = 'tablero' | 'reportes' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'etiquetas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
-interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string } }
+interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string }; scale?: { adapter?: string; baudRate?: number; command?: string } }
 interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null }
 interface Session { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string }
 interface Dashboard { sales: number; tickets: number; avgTicket: number; openSessions: number; byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>; byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; bySalesperson?: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; alerts: Array<{ kind: string; severity: string; message: string }> }
@@ -208,6 +208,21 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
                     <option value="keyboard">{tx('Lector USB/Bluetooth (como teclado)')}</option><option value="camera">{tx('Cámara del dispositivo')}</option><option value="none">{tx('Sin lector')}</option>
                   </select>
                 </label>
+                <label className="block text-xs font-medium text-gray-600"><T>Báscula</T>
+                  <select className={input} value={editing.peripherals.scale?.adapter ?? 'none'} onChange={(e) => setEditing({ ...editing, peripherals: { ...editing.peripherals, scale: { ...editing.peripherals.scale, adapter: e.target.value } } })}>
+                    <option value="none">{tx('Sin báscula (peso digitado)')}</option><option value="serial">{tx('Báscula por puerto serie / USB')}</option>
+                  </select>
+                </label>
+                {editing.peripherals.scale?.adapter === 'serial' && (
+                  <label className="block text-xs font-medium text-gray-600"><T>Velocidad y comando de la báscula</T>
+                    <span className="mt-1 flex gap-2">
+                      <select className={input} value={editing.peripherals.scale?.baudRate ?? 9600} onChange={(e) => setEditing({ ...editing, peripherals: { ...editing.peripherals, scale: { ...editing.peripherals.scale, baudRate: Number(e.target.value) } } })}>
+                        {[1200, 2400, 4800, 9600, 19200, 38400].map((b) => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                      <input className={input} maxLength={4} placeholder="W" aria-label={tx('Comando para pedir el peso')} value={editing.peripherals.scale?.command ?? ''} onChange={(e) => setEditing({ ...editing, peripherals: { ...editing.peripherals, scale: { ...editing.peripherals.scale, command: e.target.value } } })} />
+                    </span>
+                  </label>
+                )}
               </div>
               <p className="text-xs text-gray-500"><T>La caja toma esta configuración en su siguiente sincronización y desde ahí puedes probar la impresora, el cajón y el lector.</T></p>
               <div className="flex gap-2"><button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar</T></button><button type="button" className={btn} onClick={() => setEditing(null)}><T>Cancelar</T></button></div>

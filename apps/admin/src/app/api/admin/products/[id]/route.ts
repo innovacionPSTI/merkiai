@@ -1,5 +1,6 @@
 import type { Database } from '@merkiai/database'
 import { NextRequest } from 'next/server'
+import { variantWeightFields } from '@merkiai/database/pos'
 import { NextResponse } from '@/lib/api-response'
 import { resolveEmailConfig, getStoreDefaultLocale, notifyBackInStock, suggestRedirectOnSlugChange, getProductWithRelations, getProductSlug, updateProduct, deleteVariant, getVariantStockMap, upsertVariants, deleteProductWithVariants } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
@@ -9,6 +10,16 @@ import { withStorefrontPurge } from '@/lib/cdn'
 
 type ProductUpdate = Database['public']['Tables']['products']['Update']
 type VariantUpsert = Database['public']['Tables']['product_variants']['Insert']
+
+/** HU-510 · campos de venta por peso válidos de una variante (los inválidos los frena `weightError`). */
+function weightFieldsOf(v: Record<string, unknown>) {
+  const r = variantWeightFields(v)
+  return 'error' in r ? {} : r
+}
+const weightError = (variants: unknown[]): string | null => {
+  for (const v of variants ?? []) { const r = variantWeightFields((v ?? {}) as Record<string, unknown>); if ('error' in r) return r.error }
+  return null
+}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -26,6 +37,8 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   const body = await req.json()
   const { variants } = body
+  const wErr = Array.isArray(variants) ? weightError(variants) : null
+  if (wErr) return NextResponse.json({ error: wErr }, { status: 400 })
 
   // Whitelist de columnas del producto: nunca se hace spread del body porque el
   // form del admin incluye campos solo-UI (selectedTypeIds, category, created_at,
@@ -96,6 +109,8 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
         width_cm:  v.width_cm  ? Number(v.width_cm)  : null,
         height_cm: v.height_cm ? Number(v.height_cm) : null,
         attributes: v.attributes && Object.keys(v.attributes).length > 0 ? v.attributes : null,
+        // HU-510 · venta por peso (solo si el panel envía los campos).
+        ...weightFieldsOf(v),
       }))
 
     if (toUpsert.length > 0) {

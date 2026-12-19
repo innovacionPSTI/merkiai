@@ -14,7 +14,8 @@ describe('mergeScanLines', () => {
 describe('validateStockLines', () => {
   it('exige productos y cantidades enteras', () => {
     expect(validateStockLines([], 'qty')).toMatch(/no hay/)
-    expect(validateStockLines([{ variantId: 1, qty: 1.5 }], 'qty')).toMatch(/cantidad/)
+    expect(validateStockLines([{ variantId: 1, qty: 1.2345 }], 'qty')).toMatch(/cantidad/)
+    expect(validateStockLines([{ variantId: 1, qty: 1.25 }], 'qty')).toBeNull()
     expect(validateStockLines([{ variantId: 1, qty: 0 }], 'qty')).toMatch(/cantidad/)
     expect(validateStockLines([{ variantId: 'x', qty: 1 }], 'qty')).toMatch(/producto/)
     expect(validateStockLines([{ variantId: 1, counted: 0 }], 'counted')).toBeNull()

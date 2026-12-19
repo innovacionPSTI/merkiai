@@ -537,6 +537,23 @@ const posEn: Record<string, string> = {
   "{n} producto(s) con diferencia.": "{n} product(s) with a difference.",
   "Registrar recepción ({n})": "Record receipt ({n})",
   "Registrar conteo": "Record count",
+  "Esperando la caja… Abre esta pantalla desde Ajustes de la caja en este mismo equipo.": "Waiting for the register… Open this screen from the register Settings on this same device.",
+  "¡Bienvenido!": "Welcome!",
+  "¡Gracias por tu compra!": "Thank you for your purchase!",
+  "Tu cambio: {c}": "Your change: {c}",
+  "Sumaste {n} puntos": "You earned {n} points",
+  "Tu compra": "Your purchase",
+  "Total a pagar": "Total to pay",
+  "Pantalla para el cliente": "Customer display",
+  "Ábrela en este equipo y arrástrala al segundo monitor: muestra lo que se registra y el total a pagar, también sin conexión.": "Open it on this device and drag it to the second monitor: it shows what is rung up and the total to pay, even offline.",
+  "El navegador bloqueó la ventana: permite las ventanas emergentes para esta caja.": "The browser blocked the window: allow pop-ups for this register.",
+  "Abrir pantalla del cliente": "Open customer display",
+  "No se pudo leer el peso de la etiqueta.": "Could not read the weight from the label.",
+  "No se pudo leer la báscula: digita el peso.": "Could not read the scale: type the weight.",
+  "{p} por {u}": "{p} per {u}",
+  "Peso ({u})": "Weight ({u})",
+  "Leyendo…": "Reading…",
+  "Leer báscula": "Read scale",
 }
 
 export default posEn

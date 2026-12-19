@@ -46,7 +46,58 @@ export function peripheralsFor(cfg: PeripheralConfig | undefined) {
   const p = cfg?.printer, d = cfg?.drawer
   const printer: PrinterAdapter = p?.adapter === 'agent' && p.agentUrl ? agentPrinter(p.agentUrl) : p?.adapter === 'none' ? none : browserPrinter
   const drawer: DrawerAdapter = d?.adapter === 'agent' && d.agentUrl ? agentDrawer(d.agentUrl) : none
-  return { printer, drawer, width: (p?.width ?? 42) as 32 | 42 | 48, scanner: cfg?.scanner?.adapter ?? 'keyboard' }
+  const scale: ScaleAdapter = cfg?.scale?.adapter === 'serial' ? serialScale(cfg.scale.baudRate ?? 9600, cfg.scale.command) : noScale
+  return { printer, drawer, scale, width: (p?.width ?? 42) as 32 | 42 | 48, scanner: cfg?.scanner?.adapter ?? 'keyboard' }
+}
+
+// ── HU-510 · báscula ─────────────────────────────────────────────────────────
+
+/** Lee el texto que envía la báscula (el peso lo interpreta `parseScaleReading`). */
+export interface ScaleAdapter { available: boolean; read(): Promise<string | null> }
+const noScale: ScaleAdapter = { available: false, read: async () => null }
+
+interface SerialPortLike {
+  open(o: { baudRate: number }): Promise<void>; close(): Promise<void>
+  readable: ReadableStream<Uint8Array> | null; writable: WritableStream<Uint8Array> | null
+}
+
+/**
+ * Báscula por puerto serie con Web Serial (Chrome/Edge). La primera vez el
+ * navegador pide elegir el puerto; luego lo recuerda. Envía el comando (si hay)
+ * y lee hasta el fin de línea o 1,5 s.
+ */
+export function serialScale(baudRate: number, command?: string): ScaleAdapter {
+  const serial = typeof navigator !== 'undefined' ? (navigator as unknown as { serial?: { getPorts(): Promise<SerialPortLike[]>; requestPort(): Promise<SerialPortLike> } }).serial : undefined
+  if (!serial) return noScale
+  return {
+    available: true,
+    async read() {
+      let port: SerialPortLike | undefined
+      try {
+        port = (await serial.getPorts())[0] ?? (await serial.requestPort())
+        await port.open({ baudRate })
+        if (command && port.writable) {
+          const w = port.writable.getWriter()
+          await w.write(new TextEncoder().encode(`${command}\r\n`))
+          w.releaseLock()
+        }
+        const reader = port.readable?.getReader()
+        if (!reader) return null
+        let text = ''
+        const deadline = Date.now() + 1500
+        const timer = setTimeout(() => { void reader.cancel().catch(() => undefined) }, 1500)
+        try {
+          while (Date.now() < deadline) {
+            const { value, done } = await reader.read()
+            if (done) break
+            text += new TextDecoder().decode(value)
+            if (/\d/.test(text) && /[\r\n]/.test(text)) break
+          }
+        } finally { clearTimeout(timer); reader.releaseLock() }
+        return text.trim() || null
+      } catch { return null } finally { await port?.close().catch(() => undefined) }
+    },
+  }
 }
 
 /**

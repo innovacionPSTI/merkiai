@@ -2905,6 +2905,23 @@ const adminEn: Record<string, string> = {
   "Comercio": "Merchant",
   "Piloto": "Pilot",
   "Piloto de dominios en Cloudflare": "Cloudflare domains pilot",
+  "Báscula": "Scale",
+  "Sin báscula (peso digitado)": "No scale (weight typed in)",
+  "Báscula por puerto serie / USB": "Serial / USB scale",
+  "Velocidad y comando de la báscula": "Scale speed and command",
+  "Comando para pedir el peso": "Command to request the weight",
+  "Venta por peso y etiquetas de báscula": "Sale by weight and scale labels",
+  "Marca los productos «Se vende por peso» en su ficha. La caja pide el peso (o lo lee de la báscula) y, si las etiquetas de la báscula traen el peso o el precio en el código de barras, las reconoce al escanearlas.": "Mark products as “Sold by weight” on their page. The register asks for the weight (or reads it from the scale) and, if scale labels carry the weight or price in the barcode, recognizes them when scanned.",
+  "Leer etiquetas de báscula": "Read scale labels",
+  "Códigos EAN-13 que empiezan por 2: prefijo + PLU del producto + peso o precio + dígito de control.": "EAN-13 codes starting with 2: prefix + product PLU + weight or price + check digit.",
+  "Dígitos del PLU": "PLU digits",
+  "El código trae": "The code carries",
+  "Peso": "Weight",
+  "Decimales del peso": "Weight decimals",
+  "Ejemplo del formato:": "Format example:",
+  "Se vende por peso en la caja": "Sold by weight at the register",
+  "Precio por": "Price per",
+  "PLU de báscula": "Scale PLU",
 }
 
 export default adminEn

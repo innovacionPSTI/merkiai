@@ -88,3 +88,15 @@ label.field > .input, label.field > select { margin-top: 4px; color: var(--text)
 .ticket { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 12px; }
 .ticket.new { border-color: var(--info); } .ticket.preparing { border-color: var(--warn); } .ticket.ready { border-color: var(--accent); }
 pre.receipt { background: #fff; color: #111; padding: 12px; border-radius: 8px; font: 12px/1.35 ui-monospace, monospace; overflow-x: auto; }
+
+/* HU-513 · pantalla para el cliente (segundo monitor): letra grande, alto contraste. */
+.display { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text, inherit); font-size: clamp(18px, 2.4vw, 30px); }
+.display.center { display: grid; place-items: center; text-align: center; gap: 8px; align-content: center; }
+.display h1 { font-size: clamp(32px, 5vw, 64px); margin: 0; }
+.display-head { padding: 16px 24px; border-bottom: 1px solid var(--line); font-size: 1.1em; }
+.display-lines { list-style: none; margin: 0; padding: 8px 24px; flex: 1; overflow-y: auto; }
+.display-lines li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.display-foot { padding: 16px 24px; border-top: 2px solid var(--line); background: var(--panel); }
+.display-foot .line { display: flex; justify-content: space-between; }
+.display-total { font-size: 1.6em; font-weight: 800; }
+.display-change { font-size: 1.3em; color: var(--accent); }

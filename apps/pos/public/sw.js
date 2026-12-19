@@ -8,13 +8,15 @@
  * La versión viene en la URL de registro (/sw.js?v=1.1.0).
  */
 const VERSION = `pos-${new URL(self.location.href).searchParams.get('v') || 'dev'}`
-const SHELL = ['/', '/kds', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
+// HU-513 · /display (pantalla del cliente) también abre sin conexión.
+const PAGES = ['/', '/kds', '/display']
+const SHELL = [...PAGES, '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
 const ASSET_RE = /\/_next\/static\/[^"'\s)]+/g
 
 async function precacheAll() {
   const cache = await caches.open(VERSION)
   const assets = new Set()
-  for (const page of ['/', '/kds']) {
+  for (const page of PAGES) {
     try {
       const res = await fetch(page, { cache: 'no-store' })
       if (!res.ok) continue
@@ -23,7 +25,7 @@ async function precacheAll() {
       for (const m of html.match(ASSET_RE) || []) assets.add(m.replace(/&amp;/g, '&'))
     } catch { /* sin red: se reintenta en el próximo arranque */ }
   }
-  await Promise.allSettled(SHELL.filter((u) => u !== '/' && u !== '/kds').map((u) => cache.add(u)))
+  await Promise.allSettled(SHELL.filter((u) => !PAGES.includes(u)).map((u) => cache.add(u)))
   await Promise.allSettled([...assets].map((u) => cache.add(u)))
 }
 
@@ -64,6 +66,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res
       })
-      .catch(() => caches.match(url.pathname).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match(url.pathname.startsWith('/kds') ? '/kds' : '/') : undefined)).then((r) => r || Response.error())),
+      .catch(() => caches.match(url.pathname).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match(PAGES.find((p) => p !== '/' && url.pathname.startsWith(p)) ?? '/') : undefined)).then((r) => r || Response.error())),
   )
 })
