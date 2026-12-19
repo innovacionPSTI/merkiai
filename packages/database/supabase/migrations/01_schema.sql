@@ -37,7 +37,10 @@ $$;
 
 -- ── ENUM ─────────────────────────────────────────────────────────────────────
 
-CREATE TYPE shipping_provider_type AS ENUM ('fixed', 'skydropx');
+-- HU-519 · idempotente: re-aplicar el esquema no falla si el tipo ya existe.
+DO $$ BEGIN
+  CREATE TYPE shipping_provider_type AS ENUM ('fixed', 'skydropx');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- ═══════════════════════════════════════════════════════════════
 -- BLOQUE 1: USUARIOS Y PERFILES
@@ -297,7 +300,7 @@ COMMENT ON COLUMN customer_addresses.is_default IS 'Solo una dirección por clie
 
 -- ─── SHIPPING CONFIG ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS shipping_config (
-  id                       SERIAL                NOT NULL DEFAULT 1,
+  id                       INTEGER               NOT NULL DEFAULT 1,  -- HU-519 · singleton (SERIAL + DEFAULT falla en Postgres actual)
   provider                 shipping_provider_type NOT NULL DEFAULT 'fixed',
   fixed_rate               NUMERIC(12,2)          NOT NULL DEFAULT 8000,
   free_shipping_enabled    BOOLEAN                NOT NULL DEFAULT true,

@@ -16,6 +16,7 @@ import Sell from './Sell'
 import Tables from './Tables'
 import Returns from './Returns'
 import Pickups from './Pickups'
+import Inventory from './Inventory'
 import Customers from './Customers'
 import CashPanel from './CashPanel'
 import Settings from './Settings'
@@ -123,7 +124,7 @@ export default function PosApp() {
     engine, operator, keys, money: moneyFormatter(config.currency, config.decimals), decimals: config.decimals, devices: peripheralsFor(config.peripherals),
     bump, sync, notify, supervisor, goTo: setTab, lock, salesperson, setSalesperson, exchange, setExchange,
   }
-  const tabs: Array<[string, string]> = [['sell', tx('Vender')], ...(config.dineIn ? [['tables', tx('Mesas')] as [string, string]] : []), ['returns', tx('Devoluciones')], ['pickups', tx('Pedidos web')], ['customers', tx('Clientes')], ['cash', tx('Caja')], ['settings', tx('Ajustes')]]
+  const tabs: Array<[string, string]> = [['sell', tx('Vender')], ...(config.dineIn ? [['tables', tx('Mesas')] as [string, string]] : []), ['returns', tx('Devoluciones')], ['pickups', tx('Pedidos web')], ['inventory', tx('Inventario')], ['customers', tx('Clientes')], ['cash', tx('Caja')], ['settings', tx('Ajustes')]]
 
   return (
     <Ctx.Provider value={ctx}>
@@ -151,6 +152,7 @@ export default function PosApp() {
           {tab === 'tables' && <Tables />}
           {tab === 'returns' && <Returns />}
           {tab === 'pickups' && <Pickups />}
+          {tab === 'inventory' && <Inventory />}
           {tab === 'customers' && <Customers />}
           {tab === 'cash' && <CashPanel />}
           {tab === 'settings' && <Settings online={online} onRefresh={refresh} />}

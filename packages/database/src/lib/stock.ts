@@ -150,11 +150,11 @@ export async function restoreStockForOrder(orderNumber: string): Promise<void> {
  * parcial o cambio). El libro es idempotente por `key`; el stock legacy no lo
  * es, así que el llamador debe invocarlo una sola vez por devolución.
  */
-export async function restoreStockForLines(orderNumber: string, lines: OrderItemRef[], key: string): Promise<void> {
+export async function restoreStockForLines(orderNumber: string, lines: OrderItemRef[], key: string, opts: { locationId?: number | null; reason?: string } = {}): Promise<void> {
   const supabase = createServerClient()
   const valid = lines.filter((l): l is { variant_id: number; qty: number } => !!l.variant_id && !!l.qty && l.qty > 0)
   for (const it of valid) await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: it.qty })
-  await returnLedgerLinesForOrder(supabase, orderNumber, valid, key)
+  await returnLedgerLinesForOrder(supabase, orderNumber, valid, key, opts)
 }
 
 /**

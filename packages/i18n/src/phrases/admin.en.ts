@@ -2892,6 +2892,19 @@ const adminEn: Record<string, string> = {
   "Mostrar precio": "Show price",
   "Imprimir {n} etiquetas": "Print {n} labels",
   "Sin resultados.": "No results.",
+  "fijado: {p}": "pinned: {p}",
+  "global: {p}": "global: {p}",
+  "activo": "active",
+  "Volver al global": "Back to global",
+  "Fijar en Cloudflare": "Pin to Cloudflare",
+  "Pasar a Cloudflare": "Move to Cloudflare",
+  "Activación (alta → TLS listo):": "Activation (created → TLS ready):",
+  "dominios · mediana": "domains · median",
+  "Consultar estado en Cloudflare": "Check status in Cloudflare",
+  "Ningún comercio tiene dominios propios todavía.": "No merchant has custom domains yet.",
+  "Comercio": "Merchant",
+  "Piloto": "Pilot",
+  "Piloto de dominios en Cloudflare": "Cloudflare domains pilot",
 }
 
 export default adminEn

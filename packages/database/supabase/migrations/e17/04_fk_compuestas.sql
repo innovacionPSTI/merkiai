@@ -22,8 +22,10 @@ declare
   ];
 begin
   foreach t in array parents loop
-    execute format('alter table public.%I drop constraint if exists %I', t, t || '_id_tenant_uk');
-    execute format('alter table public.%I add  constraint %I unique (id, tenant_id)', t, t || '_id_tenant_uk');
+    -- HU-519 · solo si falta: al re-aplicar, otras FK ya dependen de esta restricción.
+    if not exists (select 1 from pg_constraint where conname = t || '_id_tenant_uk') then
+      execute format('alter table public.%I add  constraint %I unique (id, tenant_id)', t, t || '_id_tenant_uk');
+    end if;
   end loop;
 end $$;
 
