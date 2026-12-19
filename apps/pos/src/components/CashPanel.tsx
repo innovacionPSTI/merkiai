@@ -3,8 +3,8 @@
  * E25 · HU-422 · Caja: apertura con base, entradas/salidas de efectivo,
  * apertura del cajón auditada y cierre con arqueo por medio de pago.
  */
-import { useState } from 'react'
-import { TENDER_METHODS, NON_CASH_TENDERS, expectedByMethod, cashDifference, roundMoney, type TenderMethod, type CashSessionSummary } from '@merkiai/database/pos'
+import { useEffect, useState } from 'react'
+import { TENDER_METHODS, NON_CASH_TENDERS, expectedByMethod, cashDifference, roundMoney, goalPeriodOf, type TenderMethod, type PosGoalRow, type CashSessionSummary } from '@merkiai/database/pos'
 import type { PosEngine } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { Modal, num, usePos } from './ui'
@@ -74,6 +74,7 @@ export default function CashPanel() {
   return (
     <div className="scroll" style={{ padding: 14, width: '100%' }}>
       <div className="col" style={{ width: 'min(720px, 100%)' }}>
+        <MyGoal />
         <div className="card col">
           <div className="row"><strong style={{ flex: 1 }}>{tx("Caja abierta")}</strong><span className="muted">{new Date(engine.session.openedAt).toLocaleString(getLocale())}</span></div>
           <div className="totals" style={{ padding: 0, border: 0 }}>
@@ -212,5 +213,29 @@ function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Rec
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn danger big" onClick={() => void close()}>{shift ? tx('Cerrar turno') : tx('Cerrar caja')}</button>
     </Modal>
+  )
+}
+
+/** HU-512 · meta del mes del asesor que tiene la sesión (en línea; sin meta o sin red no se muestra). */
+function MyGoal() {
+  const { engine, operator, money } = usePos()
+  const [goal, setGoal] = useState<PosGoalRow | null>(null)
+  useEffect(() => {
+    let alive = true
+    const period = goalPeriodOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+    void engine.request(`/api/pos/goal?operator=${operator.id}&period=${period}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (alive) setGoal((d?.goal as PosGoalRow | null) ?? null) }).catch(() => undefined)
+    return () => { alive = false }
+  }, [engine, operator.id])
+  if (!goal || !goal.hasGoal || !(goal.target > 0)) return null
+  const pct = Math.min(100, goal.progressPct)
+  return (
+    <div className="card col" aria-live="polite">
+      <div className="row"><strong style={{ flex: 1 }}>{tx('Mi meta del mes')}</strong><span className="muted">{goal.progressPct}%</span></div>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={tx('Avance de la meta')} style={{ height: 10, borderRadius: 6, background: 'var(--line)' }}>
+        <div style={{ width: `${pct}%`, height: 10, borderRadius: 6, background: 'var(--accent)' }} />
+      </div>
+      <p className="muted" style={{ margin: 0 }}>{tx('{v} de {m}', { v: money(goal.net), m: money(goal.target) })}{goal.achieved ? ' · ' + tx('¡Meta cumplida!') : ' · ' + tx('faltan {f}', { f: money(Math.max(0, goal.target - goal.net)) })}</p>
+      {goal.earned > 0 && <p style={{ margin: 0 }}>{tx('Comisión estimada: {c}', { c: money(goal.earned) })}</p>}
+    </div>
   )
 }

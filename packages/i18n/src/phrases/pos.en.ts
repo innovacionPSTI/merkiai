@@ -554,6 +554,12 @@ const posEn: Record<string, string> = {
   "Peso ({u})": "Weight ({u})",
   "Leyendo…": "Reading…",
   "Leer báscula": "Read scale",
+  "Mi meta del mes": "My goal this month",
+  "Avance de la meta": "Goal progress",
+  "{v} de {m}": "{v} of {m}",
+  "¡Meta cumplida!": "Goal met!",
+  "faltan {f}": "{f} to go",
+  "Comisión estimada: {c}": "Estimated commission: {c}",
 }
 
 export default posEn

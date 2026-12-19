@@ -1109,3 +1109,63 @@ export function variantWeightFields(v: { sold_by_weight?: unknown; weight_unit?:
   }
   return out
 }
+
+// ── HU-512 · metas y comisiones por asesor ──────────────────────────────────
+
+export interface PosGoal { id?: number; operatorId: number; period: string; target: number; commissionPct: number; bonusPct: number }
+export interface PosGoalRow extends PosGoal {
+  operatorName: string; net: number; tickets: number; progressPct: number; achieved: boolean; commission: number; bonus: number; earned: number; hasGoal: boolean
+}
+
+export const isGoalPeriod = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s)
+
+/** Mes ('YYYY-MM') de una fecha en la zona dada (por defecto la de la tienda en Colombia). PURA. */
+export function goalPeriodOf(date: Date, timeZone = 'America/Bogota'): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(date)
+  return `${parts.find((p) => p.type === 'year')!.value}-${parts.find((p) => p.type === 'month')!.value}`
+}
+
+/** Rango [desde, hasta) en UTC de un mes 'YYYY-MM'. PURA. */
+export function goalPeriodRange(period: string): { from: string; to: string } {
+  const [y, m] = period.split('-').map(Number)
+  return { from: new Date(Date.UTC(y, m - 1, 1)).toISOString(), to: new Date(Date.UTC(y, m, 1)).toISOString() }
+}
+
+/** Valida y acota una meta del panel. PURA. */
+export function validatePosGoal(input: Record<string, unknown>): { ok: true; goal: PosGoal } | { ok: false; error: string } {
+  const operatorId = Number(input.operatorId)
+  if (!Number.isInteger(operatorId) || operatorId <= 0) return { ok: false, error: 'Elige el asesor.' }
+  if (!isGoalPeriod(input.period)) return { ok: false, error: 'Mes inválido.' }
+  const target = Math.round(Number(input.target) * 100) / 100
+  if (!Number.isFinite(target) || target < 0 || target > 1e12) return { ok: false, error: 'La meta debe ser un monto válido.' }
+  const pct = (v: unknown) => { const n = Math.round(Number(v ?? 0) * 100) / 100; return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null }
+  const commissionPct = pct(input.commissionPct), bonusPct = pct(input.bonusPct)
+  if (commissionPct === null || bonusPct === null) return { ok: false, error: 'Los porcentajes van de 0 a 100.' }
+  return { ok: true, goal: { operatorId, period: input.period, target, commissionPct, bonusPct } }
+}
+
+/**
+ * Avance y comisión de un asesor. La comisión es el % sobre las ventas netas
+ * (sin propinas ni devoluciones); el bono es un % adicional sobre las mismas
+ * ventas, solo si se cumple la meta (meta 0 = sin bono). PURA.
+ */
+export function goalProgress(goal: Pick<PosGoal, 'target' | 'commissionPct' | 'bonusPct'>, net: number, decimals = 2): { progressPct: number; achieved: boolean; commission: number; bonus: number; earned: number } {
+  const n = Math.max(0, net)
+  const progressPct = goal.target > 0 ? Math.round((n / goal.target) * 1000) / 10 : 0
+  const achieved = goal.target > 0 && n >= goal.target
+  const commission = roundMoney((n * goal.commissionPct) / 100, decimals)
+  const bonus = achieved ? roundMoney((n * goal.bonusPct) / 100, decimals) : 0
+  return { progressPct, achieved, commission, bonus, earned: roundMoney(commission + bonus, decimals) }
+}
+
+/** Ventas netas por asesor a partir de los pedidos del mes (total − propina − devuelto). PURA. */
+export function netSalesBySalesperson(orders: Array<{ salesperson_id: number | null; total: number | string; tip_amount?: number | string | null; refunded_amount?: number | string | null }>): Map<number, { net: number; tickets: number }> {
+  const out = new Map<number, { net: number; tickets: number }>()
+  for (const o of orders) {
+    if (o.salesperson_id == null) continue
+    const net = Number(o.total) - Number(o.tip_amount ?? 0) - Number(o.refunded_amount ?? 0)
+    const cur = out.get(o.salesperson_id) ?? { net: 0, tickets: 0 }
+    out.set(o.salesperson_id, { net: Math.round((cur.net + net) * 100) / 100, tickets: cur.tickets + 1 })
+  }
+  return out
+}

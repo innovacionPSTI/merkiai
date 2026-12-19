@@ -37,7 +37,7 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -1723,4 +1723,88 @@ export async function getCashSessionDetail(db: Db, tenantId: string, sessionId: 
     sales: orderRows.map((o) => ({ id: o.id, order_number: o.order_number, ticket: o.pos_ticket, created_at: o.created_at, total: Number(o.total), operator: o.pos_operator_id ? opName.get(o.pos_operator_id) ?? null : null, refunded: Number(o.refunded_amount ?? 0), flags: o.pos_flags ?? [], tenders: tenders.get(o.id) ?? [] })),
     movements: ((moves ?? []) as Array<{ id: number; kind: 'in' | 'out'; method: string | null; amount: number; reason: string; created_at: string; operator_id: number | null }>).map((m) => ({ id: m.id, kind: m.kind, method: m.method ?? 'cash', amount: Number(m.amount), reason: m.reason, created_at: m.created_at, operator: m.operator_id ? opName.get(m.operator_id) ?? null : null })),
   }
+}
+
+// ── HU-512 · metas y comisiones por asesor ──────────────────────────────────
+
+async function salesByOperator(db: Db, tenantId: string, period: string, operatorId?: number): Promise<Map<number, { net: number; tickets: number }>> {
+  const { from, to } = goalPeriodRange(period)
+  const rows: Array<{ salesperson_id: number | null; total: number; tip_amount: number | null; refunded_amount: number | null }> = []
+  for (let page = 0; page < 50; page++) {
+    let q = t(db).from('orders').select('salesperson_id, total, tip_amount, refunded_amount').eq('tenant_id', tenantId).eq('channel', 'pos')
+      .in('payment_status', ['approved', 'refunded']).gte('created_at', from).lt('created_at', to).not('salesperson_id', 'is', null)
+    if (operatorId) q = q.eq('salesperson_id', operatorId)
+    const { data, error } = await q.order('id').range(page * 1000, page * 1000 + 999)
+    if (error) throw new Error(error.message)
+    rows.push(...((data ?? []) as typeof rows))
+    if ((data ?? []).length < 1000) break
+  }
+  return netSalesBySalesperson(rows)
+}
+
+/** HU-512 · metas del mes con el avance de cada asesor (incluye asesores con ventas y sin meta). */
+export async function listPosGoals(db: Db, tenantId: string, period: string, decimals = 2): Promise<PosGoalRow[]> {
+  const [{ data: goals, error }, { data: ops }, sales] = await Promise.all([
+    t(db).from('pos_goals').select('id, operator_id, period, target, commission_pct, bonus_pct').eq('tenant_id', tenantId).eq('period', period),
+    t(db).from('pos_operators').select('id, name, active').eq('tenant_id', tenantId),
+    salesByOperator(db, tenantId, period),
+  ])
+  if (error) throw new Error(error.message)
+  const names = new Map(((ops ?? []) as Array<{ id: number; name: string; active: boolean }>).map((o) => [o.id, o]))
+  const byOp = new Map(((goals ?? []) as Array<{ id: number; operator_id: number; target: number; commission_pct: number; bonus_pct: number }>).map((g) => [g.operator_id, g]))
+  const ids = new Set<number>([...byOp.keys(), ...sales.keys(), ...[...names.values()].filter((o) => o.active).map((o) => o.id)])
+  return [...ids].map((operatorId) => {
+    const g = byOp.get(operatorId)
+    const goal: PosGoal = { id: g?.id, operatorId, period, target: Number(g?.target ?? 0), commissionPct: Number(g?.commission_pct ?? 0), bonusPct: Number(g?.bonus_pct ?? 0) }
+    const s = sales.get(operatorId) ?? { net: 0, tickets: 0 }
+    return { ...goal, operatorName: names.get(operatorId)?.name ?? `#${operatorId}`, net: s.net, tickets: s.tickets, hasGoal: !!g, ...goalProgress(goal, s.net, decimals) }
+  }).sort((a, b) => b.net - a.net || a.operatorName.localeCompare(b.operatorName))
+}
+
+export async function upsertPosGoal(db: Db, tenantId: string, goal: PosGoal): Promise<void> {
+  const { data: op } = await t(db).from('pos_operators').select('id').eq('tenant_id', tenantId).eq('id', goal.operatorId).maybeSingle()
+  if (!op) throw new Error('Asesor no encontrado.')
+  const { error } = await t(db).from('pos_goals').upsert({
+    tenant_id: tenantId, operator_id: goal.operatorId, period: goal.period, target: goal.target, commission_pct: goal.commissionPct, bonus_pct: goal.bonusPct, updated_at: new Date().toISOString(),
+  }, { onConflict: 'tenant_id,operator_id,period' })
+  if (error) throw new Error(error.message)
+}
+
+export async function deletePosGoal(db: Db, tenantId: string, id: number): Promise<void> {
+  const { error } = await t(db).from('pos_goals').delete().eq('tenant_id', tenantId).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+/** Copia las metas de un mes a otro (solo las que no existen en el destino). */
+export async function copyPosGoals(db: Db, tenantId: string, from: string, to: string): Promise<number> {
+  const [{ data: src }, { data: dst }] = await Promise.all([
+    t(db).from('pos_goals').select('operator_id, target, commission_pct, bonus_pct').eq('tenant_id', tenantId).eq('period', from),
+    t(db).from('pos_goals').select('operator_id').eq('tenant_id', tenantId).eq('period', to),
+  ])
+  const have = new Set(((dst ?? []) as Array<{ operator_id: number }>).map((r) => r.operator_id))
+  const rows = ((src ?? []) as Array<{ operator_id: number; target: number; commission_pct: number; bonus_pct: number }>).filter((r) => !have.has(r.operator_id))
+    .map((r) => ({ tenant_id: tenantId, operator_id: r.operator_id, period: to, target: r.target, commission_pct: r.commission_pct, bonus_pct: r.bonus_pct }))
+  if (!rows.length) return 0
+  const { error } = await t(db).from('pos_goals').insert(rows)
+  if (error) throw new Error(error.message)
+  return rows.length
+}
+
+export function posGoalsToCsv(rows: PosGoalRow[]): string {
+  return objectsToCsv(['asesor', 'mes', 'meta', 'ventas_netas', 'tiquetes', 'avance_pct', 'cumplida', 'comision_pct', 'comision', 'bono_pct', 'bono', 'total'], rows.map((r) => ({
+    asesor: r.operatorName, mes: r.period, meta: r.target, ventas_netas: r.net, tiquetes: r.tickets, avance_pct: r.progressPct, cumplida: r.achieved ? 'si' : 'no',
+    comision_pct: r.commissionPct, comision: r.commission, bono_pct: r.bonusPct, bono: r.bonus, total: r.earned,
+  })))
+}
+
+/** HU-512 · avance del asesor en la caja (mes en curso). null sin la migración 123. */
+export async function posOperatorGoal(db: Db, device: AuthedDevice, operatorId: number, period: string, decimals = 2): Promise<PosGoalRow | null> {
+  const { data: g, error } = await t(db).from('pos_goals').select('id, target, commission_pct, bonus_pct').eq('tenant_id', device.tenantId).eq('operator_id', operatorId).eq('period', period).maybeSingle()
+  if (error) return null
+  const { data: op } = await t(db).from('pos_operators').select('name').eq('tenant_id', device.tenantId).eq('id', operatorId).maybeSingle()
+  if (!op) return null
+  const s = (await salesByOperator(db, device.tenantId, period, operatorId)).get(operatorId) ?? { net: 0, tickets: 0 }
+  const row = g as { id: number; target: number; commission_pct: number; bonus_pct: number } | null
+  const goal: PosGoal = { id: row?.id, operatorId, period, target: Number(row?.target ?? 0), commissionPct: Number(row?.commission_pct ?? 0), bonusPct: Number(row?.bonus_pct ?? 0) }
+  return { ...goal, operatorName: (op as { name: string }).name, net: s.net, tickets: s.tickets, hasGoal: !!row, ...goalProgress(goal, s.net, decimals) }
 }

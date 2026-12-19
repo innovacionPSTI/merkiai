@@ -996,11 +996,19 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-2 | Imprimir | Tamaños 50×25, 40×30 y 60×40 mm, con o sin precio; nombre, variante, precio, código de barras Code 128 del SKU y el SKU legible. Se imprime desde el navegador |
 | AC-3 | Sin SKU | Las variantes sin SKU (o con caracteres no imprimibles) no se pueden agregar y se avisa |
 
-### HU-510 — Venta por peso o granel · E25 · 🔲
+### HU-510 — Venta por peso o granel · E25
 
 > Como cajero de mercado, quiero vender por kilo o gramo, leyendo la báscula o etiquetas con peso embebido.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** M (5 puntos) · **Módulo:** ficha del producto · Punto de venta → Configuración y Cajas · caja → Vender · migración `e17/122_pos_weight_sale` · **Estado:** ✅ Hecho (v367)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Producto | En la variante: «Se vende por peso en la caja», precio por kg, g o lb y PLU de báscula (1–6 dígitos, único por tienda) |
+| AC-2 | Pesar | Al tocar el producto la caja pide el peso (3 decimales) o lo lee de la báscula por puerto serie/USB (Web Serial; velocidad y comando por caja en Punto de venta → Cajas). Cada pesada es una línea con su peso y su importe |
+| AC-3 | Etiquetas | Con «Leer etiquetas de báscula» activo, un EAN-13 con prefijo (2 o 20–29) + PLU + peso o precio + dígito de control se reconoce al escanearlo y agrega el producto con su peso (o el peso que corresponde al precio) |
+| AC-4 | Inventario | El libro por sede descuenta el peso exacto; el stock general (entero) se descuenta redondeado hacia arriba y su reverso repone lo mismo. Recepción y conteos aceptan pesos |
+| AC-5 | Compatibilidad | Sin la migración 122 la caja y el panel funcionan igual que antes (los campos nuevos no se envían) |
 
 ### HU-511 — Seriales, lotes y vencimientos en la venta · E25 (toca E18) · 🔲
 
@@ -1008,17 +1016,31 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 
 **Estimación:** L (8 puntos) · **Estado:** 🔲 Pendiente
 
-### HU-512 — Metas y comisiones por asesor · E25 · 🔲
+### HU-512 — Metas y comisiones por asesor · E25
 
 > Como dueño, quiero fijar metas por asesor y ver su avance y comisión desde las ventas atribuidas.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** M (5 puntos) · **Módulo:** Punto de venta → Metas y comisiones · caja → Caja («Mi meta del mes») · migración `e17/123_pos_goals` · **Estado:** ✅ Hecho (v367)
 
-### HU-513 — Pantalla para el cliente · E25 · 🔲
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Meta | Por asesor y mes: monto objetivo, % de comisión y % de bono al cumplir. Se puede copiar del mes anterior y quitar; queda en auditoría |
+| AC-2 | Avance | Ventas netas = ventas de la caja atribuidas al asesor en el mes (sin propinas ni devoluciones), tiquetes, % de avance y si cumplió. Lista también a los asesores con ventas y sin meta |
+| AC-3 | Comisión | Comisión = % sobre las ventas netas; bono = % adicional sobre las mismas ventas solo si cumple la meta; total a pagar por asesor y del equipo; exportable en CSV |
+| AC-4 | En la caja | En Caja, el asesor con sesión ve su barra de avance, lo que le falta y la comisión estimada (en línea) |
+
+### HU-513 — Pantalla para el cliente · E25
 
 > Como cliente, quiero ver en una segunda pantalla lo que se registra y el total a pagar.
 
-**Estimación:** S (3 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** S (3 puntos) · **Módulo:** caja → Ajustes → «Abrir pantalla del cliente» · ruta `/display` · **Estado:** ✅ Hecho (v367)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Abrir | Se abre en una ventana del mismo equipo para llevarla al segundo monitor; funciona sin conexión (canal local del navegador, sin servidor) |
+| AC-2 | Carrito | Muestra cada línea (cantidad × producto, importe), subtotal, promociones, cupón y descuento por separado, crédito de un cambio y el total a pagar; letra grande |
+| AC-3 | Fin | Al cobrar muestra «¡Gracias por tu compra!», el total, el vuelto y los puntos ganados; a los 10 s vuelve a la bienvenida |
+| AC-4 | Privacidad | No muestra datos del cliente ni del cajero |
 
 > **Apartados y abonos en la caja:** siguen en **HU-457** (E27), que ahora tiene la superficie del POS disponible.
 
