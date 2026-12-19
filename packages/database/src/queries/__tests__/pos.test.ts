@@ -36,8 +36,11 @@ describe('E25 · plan y configuración', () => {
   })
   it('periféricos: solo agentes locales y valores conocidos', () => {
     expect(normalizePeripherals({ printer: { adapter: 'agent', width: 32, agentUrl: 'http://localhost:9100/print' }, scanner: { adapter: 'camera' } })).toEqual({
-      printer: { adapter: 'agent', width: 32, agentUrl: 'http://localhost:9100/print' }, drawer: { adapter: 'none', agentUrl: undefined }, scanner: { adapter: 'camera' } })
+      printer: { adapter: 'agent', width: 32, agentUrl: 'http://localhost:9100/print' }, drawer: { adapter: 'none', agentUrl: undefined }, scanner: { adapter: 'camera' }, scale: { adapter: 'none', baudRate: 9600 } })
     expect(normalizePeripherals({ printer: { adapter: 'agent', agentUrl: 'https://evil.example.com' } }).printer?.agentUrl).toBeUndefined()
+    // HU-510 · báscula serie: velocidades conocidas y comando corto sin caracteres raros.
+    expect(normalizePeripherals({ scale: { adapter: 'serial', baudRate: 4800, command: 'W' } }).scale).toEqual({ adapter: 'serial', baudRate: 4800, command: 'W' })
+    expect(normalizePeripherals({ scale: { adapter: 'serial', baudRate: 123, command: 'W;rm' } }).scale).toEqual({ adapter: 'serial', baudRate: 9600 })
   })
   it('tablero: ventas por caja, cajero y sede', () => {
     const s = summarizePosSales([

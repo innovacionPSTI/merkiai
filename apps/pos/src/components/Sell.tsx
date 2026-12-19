@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
-  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink,
-  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup,
+  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel,
+  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup, type WeightUnit,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
@@ -20,8 +20,9 @@ import { CustomerPicker, CustomerHistoryPanel } from './Customers'
 import { CameraScan } from './CameraScan'
 import { LayawayModal } from './Receivables'
 import { tx, getLocale } from '@/lib/client/i18n'
+import { publishDisplay } from '@/lib/client/customer-display'
 
-export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean }
+export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean; byWeight?: WeightUnit | null }
 export interface Printable {
   receipt: string[]; gift: string[]
   /** HU-507 · datos para enviar el recibo digital (correo / WhatsApp). */
@@ -29,10 +30,12 @@ export interface Printable {
 }
 
 export type Modifiers = Array<{ id?: number; name: string; priceDelta: number }>
-export const lineFromItem = (i: PosCatalogItem, modifiers?: Modifiers): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty: 1, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder, ...(modifiers?.length ? { modifiers } : {}) })
+export const lineFromItem = (i: PosCatalogItem, modifiers?: Modifiers, qty = 1): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder, ...(i.byWeight ? { byWeight: i.byWeight } : {}), ...(modifiers?.length ? { modifiers } : {}) })
 
 /** Agrega una unidad; une con una línea igual (misma variante, precio y modificadores, sin nota). */
-export function addToCart(lines: CartLine[], item: PosCatalogItem, modifiers?: Modifiers): CartLine[] {
+export function addToCart(lines: CartLine[], item: PosCatalogItem, modifiers?: Modifiers, weight?: number): CartLine[] {
+  // HU-510 · cada pesada es una línea aparte con su peso como cantidad.
+  if (item.byWeight) { const q = weightQty(weight ?? 0); return q ? [...lines, lineFromItem(item, modifiers, q)] : lines }
   const key = modifiersKey(modifiers)
   const idx = lines.findIndex((l) => l.variantId === item.variantId && l.unitPrice === item.price && !l.note && modifiersKey(l.modifiers) === key)
   if (idx >= 0) return lines.map((l, i) => (i === idx ? { ...l, qty: l.qty + 1 } : l))
@@ -73,7 +76,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   const replica = engine.replica!
   if (!engine.session) return { ok: false, message: tx('Abre la caja antes de vender.') }
   const lines: PosSaleLine[] = input.lines.map((l) => ({
-    variantId: l.variantId, name: l.name, qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice,
+    variantId: l.variantId, name: l.byWeight ? `${l.name} (${l.byWeight})` : l.name, qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice,
     ...(l.variantLabel ? { variantLabel: l.variantLabel } : {}), ...(l.modifiers?.length ? { modifiers: l.modifiers } : {}), ...(l.note ? { note: l.note } : {}),
   }))
   const auto = input.benefits?.total ?? 0
@@ -487,10 +490,13 @@ function VariantPicker({ variants, onPick, onClose }: { variants: PosCatalogItem
   )
 }
 
-export function CatalogPicker({ onPick: emit, footer }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers) => void; footer?: ReactNode }) {
+export function CatalogPicker({ onPick: emitRaw, footer }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers, weight?: number) => void; footer?: ReactNode }) {
   const { engine, money, notify, devices } = usePos()
   const [q, setQ] = useState('')
   const [camera, setCamera] = useState(false)
+  // HU-510 · los productos por peso piden el peso (o lo leen de la báscula) antes de agregarse.
+  const [weighFor, setWeighFor] = useState<PosCatalogItem | null>(null)
+  const emit = useCallback((i: PosCatalogItem, m?: Modifiers) => { if (i.byWeight) setWeighFor(i); else emitRaw(i, m) }, [emitRaw])
   const [picking, setPicking] = useState<PosCatalogItem[] | null>(null)
   const [modFor, setModFor] = useState<PosCatalogItem | null>(null)
   // HU-491 · productos con modificadores abren la selección antes de agregarse.
@@ -507,10 +513,21 @@ export function CatalogPicker({ onPick: emit, footer }: { onPick: (i: PosCatalog
     return groupByProduct(results).slice(0, 80).map((g) => ({ ...g, variants: catalog.filter((c) => c.productId === g.productId) }))
   }, [catalog, results, q])
   const byCode = useCallback((code: string) => {
+    // HU-510 · etiqueta de báscula: PLU + peso o precio embebidos.
+    const scale = engine.replica?.config.scaleBarcode
+    const label = scale ? parseScaleBarcode(code, scale) : null
+    if (label) {
+      const item = catalog.find((c) => c.plu && normalizePlu(c.plu) === normalizePlu(label.plu))
+      if (!item) return notify(tx(`Etiqueta de báscula con PLU ${label.plu} sin producto`), 'error')
+      const w = label.weight != null ? weightQty(label.weight) : weightFromLabelPrice(label.price ?? 0, item.price)
+      if (item.byWeight && w) { emitRaw(item, undefined, w); return notify(tx(`${labelOf(item)} · ${qtyLabel(w, item.byWeight)} agregado`)) }
+      if (!item.byWeight) { emitRaw(item); return notify(tx(`${labelOf(item)} agregado`)) }
+      return notify(tx('No se pudo leer el peso de la etiqueta.'), 'error')
+    }
     const hit = searchCatalog(catalog, code, 2)
     if (hit.length === 1 && (hit[0].barcode === code || hit[0].sku === code)) { onPick(hit[0]); notify(tx(`${labelOf(hit[0])} agregado`)) }
     else notify(tx(`Código ${code} no encontrado`), 'error')
-  }, [catalog, onPick, notify])
+  }, [catalog, onPick, notify, engine, emitRaw])
   useEffect(() => (devices.scanner === 'keyboard' ? listenKeyboardScanner(byCode) : undefined), [byCode, devices.scanner])
   const open = (vs: PosCatalogItem[]) => (vs.length === 1 ? onPick(vs[0]) : setPicking(vs))
   return (
@@ -541,6 +558,7 @@ export function CatalogPicker({ onPick: emit, footer }: { onPick: (i: PosCatalog
       {footer}
       {picking && <VariantPicker variants={picking} onClose={() => setPicking(null)} onPick={(v) => { onPick(v); setPicking(null) }} />}
       {camera && <CameraScan onCode={(c) => { setCamera(false); byCode(c) }} onClose={() => setCamera(false)} />}
+      {weighFor && <WeightModal item={weighFor} onClose={() => setWeighFor(null)} onDone={(w) => { emitRaw(weighFor, undefined, w); setWeighFor(null) }} />}
       {modFor && <ModifierPicker item={modFor} groups={engine.replica?.config.modifierGroups?.[modFor.productId] ?? []} onClose={() => setModFor(null)} onDone={(m) => { emit(modFor, m); setModFor(null) }} />}
     </div>
   )
@@ -596,7 +614,13 @@ export function CartLines({ lines, onChange, editable = true }: { lines: CartLin
             </div>
             <div className="col" style={{ alignItems: 'flex-end', gap: 4 }}>
               <strong>{money(l.qty * (l.unitPrice + modsDelta(l.modifiers)))}</strong>
-              {editable && (
+              {editable && l.byWeight && (
+                <div className="qty">
+                  <span>{qtyLabel(l.qty, l.byWeight)}</span>
+                  <button onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label={tx(`Quitar ${l.name}`)}>✕</button>
+                </div>
+              )}
+              {editable && !l.byWeight && (
                 <div className="qty">
                   <button onClick={() => (l.qty <= 1 ? onChange(lines.filter((_, j) => j !== i)) : set(i, { qty: l.qty - 1 }))} aria-label={tx(`Quitar uno de ${l.name}`)}>−</button>
                   <span aria-label={tx("Cantidad")}>{l.qty}</span>
@@ -702,9 +726,23 @@ export default function Sell() {
   const finish = async (tenders: SaleTender[], leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null = null) => {
     const r = await finalizeSale(ctx, { lines, discount: manual, benefits, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}) })
     if (!r.ok) return r.message
+    // HU-513 · la pantalla del cliente muestra el total y el vuelto.
+    const cfg = engine.replica?.config
+    if (cfg) publishDisplay({ phase: 'thanks', storeName: cfg.storeName, currency: cfg.currency, decimals: cfg.decimals, locale: getLocale(), total: r.sale.total, paid: r.sale.tenders.reduce((n, t) => n + t.amount, 0), change: r.sale.change, points: r.sale.points ?? null })
     done(r.print)
     return null
   }
+
+  // HU-513 · cada cambio del carrito se refleja en la pantalla del cliente (canal local).
+  useEffect(() => {
+    const cfg = engine.replica?.config
+    if (!cfg) return
+    publishDisplay(customerDisplayCart({
+      storeName: cfg.storeName, currency: cfg.currency, decimals: cfg.decimals, locale: getLocale(),
+      lines: lines.map((l) => ({ name: labelOf(l) + modsLabel(l.modifiers), qty: l.qty, unitPrice: l.unitPrice + modsDelta(l.modifiers) })),
+      promotions: benefits.promotions, coupon: benefits.coupon, manualDiscount: manual, credit: settle?.applied ?? null,
+    }))
+  }, [engine, lines, benefits, manual, settle?.applied])
 
   if (!engine.session) {
     return (
@@ -717,7 +755,7 @@ export default function Sell() {
   const itemCount = lines.reduce((n, l) => n + l.qty, 0)
   return (
     <div className={`sell${mobileCart ? ' cart-open' : ''}`}>
-      <CatalogPicker onPick={(i, m) => setLines((l) => addToCart(l, i, m))}
+      <CatalogPicker onPick={(i, m, w) => setLines((l) => addToCart(l, i, m, w))}
         footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileCart(true)} disabled={!lines.length}>{tx('Ver carrito ({n}) · {t}', { n: itemCount, t: money(settle ? settle.due : totals.total) })}</button></div>} />
       <aside className="cart" aria-label={tx('Carrito')}>
         <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Seguir vendiendo')}</button></div>
@@ -789,4 +827,31 @@ function Thumb({ src, name }: { src: string | null; name: string }) {
   if (broken || !url) return <span className="thumb initials" aria-hidden="true" style={{ background: `hsl(${hue} 35% 28%)` }}>{productInitials(name)}</span>
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="thumb" src={url} alt="" loading="lazy" decoding="async" width={64} height={64} crossOrigin="anonymous" onError={() => { brokenThumbs.add(url); setBroken(true) }} />
+}
+
+/** HU-510 · peso de un producto a granel: digitado o leído de la báscula. */
+function WeightModal({ item, onClose, onDone }: { item: PosCatalogItem; onClose: () => void; onDone: (weight: number) => void }) {
+  const { money, devices, decimals } = usePos()
+  const unit = item.byWeight ?? 'kg'
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  const [reading, setReading] = useState(false)
+  const w = weightQty(num(value))
+  const read = async () => {
+    setReading(true); setError('')
+    const text = await devices.scale.read()
+    const n = text ? parseScaleReading(text, unit) : null
+    if (n) setValue(String(n)); else setError(tx('No se pudo leer la báscula: digita el peso.'))
+    setReading(false)
+  }
+  return (
+    <Modal title={labelOf(item)} onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{tx('{p} por {u}', { p: money(item.price), u: unit })}</p>
+      <label className="field">{tx('Peso ({u})', { u: unit })}<input className="input" autoFocus inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && w) onDone(w) }} /></label>
+      {devices.scale.available && <button className="btn" disabled={reading} onClick={() => void read()}>{reading ? tx('Leyendo…') : tx('Leer báscula')}</button>}
+      {w && <p style={{ margin: 0 }}><strong>{qtyLabel(w, unit)}</strong> · {money(Math.round(w * item.price * 10 ** decimals) / 10 ** decimals)}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={!w} onClick={() => w && onDone(w)}>{tx('Agregar')}</button>
+    </Modal>
+  )
 }

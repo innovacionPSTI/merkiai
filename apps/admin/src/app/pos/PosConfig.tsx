@@ -8,6 +8,8 @@ interface Settings {
   maxDiscountPct: number; lockAfterMinutes: number; maxPinAttempts: number; customerRetentionMonths: number
   receiptHeader: string | null; receiptFooter: string; tipPercents: number[]; alertOfflineMinutes: number; alertSessionHours: number
   blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean
+  /** HU-510 · etiquetas de báscula. */
+  scaleBarcode?: { enabled: boolean; prefix: string; pluDigits: number; value: 'weight' | 'price'; weightDecimals: number }
 }
 
 const input = 'mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
@@ -66,6 +68,7 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
             <span><T>Aprobar las cajas nuevas</T><span className="block text-xs text-gray-500"><T>Una caja recién emparejada no recibe el catálogo ni vende hasta que la apruebes en Cajas.</T></span></span></label>
         </div>
       </div>
+      <ScaleBarcodeConfig value={s.scaleBarcode} canEdit={canEdit} onChange={(v) => set('scaleBarcode', v)} />
       <div>
         <h2 className="font-semibold text-gray-800"><T>Recibo y propinas</T></h2>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -128,6 +131,51 @@ function ThumbnailsBackfill({ canEdit }: { canEdit: boolean }) {
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="button" disabled={!canEdit || state.running} onClick={() => void run()} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">{state.running ? tx('Generando… {d}/{t}', { d: state.done, t: state.total }) : tx('Generar miniaturas faltantes')}</button>
         {state.msg && <span role="status" className="text-xs text-gray-600">{state.msg}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** HU-510 · formato de las etiquetas de la báscula (EAN-13 con peso o precio embebido). */
+function ScaleBarcodeConfig({ value, canEdit, onChange }: { value?: Settings['scaleBarcode']; canEdit: boolean; onChange: (v: NonNullable<Settings['scaleBarcode']>) => void }) {
+  const tx = useTx()
+  const v = value ?? { enabled: false, prefix: '20', pluDigits: 5, value: 'weight' as const, weightDecimals: 3 }
+  const set = (patch: Partial<typeof v>) => onChange({ ...v, ...patch })
+  const valueDigits = 12 - v.prefix.length - v.pluDigits
+  return (
+    <div>
+      <h2 className="font-semibold text-gray-800"><T>Venta por peso y etiquetas de báscula</T></h2>
+      <p className="mt-1 text-xs text-gray-500"><T>Marca los productos «Se vende por peso» en su ficha. La caja pide el peso (o lo lee de la báscula) y, si las etiquetas de la báscula traen el peso o el precio en el código de barras, las reconoce al escanearlas.</T></p>
+      <div className="mt-3 space-y-3">
+        <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={v.enabled} disabled={!canEdit} onChange={(e) => set({ enabled: e.target.checked })} />
+          <span><T>Leer etiquetas de báscula</T><span className="block text-xs text-gray-500"><T>Códigos EAN-13 que empiezan por 2: prefijo + PLU del producto + peso o precio + dígito de control.</T></span></span></label>
+        {v.enabled && (
+          <div className="grid gap-4 md:grid-cols-4">
+            <label className={field}><T>Prefijo</T>
+              <select className={input} value={v.prefix} disabled={!canEdit} onChange={(e) => set({ prefix: e.target.value, pluDigits: Math.min(v.pluDigits, 12 - e.target.value.length - 4) })}>
+                {['2', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29'].map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+            <label className={field}><T>Dígitos del PLU</T>
+              <select className={input} value={v.pluDigits} disabled={!canEdit} onChange={(e) => set({ pluDigits: Number(e.target.value) })}>
+                {[4, 5, 6].filter((n) => 12 - v.prefix.length - n >= 4).map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label className={field}><T>El código trae</T>
+              <select className={input} value={v.value} disabled={!canEdit} onChange={(e) => set({ value: e.target.value === 'price' ? 'price' : 'weight' })}>
+                <option value="weight">{tx('Peso')}</option><option value="price">{tx('Precio')}</option>
+              </select>
+            </label>
+            {v.value === 'weight' && (
+              <label className={field}><T>Decimales del peso</T>
+                <select className={input} value={v.weightDecimals} disabled={!canEdit} onChange={(e) => set({ weightDecimals: Number(e.target.value) })}>
+                  {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            )}
+            <p className="text-xs text-gray-500 md:col-span-4"><T>Ejemplo del formato:</T> <code>{v.prefix}{'P'.repeat(v.pluDigits)}{(v.value === 'weight' ? 'W' : '$').repeat(valueDigits)}C</code></p>
+          </div>
+        )}
       </div>
     </div>
   )

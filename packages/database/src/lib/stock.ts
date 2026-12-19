@@ -19,6 +19,13 @@ import { createServerClient } from '../client'
 import { applyLedgerSaleForOrder, reverseLedgerSaleForOrder, returnLedgerLinesForOrder, resolveVariantConsumptions } from '../queries/sale-ledger'
 import { getAvailableMap } from '../queries/stock-movements'
 
+/**
+ * HU-510 · el stock general de la variante es entero: una venta por peso (0,35 kg)
+ * descuenta 1 unidad y su reverso repone la misma. El libro por sede lleva el
+ * peso exacto. Pura.
+ */
+export const legacyUnits = (qty: number): number => Math.ceil(Math.round(qty * 1000) / 1000)
+
 interface OrderItemRef {
   variant_id?: number
   qty?: number
@@ -106,7 +113,7 @@ export async function applyStockForOrder(orderNumber: string): Promise<void> {
     const items = (claimed.items ?? []) as OrderItemRef[]
     for (const it of items) {
       if (!it.variant_id || !it.qty) continue
-      await supabase.rpc('decrement_variant_stock', { p_variant_id: it.variant_id, p_qty: it.qty })
+      await supabase.rpc('decrement_variant_stock', { p_variant_id: it.variant_id, p_qty: legacyUnits(it.qty) })
     }
   }
 
@@ -136,7 +143,7 @@ export async function restoreStockForOrder(orderNumber: string): Promise<void> {
     const items = (claimed.items ?? []) as OrderItemRef[]
     for (const it of items) {
       if (!it.variant_id || !it.qty) continue
-      await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: it.qty })
+      await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: legacyUnits(it.qty) })
     }
   }
 
@@ -153,7 +160,7 @@ export async function restoreStockForOrder(orderNumber: string): Promise<void> {
 export async function restoreStockForLines(orderNumber: string, lines: OrderItemRef[], key: string, opts: { locationId?: number | null; reason?: string } = {}): Promise<void> {
   const supabase = createServerClient()
   const valid = lines.filter((l): l is { variant_id: number; qty: number } => !!l.variant_id && !!l.qty && l.qty > 0)
-  for (const it of valid) await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: it.qty })
+  for (const it of valid) await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: legacyUnits(it.qty) })
   await returnLedgerLinesForOrder(supabase, orderNumber, valid, key, opts)
 }
 

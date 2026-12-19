@@ -9,6 +9,7 @@ import { listenKeyboardScanner } from '@/lib/client/peripherals'
 import { usePwa, requestPersistence, promptInstall, applyUpdate } from '@/lib/client/pwa'
 import { usePos } from './ui'
 import { CameraScan } from './CameraScan'
+import { openCustomerDisplay } from '@/lib/client/customer-display'
 import { tx, getLocale, POS_LOCALES } from '@/lib/client/i18n'
 
 const TYPE_LABEL: Record<string, string> = { sale: tx('Venta'), return: tx('Devolución'), cash_open: tx('Apertura'), cash_close: tx('Cierre'), cash_movement: tx('Movimiento'), customer_create: tx('Cliente'), kitchen_ticket: tx('Comanda'), kitchen_status: tx('Cocina'), customer_lookup: tx('Consulta'), drawer_open: tx('Cajón') }
@@ -58,6 +59,11 @@ export default function Settings({ online, onRefresh }: { online: boolean; onRef
               <div className="list">{engine.rejected.slice(0, 20).map((x) => <div key={x.eventId} className="row"><span style={{ flex: 1 }}>{TYPE_LABEL[x.type] ?? x.type}: {x.reason}</span><span className="muted">{new Date(x.at).toLocaleString(getLocale())}</span></div>)}</div>
             </>
           )}
+        </section>
+        <section className="card col">
+          <h2 style={{ margin: 0, fontSize: 18 }}>{tx("Pantalla para el cliente")}</h2>
+          <p className="muted" style={{ margin: 0 }}>{tx("Ábrela en este equipo y arrástrala al segundo monitor: muestra lo que se registra y el total a pagar, también sin conexión.")}</p>
+          <div className="row"><button className="btn" onClick={() => { if (!openCustomerDisplay()) notify(tx('El navegador bloqueó la ventana: permite las ventanas emergentes para esta caja.'), 'error') }}>{tx("Abrir pantalla del cliente")}</button></div>
         </section>
         <section className="card col">
           <h2 style={{ margin: 0, fontSize: 18 }}>{tx("Periféricos")}</h2>

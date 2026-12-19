@@ -11,7 +11,7 @@
 import { createHash, pbkdf2Sync, randomBytes, randomInt } from 'crypto'
 import type { Db } from '../client'
 import { sealCredentials, openCredentials } from '../lib/secret-box'
-import { applyStockForOrder, restoreStockForOrder, restoreStockForLines, getStockForVariants, type VariantStock as VariantStockRow } from '../lib/stock'
+import { applyStockForOrder, restoreStockForOrder, restoreStockForLines, getStockForVariants, legacyUnits, type VariantStock as VariantStockRow } from '../lib/stock'
 import { resolveVariantConsumptions } from './sale-ledger'
 import { appendMovement } from './stock-movements'
 import { listMarkets, defaultMarket } from './markets'
@@ -37,7 +37,7 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -199,12 +199,19 @@ export function normalizePeripherals(input: Record<string, unknown>): Peripheral
   const p = (input.printer ?? {}) as Record<string, unknown>
   const d = (input.drawer ?? {}) as Record<string, unknown>
   const s = (input.scanner ?? {}) as Record<string, unknown>
+  const sc = (input.scale ?? {}) as Record<string, unknown>
   const url = (v: unknown) => (typeof v === 'string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?(\/[\w\-./]*)?$/.test(v) ? v : undefined)
   const width = [32, 42, 48].includes(Number(p.width)) ? (Number(p.width) as 32 | 42 | 48) : 42
   return {
     printer: { adapter: (['browser', 'agent', 'none'] as const).find((x) => x === p.adapter) ?? 'browser', width, agentUrl: url(p.agentUrl) },
     drawer: { adapter: (['agent', 'none'] as const).find((x) => x === d.adapter) ?? 'none', agentUrl: url(d.agentUrl) },
     scanner: { adapter: (['keyboard', 'camera', 'none'] as const).find((x) => x === s.adapter) ?? 'keyboard' },
+    // HU-510 · báscula por puerto serie: velocidad estándar y comando corto opcional (p. ej. «W»).
+    scale: {
+      adapter: (['serial', 'none'] as const).find((x) => x === sc.adapter) ?? 'none',
+      baudRate: [1200, 2400, 4800, 9600, 19200, 38400].includes(Number(sc.baudRate)) ? Number(sc.baudRate) : 9600,
+      ...(typeof sc.command === 'string' && /^[A-Za-z0-9$#@!?]{0,4}$/.test(sc.command) && sc.command ? { command: sc.command } : {}),
+    },
   }
 }
 
@@ -452,6 +459,19 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       })
     }
   }
+  // HU-510 · venta por peso y PLU de báscula (consulta aparte: sin la migración 122 la caja sigue igual).
+  if (allVariantIds.length) {
+    const { data: wrows, error: werr } = await t(db).from('product_variants').select('id, sold_by_weight, weight_unit, scale_plu').eq('tenant_id', tenantId).or('sold_by_weight.eq.true,scale_plu.not.is.null')
+    if (!werr) {
+      const byId = new Map(((wrows ?? []) as Array<{ id: number; sold_by_weight: boolean; weight_unit: string | null; scale_plu: string | null }>).map((r) => [r.id, r]))
+      for (const c of catalog) {
+        const w = byId.get(c.variantId)
+        if (!w) continue
+        if (w.sold_by_weight) c.byWeight = (WEIGHT_UNITS as string[]).includes(String(w.weight_unit)) ? (w.weight_unit as WeightUnit) : 'kg'
+        if (w.scale_plu) c.plu = w.scale_plu
+      }
+    }
+  }
   // HU-491 · modificadores activos de los productos del catálogo.
   const modifierGroups: Record<number, PosModifierGroup[]> = {}
   const productIds = [...new Set(catalog.map((c) => c.productId))]
@@ -504,7 +524,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
       currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
-      promotions, loyalty,
+      promotions, loyalty, scaleBarcode: settings.scaleBarcode,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
     ticketSeq: await lastTicketSeq(db, device).catch(() => 0),
@@ -1238,7 +1258,7 @@ async function handleStockReceive(ctx: SyncCtx, ev: PosEvent<StockReceivePayload
       })
       if (r.status === 'applied') ledger += 1
     } else {
-      await t(db).rpc('restore_variant_stock', { p_variant_id: l.variantId, p_qty: l.qty })
+      await t(db).rpc('restore_variant_stock', { p_variant_id: l.variantId, p_qty: legacyUnits(l.qty) })
       legacy += 1
     }
   }
@@ -1602,7 +1622,14 @@ export async function getPosSettings(db: Db, tenantId: string): Promise<PosSetti
     customerRetentionMonths: Number(r.customer_retention_months), receiptHeader: (r.receipt_header as string | null) ?? null, receiptFooter: String(r.receipt_footer ?? ''),
     tipPercents: (r.tip_percents as number[] | null) ?? undefined, alertOfflineMinutes: Number(r.alert_offline_minutes), alertSessionHours: Number(r.alert_session_hours),
     blindCount: r.blind_count === true, closeRequiresSupervisor: r.close_requires_supervisor === true, approveNewDevices: r.approve_new_devices === true,
+    scaleBarcode: await getScaleBarcode(db, tenantId),
   })
+}
+
+/** HU-510 · formato de etiquetas de báscula (columna de la migración 122; sin ella, el predeterminado apagado). */
+async function getScaleBarcode(db: Db, tenantId: string): Promise<ScaleBarcodeConfig> {
+  const { data, error } = await t(db).from('pos_settings').select('scale_barcode').eq('tenant_id', tenantId).maybeSingle()
+  return normalizeScaleBarcode(error ? null : ((data as { scale_barcode?: Partial<ScaleBarcodeConfig> | null } | null)?.scale_barcode ?? null))
 }
 
 export async function savePosSettings(db: Db, tenantId: string, input: Partial<PosSettings>): Promise<PosSettings> {
@@ -1613,6 +1640,11 @@ export async function savePosSettings(db: Db, tenantId: string, input: Partial<P
     alert_offline_minutes: s.alertOfflineMinutes, alert_session_hours: s.alertSessionHours, blind_count: s.blindCount, close_requires_supervisor: s.closeRequiresSupervisor, approve_new_devices: s.approveNewDevices, updated_at: new Date().toISOString(),
   }, { onConflict: 'tenant_id' })
   if (error) throw new Error(error.message)
+  if (input.scaleBarcode) {
+    const { error: e2 } = await t(db).from('pos_settings').update({ scale_barcode: s.scaleBarcode }).eq('tenant_id', tenantId)
+    // Sin la migración 122 solo falla si de verdad se quiere activar.
+    if (e2 && s.scaleBarcode.enabled) throw new Error('Para usar etiquetas de báscula aplica la migración e17/122_pos_weight_sale.')
+  }
   return s
 }
 
@@ -1691,4 +1723,88 @@ export async function getCashSessionDetail(db: Db, tenantId: string, sessionId: 
     sales: orderRows.map((o) => ({ id: o.id, order_number: o.order_number, ticket: o.pos_ticket, created_at: o.created_at, total: Number(o.total), operator: o.pos_operator_id ? opName.get(o.pos_operator_id) ?? null : null, refunded: Number(o.refunded_amount ?? 0), flags: o.pos_flags ?? [], tenders: tenders.get(o.id) ?? [] })),
     movements: ((moves ?? []) as Array<{ id: number; kind: 'in' | 'out'; method: string | null; amount: number; reason: string; created_at: string; operator_id: number | null }>).map((m) => ({ id: m.id, kind: m.kind, method: m.method ?? 'cash', amount: Number(m.amount), reason: m.reason, created_at: m.created_at, operator: m.operator_id ? opName.get(m.operator_id) ?? null : null })),
   }
+}
+
+// ── HU-512 · metas y comisiones por asesor ──────────────────────────────────
+
+async function salesByOperator(db: Db, tenantId: string, period: string, operatorId?: number): Promise<Map<number, { net: number; tickets: number }>> {
+  const { from, to } = goalPeriodRange(period)
+  const rows: Array<{ salesperson_id: number | null; total: number; tip_amount: number | null; refunded_amount: number | null }> = []
+  for (let page = 0; page < 50; page++) {
+    let q = t(db).from('orders').select('salesperson_id, total, tip_amount, refunded_amount').eq('tenant_id', tenantId).eq('channel', 'pos')
+      .in('payment_status', ['approved', 'refunded']).gte('created_at', from).lt('created_at', to).not('salesperson_id', 'is', null)
+    if (operatorId) q = q.eq('salesperson_id', operatorId)
+    const { data, error } = await q.order('id').range(page * 1000, page * 1000 + 999)
+    if (error) throw new Error(error.message)
+    rows.push(...((data ?? []) as typeof rows))
+    if ((data ?? []).length < 1000) break
+  }
+  return netSalesBySalesperson(rows)
+}
+
+/** HU-512 · metas del mes con el avance de cada asesor (incluye asesores con ventas y sin meta). */
+export async function listPosGoals(db: Db, tenantId: string, period: string, decimals = 2): Promise<PosGoalRow[]> {
+  const [{ data: goals, error }, { data: ops }, sales] = await Promise.all([
+    t(db).from('pos_goals').select('id, operator_id, period, target, commission_pct, bonus_pct').eq('tenant_id', tenantId).eq('period', period),
+    t(db).from('pos_operators').select('id, name, active').eq('tenant_id', tenantId),
+    salesByOperator(db, tenantId, period),
+  ])
+  if (error) throw new Error(error.message)
+  const names = new Map(((ops ?? []) as Array<{ id: number; name: string; active: boolean }>).map((o) => [o.id, o]))
+  const byOp = new Map(((goals ?? []) as Array<{ id: number; operator_id: number; target: number; commission_pct: number; bonus_pct: number }>).map((g) => [g.operator_id, g]))
+  const ids = new Set<number>([...byOp.keys(), ...sales.keys(), ...[...names.values()].filter((o) => o.active).map((o) => o.id)])
+  return [...ids].map((operatorId) => {
+    const g = byOp.get(operatorId)
+    const goal: PosGoal = { id: g?.id, operatorId, period, target: Number(g?.target ?? 0), commissionPct: Number(g?.commission_pct ?? 0), bonusPct: Number(g?.bonus_pct ?? 0) }
+    const s = sales.get(operatorId) ?? { net: 0, tickets: 0 }
+    return { ...goal, operatorName: names.get(operatorId)?.name ?? `#${operatorId}`, net: s.net, tickets: s.tickets, hasGoal: !!g, ...goalProgress(goal, s.net, decimals) }
+  }).sort((a, b) => b.net - a.net || a.operatorName.localeCompare(b.operatorName))
+}
+
+export async function upsertPosGoal(db: Db, tenantId: string, goal: PosGoal): Promise<void> {
+  const { data: op } = await t(db).from('pos_operators').select('id').eq('tenant_id', tenantId).eq('id', goal.operatorId).maybeSingle()
+  if (!op) throw new Error('Asesor no encontrado.')
+  const { error } = await t(db).from('pos_goals').upsert({
+    tenant_id: tenantId, operator_id: goal.operatorId, period: goal.period, target: goal.target, commission_pct: goal.commissionPct, bonus_pct: goal.bonusPct, updated_at: new Date().toISOString(),
+  }, { onConflict: 'tenant_id,operator_id,period' })
+  if (error) throw new Error(error.message)
+}
+
+export async function deletePosGoal(db: Db, tenantId: string, id: number): Promise<void> {
+  const { error } = await t(db).from('pos_goals').delete().eq('tenant_id', tenantId).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+/** Copia las metas de un mes a otro (solo las que no existen en el destino). */
+export async function copyPosGoals(db: Db, tenantId: string, from: string, to: string): Promise<number> {
+  const [{ data: src }, { data: dst }] = await Promise.all([
+    t(db).from('pos_goals').select('operator_id, target, commission_pct, bonus_pct').eq('tenant_id', tenantId).eq('period', from),
+    t(db).from('pos_goals').select('operator_id').eq('tenant_id', tenantId).eq('period', to),
+  ])
+  const have = new Set(((dst ?? []) as Array<{ operator_id: number }>).map((r) => r.operator_id))
+  const rows = ((src ?? []) as Array<{ operator_id: number; target: number; commission_pct: number; bonus_pct: number }>).filter((r) => !have.has(r.operator_id))
+    .map((r) => ({ tenant_id: tenantId, operator_id: r.operator_id, period: to, target: r.target, commission_pct: r.commission_pct, bonus_pct: r.bonus_pct }))
+  if (!rows.length) return 0
+  const { error } = await t(db).from('pos_goals').insert(rows)
+  if (error) throw new Error(error.message)
+  return rows.length
+}
+
+export function posGoalsToCsv(rows: PosGoalRow[]): string {
+  return objectsToCsv(['asesor', 'mes', 'meta', 'ventas_netas', 'tiquetes', 'avance_pct', 'cumplida', 'comision_pct', 'comision', 'bono_pct', 'bono', 'total'], rows.map((r) => ({
+    asesor: r.operatorName, mes: r.period, meta: r.target, ventas_netas: r.net, tiquetes: r.tickets, avance_pct: r.progressPct, cumplida: r.achieved ? 'si' : 'no',
+    comision_pct: r.commissionPct, comision: r.commission, bono_pct: r.bonusPct, bono: r.bonus, total: r.earned,
+  })))
+}
+
+/** HU-512 · avance del asesor en la caja (mes en curso). null sin la migración 123. */
+export async function posOperatorGoal(db: Db, device: AuthedDevice, operatorId: number, period: string, decimals = 2): Promise<PosGoalRow | null> {
+  const { data: g, error } = await t(db).from('pos_goals').select('id, target, commission_pct, bonus_pct').eq('tenant_id', device.tenantId).eq('operator_id', operatorId).eq('period', period).maybeSingle()
+  if (error) return null
+  const { data: op } = await t(db).from('pos_operators').select('name').eq('tenant_id', device.tenantId).eq('id', operatorId).maybeSingle()
+  if (!op) return null
+  const s = (await salesByOperator(db, device.tenantId, period, operatorId)).get(operatorId) ?? { net: 0, tickets: 0 }
+  const row = g as { id: number; target: number; commission_pct: number; bonus_pct: number } | null
+  const goal: PosGoal = { id: row?.id, operatorId, period, target: Number(row?.target ?? 0), commissionPct: Number(row?.commission_pct ?? 0), bonusPct: Number(row?.bonus_pct ?? 0) }
+  return { ...goal, operatorName: (op as { name: string }).name, net: s.net, tickets: s.tickets, hasGoal: !!row, ...goalProgress(goal, s.net, decimals) }
 }
