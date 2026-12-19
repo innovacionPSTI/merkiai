@@ -49,3 +49,11 @@ test('resumen markdown lista pendientes y modificadas', () => {
 test('sqlLiteral escapa comillas simples', () => {
   assert.equal(sqlLiteral("a'b"), "'a''b'")
 })
+
+test('HU-519: un checksum anterior declarado equivalente no se reporta como modificado', () => {
+  const files = [f('01_schema.sql', 'NEW'), f('e17/81_x.sql', 'b2')]
+  const applied = [{ plane: 'store', file: '01_schema.sql', checksum: 'OLD' }, { plane: 'store', file: 'e17/81_x.sql', checksum: 'b1' }]
+  const p = computePlan(files, applied, { 'store:01_schema.sql': ['OLD'] })
+  assert.deepEqual(p.upToDate.map((x) => x.file), ['01_schema.sql'])
+  assert.deepEqual(p.changed.map((x) => x.file), ['e17/81_x.sql'])
+})

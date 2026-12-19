@@ -29,7 +29,18 @@ end $$;`
  * @param {{ plane: string, file: string, checksum: string }[]} files  en orden de aplicación
  * @param {{ plane: string, file: string, checksum: string }[]} applied filas de schema_migrations
  */
-export function computePlan(files, applied) {
+/**
+ * HU-519 · checksums anteriores que se aceptan como equivalentes. Se usan cuando un
+ * archivo ya aplicado se corrige sin cambiar su efecto en bases existentes (p. ej.
+ * para que una base NUEVA se pueda crear desde cero). Así el runner no lo reporta como
+ * modificado ni exige `--reapply-changed`.
+ */
+export const EQUIVALENT_CHECKSUMS = {
+  'store:01_schema.sql': ['4f0a4f3bc7502300'],
+  'store:e17/04_fk_compuestas.sql': ['a5779976c1f1b0d8'],
+}
+
+export function computePlan(files, applied, equivalents = EQUIVALENT_CHECKSUMS) {
   const done = new Map(applied.map((r) => [`${r.plane}:${r.file}`, r.checksum]))
   const pending = []
   const changed = []
@@ -37,7 +48,7 @@ export function computePlan(files, applied) {
   for (const f of files) {
     const prev = done.get(`${f.plane}:${f.file}`)
     if (prev === undefined) pending.push(f)
-    else if (prev !== f.checksum) changed.push(f)
+    else if (prev !== f.checksum && !(equivalents[`${f.plane}:${f.file}`] ?? []).includes(prev)) changed.push(f)
     else upToDate.push(f)
   }
   return { pending, changed, upToDate }

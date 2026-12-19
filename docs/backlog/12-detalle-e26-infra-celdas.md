@@ -407,3 +407,17 @@ antes de que Supabase anuncie fecha de retiro del legacy secret, o al abrir la p
 | AC-2 | Fuente | `scripts/dora-metrics.mjs` (GitHub API, solo lectura): deployments de Producción o merges a `main`; workflow mensual **Métricas DORA** con artefacto |
 | AC-3 | Indicadores | CI y E2E (éxito, bloqueos, duración), deriva de infraestructura, proporción de caché en el borde (Cloudflare GraphQL) y activación de dominios (consola) |
 | AC-4 | Latencia | `scripts/edge-probe.mjs`: p50/p95, `cf-cache-status` y cabeceras de caché por URL para la línea base y la comparación |
+
+## HU-519 — Ambientes nuevos desde cero: la línea base aplica en un Postgres limpio · E26
+
+> Como equipo, quiero crear un ambiente nuevo (o una celda) aplicando todas las migraciones
+> en un Postgres vacío, sin parches manuales, para que el aprovisionamiento sea reproducible.
+
+**Estado:** ✅ código (v366) · Sin migración nueva: las bases existentes no cambian.
+
+| # | Escenario | Resultado |
+|---|-----------|-----------|
+| AC-1 | Postgres limpio | `01_schema.sql` aplica en una base vacía: el tipo `shipping_provider_type` se crea solo si no existe y `shipping_config.id` es `INTEGER DEFAULT 1` (antes `SERIAL` + `DEFAULT 1`, que fallaba con «multiple default values») |
+| AC-2 | Idempotencia | `e17/04_fk_compuestas.sql` agrega la llave única `<tabla>_id_tenant_uk` solo si falta (antes la borraba y recreaba, lo que rompía las FK dependientes al re-ejecutar) |
+| AC-3 | Runner | `scripts/migrate.mjs` reconoce los checksums anteriores de esos dos archivos como **equivalentes** (`EQUIVALENT_CHECKSUMS` en `migrate-core.mjs`): las bases que ya los aplicaron no los ven como «cambiados» ni se bloquean |
+| AC-4 | Prueba | Validado en Postgres 17 limpio: 140 de 141 migraciones aplican (solo `99_product_embeddings` requiere la extensión `vector`, que Supabase trae) y 139 se re-ejecutan sin error; prueba unitaria del runner |
