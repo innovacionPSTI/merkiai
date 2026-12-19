@@ -181,6 +181,114 @@ export interface ReturnPayload {
   lines?: Array<{ variantId: number; qty: number }>
 }
 
+/** HU-508 · llegada de mercancía a la sede de la caja (lector de códigos). */
+export interface StockReceivePayload { operatorId: number; supervisorId: number; reference?: string | null; lines: Array<{ variantId: number; qty: number }> }
+/** HU-508 · conteo cíclico en la sede de la caja: cantidades contadas por variante. */
+export interface StockCountPayload { operatorId: number; supervisorId: number; note?: string | null; lines: Array<{ variantId: number; counted: number }> }
+/** HU-508 · lo que el sistema espera en la sede (null = la variante no lleva inventario por sede). */
+export interface PosExpectedStock { variantId: number; expected: number | null }
+
+export const MAX_STOCK_LINES = 300
+
+/** HU-508 · suma los escaneos repetidos de la misma variante (orden de primera lectura). PURA. */
+export function mergeScanLines<K extends 'qty' | 'counted'>(lines: Array<{ variantId: number } & Record<K, number>>, key: K): Array<{ variantId: number } & Record<K, number>> {
+  const out = new Map<number, number>()
+  for (const l of lines) {
+    if (!Number.isInteger(l.variantId) || l.variantId <= 0) continue
+    const n = Number(l[key])
+    if (!Number.isFinite(n) || n < 0) continue
+    out.set(l.variantId, (out.get(l.variantId) ?? 0) + n)
+  }
+  return [...out].map(([variantId, n]) => ({ variantId, [key]: n }) as { variantId: number } & Record<K, number>)
+}
+
+/** HU-508 · valida líneas de recepción o conteo. PURA. */
+export function validateStockLines(lines: unknown, key: 'qty' | 'counted'): string | null {
+  if (!Array.isArray(lines) || !lines.length) return 'no hay productos'
+  if (lines.length > MAX_STOCK_LINES) return `máximo ${MAX_STOCK_LINES} productos por registro`
+  for (const l of lines as Array<Record<string, unknown>>) {
+    if (!Number.isInteger(l?.variantId) || Number(l.variantId) <= 0) return 'producto inválido'
+    const n = Number(l[key])
+    if (!Number.isInteger(n) || n < 0 || n > 100000) return 'cantidad inválida'
+    if (key === 'qty' && n === 0) return 'cantidad inválida'
+  }
+  return null
+}
+
+/**
+ * HU-508 · diferencias de un conteo contra lo esperado en la sede. PURA.
+ * `skipped` = la variante no lleva inventario por sede (no se ajusta).
+ */
+export function countAdjustments(lines: Array<{ variantId: number; counted: number }>, expected: PosExpectedStock[]): Array<{ variantId: number; counted: number; expected: number | null; diff: number; skipped: boolean }> {
+  const exp = new Map(expected.map((e) => [e.variantId, e.expected]))
+  return mergeScanLines(lines, 'counted').map((l) => {
+    const e = exp.get(l.variantId) ?? null
+    if (e === null) return { variantId: l.variantId, counted: l.counted, expected: null, diff: 0, skipped: true }
+    return { variantId: l.variantId, counted: l.counted, expected: e, diff: Math.round((l.counted - e) * 1e6) / 1e6, skipped: false }
+  })
+}
+
+/** HU-502 · cómo se reembolsa en tienda una compra en línea. `original` = la pasarela con que se pagó. */
+export type WebReturnMethod = 'original' | 'store_credit' | 'cash'
+
+/** HU-502 · devolución en tienda de un pedido web: reingresa a la sede de la caja. */
+export interface WebReturnPayload {
+  orderId: number
+  orderNumber: string
+  sessionRef: string
+  operatorId: number
+  supervisorId: number
+  amount: number
+  method: WebReturnMethod
+  reason: string
+  lines: Array<{ variantId: number; qty: number }>
+}
+
+/** HU-502 · pedido web que la caja puede devolver (sin dirección ni correo). */
+export interface PosWebReturnOrder {
+  id: number; orderNumber: string; customerName: string; total: number; shipping: number; refunded: number; createdAt: string
+  status: string; hasCustomer: boolean; methods: WebReturnMethod[]; blocked: string | null
+  lines: Array<{ variantId: number; name: string; qty: number; price: number }>
+}
+
+/**
+ * HU-502 · métodos de reembolso de un pedido web devuelto en tienda. PURA.
+ * - `original`: solo si la pasarela del pedido es la activa y reembolsa por API.
+ * - `store_credit`: si hay cliente registrado y el pedido está en la moneda de la tienda.
+ * - `cash`: solo si NO hay reembolso por pasarela (pago manual, contra entrega o
+ *   pasarela sin API de reembolso): evita pagar dos veces lo que la pasarela devolvería.
+ */
+export function webReturnMethods(o: { gatewayRefund: boolean; customerId: string | null; fxRate?: number | null }): WebReturnMethod[] {
+  const out: WebReturnMethod[] = []
+  if (o.gatewayRefund) out.push('original')
+  if (o.customerId && !o.fxRate) out.push('store_credit')
+  if (!o.gatewayRefund) out.push('cash')
+  return out
+}
+
+/** HU-502 · por qué un pedido web no se puede devolver en la caja (null = sí se puede). PURA. */
+export function webReturnBlocked(o: { channel: string; paymentStatus: string; status: string; total: number; refunded: number }): string | null {
+  if (o.channel === 'pos') return 'es una venta de la caja: búscala por tiquete'
+  if (o.status === 'cancelled') return 'el pedido está cancelado'
+  if (o.paymentStatus === 'refunded') return 'el pedido ya fue reembolsado'
+  if (o.paymentStatus !== 'approved') return 'el pedido no tiene el pago aprobado'
+  if (!(o.total - o.refunded > 0)) return 'no queda saldo por devolver'
+  return null
+}
+
+/**
+ * HU-502 · valor de las unidades devueltas de un pedido web: lo pagado por ellas
+ * prorrateando el descuento, sin el envío (no se devuelve en tienda) y topado a lo
+ * que queda por reembolsar. PURA.
+ */
+export function webReturnCredit(
+  order: { lines: Array<{ variantId: number; qty: number; price: number }>; total: number; shipping: number; refunded: number },
+  returned: Array<{ variantId: number; qty: number }>,
+  decimals = 2,
+): number {
+  return exchangeCredit({ lines: order.lines, total: order.total, tip: Math.max(0, order.shipping), refunded: order.refunded }, returned, decimals)
+}
+
 export interface CashOpenPayload { sessionRef: string; operatorId: number; openingFloat: number }
 export interface CashClosePayload { sessionRef: string; operatorId: number; counted: Partial<Record<TenderMethod, number>>; note?: string; supervisorId?: number | null }
 export interface CashMovementPayload { sessionRef: string; operatorId: number; supervisorId?: number | null; kind: 'in' | 'out'; amount: number; reason: string }
@@ -234,7 +342,7 @@ export interface LayawayPayload {
   note?: string | null
 }
 
-export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'value_void' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open' | 'pickup_deliver'
+export type PosEventType = 'sale' | 'exchange' | 'receivable_payment' | 'layaway' | 'value_void' | 'return' | 'cash_open' | 'cash_close' | 'cash_movement' | 'customer_create' | 'kitchen_ticket' | 'kitchen_status' | 'customer_lookup' | 'drawer_open' | 'pickup_deliver' | 'web_return' | 'stock_receive' | 'stock_count'
 
 export interface PosEvent<T = unknown> {
   eventId: string

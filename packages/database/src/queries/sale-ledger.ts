@@ -168,17 +168,18 @@ export async function applyLedgerSaleForOrder(db: Db, orderNumber: string): Prom
  * E25 · HU-480 · Reposición parcial en el libro (líneas devueltas de una venta),
  * idempotente por `key`. No-op para variantes no enlazadas.
  */
-export async function returnLedgerLinesForOrder(db: Db, orderNumber: string, lines: SaleLine[], key: string): Promise<number> {
+export async function returnLedgerLinesForOrder(db: Db, orderNumber: string, lines: SaleLine[], key: string, opts: { locationId?: number | null; reason?: string } = {}): Promise<number> {
   const order = await loadOrder(db, orderNumber)
   if (!order) return 0
   const consumptions = await resolveVariantConsumptions(db, lines.map((l) => l.variant_id))
   const plan = planSaleMovements(lines, consumptions)
-  const locationId = await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
+  // HU-502 · una compra en línea devuelta en tienda reingresa a la sede de la caja.
+  const locationId = opts.locationId ?? await fulfillmentLocationFor(db, orderNumber, order.pickup_location_id)
   let applied = 0
   for (const m of plan) {
     const res = await appendMovement(db, {
       tenant_id: order.tenant_id, stock_item_id: m.stock_item_id, location_id: locationId, movement_type: 'return', qty: m.qty_base, uom_factor: 1,
-      reason: 'Devolución parcial en caja', ref_type: 'order', ref_id: orderNumber, op_key: `pos-return:${key}:${m.stock_item_id}`,
+      reason: opts.reason ?? 'Devolución parcial en caja', ref_type: 'order', ref_id: orderNumber, op_key: `pos-return:${key}:${m.stock_item_id}`,
     })
     if (res.status === 'applied') applied += 1
   }

@@ -3,9 +3,10 @@
  * E25 · HU-423 / HU-480 / HU-484 · Devoluciones y cambios: desde el historial de
  * esta caja (sin conexión) o buscando el tiquete de cualquier caja (en línea).
  * La devolución de dinero siempre pide supervisor; el cambio se termina en Vender.
+ * HU-502 · también devuelve compras en línea (por número de pedido, en línea).
  */
 import { useState } from 'react'
-import { roundMoney, exchangeCredit } from '@merkiai/database/pos'
+import { roundMoney, exchangeCredit, webReturnCredit, type PosWebReturnOrder, type WebReturnMethod, type WebReturnPayload } from '@merkiai/database/pos'
 import { Modal, usePos } from './ui'
 import { printableFor } from './Sell'
 import { tx, getLocale } from '@/lib/client/i18n'
@@ -19,6 +20,8 @@ export default function Returns() {
   const [q, setQ] = useState('')
   const [sale, setSale] = useState<Sale | null>(null)
   const [busy, setBusy] = useState(false)
+  const [webQ, setWebQ] = useState('')
+  const [web, setWeb] = useState<PosWebReturnOrder | null>(null)
   const local = engine.history.filter((h) => !q.trim() || h.ticket.includes(q.trim().toUpperCase())).slice(0, 50)
 
   const lookup = async () => {
@@ -36,6 +39,20 @@ export default function Returns() {
     setBusy(false)
   }
 
+  const lookupWeb = async () => {
+    const n = webQ.trim().toUpperCase()
+    if (!/^[A-Z0-9-]{3,30}$/.test(n)) return notify(tx("Escribe el número del pedido en línea."), 'error')
+    setBusy(true)
+    try {
+      const r = await engine.request(`/api/pos/web-orders?number=${encodeURIComponent(n)}`)
+      const d = await r.json().catch(() => ({})) as { order?: PosWebReturnOrder; error?: { message?: string } }
+      if (!r.ok || !d.order) notify(d.error?.message ?? tx('No encontramos ese pedido en línea.'), 'error')
+      else if (d.order.blocked) notify(tx('No se puede devolver: {r}.', { r: d.order.blocked }), 'error')
+      else setWeb(d.order)
+    } catch { notify(tx("Las compras en línea se devuelven con conexión."), 'error') }
+    setBusy(false)
+  }
+
   if (!engine.session) return <div className="center" style={{ minHeight: 'auto', width: '100%' }}><div className="card narrow col"><p>{tx("Abre la caja para registrar devoluciones.")}</p><button className="btn primary" onClick={() => goTo('cash')}>{tx("Ir a Caja")}</button></div></div>
 
   return (
@@ -44,6 +61,11 @@ export default function Returns() {
         <div className="row">
           <input className="input" style={{ flex: 1 }} placeholder={tx("Número de tiquete")} aria-label={tx("Número de tiquete")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void lookup() }} />
           <button className="btn primary" disabled={busy} onClick={() => void lookup()}>{tx("Buscar")}</button>
+        </div>
+        <h2 style={{ fontSize: 16, margin: '8px 0 0' }}>{tx("Compra en línea")}</h2>
+        <div className="row">
+          <input className="input" style={{ flex: 1 }} placeholder={tx("Número del pedido en línea")} aria-label={tx("Número del pedido en línea")} value={webQ} onChange={(e) => setWebQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void lookupWeb() }} />
+          <button className="btn" disabled={busy} onClick={() => void lookupWeb()}>{tx("Buscar pedido")}</button>
         </div>
         <h2 style={{ fontSize: 16, margin: '8px 0 0' }}>{tx("Ventas recientes de esta caja")}</h2>
         <div className="list">
@@ -56,6 +78,7 @@ export default function Returns() {
           {!local.length && <p className="muted">{tx("Sin ventas.")}</p>}
         </div>
       </div>
+      {web && <WebReturnModal order={web} onClose={() => setWeb(null)} onDone={() => { setWeb(null); setWebQ(''); ctx.bump() }} />}
       {sale && <ReturnModal sale={sale} onClose={() => setSale(null)} onDone={() => { setSale(null); ctx.bump() }} />}
     </div>
   )
@@ -119,6 +142,61 @@ function ReturnModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
         <button className="btn big" style={{ flex: 1 }} disabled={!(amount > 0)} onClick={() => void submit()}>{tx('Devolver {m}', { m: money(amount) })}</button>
       </div>
       {local && <button className="btn" onClick={() => void devices.printer.print(printableFor(ctx, local, null).gift)}>{tx("Imprimir recibo de regalo")}</button>}
+    </Modal>
+  )
+}
+
+const WEB_METHODS: Record<WebReturnMethod, string> = { original: tx('Medio de pago original'), store_credit: tx('Saldo a favor'), cash: tx('Efectivo') }
+
+/** HU-502 · devolución en tienda de una compra en línea: reingresa a esta sede. */
+function WebReturnModal({ order, onClose, onDone }: { order: PosWebReturnOrder; onClose: () => void; onDone: () => void }) {
+  const { engine, operator, money, decimals, supervisor, sync, notify, devices } = usePos()
+  const [qty, setQty] = useState<Record<number, number>>({})
+  const [method, setMethod] = useState<WebReturnMethod>(order.methods[0] ?? 'cash')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const picked = order.lines.map((l, i) => ({ variantId: l.variantId, qty: qty[i] ?? 0 })).filter((l) => l.qty > 0)
+  const amount = webReturnCredit({ lines: order.lines, total: order.total, shipping: order.shipping, refunded: order.refunded }, picked, decimals)
+  const submit = async () => {
+    if (!(amount > 0)) return setError(tx("Elige los productos a devolver."))
+    if (reason.trim().length < 3) return setError(tx("Escribe el motivo."))
+    const sup = await supervisor(tx('Devolución de {m} del pedido en línea {n}.', { m: money(amount), n: order.orderNumber }))
+    if (!sup) return setError(tx("Devolución no autorizada."))
+    setBusy(true)
+    const session = engine.session!
+    await engine.enqueue<WebReturnPayload>('web_return', {
+      orderId: order.id, orderNumber: order.orderNumber, sessionRef: session.ref, operatorId: operator.id, supervisorId: sup.id,
+      amount, method, reason: reason.trim().slice(0, 200), lines: picked,
+    })
+    if (method === 'cash') { await engine.addMovement({ sessionRef: session.ref, kind: 'out', amount, reason: tx('Devolución pedido {n}', { n: order.orderNumber }), at: new Date().toISOString() }); void devices.drawer.open() }
+    sync(); setBusy(false)
+    notify(method === 'original' ? tx('Devolución registrada: el reembolso de {m} se envía a la pasarela', { m: money(amount) }) : tx('Devolución de {m} registrada', { m: money(amount) }))
+    onDone()
+  }
+  return (
+    <Modal title={tx('Devolver pedido en línea · {n}', { n: order.orderNumber })} onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{tx('{c} · total {t} · disponible {a}', { c: order.customerName, t: money(order.total), a: money(roundMoney(order.total - order.refunded, decimals)) })}</p>
+      {order.shipping > 0 && <p className="muted" style={{ margin: 0 }}>{tx('El envío ({s}) no se devuelve en tienda.', { s: money(order.shipping) })}</p>}
+      <div className="list">
+        {order.lines.map((l, i) => (
+          <div key={i} className="row">
+            <span style={{ flex: 1 }}>{l.name} <span className="muted">· {l.qty} × {money(l.price)}</span></span>
+            <div className="qty">
+              <button onClick={() => setQty({ ...qty, [i]: Math.max(0, (qty[i] ?? 0) - 1) })} aria-label={tx(`Menos ${l.name}`)}>−</button>
+              <span>{qty[i] ?? 0}</span>
+              <button onClick={() => setQty({ ...qty, [i]: Math.min(l.qty, (qty[i] ?? 0) + 1) })} aria-label={tx(`Más ${l.name}`)}>+</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="row" role="radiogroup" aria-label={tx("Cómo se reembolsa")}>
+        {order.methods.map((m) => <button key={m} role="radio" aria-checked={method === m} className={`btn ${method === m ? 'primary' : ''}`} onClick={() => setMethod(m)}>{WEB_METHODS[m]}</button>)}
+      </div>
+      <p className="muted" style={{ margin: 0 }}>{tx("Las unidades vuelven al inventario de esta sede.")}</p>
+      <label className="field">{tx("Motivo")}<input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={busy || !(amount > 0)} onClick={() => void submit()}>{tx('Devolver {m}', { m: money(amount) })}</button>
     </Modal>
   )
 }

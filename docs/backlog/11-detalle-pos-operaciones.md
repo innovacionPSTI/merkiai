@@ -917,11 +917,19 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-3 | Cobro | Si no estaba pagado, se cobra el total (efectivo, datáfono o transferencia), entra al arqueo por su medio, el pago queda aprobado y el inventario sale en ese momento |
 | AC-4 | Otra sede | Un pedido de otra sede no se puede entregar desde esta caja |
 
-### HU-502 — Devolver en tienda compras en línea · E25 · 🔲
+### HU-502 — Devolver en tienda compras en línea · E25
 
 > Como cliente, quiero devolver en la tienda física un producto comprado en línea.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente — reembolso al medio original o saldo a favor; reingreso al stock de la sede
+**Estimación:** M (5 puntos) · **Módulo:** caja → Devoluciones → «Compra en línea» · evento `web_return` · **Estado:** ✅ Hecho (v366)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Buscar | Con conexión, la caja busca el pedido por su número: ve cliente, productos, total, envío y lo ya devuelto (sin dirección ni correo). No se pueden devolver ventas de caja (van por tiquete), pedidos cancelados, sin pago aprobado, ya reembolsados o sin saldo |
+| AC-2 | Valor | Se eligen las unidades; el valor es lo pagado por ellas prorrateando el descuento del pedido, **sin el envío**, y nunca supera lo que queda por reembolsar. El servidor lo recalcula y rechaza si no coincide |
+| AC-3 | Reembolso | **Medio original** (la pasarela del pedido, si es la activa y reembolsa por API; se ejecuta al sincronizar), **saldo a favor** (con cliente registrado y en la moneda de la tienda) o **efectivo** (solo si no hay reembolso por pasarela; sale del arqueo y abre el cajón). Siempre con supervisor |
+| AC-4 | Inventario | Las unidades reingresan al inventario de **la sede de la caja** (libro por sede; las variantes sin inventario por sede suman al stock general) |
+| AC-5 | Trazas | Devolución aprobada en el pedido, reembolso con nota «Devolución en tienda · POS», reverso proporcional de puntos y auditoría `order.returned_in_store`. Idempotente por evento (un reintento no repone dos veces) |
 
 ### HU-503 — Pedir a otra sede (pasillo infinito) · E25 (toca E18) · 🔲
 
@@ -963,11 +971,18 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-1 | Correo | Campo de correo (precargado con el del cliente) y «Enviar por correo»: el servidor envía la plantilla editable «Recibo de compra en tienda» y lo registra en el log de correos. Máx. 60 envíos por hora por caja |
 | AC-2 | WhatsApp | Campo de celular (precargado) y «Enviar por WhatsApp»: abre WhatsApp con el recibo; con 10 dígitos en tienda COP antepone 57. No usa proveedor ni guarda nada |
 
-### HU-508 — Recepción de mercancía y conteos desde la caja · E25 (toca E18) · 🔲
+### HU-508 — Recepción de mercancía y conteos desde la caja · E25 (toca E18)
 
 > Como encargado de sede, quiero registrar llegadas de mercancía y conteos cíclicos con el lector de la caja.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** M (5 puntos) · **Módulo:** caja → pestaña «Inventario» · eventos `stock_receive` y `stock_count` · **Estado:** ✅ Hecho (v366)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Escanear | Mismo buscador, lector (teclado o cámara) y catálogo que Vender; cada lectura suma 1 y la cantidad se puede editar. Máx. 300 productos por registro |
+| AC-2 | Recibir | «Recibir mercancía» con proveedor o factura opcional y supervisor: entrada `purchase` al libro **en la sede de la caja** (idempotente por evento e ítem); variantes sin inventario por sede suman al stock general; las de receta «al vender» no se reciben como terminado. Funciona sin conexión (evento en cola) |
+| AC-3 | Contar | «Conteo cíclico»: con conexión se revisan las diferencias contra lo esperado en la sede; al registrar (con supervisor) el servidor recalcula con el saldo de ese momento y anexa un ajuste `adjustment` por la diferencia. Las variantes sin inventario por sede se informan y no se ajustan |
+| AC-4 | Trazas | Movimientos con referencia `pos_receipt` / `pos_count` (visibles en el kardex) y auditoría `pos.stock_receive` / `pos.stock_count` con supervisor, diferencias y omitidos |
 
 ### HU-509 — Etiquetas con código de barras · E25
 

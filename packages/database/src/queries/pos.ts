@@ -20,7 +20,10 @@ import { listPriceLists, getPriceListItems, selectApplicableLists, resolveEffect
 import { getTaxSetup, getVariantTaxClasses, computeOrderTaxes } from './taxes'
 import { computeTax } from './market-pricing'
 import { createReturn, setReturnStatus } from './returns'
-import { registerRefund, completeRefund } from './refunds'
+import { registerRefund, completeRefund, getOrderRefund, executeGatewayRefund } from './refunds'
+import { resolveActivePayment } from '../providers/payment/resolve'
+import { gatewayFromInstance } from '../providers/payment'
+import type { PaymentGateway } from '../providers/payment/types'
 import { logAudit } from './audit'
 import { objectsToCsv } from '../lib/product-import'
 import { createReceivableDocument, registerPayment } from './receivables'
@@ -34,8 +37,8 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
-  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
   type OperatorRole, type PosAlert, type PosCoupon, type PosLoyalty, type PosSettings, type PosReportRow, type PosModifierGroup,
@@ -1081,6 +1084,201 @@ async function handleReturn(ctx: SyncCtx, ev: PosEvent<ReturnPayload>): Promise<
   return { orderNumber: o.order_number, returnId: ret.id ?? null, restocked: full }
 }
 
+// ── HU-502 · devolver en tienda compras en línea ────────────────────────────
+
+const WEB_RETURN_COLS = 'id, order_number, customer_name, customer_id, total, shipping_cost, refunded_amount, currency, fx_rate, payment_status, payment_method, payment_id, status, channel, created_at, items'
+type WebReturnRow = { id: number; order_number: string; customer_name: string; customer_id: string | null; total: number; shipping_cost: number | null; refunded_amount: number | null; currency: string | null; fx_rate: number | null; payment_status: string; payment_method: string | null; payment_id: string | null; status: string; channel: string; created_at: string; items: Array<{ variant_id: number; product_name?: string; variant_label?: string; qty: number; price: number }> | null }
+
+/** Pasarela del pedido si es la activa de la tienda y reembolsa por API. */
+async function webOrderGateway(db: Db, tenantId: string, paymentMethod: string | null): Promise<PaymentGateway | null> {
+  if (!paymentMethod || paymentMethod === 'manual') return null
+  const active = await resolveActivePayment(db, tenantId).catch(() => null)
+  if (!active || active.provider !== paymentMethod) return null
+  try { const g = gatewayFromInstance(active.provider, active.credentials, active.settings); return g.refund ? g : null } catch { return null }
+}
+
+async function loadWebReturn(db: Db, tenantId: string, by: { id?: number; orderNumber?: string }): Promise<{ row: WebReturnRow; view: PosWebReturnOrder; gateway: PaymentGateway | null } | null> {
+  let q = t(db).from('orders').select(WEB_RETURN_COLS).eq('tenant_id', tenantId)
+  q = by.id ? q.eq('id', by.id) : q.eq('order_number', (by.orderNumber ?? '').trim().toUpperCase())
+  const { data } = await q.maybeSingle()
+  const row = data as WebReturnRow | null
+  if (!row || row.channel === 'pos') return null
+  const gateway = await webOrderGateway(db, tenantId, row.payment_method)
+  const refunded = Number(row.refunded_amount ?? 0)
+  const view: PosWebReturnOrder = {
+    id: row.id, orderNumber: row.order_number, customerName: row.customer_name, total: Number(row.total), shipping: Number(row.shipping_cost ?? 0), refunded,
+    createdAt: row.created_at, status: row.status, hasCustomer: !!row.customer_id,
+    methods: webReturnMethods({ gatewayRefund: !!gateway, customerId: row.customer_id, fxRate: row.fx_rate }),
+    blocked: webReturnBlocked({ channel: row.channel, paymentStatus: row.payment_status, status: row.status, total: Number(row.total), refunded }),
+    lines: (row.items ?? []).filter((i) => i.variant_id && i.qty > 0).map((i) => ({ variantId: i.variant_id, name: [i.product_name, i.variant_label].filter(Boolean).join(' · '), qty: Number(i.qty), price: Number(i.price) })),
+  }
+  return { row, view, gateway }
+}
+
+/** HU-502 · busca un pedido web por número para devolverlo en la caja (en línea; sin dirección ni correo). */
+export async function findWebOrderForReturn(db: Db, device: AuthedDevice, orderNumber: string): Promise<PosWebReturnOrder | null> {
+  const r = await loadWebReturn(db, device.tenantId, { orderNumber })
+  return r?.view ?? null
+}
+
+/**
+ * HU-502 · devolución en tienda de una compra en línea. Supervisor obligatorio;
+ * el servidor recalcula el valor (sin envío), reingresa las unidades a la sede de
+ * la caja y reembolsa por la pasarela, saldo a favor o efectivo (si no hay
+ * reembolso por pasarela). Idempotente por eventId.
+ */
+async function handleWebReturn(ctx: SyncCtx, ev: PosEvent<WebReturnPayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const tenantId = device.tenantId
+  const p = ev.payload
+  const supervisor = await operatorById(ctx, p?.supervisorId)
+  if (supervisor?.role !== 'supervisor') reject('la devolución requiere autorización de un supervisor')
+  if (!p.reason || p.reason.trim().length < 3) reject('falta el motivo')
+  if (!Array.isArray(p.lines) || !p.lines.some((l) => l.qty > 0)) reject('elige las unidades devueltas')
+  const session = await sessionByRef(ctx, p.sessionRef)
+  if (!session) reject('sesión de caja desconocida')
+  const found = await loadWebReturn(db, tenantId, { id: p.orderId })
+  if (!found) reject('pedido no encontrado')
+  const { row, view, gateway } = found!
+
+  const note = `POS ${device.prefix} · evento ${ev.eventId}`
+  // Reintento tras un fallo parcial: la devolución ya existe → no repone de nuevo; el reembolso es idempotente por clave.
+  const { data: prevRet } = await t(db).from('order_returns').select('id').eq('tenant_id', tenantId).eq('order_id', row.id).eq('note', note).maybeSingle()
+  let returnId = (prevRet as { id: number } | null)?.id ?? null
+  let amount = p.amount
+  if (!returnId) {
+    if (view.blocked) reject(view.blocked)
+    if (!view.methods.includes(p.method)) reject('ese medio de reembolso no está disponible para este pedido')
+    const decimals = currencyDecimals(String(row.currency ?? 'COP'))
+    amount = webReturnCredit({ lines: view.lines, total: view.total, shipping: view.shipping, refunded: view.refunded }, p.lines, decimals)
+    if (!(amount > 0)) reject('no queda saldo por devolver')
+    if (Math.abs(amount - p.amount) > 1 / 10 ** decimals) reject(`el valor de la devolución no coincide (servidor: ${amount})`)
+    const ret = await createReturn(db, { order_id: row.id, order_number: row.order_number, reason: `En tienda · ${p.reason}`.slice(0, 200), note }, tenantId)
+    if (!ret.ok || !ret.id) throw new Error('no se pudo registrar la devolución')
+    returnId = ret.id
+    const lines = p.lines.map((l) => ({ variant_id: l.variantId, qty: Math.min(Math.max(0, l.qty), view.lines.find((x) => x.variantId === l.variantId)?.qty ?? 0) })).filter((l) => l.qty > 0)
+    await restoreStockForLines(row.order_number, lines, ev.eventId, { locationId: device.locationId, reason: `Devolución en tienda (caja ${device.prefix})` }).catch(() => undefined)
+    await setReturnStatus(db, returnId, 'approved', { restocked: true })
+  }
+
+  const method = p.method === 'original' ? 'gateway' : p.method === 'store_credit' ? 'store_credit' : 'manual'
+  const reg = await registerRefund(db, { tenantId, orderId: row.id, amount, method, idempotencyKey: `pos-${ev.eventId}`, returnId, reason: p.reason, note: `Devolución en tienda · POS ${device.prefix}`, actor: ctx.actor })
+  if ('reason' in reg) reject(reg.reason === 'amount' ? 'el monto supera lo disponible para devolver' : reg.reason === 'no_customer' ? 'el pedido no tiene cliente para saldo a favor' : 'no se pudo registrar el reembolso')
+  let refundStatus: string = 'id' in reg ? reg.status : 'pending'
+  if ('id' in reg && method === 'manual' && reg.status === 'pending') { await completeRefund(db, { tenantId, refundId: reg.id, status: 'succeeded', provider: 'pos_efectivo' }); refundStatus = 'succeeded' }
+  if ('id' in reg && method === 'gateway' && !reg.duplicate && gateway && row.payment_id) {
+    const refund = await getOrderRefund(db, tenantId, reg.id)
+    if (refund) refundStatus = (await executeGatewayRefund(db, tenantId, refund, row.payment_id, gateway).catch(() => ({ status: 'pending' }))).status
+  }
+  if (p.method === 'cash') {
+    const { error } = await t(db).from('cash_movements').insert({ tenant_id: tenantId, session_id: session!.id, client_ref: ev.eventId, kind: 'out', amount, reason: `Devolución pedido web ${row.order_number}`, operator_id: p.operatorId, created_at: ev.occurredAt })
+    if (error && !String(error.message ?? '').includes('duplicate')) throw new Error(error.message)
+  }
+  if (row.customer_id) await reversePosPoints(db, tenantId, { id: row.id, order_number: row.order_number, total: Number(row.total), customer_id: row.customer_id }, amount, ev.eventId).catch(() => undefined)
+  await logAudit(db, { tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'order.returned_in_store', entity: 'order', entityId: row.order_number, summary: `Devolución en tienda de ${row.order_number} por ${amount} (${p.method}) en caja ${device.prefix}`, metadata: { amount, method: p.method, refundStatus, supervisorId: p.supervisorId, locationId: device.locationId } }).catch(() => undefined)
+  return { orderNumber: row.order_number, returnId, amount, refundStatus }
+}
+
+// ── HU-508 · recepción de mercancía y conteos desde la caja ─────────────────
+
+/** Ítem de inventario terminado (1:1) de cada variante; las de receta «al vender» y las no enlazadas quedan fuera. */
+async function finishedItemsOf(db: Db, variantIds: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>()
+  for (const c of await resolveVariantConsumptions(db, variantIds)) if (c.finished_stock_item_id != null && !c.components?.length) out.set(c.variant_id, c.finished_stock_item_id)
+  return out
+}
+
+/** HU-508 · lo que el sistema espera en la sede de la caja (null = sin inventario por sede). */
+export async function posExpectedStock(db: Db, device: AuthedDevice, variantIds: number[]): Promise<PosExpectedStock[]> {
+  const ids = [...new Set(variantIds.filter((v) => Number.isInteger(v) && v > 0))].slice(0, MAX_STOCK_LINES)
+  if (!ids.length) return []
+  const items = await finishedItemsOf(db, ids)
+  const sids = [...new Set(items.values())]
+  const { data } = sids.length ? await t(db).from('stock_item_available').select('stock_item_id, location_id, available').in('stock_item_id', sids).eq('location_id', device.locationId) : { data: [] }
+  const avail = new Map<number, number>()
+  for (const r of (data ?? []) as Array<{ stock_item_id: number; available: number | string | null }>) avail.set(r.stock_item_id, (avail.get(r.stock_item_id) ?? 0) + Number(r.available ?? 0))
+  return ids.map((variantId) => { const sid = items.get(variantId); return { variantId, expected: sid == null ? null : (avail.get(sid) ?? 0) } })
+}
+
+async function requireSupervisor(ctx: SyncCtx, operatorId: number, supervisorId: number, what: string): Promise<{ id: number; name: string }> {
+  if (!(await operatorById(ctx, operatorId))) reject('cajero desconocido')
+  const sup = await operatorById(ctx, supervisorId)
+  if (sup?.role !== 'supervisor') reject(`${what} requiere autorización de un supervisor`)
+  return sup!
+}
+
+/**
+ * HU-508 · llegada de mercancía a la sede de la caja. Variantes con inventario
+ * por sede → entrada `purchase` al libro en esta sede (idempotente por evento e
+ * ítem); sin enlace al libro → suma al stock general de la variante; las de
+ * receta «al vender» no se reciben como terminado.
+ */
+async function handleStockReceive(ctx: SyncCtx, ev: PosEvent<StockReceivePayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const p = ev.payload
+  const bad = validateStockLines(p?.lines, 'qty')
+  if (bad) reject(bad)
+  const sup = await requireSupervisor(ctx, p.operatorId, p.supervisorId, 'la recepción')
+  const lines = mergeScanLines(p.lines, 'qty')
+  const reference = typeof p.reference === 'string' ? p.reference.trim().slice(0, 80) : ''
+  const items = await finishedItemsOf(db, lines.map((l) => l.variantId))
+  const linked = await resolveVariantConsumptions(db, lines.map((l) => l.variantId))
+  const recipe = new Set(linked.filter((c) => c.components?.length).map((c) => c.variant_id))
+  const { data: known } = await t(db).from('product_variants').select('id').in('id', lines.map((l) => l.variantId))
+  const exists = new Set(((known ?? []) as Array<{ id: number }>).map((r) => r.id))
+  let ledger = 0, legacy = 0
+  const skipped: number[] = []
+  for (const l of lines) {
+    if (!exists.has(l.variantId) || recipe.has(l.variantId)) { skipped.push(l.variantId); continue }
+    const sid = items.get(l.variantId)
+    if (sid != null) {
+      const r = await appendMovement(db, {
+        tenant_id: device.tenantId, stock_item_id: sid, location_id: device.locationId, movement_type: 'purchase', qty: l.qty, uom_factor: 1,
+        reason: `Recepción en caja ${device.prefix}${reference ? ` · ${reference}` : ''}`.slice(0, 200), ref_type: 'pos_receipt', ref_id: ev.eventId, op_key: `pos-receive:${ev.eventId}:${sid}`,
+      })
+      if (r.status === 'applied') ledger += 1
+    } else {
+      await t(db).rpc('restore_variant_stock', { p_variant_id: l.variantId, p_qty: l.qty })
+      legacy += 1
+    }
+  }
+  const units = lines.filter((l) => !skipped.includes(l.variantId)).reduce((n, l) => n + l.qty, 0)
+  await logAudit(db, { tenantId: device.tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'pos.stock_receive', entity: 'location', entityId: device.locationId, summary: `Recepción de ${units} unidad(es) en caja ${device.prefix}${reference ? ` (${reference})` : ''}`, metadata: { eventId: ev.eventId, reference, ledger, legacy, skipped, supervisor: sup.name, operatorId: p.operatorId } }).catch(() => undefined)
+  return { units, ledger, legacy, skipped }
+}
+
+/**
+ * HU-508 · conteo cíclico en la sede de la caja: compara lo contado con lo que
+ * el libro espera EN ESE MOMENTO y anexa un ajuste por la diferencia
+ * (idempotente por evento e ítem). Las variantes sin inventario por sede se
+ * informan y no se ajustan.
+ */
+async function handleStockCount(ctx: SyncCtx, ev: PosEvent<StockCountPayload>): Promise<Record<string, unknown>> {
+  const { db, device } = ctx
+  const p = ev.payload
+  const bad = validateStockLines(p?.lines, 'counted')
+  if (bad) reject(bad)
+  const sup = await requireSupervisor(ctx, p.operatorId, p.supervisorId, 'el conteo')
+  const lines = mergeScanLines(p.lines, 'counted')
+  const expected = await posExpectedStock(db, device, lines.map((l) => l.variantId))
+  const adj = countAdjustments(lines, expected)
+  const items = await finishedItemsOf(db, lines.map((l) => l.variantId))
+  const note = typeof p.note === 'string' ? p.note.trim().slice(0, 120) : ''
+  let adjusted = 0
+  for (const a of adj) {
+    const sid = items.get(a.variantId)
+    if (a.skipped || !a.diff || sid == null) continue
+    const r = await appendMovement(db, {
+      tenant_id: device.tenantId, stock_item_id: sid, location_id: device.locationId, movement_type: 'adjustment', direction: a.diff > 0 ? 'in' : 'out', qty: Math.abs(a.diff), uom_factor: 1,
+      reason: `Conteo cíclico en caja ${device.prefix} (esperado ${a.expected}, contado ${a.counted})${note ? ` · ${note}` : ''}`.slice(0, 200), ref_type: 'pos_count', ref_id: ev.eventId, op_key: `pos-count:${ev.eventId}:${sid}`,
+    }, { allowNegative: true })
+    if (r.status === 'applied') adjusted += 1
+  }
+  const diffs = adj.filter((a) => !a.skipped && a.diff !== 0)
+  await logAudit(db, { tenantId: device.tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'pos.stock_count', entity: 'location', entityId: device.locationId, summary: `Conteo de ${adj.length} producto(s) en caja ${device.prefix}: ${diffs.length} con diferencia`, metadata: { eventId: ev.eventId, note, adjustments: diffs, skipped: adj.filter((a) => a.skipped).map((a) => a.variantId), supervisor: sup.name, operatorId: p.operatorId } }).catch(() => undefined)
+  return { counted: adj.length, adjusted, differences: diffs.map((d) => ({ variantId: d.variantId, expected: d.expected, counted: d.counted, diff: d.diff })), skipped: adj.filter((a) => a.skipped).map((a) => a.variantId) }
+}
+
 /** HU-500 · reverso parcial de puntos por devolución (idempotente por evento). */
 async function reversePosPoints(db: Db, tenantId: string, o: { id: number; order_number: string; total: number; customer_id: string | null }, amount: number, eventId: string): Promise<void> {
   const { data: rows } = await t(db).from('loyalty_ledger').select('delta, reason, note').eq('tenant_id', tenantId).eq('order_id', o.id)
@@ -1201,6 +1399,9 @@ async function handleEvent(ctx: SyncCtx, ev: PosEvent): Promise<Record<string, u
     case 'layaway': return handleLayaway(ctx, ev as PosEvent<LayawayPayload>)
     case 'value_void': return handleValueVoid(ctx, ev as PosEvent<ValueVoidPayload>)
     case 'return': return handleReturn(ctx, ev as PosEvent<ReturnPayload>)
+    case 'web_return': return handleWebReturn(ctx, ev as PosEvent<WebReturnPayload>)
+    case 'stock_receive': return handleStockReceive(ctx, ev as PosEvent<StockReceivePayload>)
+    case 'stock_count': return handleStockCount(ctx, ev as PosEvent<StockCountPayload>)
     case 'cash_open': {
       const p = ev.payload as CashOpenPayload
       if (!(await operatorById(ctx, p.operatorId))) reject('cajero desconocido')
