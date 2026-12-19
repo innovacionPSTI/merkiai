@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
-  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel,
-  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup, type WeightUnit,
+  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel, aisleSources, validateAisle,
+  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup, type WeightUnit, type AisleOrder,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
@@ -68,6 +68,8 @@ interface FinalizeInput {
   lines: CartLine[]; discount: number; tip: number; tenders: SaleTender[]; customer: PosCustomer | null; tableLabel?: string | null
   /** HU-480 · cambio: crédito del tiquete original y qué hacer con el saldo que sobre. */
   exchange?: { draft: ExchangeDraft; leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null }
+  /** HU-503 · pedido a otra sede. */
+  aisle?: AisleOrder | null
 }
 
 /** Registra la venta (o el cambio): valida, autoriza, numera, encola, imprime. */
@@ -108,7 +110,11 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
     supervisor = await ctx.supervisor(why)
     if (!supervisor) return { ok: false, message: tx('Operación no autorizada.') }
   }
-  const payload: SalePayload = { ...draft, ticket: await engine.nextTicket(), supervisorId: supervisor?.id ?? (reasons.length ? operator.id : null) }
+  if (input.aisle) {
+    const bad = validateAisle(input.aisle, { deviceLocationId: replica.config.locationId, hasCustomer: !!input.customer, hasCredit: creditPart > 0 })
+    if (bad) return { ok: false, message: tx('No se puede registrar: {r}.', { r: tx(bad) }) }
+  }
+  const payload: SalePayload = { ...draft, ticket: await engine.nextTicket(), supervisorId: supervisor?.id ?? (reasons.length ? operator.id : null), ...(input.aisle ? { aisle: input.aisle } : {}) }
   const totals = computeSaleTotals(lines, payload.discount, payload.tip, payload.tenders, ctx.decimals)
   const eventId = uuid()
   let occurredAt: string
@@ -136,6 +142,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   if (creditPart > 0 && input.customer) await engine.adjustCustomerDebt(ctx.keys, input.customer.id, creditPart)
   const print = printableFor(ctx, sale, input.customer?.name ?? null)
   print.meta = { ticket: sale.ticket, customerName: input.customer?.name ?? null, email: input.customer?.email ?? null, phone: input.customer?.phone ?? null }
+  if (input.aisle) print.receipt.push(input.aisle.method === 'pickup' ? tx('Pedido a otra sede · retiro en esta tienda cuando llegue') : tx('Pedido a otra sede · envío a domicilio'))
   if (settle && settle.leftover > 0) print.receipt.push(tx(`Saldo a favor (${input.exchange!.leftoverMethod === 'store_credit' ? 'saldo en la tienda' : input.exchange!.leftoverMethod === 'card_terminal' ? 'datáfono' : 'efectivo'}): ${ctx.money(settle.leftover)}`))
   if (input.exchange) print.receipt.push(tx(`Cambio del tiquete ${input.exchange.draft.originalTicket}`))
   const cashOut = payload.tenders.some((t) => t.method === 'cash') || (!!settle && settle.leftover > 0 && input.exchange?.leftoverMethod === 'cash')
@@ -708,6 +715,9 @@ export default function Sell() {
   const [layaway, setLayaway] = useState(false)
   const [coupon, setCoupon] = useState<PosCoupon | null>(null)
   const [history, setHistory] = useState(false)
+  // HU-503 · pedido a otra sede (pasillo infinito).
+  const [aisle, setAisle] = useState<(AisleOrder & { sourceName: string }) | null>(null)
+  const [aisleOpen, setAisleOpen] = useState(false)
   const creditOn = !!engine.replica?.config.credit
   const loyalty = engine.replica?.config.loyalty ?? null
   // HU-499 · promociones y cupón (los cambios de un cambio/devolución no los llevan).
@@ -721,10 +731,10 @@ export default function Sell() {
     const v = raw.endsWith('%') ? Math.round(totals.subtotal * num(raw) / 100) : num(raw)
     setDiscount(Math.max(0, Math.min(v, manualMax)))
   }
-  const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null); setCoupon(null); setMobileCart(false) }
+  const clear = () => { setLines([]); setDiscount(0); setDiscountInput(''); setCustomer(null); setCoupon(null); setMobileCart(false); setAisle(null) }
   const done = (p: Printable) => { setPaying(false); setPrint(p); clear(); ctx.bump() }
   const finish = async (tenders: SaleTender[], leftoverMethod: 'cash' | 'card_terminal' | 'store_credit' | null = null) => {
-    const r = await finalizeSale(ctx, { lines, discount: manual, benefits, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}) })
+    const r = await finalizeSale(ctx, { lines, discount: manual, benefits, tip: 0, tenders, customer, ...(exchange ? { exchange: { draft: exchange, leftoverMethod } } : {}), ...(aisle && !exchange ? { aisle: { sourceLocationId: aisle.sourceLocationId, method: aisle.method, address: aisle.address ?? null, phone: aisle.phone ?? null } } : {}) })
     if (!r.ok) return r.message
     // HU-513 · la pantalla del cliente muestra el total y el vuelto.
     const cfg = engine.replica?.config
@@ -773,6 +783,15 @@ export default function Sell() {
         </div>
         <SalespersonSelect />
         <CartLines lines={lines} onChange={setLines} />
+        {aisle && (
+          <div className="row" role="status" style={{ padding: 10, background: 'var(--card)', borderTop: '1px solid var(--line)' }}>
+            <span style={{ flex: 1 }}>{tx('📦 Pedido a otra sede: despacha {s} · {m}', { s: aisle.sourceName, m: aisle.method === 'pickup' ? tx('retiro en esta tienda') : tx('envío a domicilio') })}</span>
+            <button className="btn" onClick={() => setAisle(null)}>{tx('Quitar')}</button>
+          </div>
+        )}
+        {!aisle && !exchange && lines.some((l) => l.stock !== null && l.qty > Math.max(0, l.stock)) && (
+          <button className="btn block" style={{ margin: '0 10px' }} onClick={() => (customer ? setAisleOpen(true) : (ctx.notify(tx('Elige el cliente para pedir a otra sede.'), 'error'), setPicking(true)))}>{tx('📦 Pedir a otra sede')}</button>
+        )}
         <div className="totals">
           <div className="line"><span>{tx("Subtotal")}</span><span>{money(totals.subtotal)}</span></div>
           <div className="row">
@@ -791,6 +810,7 @@ export default function Sell() {
           )}
         </div>
       </aside>
+      {aisleOpen && customer && <AisleModal lines={lines} customer={customer} onClose={() => setAisleOpen(false)} onDone={(a) => { setAisle(a); setAisleOpen(false) }} />}
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setCustomer(c); setPicking(false) }} />}
       {paying && (!settle || settle.due > 0) && (
         <PayModal total={settle ? settle.due : totals.total} title={settle ? tx(`Cobrar diferencia ${money(settle.due)}`) : undefined}
@@ -852,6 +872,68 @@ function WeightModal({ item, onClose, onDone }: { item: PosCatalogItem; onClose:
       {w && <p style={{ margin: 0 }}><strong>{qtyLabel(w, unit)}</strong> · {money(Math.round(w * item.price * 10 ** decimals) / 10 ** decimals)}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary big" disabled={!w} onClick={() => w && onDone(w)}>{tx('Agregar')}</button>
+    </Modal>
+  )
+}
+
+/**
+ * HU-503 · pedir a otra sede: consulta (en línea) qué sedes tienen todo el
+ * carrito, elige cómo lo recibe el cliente y lo deja listo para cobrar aquí.
+ */
+function AisleModal({ lines, customer, onClose, onDone }: { lines: CartLine[]; customer: PosCustomer; onClose: () => void; onDone: (a: AisleOrder & { sourceName: string }) => void }) {
+  const { engine } = usePos()
+  const [sources, setSources] = useState<ReturnType<typeof aisleSources> | null>(null)
+  const [error, setError] = useState('')
+  const [source, setSource] = useState<number | null>(null)
+  const [method, setMethod] = useState<'pickup' | 'shipping'>('pickup')
+  const [address, setAddress] = useState('')
+  const [city, setCity] = useState('')
+  const [department, setDepartment] = useState('')
+  const [phone, setPhone] = useState(customer.phone ?? '')
+  const here = engine.replica?.config.locationId ?? 0
+  useEffect(() => {
+    const ids = [...new Set(lines.map((l) => l.variantId))].join(',')
+    void engine.request(`/api/pos/stock?variants=${ids}`).then((r) => r.json()).then((d: { stock?: Array<{ variantId: number; byLocation: Array<{ locationId: number; name: string; available: number }> }> }) => {
+      const list = aisleSources(lines, d.stock ?? [], here)
+      setSources(list)
+      const first = list.find((x) => x.covers)
+      if (first) setSource(first.locationId)
+    }).catch(() => setError(tx('Pedir a otra sede necesita conexión.')))
+  }, [engine, lines, here])
+  const chosen = sources?.find((x) => x.locationId === source) ?? null
+  const draft: AisleOrder = { sourceLocationId: source ?? 0, method, ...(method === 'shipping' ? { address: { address, city, department }, phone } : { phone: phone || null }) }
+  const bad = source ? validateAisle(draft, { deviceLocationId: here, hasCustomer: true }) : tx('Elige la sede que despacha.')
+  return (
+    <Modal title={tx('Pedir a otra sede')} onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{tx('Se cobra aquí y la otra sede lo despacha. Cliente: {c}', { c: customer.name ?? tx('sin nombre') })}</p>
+      {!sources && !error && <p className="muted">{tx('Consultando existencias…')}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {sources && !sources.length && <p className="muted">{tx('Ninguna otra sede tiene estos productos.')}</p>}
+      {sources && sources.length > 0 && (
+        <div className="list" role="radiogroup" aria-label={tx('Sede que despacha')}>
+          {sources.map((x) => (
+            <button key={x.locationId} role="radio" aria-checked={source === x.locationId} disabled={!x.covers} className={`btn ${source === x.locationId ? 'primary' : ''}`} style={{ textAlign: 'left' }} onClick={() => setSource(x.locationId)}>
+              {x.name} <span className="muted">· {x.covers ? tx('tiene todo') : tx('le faltan {n}', { n: x.short })}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row" role="radiogroup" aria-label={tx('Cómo lo recibe')}>
+        <button role="radio" aria-checked={method === 'pickup'} className={`btn ${method === 'pickup' ? 'primary' : ''}`} onClick={() => setMethod('pickup')}>{tx('Retira en esta tienda')}</button>
+        <button role="radio" aria-checked={method === 'shipping'} className={`btn ${method === 'shipping' ? 'primary' : ''}`} onClick={() => setMethod('shipping')}>{tx('Envío a domicilio')}</button>
+      </div>
+      {method === 'shipping' && (
+        <>
+          <label className="field">{tx('Dirección')}<input className="input" maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} /></label>
+          <div className="row">
+            <label className="field" style={{ flex: 1 }}>{tx('Ciudad')}<input className="input" maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} /></label>
+            <label className="field" style={{ flex: 1 }}>{tx('Departamento')}<input className="input" maxLength={80} value={department} onChange={(e) => setDepartment(e.target.value)} /></label>
+          </div>
+        </>
+      )}
+      <label className="field">{tx('Teléfono de contacto')}<input className="input" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+      {bad && source && <p className="muted" role="status" style={{ margin: 0 }}>{tx(bad)}</p>}
+      <button className="btn primary big" disabled={!!bad || !chosen?.covers} onClick={() => chosen && onDone({ ...draft, sourceName: chosen.name })}>{tx('Usar esta sede')}</button>
     </Modal>
   )
 }

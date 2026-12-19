@@ -37,7 +37,7 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -587,6 +587,10 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   const creditAmount = roundMoney(p.tenders.filter((x) => x.method === 'credit').reduce((n, x) => n + x.amount, 0), decimals)
   if (creditAmount > 0 && !ctx.credit) reject('el plan no incluye ventas a crédito')
   if (creditAmount > 0 && !p.customerId) reject('la venta a crédito requiere un cliente')
+  // HU-503 · pedido a otra sede: cliente obligatorio, otra sede activa y con existencias.
+  const aisle = p.aisle ?? null
+  const aisleBad = validateAisle(aisle, { deviceLocationId: device.locationId, hasCustomer: !!p.customerId, hasCredit: creditAmount > 0 })
+  if (aisleBad) reject(aisleBad)
 
   const { data: existing } = await t(db).from('orders').select('id, order_number').eq('tenant_id', tenantId).eq('client_ref', ev.eventId).maybeSingle()
   if (existing) {
@@ -656,6 +660,15 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
 
   const customer = await resolveCustomerId(ctx, p.customerId)
   if (creditAmount > 0 && !customer) reject('cliente de la venta a crédito no encontrado')
+  let source: { id: number; name: string } | null = null
+  if (aisle) {
+    if (!customer) reject('cliente del pedido a otra sede no encontrado')
+    const { data: srcLoc } = await t(db).from('locations').select('id, name, active').eq('tenant_id', tenantId).eq('id', aisle.sourceLocationId).maybeSingle()
+    if (!srcLoc || (srcLoc as { active?: boolean }).active === false) reject('la sede que despacha no existe o está inactiva')
+    source = srcLoc as { id: number; name: string }
+    const short = await aisleShortage(db, tenantId, p.lines, aisle.sourceLocationId)
+    if (short.length) reject(`la sede ${source!.name} ya no tiene existencias suficientes`)
+  }
   if (creditAmount > 0) {
     const { data: party } = await t(db).from('customers').select('credit_limit').eq('id', customer!.id).maybeSingle()
     const { data: bal } = await t(db).from('receivable_party_balances').select('balance').eq('party_id', customer!.id).maybeSingle()
@@ -681,7 +694,16 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     items, subtotal: totals.subtotal, shipping_cost: 0, discount: totals.discount, total: roundMoney(tax.total + totals.tip, decimals), tip_amount: totals.tip,
     currency, tax_amount: tax.tax, ...(breakdown ? { tax_breakdown: breakdown } : {}),
     payment_method: 'manual', payment_status: 'approved', status: 'delivered', fulfillment_method: 'pickup', fulfillment_location_id: device.locationId,
-    pickup_location_id: device.locationId, billing: p.billing ?? null, table_label: p.tableLabel?.slice(0, 20) ?? null, pos_flags: flags,
+    pickup_location_id: device.locationId,
+    // HU-503 · sale de otra sede: queda por despachar (envío) o por retirar en esta sede.
+    ...(aisle ? {
+      status: 'processing', fulfillment_method: aisle.method, fulfillment_location_id: aisle.sourceLocationId, fulfillment_routing: 'pos_aisle',
+      pickup_location_id: aisle.method === 'pickup' ? device.locationId : null,
+      ...(aisle.method === 'shipping' && aisle.address ? { shipping_addr: { address: aisle.address.address.trim().slice(0, 200), city: aisle.address.city.trim().slice(0, 80), department: (aisle.address.department ?? '').trim().slice(0, 80), ...(aisle.address.notes ? { notes: aisle.address.notes.trim().slice(0, 200) } : {}) } } : {}),
+      customer_phone: (aisle.phone ?? '').trim().slice(0, 20) || customer?.phone || null,
+      notes: `Pedido a otra sede desde la caja ${device.prefix} (despacha ${source?.name ?? ''})`.slice(0, 300),
+    } : {}),
+    billing: p.billing ?? null, table_label: p.tableLabel?.slice(0, 20) ?? null, pos_flags: flags,
     created_at: ev.occurredAt, ...discountFields(p, totals.discount, decimals),
   }
   let { data: order, error } = await insertOrder(row)
@@ -711,7 +733,7 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
     for (const m of l.modifiers ?? []) {
       const row = modRows.find((r) => r.id === m.id)
       if (!row?.consume_stock_item_id || !row.consume_qty) continue
-      await appendMovement(db, { tenant_id: tenantId, stock_item_id: row.consume_stock_item_id, location_id: device.locationId, movement_type: 'sale', qty: Number(row.consume_qty) * l.qty, uom_factor: 1, reason: `Modificador ${m.name}`, ref_type: 'order', ref_id: o.order_number, op_key: `pos-mod:${ev.eventId}:${i}:${row.id}` }, { allowNegative: true }).catch(() => undefined)
+      await appendMovement(db, { tenant_id: tenantId, stock_item_id: row.consume_stock_item_id, location_id: aisle?.sourceLocationId ?? device.locationId, movement_type: 'sale', qty: Number(row.consume_qty) * l.qty, uom_factor: 1, reason: `Modificador ${m.name}`, ref_type: 'order', ref_id: o.order_number, op_key: `pos-mod:${ev.eventId}:${i}:${row.id}` }, { allowNegative: true }).catch(() => undefined)
     }
   }
   const credit = creditAmount > 0 ? await ensureCreditDocument(ctx, ev, o, creditAmount) : null
@@ -719,7 +741,12 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   if (p.coupon?.code) await incrementCouponUsage(p.coupon.code.slice(0, 60), db).catch(() => undefined)
   // HU-500 · puntos de la venta (sin propina ni lo pagado con saldo de la tienda); único por pedido.
   const points = customer ? await earnPosPoints(db, tenantId, customer.id, o, loyaltyBase(totals.total, totals.tip, p.tenders)).catch(() => 0) : 0
-  return { orderId: o.id, orderNumber: o.order_number, flags, ...(points ? { points } : {}), ...(credit ? { receivable: credit } : {}) }
+  if (aisle) {
+    // HU-503 · aviso al cliente («en preparación») y traza en auditoría.
+    if (customer?.email) await notifyOrderEmail(db, tenantId, { customer_email: customer.email, customer_name: customer.name ?? 'Cliente', order_number: o.order_number, locale: null }, 'order.processing').catch(() => undefined)
+    await logAudit(db, { tenantId, actorEmail: ctx.actor, actorRole: 'pos', action: 'pos.aisle_order', entity: 'order', entityId: o.order_number, summary: `Pedido a otra sede desde caja ${device.prefix}: despacha ${source?.name ?? aisle.sourceLocationId} (${aisle.method === 'pickup' ? 'retiro en tienda' : 'envío'})`, metadata: { sourceLocationId: aisle.sourceLocationId, method: aisle.method } }).catch(() => undefined)
+  }
+  return { orderId: o.id, orderNumber: o.order_number, flags, ...(aisle ? { aisle: { source: source?.name ?? null, method: aisle.method } } : {}), ...(points ? { points } : {}), ...(credit ? { receivable: credit } : {}) }
 }
 
 /** HU-499 · promociones y cupón según el servidor, sobre las líneas tal como se cobraron. */
@@ -923,10 +950,20 @@ export async function listLabelVariants(db: Db, tenantId: string, q = '', limit 
   return out.slice(0, 200)
 }
 
+// ── HU-503 · pedir a otra sede ──────────────────────────────────────────────
+
+/** Variantes con inventario por sede a las que no les alcanza en `locationId` (vacío = alcanza). */
+async function aisleShortage(db: Db, tenantId: string, lines: Array<{ variantId: number; qty: number }>, locationId: number): Promise<number[]> {
+  const stock = await posStockByLocation(db, tenantId, lines.map((l) => l.variantId))
+  const need = new Map<number, number>()
+  for (const l of lines) need.set(l.variantId, (need.get(l.variantId) ?? 0) + l.qty)
+  return stock.filter((s) => s.byLocation.length && (s.byLocation.find((b) => b.locationId === locationId)?.available ?? 0) < (need.get(s.variantId) ?? 0)).map((s) => s.variantId)
+}
+
 // ── HU-501 · pedidos web con retiro en la sede ──────────────────────────────
 
-const PICKUP_COLS = 'id, order_number, customer_name, customer_phone, total, currency, payment_status, status, created_at, items, channel, fulfillment_method, pickup_location_id, customer_email, locale, shipping_addr'
-type PickupRow = { id: number; order_number: string; customer_name: string; customer_phone: string | null; total: number; currency?: string | null; payment_status: string; status: string; created_at: string; items: Array<{ product_name?: string; variant_label?: string; qty?: number }> | null; channel: string; fulfillment_method: string; pickup_location_id: number | null; customer_email: string; locale?: string | null; shipping_addr?: { address?: string } | null }
+const PICKUP_COLS = 'id, order_number, customer_name, customer_phone, total, currency, payment_status, status, created_at, items, channel, fulfillment_method, pickup_location_id, fulfillment_location_id, customer_email, locale, shipping_addr'
+type PickupRow = { id: number; order_number: string; customer_name: string; customer_phone: string | null; total: number; currency?: string | null; payment_status: string; status: string; created_at: string; items: Array<{ product_name?: string; variant_label?: string; qty?: number }> | null; channel: string; fulfillment_method: string; pickup_location_id: number | null; fulfillment_location_id?: number | null; customer_email: string; locale?: string | null; shipping_addr?: { address?: string } | null }
 
 const toPickup = (o: PickupRow): PosPickupOrder => ({
   id: o.id, orderNumber: o.order_number, customerName: o.customer_name, phoneTail: o.customer_phone ? o.customer_phone.replace(/\D/g, '').slice(-4) : null,
@@ -940,7 +977,7 @@ const toPickup = (o: PickupRow): PosPickupOrder => ({
  */
 export async function listPosPickups(db: Db, device: AuthedDevice, q = ''): Promise<PosPickupOrder[]> {
   let query = t(db).from('orders').select(PICKUP_COLS).eq('tenant_id', device.tenantId).eq('fulfillment_method', 'pickup').eq('pickup_location_id', device.locationId)
-    .neq('channel', 'pos').not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).limit(50)
+    .or(`channel.neq.pos,fulfillment_location_id.neq.${device.locationId}`).not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).limit(50)
   const term = q.trim().replace(/[%,()]/g, ' ').slice(0, 60).trim()
   if (term) query = query.or(`order_number.ilike.%${term}%,customer_name.ilike.%${term}%`)
   const { data } = await query
@@ -954,7 +991,8 @@ async function handlePickupDeliver(ctx: SyncCtx, ev: PosEvent<PickupDeliverPaylo
   if (!(await operatorById(ctx, p.operatorId))) reject('cajero desconocido')
   const { data } = await t(db).from('orders').select(PICKUP_COLS).eq('tenant_id', device.tenantId).eq('id', p.orderId).maybeSingle()
   const o = data as PickupRow | null
-  if (!o || o.fulfillment_method !== 'pickup' || o.channel === 'pos') reject('pedido no encontrado')
+  // HU-503 · los pedidos a otra sede hechos en caja también se entregan aquí.
+  if (!o || o.fulfillment_method !== 'pickup' || (o.channel === 'pos' && o.fulfillment_location_id === device.locationId)) reject('pedido no encontrado')
   if (o!.status === 'delivered') return { orderNumber: o!.order_number, duplicate: true }
   if (o!.status === 'cancelled') reject('el pedido está cancelado')
   if (o!.pickup_location_id !== device.locationId) reject('el pedido se retira en otra sede')

@@ -931,11 +931,19 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-4 | Inventario | Las unidades reingresan al inventario de **la sede de la caja** (libro por sede; las variantes sin inventario por sede suman al stock general) |
 | AC-5 | Trazas | Devolución aprobada en el pedido, reembolso con nota «Devolución en tienda · POS», reverso proporcional de puntos y auditoría `order.returned_in_store`. Idempotente por evento (un reintento no repone dos veces) |
 
-### HU-503 — Pedir a otra sede (pasillo infinito) · E25 (toca E18) · 🔲
+### HU-503 — Pedir a otra sede (pasillo infinito) · E25 (toca E18)
 
 > Como cajero, quiero vender un producto agotado en mi sede y que se despache desde otra sede o bodega.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** M (5 puntos) · **Módulo:** caja → Vender → «📦 Pedir a otra sede» · `SalePayload.aisle` · **Estado:** ✅ Hecho (v368) · sin migración
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Ofrecer | Si el carrito supera lo disponible en la sede, aparece «Pedir a otra sede» (requiere cliente). Con conexión se listan las sedes que tienen todo el carrito (primero las que cubren, luego por existencias) |
+| AC-2 | Recibir | Retiro en esta tienda o envío a domicilio (dirección, ciudad y teléfono). El carrito muestra la sede que despacha |
+| AC-3 | Cobro | Se cobra aquí como una venta normal (arqueo, recibo, puntos, comisión del asesor); no se permite a crédito. El recibo indica que es un pedido a otra sede |
+| AC-4 | Servidor | Revalida cliente, sede activa y existencias en la sede origen; el pedido queda «En preparación» con la sede origen como despacho (el inventario sale de allí), retiro en la sede de la caja o dirección de envío; aviso al cliente por correo y auditoría `pos.aisle_order` |
+| AC-5 | Entrega | Si es retiro, aparece en «Pedidos web» de la sede de la caja y se entrega sin volver a cobrar; si es envío, se despacha desde el panel como cualquier pedido (guía desde la sede origen) |
 
 ### HU-504 — Historial del cliente en la caja · E25
 
