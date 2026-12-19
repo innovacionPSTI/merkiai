@@ -160,6 +160,17 @@ export interface SalePayload {
   /** HU-499 · parte de `discount` que viene de promociones y del cupón (el resto es manual). */
   promotions?: AppliedPosPromotion[]
   coupon?: { code: string; amount: number } | null
+  /** HU-503 · pedido a otra sede (pasillo infinito): se cobra aquí y se despacha desde `sourceLocationId`. */
+  aisle?: AisleOrder | null
+}
+
+/** HU-503 · cómo recibe el cliente un producto que sale de otra sede. */
+export interface AisleOrder {
+  sourceLocationId: number
+  method: 'pickup' | 'shipping'
+  /** Solo para envío a domicilio. */
+  address?: { address: string; city: string; department?: string | null; notes?: string | null } | null
+  phone?: string | null
 }
 
 /**
@@ -1168,4 +1179,48 @@ export function netSalesBySalesperson(orders: Array<{ salesperson_id: number | n
     out.set(o.salesperson_id, { net: Math.round((cur.net + net) * 100) / 100, tickets: cur.tickets + 1 })
   }
   return out
+}
+
+// ── HU-503 · pedir a otra sede (pasillo infinito) ───────────────────────────
+
+/** Valida un pedido a otra sede antes de cobrarlo. Devuelve el motivo o null. PURA. */
+export function validateAisle(a: AisleOrder | null | undefined, ctx: { deviceLocationId: number; hasCustomer: boolean; hasCredit?: boolean }): string | null {
+  if (!a) return null
+  if (!Number.isInteger(a.sourceLocationId) || a.sourceLocationId <= 0) return 'elige la sede que despacha'
+  if (a.sourceLocationId === ctx.deviceLocationId) return 'la sede que despacha debe ser otra'
+  if (!ctx.hasCustomer) return 'el pedido a otra sede requiere un cliente'
+  if (ctx.hasCredit) return 'el pedido a otra sede no se puede vender a crédito'
+  if (a.method !== 'pickup' && a.method !== 'shipping') return 'elige cómo lo recibe el cliente'
+  if (a.method === 'shipping') {
+    const addr = a.address
+    if (!addr || (addr.address ?? '').trim().length < 5 || (addr.city ?? '').trim().length < 2) return 'falta la dirección de envío'
+    if (!/^\+?[\d\s-]{7,20}$/.test((a.phone ?? '').trim())) return 'falta un teléfono de contacto válido'
+  }
+  return null
+}
+
+/**
+ * Sedes que pueden despachar todas las líneas (disponible ≥ lo pedido), sin la
+ * sede de la caja, ordenadas por menor faltante y luego por mayor disponible.
+ * Las variantes sin inventario por sede no restringen. PURA.
+ */
+export function aisleSources(
+  lines: Array<{ variantId: number; qty: number }>,
+  stock: Array<{ variantId: number; byLocation: Array<{ locationId: number; name: string; available: number }> }>,
+  deviceLocationId: number,
+): Array<{ locationId: number; name: string; covers: boolean; short: number }> {
+  const need = new Map<number, number>()
+  for (const l of lines) need.set(l.variantId, (need.get(l.variantId) ?? 0) + l.qty)
+  const tracked = stock.filter((s) => need.has(s.variantId) && s.byLocation.length)
+  const locs = new Map<number, string>()
+  for (const s of tracked) for (const b of s.byLocation) if (b.locationId !== deviceLocationId) locs.set(b.locationId, b.name)
+  return [...locs].map(([locationId, name]) => {
+    let short = 0
+    for (const s of tracked) {
+      const avail = s.byLocation.find((b) => b.locationId === locationId)?.available ?? 0
+      short += Math.max(0, (need.get(s.variantId) ?? 0) - avail)
+    }
+    const total = tracked.reduce((n, s) => n + (s.byLocation.find((b) => b.locationId === locationId)?.available ?? 0), 0)
+    return { locationId, name, covers: short === 0, short: Math.round(short * 1000) / 1000, total }
+  }).sort((a, b) => a.short - b.short || b.total - a.total).map(({ total: _t, ...r }) => r)
 }
