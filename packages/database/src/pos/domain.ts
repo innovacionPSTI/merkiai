@@ -54,6 +54,8 @@ export interface PosCatalogItem {
   byWeight?: WeightUnit | null
   /** HU-510 · código del producto en las etiquetas de la báscula (PLU). */
   plu?: string | null
+  /** HU-511 · pide serial por unidad o lote al venderse. */
+  tracking?: TrackingMode | null
 }
 
 /** HU-510 · unidad en que se vende un producto a granel. */
@@ -137,7 +139,13 @@ export interface PosSaleLine {
   /** HU-491 · `id` = opción de modificador (para descontar su inventario en el servidor). */
   modifiers?: Array<{ id?: number; name: string; priceDelta: number }>
   note?: string
+  /** HU-511 · seriales (uno por unidad) o lote (con vencimiento) de lo vendido. */
+  trace?: LineTrace | null
 }
+
+/** HU-511 · trazabilidad de una línea. */
+export interface LineTrace { serials?: string[]; lot?: string | null; expiresOn?: string | null }
+export type TrackingMode = 'none' | 'serial' | 'lot'
 
 export interface SaleTender { method: TenderMethod; amount: number; reference?: string }
 
@@ -205,7 +213,7 @@ export interface ReturnPayload {
 }
 
 /** HU-508 · llegada de mercancía a la sede de la caja (lector de códigos). */
-export interface StockReceivePayload { operatorId: number; supervisorId: number; reference?: string | null; lines: Array<{ variantId: number; qty: number }> }
+export interface StockReceivePayload { operatorId: number; supervisorId: number; reference?: string | null; lines: Array<{ variantId: number; qty: number; trace?: LineTrace | null }> }
 /** HU-508 · conteo cíclico en la sede de la caja: cantidades contadas por variante. */
 export interface StockCountPayload { operatorId: number; supervisorId: number; note?: string | null; lines: Array<{ variantId: number; counted: number }> }
 /** HU-508 · lo que el sistema espera en la sede (null = la variante no lleva inventario por sede). */
@@ -1106,8 +1114,13 @@ export function customerDisplayCart(input: {
  * panel. Solo devuelve las llaves que vienen en la solicitud, así un panel que
  * no las envía (o una base sin la migración 122) no se ve afectado. PURA.
  */
-export function variantWeightFields(v: { sold_by_weight?: unknown; weight_unit?: unknown; scale_plu?: unknown }): { sold_by_weight?: boolean; weight_unit?: WeightUnit; scale_plu?: string | null } | { error: string } {
-  const out: { sold_by_weight?: boolean; weight_unit?: WeightUnit; scale_plu?: string | null } = {}
+export function variantWeightFields(v: { sold_by_weight?: unknown; weight_unit?: unknown; scale_plu?: unknown; tracking?: unknown }): { sold_by_weight?: boolean; weight_unit?: WeightUnit; scale_plu?: string | null; tracking?: TrackingMode } | { error: string } {
+  const out: { sold_by_weight?: boolean; weight_unit?: WeightUnit; scale_plu?: string | null; tracking?: TrackingMode } = {}
+  // HU-511 · serial o lote al vender (solo si el panel envía el campo).
+  if (v.tracking !== undefined) {
+    if (!['none', 'serial', 'lot'].includes(String(v.tracking))) return { error: 'Trazabilidad inválida.' }
+    out.tracking = v.tracking as TrackingMode
+  }
   if (v.sold_by_weight !== undefined) out.sold_by_weight = v.sold_by_weight === true
   if (v.weight_unit !== undefined) {
     if (!(WEIGHT_UNITS as unknown[]).includes(v.weight_unit)) return { error: 'Unidad de peso inválida.' }
@@ -1223,4 +1236,53 @@ export function aisleSources(
     const total = tracked.reduce((n, s) => n + (s.byLocation.find((b) => b.locationId === locationId)?.available ?? 0), 0)
     return { locationId, name, covers: short === 0, short: Math.round(short * 1000) / 1000, total }
   }).sort((a, b) => a.short - b.short || b.total - a.total).map(({ total: _t, ...r }) => r)
+}
+
+// ── HU-511 · seriales, lotes y vencimientos ─────────────────────────────────
+
+/** Normaliza un serial o lote: sin espacios sobrantes, mayúsculas, solo caracteres imprimibles. PURA. */
+export function normalizeTraceCode(code: unknown, max = 80): string | null {
+  if (typeof code !== 'string') return null
+  const c = code.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, max)
+  return c.length ? c : null
+}
+
+export const isIsoDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
+
+/**
+ * Valida la trazabilidad de una línea según el modo de la variante. Serial: un
+ * serial distinto por unidad (cantidad entera). Lote: código obligatorio y
+ * vencimiento opcional (AAAA-MM-DD). Devuelve el motivo o null. PURA.
+ */
+export function validateLineTrace(qty: number, mode: TrackingMode | null | undefined, trace: LineTrace | null | undefined): string | null {
+  if (!mode || mode === 'none') return null
+  if (mode === 'serial') {
+    const s = (trace?.serials ?? []).map((x) => normalizeTraceCode(x)).filter(Boolean) as string[]
+    if (!Number.isInteger(qty)) return 'los productos con serial se venden por unidad'
+    if (s.length !== qty) return `faltan seriales (${s.length} de ${qty})`
+    if (new Set(s).size !== s.length) return 'hay seriales repetidos'
+    return null
+  }
+  if (!normalizeTraceCode(trace?.lot, 60)) return 'falta el lote'
+  if (trace?.expiresOn != null && trace.expiresOn !== '' && !isIsoDate(trace.expiresOn)) return 'vencimiento inválido'
+  return null
+}
+
+/** Estado de un vencimiento frente a hoy: vencido, por vencer (≤ días) o vigente. PURA. */
+export function expiryStatus(expiresOn: string | null | undefined, today: string, soonDays = 30): 'expired' | 'soon' | 'ok' | null {
+  if (!expiresOn || !isIsoDate(expiresOn) || !isIsoDate(today)) return null
+  const days = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+  return days < 0 ? 'expired' : days <= soonDays ? 'soon' : 'ok'
+}
+
+/** Seriales repetidos dentro de un carrito (mismo producto). PURA. */
+export function duplicateSerials(lines: Array<{ variantId: number; trace?: LineTrace | null }>): string[] {
+  const seen = new Set<string>(), dup = new Set<string>()
+  for (const l of lines) for (const raw of l.trace?.serials ?? []) {
+    const c = normalizeTraceCode(raw)
+    if (!c) continue
+    const k = `${l.variantId}:${c}`
+    if (seen.has(k)) dup.add(c); else seen.add(k)
+  }
+  return [...dup]
 }

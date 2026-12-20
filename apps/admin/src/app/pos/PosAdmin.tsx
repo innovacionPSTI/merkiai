@@ -10,10 +10,11 @@ import { formatMoney, formatDate, formatDateTime } from '@merkiai/i18n'
 import PosConfig from './PosConfig'
 import PosLabels from './PosLabels'
 import PosGoals from './PosGoals'
+import PosTrace from './PosTrace'
 import PosReport from './PosReport'
 import SessionDetail from './SessionDetail'
 
-type Tab = 'tablero' | 'reportes' | 'metas' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'etiquetas' | 'config'
+type Tab = 'tablero' | 'reportes' | 'metas' | 'trazabilidad' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'etiquetas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
 interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string }; scale?: { adapter?: string; baudRate?: number; command?: string } }
 interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null }
@@ -98,7 +99,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
 
   const devName = (id: number) => devices.find((d) => d.id === id)?.name ?? `#${id}`
   const money = (n: number | null | undefined) => formatMoney(Number(n ?? 0))
-  const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['reportes', tx('Reportes')], ['metas', tx('Metas y comisiones')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : []), ['etiquetas', tx('Etiquetas')], ['config', tx('Configuración')]]
+  const tabs: Array<[Tab, string]> = [['tablero', tx('Tablero')], ['reportes', tx('Reportes')], ['metas', tx('Metas y comisiones')], ['trazabilidad', tx('Trazabilidad')], ['cajas', tx('Cajas')], ['cajeros', tx('Cajeros')], ['sesiones', tx('Arqueos')], ...(dineIn ? [['mesas', tx('Mesas')] as [Tab, string]] : []), ['etiquetas', tx('Etiquetas')], ['config', tx('Configuración')]]
 
   return (
     <div className="space-y-5">
@@ -288,6 +289,7 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
       {tab === 'reportes' && <PosReport methods={METHOD} />}
       {tab === 'config' && <PosConfig canEdit={canEdit} />}
       {tab === 'metas' && <PosGoals canEdit={canEdit} />}
+      {tab === 'trazabilidad' && <PosTrace />}
       {tab === 'etiquetas' && <PosLabels />}
 
       {tab === 'mesas' && dineIn && (

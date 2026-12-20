@@ -85,7 +85,7 @@ export default function Tables() {
         {adding ? (
           <>
             <button className="btn" onClick={() => setAdding(false)}>{tx("Listo")}</button>
-            <CatalogPicker onPick={(i, m, w) => void save(tab.tableLabel, { ...tab, lines: fromCart(addToCart(cart, i, m, w)) })} />
+            <CatalogPicker onPick={(i, m, w, t) => void save(tab.tableLabel, { ...tab, lines: fromCart(addToCart(cart, i, m, w, t)) })} />
           </>
         ) : (
           <div className="col">

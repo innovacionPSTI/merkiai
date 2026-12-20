@@ -53,6 +53,8 @@ interface Variant {
   sold_by_weight?: boolean
   weight_unit?: 'kg' | 'g' | 'lb'
   scale_plu?: string | null
+  /** HU-511 · serial o lote al vender (undefined = la base aún no tiene el campo). */
+  tracking?: 'none' | 'serial' | 'lot'
   _delete?: boolean
 }
 
@@ -111,6 +113,7 @@ function parseExistingVariants(product: any): Variant[] {
     length_cm: v.length_cm?.toString() ?? '',
     width_cm:  v.width_cm?.toString()  ?? '',
     height_cm: v.height_cm?.toString() ?? '',
+    ...(v.tracking !== undefined ? { tracking: v.tracking ?? 'none' } : {}),
     ...(v.sold_by_weight !== undefined ? { sold_by_weight: !!v.sold_by_weight, weight_unit: v.weight_unit ?? 'kg', scale_plu: v.scale_plu ?? '' } : {}),
   }))
 }
@@ -738,6 +741,14 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
                         </div>
                       )}
 
+                      {/* HU-511 · trazabilidad (solo si la base ya tiene el campo) */}
+                      {variant.tracking !== undefined && (
+                        <label className="font-brand text-[10px] text-brand-primary/40 block"><T>Trazabilidad en la caja</T>
+                          <select className="ml-1 border border-gray-200 rounded-lg px-2 py-1 font-brand text-xs text-brand-primary" value={variant.tracking} onChange={(e) => updateVariant(idx, 'tracking', e.target.value)}>
+                            <option value="none">{tx('Ninguna')}</option><option value="serial">{tx('Serial por unidad (garantías)')}</option><option value="lot">{tx('Lote y vencimiento')}</option>
+                          </select>
+                        </label>
+                      )}
                       {/* HU-510 · venta por peso o granel en la caja */}
                       <div className="flex flex-wrap items-end gap-3">
                         <label className="flex items-center gap-2 font-brand text-[11px] text-brand-primary/70">

@@ -1018,11 +1018,20 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-4 | Inventario | El libro por sede descuenta el peso exacto; el stock general (entero) se descuenta redondeado hacia arriba y su reverso repone lo mismo. Recepción y conteos aceptan pesos |
 | AC-5 | Compatibilidad | Sin la migración 122 la caja y el panel funcionan igual que antes (los campos nuevos no se envían) |
 
-### HU-511 — Seriales, lotes y vencimientos en la venta · E25 (toca E18) · 🔲
+### HU-511 — Seriales, lotes y vencimientos en la venta · E25 (toca E18)
 
 > Como cajero, quiero registrar el serial o lote vendido para garantías y trazabilidad.
 
-**Estimación:** L (8 puntos) · **Estado:** 🔲 Pendiente
+**Estimación:** L (8 puntos) · **Módulo:** ficha del producto («Trazabilidad en la caja») · caja → Vender e Inventario · Punto de venta → Trazabilidad · migración `e17/124_pos_traceability` · **Estado:** ✅ Hecho (v369)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Producto | Cada variante puede pedir **serial por unidad** o **lote y vencimiento** al venderse |
+| AC-2 | Vender | Al agregar el producto la caja pide escanear un serial por unidad (sin repetidos) o el lote, el vencimiento (opcional) y la cantidad; un lote vencido no se puede vender y avisa si vence en ≤ 30 días. El serial o lote sale en el recibo y en el pedido |
+| AC-3 | Servidor | Guarda qué serial/lote salió en cada pedido, marca el serial como vendido y, como la venta ya ocurrió (puede ser sin conexión), en vez de rechazar marca la venta con `trace_missing`, `serial_reused` o `lot_expired` para revisión |
+| AC-4 | Recibir y devolver | En «Recibir mercancía» se registran lote/vencimiento o seriales por sede; al devolver, los seriales vuelven al inventario de la sede |
+| AC-5 | Consultar | Punto de venta → Trazabilidad: buscar un serial o lote (pedido, cliente, fecha, estado y sede) para garantías o retiros, y lista de lotes vencidos o por vencer (7–90 días) |
+| AC-6 | Compatibilidad | Sin la migración 124 la caja y el panel funcionan igual (los productos no piden serial ni lote) |
 
 ### HU-512 — Metas y comisiones por asesor · E25
 
