@@ -11,7 +11,7 @@ import type { Db } from '../client'
 import { TRANSLATABLE, saveTranslation, type TranslatableEntity, type TranslationRow } from './translations'
 import { getBlockSchema } from '../blocks/schema'
 import { translatableKeys } from '../blocks/localize'
-import { parseCsv } from '../lib/product-import'
+import { parseCsv } from '../lib/csv'
 
 export type WorkspaceType = TranslatableEntity | 'section' | 'item'
 

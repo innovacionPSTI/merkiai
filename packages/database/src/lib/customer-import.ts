@@ -3,7 +3,7 @@
  * Identidad por `email` (normalizado a minúsculas). Reporta por email.
  * No crea cuentas de Stack Auth: son registros de contacto (stack_id = NULL).
  */
-import { parseCsv } from './product-import'
+import { parseCsv } from './csv'
 
 export interface ImportCustomer {
   email: string

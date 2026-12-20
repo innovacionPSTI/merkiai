@@ -16,9 +16,8 @@ import { createServerClient } from '../client'
 import { resolveActivePayment } from '../providers/payment/resolve'
 import { BoldGateway } from '../providers/payment/BoldGateway'
 import { applyStockForOrder } from './stock'
-import type { Database } from '../types'
+import { recordOrderPayment } from '../queries/orders'
 
-type OrderUpdate = Database['public']['Tables']['orders']['Update']
 
 export type ReconcileStatus = 'approved' | 'rejected' | 'pending'
 
@@ -59,21 +58,10 @@ export async function reconcileBoldOrder(orderNumber: string): Promise<Reconcile
   if (result.status === 'pending') return { ok: true, status: 'pending' }
 
   const paymentStatus = result.status
-  const updatePayload: OrderUpdate = {
-    payment_status: paymentStatus,
-    updated_at: new Date().toISOString(),
-    ...(result.paymentId ? { payment_id: result.paymentId } : {}),
-    ...(paymentStatus === 'approved' ? { status: 'processing' as const } : {}),
-  }
+  // HU-197 · el pedido lo escribe el dominio de ventas.
+  const updated = await recordOrderPayment(supabase, orderNumber, { status: paymentStatus, paymentId: result.paymentId })
 
-  const { data: updated, error } = await supabase
-    .from('orders')
-    .update(updatePayload)
-    .eq('order_number', orderNumber)
-    .select('order_number')
-    .single()
-
-  if (error || !updated) return { ok: true, status: paymentStatus }
+  if (!updated) return { ok: true, status: paymentStatus }
 
   if (paymentStatus === 'approved') {
     await applyStockForOrder(orderNumber)

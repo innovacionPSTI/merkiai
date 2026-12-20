@@ -12,7 +12,7 @@ import { listStockItems } from './stock-items'
 import { getAvailableMap } from './stock-movements'
 import { getItemCostMap } from './costing'
 import { inventoryValue } from './costing'
-import { objectsToCsv } from '../lib/product-import'
+import { objectsToCsv } from '../lib/csv'
 
 /* ───────────────────────────── Tipos ──────────────────────────────────────── */
 

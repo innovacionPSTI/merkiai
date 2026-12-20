@@ -6,7 +6,7 @@
  * el slug o el título del registro relacionado; los sí/no, «sí», «x», «1», «true».
  */
 import type { Db } from '../client'
-import { parseCsv } from '../lib/product-import'
+import { parseCsv } from '../lib/csv'
 import { getCollection, createCollectionItem, validateItemData, type CollectionField } from './collections'
 
 export const COLLECTION_IMPORT_MAX_ROWS = 2000

@@ -11,6 +11,7 @@ import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import StoreConfigForm from '../StoreConfigForm'
 import DataTransferWidget from '../DataTransferWidget'
 import BackupWidget from '../BackupWidget'
+import SiteBackupsWidget from '../SiteBackupsWidget'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
 
@@ -57,6 +58,18 @@ export default async function ConfigGeneralPage() {
           {userCanManageData(adminUser) && <BackupWidget />}
         </div>
       </div>
+
+      {userCanManageData(adminUser) && (
+        <div className="mt-8">
+          <h2 className="font-display text-brand-primary text-xl mb-1"><T>Respaldos automáticos y restauración</T></h2>
+          <p className="font-brand text-sm text-brand-primary/50 mb-4">
+            <T>Programa copias del sitio y los datos, y restaura una cuando la necesites.</T>
+          </p>
+          <div className="bg-white rounded-2xl p-6 shadow-sm">
+            <SiteBackupsWidget />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

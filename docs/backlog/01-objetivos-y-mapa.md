@@ -87,7 +87,7 @@ Consolidar todo el contenido gestionable (banners, secciones del home, testimoni
 | Épica (v2) | Alcance | HU / códigos |
 |-----------|---------|--------------|
 | **E1 · Fundación e infraestructura** | Monorepo Turborepo, DB Supabase, RLS, Storage, Stack Auth base, envs | F-01…10 |
-| **E2 · Arquitectura y CMS unificado** | Refactor limpio, modelo `pages → page_sections → section_items`, integridad DB, generalización, export/import · *(roadmap: i18n [114a/b/c], biblioteca de medios, import/export extensible, historial de versiones; **preparación para servicios: bounded contexts + contratos, eventos de dominio + outbox, propiedad de datos por dominio**)* | HU-044…057, migraciones canónicas, HU-114a/b/c, HU-115/123/127/165, **HU-195/196/197** 🔲 |
+| **E2 · Arquitectura y CMS unificado** | Refactor limpio, modelo `pages → page_sections → section_items`, integridad DB, generalización, export/import · *(roadmap: i18n [114a/b/c], biblioteca de medios, import/export extensible, historial de versiones; **preparación para servicios: bounded contexts + contratos, eventos de dominio + outbox, propiedad de datos por dominio**)* | HU-044…057, migraciones canónicas, HU-114a/b/c, HU-115/123/127/165, **HU-195 ✅ · HU-196 ✅ · HU-197 🟡 (v373)** |
 
 **Sitio público**
 

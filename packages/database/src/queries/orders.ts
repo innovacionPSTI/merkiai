@@ -361,3 +361,79 @@ export async function listShippedOrdersWithShipment(db: Db, limit = 100) {
     .limit(limit)
   return data ?? []
 }
+
+// ── HU-197 · API del dominio de ventas para otros dominios ───────────────────
+// Pagos, inventario y clientes ya no escriben `orders` directamente: llaman a
+// estas funciones (el dominio de ventas es el único que escribe sus tablas).
+
+export type OrderPaymentStatus = 'approved' | 'rejected' | 'pending'
+
+/** Cambios del pedido al registrar el resultado de un pago. PURO. */
+export function orderPaymentPatch(
+  status: OrderPaymentStatus,
+  paymentId?: string | null,
+  now: string = new Date().toISOString(),
+): Database['public']['Tables']['orders']['Update'] {
+  return {
+    payment_status: status,
+    updated_at: now,
+    ...(paymentId ? { payment_id: paymentId } : {}),
+    ...(status === 'approved' ? { status: 'processing' as const } : {}),
+  }
+}
+
+/**
+ * Registra el resultado de un pago en el pedido (conciliación de pasarelas).
+ * Devuelve `true` si el pedido existía y se actualizó.
+ */
+export async function recordOrderPayment(
+  db: Db,
+  orderNumber: string,
+  result: { status: OrderPaymentStatus; paymentId?: string | null },
+): Promise<boolean> {
+  const { data, error } = await db
+    .from('orders')
+    .update(orderPaymentPatch(result.status, result.paymentId))
+    .eq('order_number', orderNumber)
+    .select('order_number')
+    .single()
+  return !error && !!data
+}
+
+/**
+ * Reclamo idempotente del inventario de un pedido: `apply` marca `stock_applied`
+ * (solo si aún no estaba) y `restore` marca `stock_restored` (solo si se había
+ * aplicado y no se había repuesto). Devuelve las líneas si este llamado ganó el
+ * reclamo, o `null` si ya lo hizo otro.
+ */
+export async function claimOrderStock(
+  db: Db,
+  orderNumber: string,
+  action: 'apply' | 'restore',
+): Promise<Array<{ variant_id?: number; qty?: number }> | null> {
+  const q = action === 'apply'
+    ? db.from('orders').update({ stock_applied: true }).eq('order_number', orderNumber).eq('stock_applied', false)
+    : db.from('orders').update({ stock_restored: true }).eq('order_number', orderNumber).eq('stock_applied', true).eq('stock_restored', false)
+  const { data } = await q.select('items').maybeSingle()
+  if (!data) return null
+  return ((data as { items?: unknown }).items ?? []) as Array<{ variant_id?: number; qty?: number }>
+}
+
+/** Enlaza al cliente los pedidos de invitado con su correo (best-effort). */
+export async function assignGuestOrdersToCustomer(db: Db, tenantId: string, email: string, customerId: string): Promise<void> {
+  try {
+    await db.from('orders')
+      .update({ customer_id: customerId })
+      .eq('tenant_id', tenantId)
+      .eq('customer_email', email)
+      .is('customer_id', null)
+  } catch {
+    /* no crítico */
+  }
+}
+
+/** Copia la atribución (UTM) a un pedido ya creado (best-effort; sin la migración 93 no hace nada). */
+export async function setOrderAttribution(db: Db, orderNumber: string, utm: Record<string, string>): Promise<void> {
+  if (!Object.keys(utm).length) return
+  await (db as any).from('orders').update({ utm }).eq('order_number', orderNumber)
+}

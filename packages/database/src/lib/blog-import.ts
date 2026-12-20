@@ -2,7 +2,7 @@
  * blog-import — parser PURO de posts del blog en CSV (HU-132). Reusa `parseCsv`.
  * Identidad por `slug`. Reporta por slug.
  */
-import { parseCsv } from './product-import'
+import { parseCsv } from './csv'
 
 export interface ImportBlogPost {
   slug: string
