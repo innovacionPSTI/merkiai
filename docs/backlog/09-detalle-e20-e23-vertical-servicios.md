@@ -251,9 +251,11 @@
 
 > Buscador del portal, listados/agregadores (últimas noticias, próximos eventos) y portada compuesta por módulos dinámicos.
 
-**Estado:** 🟡 Parcial (v322).
+**Estado:** ✅ Hecho (v372).
 
-> **Implementación (v322):** **buscador del sitio** `/buscar?q=` (`searchSite`): páginas públicas, entradas del blog, registros publicados de colecciones y productos activos; puntaje por título/cuerpo, extracto en texto plano, deduplicado; consulta saneada (sin comodines ni filtros inyectables); las páginas privadas (HU-343) y las regiones nunca aparecen. Agregadores y portada dinámica ya existen: bloque de listado dinámico de colecciones (HU-353/359) y Constructor con filas/columnas. **v323 (HU-377):** ya busca dentro de los bloques del Constructor y el listado dinámico tiene «Solo próximos» y orden por fecha. **Pendiente:** índice de texto completo (Postgres `tsvector` con diccionario español) cuando el volumen lo exija.
+> **v372 · texto completo:** migración `e17/128_fulltext_search`: columnas `search_tsv` generadas (diccionario español, sin tildes, pesos título > extracto > cuerpo) con índice GIN en entradas del blog, registros de colecciones y productos; RPC `search_fulltext` (consulta saneada: solo letras/números, prefijo, máx. 8 términos) que respeta RLS. `searchSite` la usa para entradas, registros y productos («cancion» encuentra «Canción», «zapatos» encuentra «zapato», «caf» encuentra «Cafetera») y vuelve a la búsqueda por coincidencia si la migración no está. Páginas y bloques siguen igual.
+
+> **Implementación (v322):** **buscador del sitio** `/buscar?q=` (`searchSite`): páginas públicas, entradas del blog, registros publicados de colecciones y productos activos; puntaje por título/cuerpo, extracto en texto plano, deduplicado; consulta saneada (sin comodines ni filtros inyectables); las páginas privadas (HU-343) y las regiones nunca aparecen. Agregadores y portada dinámica ya existen: bloque de listado dinámico de colecciones (HU-353/359) y Constructor con filas/columnas. **v323 (HU-377):** ya busca dentro de los bloques del Constructor y el listado dinámico tiene «Solo próximos» y orden por fecha. Índice de texto completo: hecho en v372.
 
 ### HU-343 — Zonas autenticadas (intranet) + accesibilidad AA + multi-idioma · E23 *(horizonte)*
 

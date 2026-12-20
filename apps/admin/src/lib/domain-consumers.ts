@@ -3,7 +3,7 @@
  * idempotente por (evento, consumidor) gracias al registro de entregas; si uno
  * falla, solo él se reintenta.
  */
-import { logAudit, type DomainEventConsumer } from '@merkiai/database'
+import { logAudit, findOrderByNumber, resolveEmailConfig, deliverStorefrontEmail, sendOrderConfirmation, type DomainEventConsumer, type Order } from '@merkiai/database'
 import { getAdminDb } from './admin-db'
 import { syncProductIndexNow, embeddingsProvider } from './ai-index'
 
@@ -36,4 +36,31 @@ export const productSearchIndex: DomainEventConsumer = {
   },
 }
 
-export const ADMIN_CONSUMERS: DomainEventConsumer[] = [orderLifecycleAudit, productSearchIndex]
+/** Espera antes de actuar como respaldo: la tienda web envía el correo en el momento del pago. */
+export const CONFIRMATION_GRACE_MS = 120_000
+
+/**
+ * HU-196 F2 · Confirmación del pedido GARANTIZADA: la tienda la envía al aprobar el pago;
+ * si ese envío falló o el pago llegó por otra vía (conciliación, panel), el evento
+ * `order.paid` la envía. El registro de correos evita duplicados (tipo + pedido).
+ */
+export const orderConfirmationEmail: DomainEventConsumer = {
+  name: 'email.order_confirmed',
+  handles: ['order.paid'],
+  async handle(ev, ctx) {
+    if ((ev.payload as { channel?: string }).channel === 'pos') return // la caja entrega su recibo
+    // Deja actuar primero al envío en línea (reintento en 1 min si el evento es muy reciente).
+    if (Date.now() - Date.parse(ev.created_at) < CONFIRMATION_GRACE_MS) throw new Error('aplazado: margen para el envío en línea')
+    const db = getAdminDb(ctx.tenantId, 'domain-events')
+    const { data: order } = await findOrderByNumber(ev.aggregate_id, db)
+    const o = order as (Order & { customer_email?: string | null }) | null
+    if (!o?.customer_email || o.customer_email.endsWith('.invalid') || o.payment_status !== 'approved') return
+    const ec = await resolveEmailConfig(db, ctx.tenantId)
+    if (!ec) return
+    const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName: ec.storeName, emailProvider: ec.provider ?? 'resend', credentials: ec.credentials ?? null }
+    const r = await deliverStorefrontEmail(db, { tenantId: ctx.tenantId, type: 'order.confirmed', to: o.customer_email, entity: o.order_number, provider: ec.provider }, () => sendOrderConfirmation(o, config))
+    if (r === 'failed') throw new Error('no se pudo enviar la confirmación')
+  },
+}
+
+export const ADMIN_CONSUMERS: DomainEventConsumer[] = [orderLifecycleAudit, productSearchIndex, orderConfirmationEmail]

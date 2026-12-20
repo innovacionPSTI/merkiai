@@ -73,6 +73,31 @@ describe('buscador (HU-342)', () => {
     expect(urls.filter((u) => u === '/becas')).toHaveLength(1)
     expect(r.map((x) => x.excerpt ?? '').join(' ')).not.toContain('internas')
   })
+  it('usa el texto completo (e17/128) cuando existe y cae a ILIKE si falla', async () => {
+    const tables: string[] = []
+    const chain = (table: string) => {
+      tables.push(table)
+      const c: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'or', 'ilike', 'limit', 'in']) c[m] = () => c
+      ;(c as { then: unknown }).then = (res: (v: unknown) => void) => res({ data: [] })
+      return c
+    }
+    const rows = [
+      { kind: 'post', title: 'Canción del café', slug: 'cancion', collection_key: null, excerpt: 'Una canción', rank: 0.5 },
+      { kind: 'record', title: 'Cafetal', slug: 'cafetal', collection_key: 'fincas', excerpt: null, rank: 0.2 },
+      { kind: 'product', title: 'Cafetera', slug: 'cafetera', collection_key: null, excerpt: 'Acero', rank: 0.1 },
+    ]
+    const ok = { from: chain, rpc: async (fn: string, args: { p_q: string }) => (fn === 'search_fulltext' && args.p_q === 'cafe' ? { data: rows, error: null } : { data: null, error: { message: 'x' } }) } as never
+    const r = await searchSite(ok, 'cafe')
+    expect(r.map((x) => x.url)).toEqual(expect.arrayContaining(['/blog/cancion', '/fincas/cafetal', '/shop/cafetera']))
+    expect(tables).not.toContain('blog_posts')
+    expect(tables).not.toContain('products')
+    expect((await searchSite(ok, 'cafe', { includeProducts: false })).map((x) => x.url)).not.toContain('/shop/cafetera')
+    tables.length = 0
+    const broken = { from: chain, rpc: async () => ({ data: null, error: { message: 'function search_fulltext does not exist' } }) } as never
+    await searchSite(broken, 'cafe')
+    expect(tables).toEqual(expect.arrayContaining(['blog_posts', 'collection_items', 'products']))
+  })
 })
 
 describe('plantillas de portal (HU-340)', () => {
