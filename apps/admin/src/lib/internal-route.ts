@@ -13,6 +13,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { hasInternalSecret, internalSecretConfigured } from './internal-auth'
 import { rateLimit } from './rate-limit'
+import { withLogContext } from '@merkiai/database'
 
 export function clientIp(req: NextRequest): string {
   return (
@@ -57,6 +58,9 @@ export function withInternalAuth(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    return handler(req)
+    // HU-199 · los logs de la ruta interna llevan el id de correlación de quien llamó.
+    // (Defensivo: algunas pruebas simulan @merkiai/database sin esta función.)
+    if (typeof withLogContext !== 'function') return handler(req)
+    return withLogContext({ requestId: req.headers.get('x-request-id'), domain: path }, () => handler(req))
   }
 }

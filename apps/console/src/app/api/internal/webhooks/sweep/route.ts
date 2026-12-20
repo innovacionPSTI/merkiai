@@ -25,7 +25,15 @@ async function run() {
       body: JSON.stringify({ dedicatedTenantIds }),
       cache: 'no-store',
     })
-    return NextResponse.json(await r.json().catch(() => ({ status: r.status })), { status: r.ok ? 200 : 502 })
+    // HU-196 · en el mismo barrido se despachan los eventos de dominio (outbox).
+    const ev = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/events/dispatch`, {
+      method: 'POST',
+      headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET, 'content-type': 'application/json' },
+      body: JSON.stringify({ dedicatedTenantIds }),
+      cache: 'no-store',
+    }).then(async (x) => (x.ok ? x.json() : { status: x.status })).catch((e) => ({ error: String((e as Error)?.message ?? e) }))
+    const webhooks = await r.json().catch(() => ({ status: r.status }))
+    return NextResponse.json({ ...webhooks, domainEvents: ev }, { status: r.ok ? 200 : 502 })
   } catch (err) {
     return NextResponse.json({ error: 'sweep_failed', detail: String((err as Error)?.message ?? err) }, { status: 502 })
   }
