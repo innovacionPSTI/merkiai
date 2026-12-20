@@ -475,3 +475,9 @@ export function buildCategoryTree(categories: Category[]): CategoryWithChildren[
   }
   return roots
 }
+
+/** HU-149 · asigna la clase de impuesto de un producto (dominio de catálogo, HU-197). */
+export async function setProductTaxClass(db: Db, tenantId: string, productId: number, taxClassId: number | null): Promise<void> {
+  const { error } = await (db as any).from('products').update({ tax_class_id: taxClassId }).eq('tenant_id', tenantId).eq('id', productId)
+  if (error) throw new Error('No se pudo asignar la clase de impuesto.')
+}

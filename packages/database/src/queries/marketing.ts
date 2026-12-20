@@ -11,6 +11,7 @@
  */
 import type { Db } from '../client'
 import { getActiveInstance } from './integration-instances'
+import { updateStoreConfig, type UpdateStoreConfigInput } from './store-config'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const t = (db: Db) => db as any
@@ -59,8 +60,8 @@ export async function getTracking(db: Db, tenantId: string): Promise<TrackingCon
 export async function saveTracking(db: Db, tenantId: string, input: Record<string, unknown>): Promise<{ ok: true; value: TrackingConfig } | { ok: false; error: string }> {
   const s = sanitizeTracking(input)
   if (!s.ok) return s
-  const { error } = await t(db).from('store_config').update({ tracking: s.value, updated_at: new Date().toISOString() }).eq('tenant_id', tenantId)
-  if (error) return { ok: false, error: 'No se pudo guardar (¿falta la migración 93?)' }
+  // HU-197 · la configuración de la tienda la escribe su dominio (plataforma).
+  try { await updateStoreConfig({ tracking: s.value } as unknown as UpdateStoreConfigInput, db, tenantId) } catch { return { ok: false, error: 'No se pudo guardar (¿falta la migración 93?)' } }
   return s
 }
 

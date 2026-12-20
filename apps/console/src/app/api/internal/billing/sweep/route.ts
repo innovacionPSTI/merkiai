@@ -18,6 +18,7 @@ import { collectFees, makeFeeRepo } from '@/lib/fee-collection'
 import { createBillingMailer } from '@/lib/billing-email'
 import { sweepDunning } from '@/lib/billing'
 import { listDedicatedTenantIds } from '@merkiai/database/platform/tenants'
+import { internalHeaders, internalTenantBody } from '@/lib/internal-tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,8 +42,8 @@ async function run() {
         const dedicatedTenantIds = await listDedicatedTenantIds(db).catch(() => [])
         const r = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/receivables/sweep`, {
           method: 'POST',
-          headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET, 'content-type': 'application/json' },
-          body: JSON.stringify({ dedicatedTenantIds }),
+          headers: internalHeaders(),
+          body: await internalTenantBody(dedicatedTenantIds),
           cache: 'no-store',
         })
         receivables = await r.json().catch(() => ({ status: r.status }))
@@ -57,8 +58,8 @@ async function run() {
         const dedicatedTenantIds = await listDedicatedTenantIds(db).catch(() => [])
         const r = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/memberships/sweep`, {
           method: 'POST',
-          headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET, 'content-type': 'application/json' },
-          body: JSON.stringify({ dedicatedTenantIds }),
+          headers: internalHeaders(),
+          body: await internalTenantBody(dedicatedTenantIds),
           cache: 'no-store',
         })
         memberships = await r.json().catch(() => ({ status: r.status }))

@@ -31,6 +31,9 @@ export { parseMfaPolicy, mfaPending } from './mfa'
 export type { MfaPolicy } from './mfa'
 
 export { withTenant, buildJwtClaims } from './with-tenant'
+// HU-198 · contexto de tenant firmado entre procesos.
+export { signTenantContext, verifyTenantContext, signTenantContexts, verifyTenantContexts, TENANT_CONTEXT_HEADER } from './tenant-context-token'
+export type { TenantContextClaims } from './tenant-context-token'
 export type { SqlClient, DbRole, TenantContextOptions } from './with-tenant'
 
 export { createRoutedTenantClient, createControlPlaneTargetResolver, rewriteUrl } from './routed-client'

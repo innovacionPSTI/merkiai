@@ -162,3 +162,23 @@ export async function getCustomerContact(id: string, db: Db): Promise<{ email: s
   const { data } = await db.from('customers').select('email, name').eq('id', id).maybeSingle()
   return (data as { email: string | null; name: string | null } | null) ?? null
 }
+
+// ── HU-197 · API de escritura del dominio de clientes para otros dominios ────
+// La caja (alta rápida con documento) y la cartera (contrapartes) ya no escriben
+// `customers` directamente: usan estas dos funciones.
+
+/** Actualiza campos de un cliente (acotado a la tienda si se indica). */
+export async function patchCustomerRow(db: Db, id: string, patch: Record<string, unknown>, tenantId?: string): Promise<{ error: { message: string; code?: string } | null }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let q = (db as any).from('customers').update(patch).eq('id', id)
+  if (tenantId) q = q.eq('tenant_id', tenantId)
+  const { error } = await q
+  return { error: error ?? null }
+}
+
+/** Crea un cliente y devuelve las columnas pedidas. */
+export async function insertCustomerRow<T = Record<string, unknown>>(db: Db, row: Record<string, unknown>, columns = 'id'): Promise<{ data: T | null; error: { message: string; code?: string } | null }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (db as any).from('customers').insert(row).select(columns).single()
+  return { data: (data as T) ?? null, error: error ?? null }
+}

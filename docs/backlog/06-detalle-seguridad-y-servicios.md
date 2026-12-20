@@ -170,7 +170,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** convención de propiedad de tablas + verificación, refactor de escrituras cross-dominio
-**Estado:** 🟡 (v373) — **AC-1 ✅** las 130 tablas tienen un dueño y los 202 módulos un dominio (o kernel / orquestador declarado); el guard falla si aparece una tabla o módulo sin dueño. **AC-2 🟡** escrituras cruzadas medidas con trinquete: de 18 se bajó a 11 (la conciliación de pagos registra el pago con `recordOrderPayment`, el inventario reclama el pedido con `claimOrderStock`, clientes enlaza pedidos con `assignGuestOrdersToCustomer`, la atribución UTM y el ruteo de despacho pasaron a ventas); las 11 restantes (sobre todo la caja) quedan en `scripts/domain-boundaries-baseline.json` y el CI no deja agregar nuevas. **AC-3 ✅** las lecturas entre dominios pasan por la API pública (verificado por el mismo guard). **AC-4 🟡** la convención (dueño por tabla + API pública + eventos) permite mover un dominio; falta bajar la deuda de la caja.
+**Estado:** ✅ Hecho (v374) — **AC-1 ✅** las 130 tablas tienen un dueño y los 204 módulos un dominio (o kernel / orquestador declarado). **AC-2 ✅** cero escrituras cruzadas (de 18 a 0): la caja escribe pedidos con `insertOrderRow`/`patchTenantOrder`, clientes con `insertCustomerRow`/`patchCustomerRow`, puntos con `recordLoyaltyEntry` y la trazabilidad de seriales y lotes pasó al dominio de inventario (`queries/stock-traces`); formularios, píxeles, impuestos y unidades usan la API del dueño. **AC-3 ✅** cero importaciones de internals de otro dominio (las de solo tipos no cuentan); utilidades comunes al kernel (`lib/csv`, `lib/slug`). **AC-4 ✅** la línea base quedó vacía: el CI (`check-domain-boundaries` + prueba en `scripts/__tests__`) falla ante cualquier escritura o importación cruzada nueva, así que mover un dominio a su propio esquema/BD solo toca sus funciones.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -187,7 +187,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** `@merkiai/tenancy` (propagación + re-fijado de GUC), headers/tokens firmados
-**Estado:** 🔲 Pendiente (roadmap) — **enabler de extracción**; depende de HU-156/171
+**Estado:** ✅ Hecho (v374) — **AC-1:** `@merkiai/tenancy/tenant-context`: el tenant viaja entre procesos en un token corto firmado (HMAC-SHA256 con `INTERNAL_API_SECRET`, audiencia, vencimiento y correlación; Web Crypto, sirve en Node y Edge). Los barridos de la consola envían `dedicatedTenantContexts` firmados y el panel solo procesa los que verifican (`lib/internal-tenants.ts`, en los 8 barridos internos); los eventos de dominio ya llevan `tenant_id` en la fila. **AC-2:** el receptor vuelve a fijar el contexto en su conexión: `getAdminDb(tenant)` firma el JWT de la tienda para RLS (y `withTenant` fija la GUC en conexiones directas). **AC-3:** fail-closed: sin firma válida, vencida, de otra audiencia o con una lista suelta de ids, el tenant no se procesa (se registra el rechazo). **AC-4:** la correlación viaja en el token y en `x-request-id` (HU-199).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

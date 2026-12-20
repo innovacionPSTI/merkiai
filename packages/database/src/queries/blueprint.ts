@@ -25,6 +25,7 @@
  * comerciante. Reutiliza el formato `StarterSection` de seed.ts.
  */
 import type { StarterSection } from './seed'
+import { slugifyKey } from '../lib/slug'
 
 /** Página de un blueprint (estructura + secciones de arranque). */
 export interface BlueprintPage {
@@ -63,15 +64,7 @@ export interface SiteBlueprint {
 export const REGION_HEADER_KEY = 'region_header'
 export const REGION_FOOTER_KEY = 'region_footer'
 
-export function slugifyKey(s: string): string {
-  return (s || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-    .slice(0, 60)
-}
+export { slugifyKey } from '../lib/slug'
 
 /**
  * Normaliza un blueprint (pura). Descarta páginas sin `key`/`label`, slugifica

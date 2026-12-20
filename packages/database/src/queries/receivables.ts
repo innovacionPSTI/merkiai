@@ -8,6 +8,7 @@
  * El saldo SIEMPRE es proyección del libro; nunca se escribe un saldo.
  * Todas las funciones reciben un cliente acotado por RLS al tenant (admin).
  */
+import { patchCustomerRow, insertCustomerRow } from './customers'
 import { isValidDocument, normalizeDocument } from '@merkiai/i18n'
 import type { Db } from '../client'
 import {
@@ -147,7 +148,7 @@ export async function getParty(db: Db, id: string): Promise<Party | null> {
 }
 
 export async function savePartyCredit(db: Db, id: string, patch: Partial<Pick<Party, 'party_role' | 'credit_limit' | 'default_terms_days' | 'document_id' | 'phone' | 'name'>>): Promise<void> {
-  const { error } = await t(db).from('customers').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)
+  const { error } = await patchCustomerRow(db, id, { ...patch, updated_at: new Date().toISOString() })
   fail('actualizar contraparte', error)
 }
 
@@ -164,10 +165,10 @@ export async function createParty(
   const docType = input.document_type?.trim().toUpperCase() || null
   const docNumber = input.document_id ? normalizeDocument(input.document_id) : null
   if (docType && docNumber && !isValidDocument(docType, docNumber)) throw new Error(`El número de ${docType} no es válido.`)
-  const { data, error } = await t(db).from('customers').insert({
+  const { data, error } = await insertCustomerRow<Party>(db, {
     tenant_id: tenantId, name, email, phone: input.phone?.trim() || null, party_role: input.party_role ?? 'customer',
     credit_limit: input.credit_limit ?? null, default_terms_days: input.default_terms_days ?? null, document_id: docNumber || null, document_type: docNumber ? docType : null,
-  }).select(PARTY_COLS).single()
+  }, PARTY_COLS)
   if (error?.code === '23505') throw new Error('Ya existe una contraparte con ese correo.')
   fail('crear contraparte', error)
   return data as Party
