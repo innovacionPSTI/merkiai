@@ -10,6 +10,7 @@
  * CloudWatch en AWS) es otra cosa y ya existe; esto añade el tracking de errores
  * de aplicación (stack + contexto de negocio + agrupación en el proveedor).
  */
+import { getLogContext } from './redact'
 
 export interface ErrorContext {
   /** Dónde ocurrió: 'checkout', 'webhook.wompi', etc. */
@@ -118,5 +119,9 @@ export function setErrorReporter(r: ErrorReporter | null): void { _reporter = r 
 
 /** Atajo best-effort para los bordes: captura y nunca lanza. */
 export function reportError(err: unknown, context?: ErrorContext): void {
-  try { getErrorReporter().captureException(err, context) } catch { /* no-op */ }
+  try {
+    // HU-199 · el id de la solicitud y la tienda del contexto de logs, si no vienen.
+    const c = getLogContext()
+    getErrorReporter().captureException(err, { ...context, requestId: context?.requestId ?? c.requestId ?? c.correlationId ?? undefined, tenantId: context?.tenantId ?? c.tenantId ?? undefined })
+  } catch { /* no-op */ }
 }

@@ -152,7 +152,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** bus de eventos interno + tabla `outbox`, despacho con reintentos; base para HU-136 (telemetría) y HU-165 (webhooks salientes)
-**Estado:** 🔲 Pendiente (roadmap) — **enabler de extracción**; hoy no hay capa async
+**Estado:** 🟡 F1 (v371) — migración `e17/127_domain_events`: `domain_events` (outbox) se llena con **triggers en la misma transacción** (order.created/paid/refunded/status_changed, product.updated; verificado en Postgres: un cambio revertido no deja evento) + `domain_event_deliveries` (idempotencia por evento y consumidor) + `claim_domain_events` (lease con SKIP LOCKED, RLS por tienda). `lib/domain-events.ts`: despachador con backoff (1 min → 12 h → «dead»), reintento solo del consumidor que falló, `EventTransport` reemplazable por una cola externa (AC-4), contexto de tienda/correlación por evento (AC-5). Consumidores del panel: bitácora del ciclo del pedido (`audit.order_lifecycle`) e índice de búsqueda (`ai.product_index`); se despachan desde la consola junto al barrido de webhooks (`/api/internal/events/dispatch`). **Falta (F2):** mover los correos de confirmación y la conciliación (hoy en proceso en cada webhook) a consumidores
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -204,7 +204,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** tracing (OpenTelemetry), correlation id, logs estructurados; extiende HU-170 (APM)
-**Estado:** 🔲 Pendiente (roadmap) — **enabler de extracción**; extiende HU-170
+**Estado:** 🟡 F1 (v371) — `x-request-id` en web, panel y consola (`@merkiai/tenancy/request-id`: respeta el entrante si es seguro, si no genera UUID; vuelve en la respuesta). `withLogContext`/`getLogContext` (AsyncLocalStorage, también en edge): `safeLog` agrega `request_id`, `tenant_id`, `correlation_id` y dominio; `reportError` los manda al APM. Las rutas internas toman el id de quien llama y cada evento de dominio se procesa con su correlación. **Falta (F2):** trazas OpenTelemetry (requiere agregar el SDK)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

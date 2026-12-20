@@ -42,9 +42,28 @@ export function redactForLog(value: unknown, depth = 0): unknown {
 }
 
 /** Log estructurado y redactado. `level` error/warn → stderr; info → stdout. */
+// ── HU-199 · contexto de logs (request_id, tenant_id, correlación) ──────────
+
+export interface LogContext { requestId?: string | null; tenantId?: string | null; correlationId?: string | null; domain?: string | null }
+interface Als<T> { getStore(): T | undefined; run<R>(store: T, fn: () => R): R }
+// AsyncLocalStorage existe en Node y en el runtime edge de Next (global); sin él, no-op.
+const AlsCtor = (globalThis as unknown as { AsyncLocalStorage?: new <T>() => Als<T> }).AsyncLocalStorage
+const logStore: Als<LogContext> | null = AlsCtor ? new AlsCtor<LogContext>() : null
+
+/** Ejecuta `fn` con un contexto que `safeLog` y `reportError` agregan solos. */
+export function withLogContext<R>(ctx: LogContext, fn: () => R): R {
+  if (!logStore) return fn()
+  return logStore.run({ ...(logStore.getStore() ?? {}), ...ctx }, fn)
+}
+export function getLogContext(): LogContext {
+  return logStore?.getStore() ?? {}
+}
+
 export function safeLog(level: 'info' | 'warn' | 'error', scope: string, message: string, data?: unknown): void {
   try {
-    const line = JSON.stringify({ level, scope, message: redactString(message), ...(data !== undefined ? { data: redactForLog(data) } : {}), at: new Date().toISOString() })
+    const c = getLogContext()
+    const ctx = { ...(c.requestId ? { request_id: c.requestId } : {}), ...(c.tenantId ? { tenant_id: c.tenantId } : {}), ...(c.correlationId ? { correlation_id: c.correlationId } : {}), ...(c.domain ? { domain: c.domain } : {}) }
+    const line = JSON.stringify({ level, scope, ...ctx, message: redactString(message), ...(data !== undefined ? { data: redactForLog(data) } : {}), at: new Date().toISOString() })
     // eslint-disable-next-line no-console
     if (level === 'info') console.info(line)
     // eslint-disable-next-line no-console

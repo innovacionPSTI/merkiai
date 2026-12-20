@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { UTM_COOKIE } from '@merkiai/database/attribution'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
-import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable } from '@merkiai/database'
+import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable, preTaxTotals, finalizeTotals, pricingBreakdown } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
 import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie, normalizeOrderBilling, getTaxSetup, getVariantTaxClasses, computeOrderTaxes, type TaxBreakdownEntry } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
@@ -297,9 +297,8 @@ export async function POST(req: NextRequest) {
 
     // ── HU-147: motor de promociones (autoridad del total en el servidor, AC-4).
     // Solo se activa si la tienda tiene promociones activas; si no, el flujo es
-    // idéntico al anterior (promoDiscount=0). El descuento se calcula desde los
+    // idéntico al anterior (sin promociones). El descuento se calcula desde los
     // precios ACTUALES del servidor, no desde lo que envía el cliente.
-    let promoDiscount = 0
     const promoApplied: Array<{ promotion_id: number; name: string; amount: number }> = []
     try {
       const mdb = getMachineDb(tenantId)
@@ -319,11 +318,10 @@ export async function POST(req: NextRequest) {
           })
           .filter((l): l is NonNullable<typeof l> => l !== null)
         const result = computePromotions(cartLines, activePromos)
-        promoDiscount = result.discount
         promoApplied.push(...result.applied)
       }
     } catch {
-      promoDiscount = 0 // fail-open: una promo mal configurada no debe tumbar el checkout
+      promoApplied.length = 0 // fail-open: una promo mal configurada no debe tumbar el checkout
     }
 
     // HU-293 · precio de campaña VIP: descuento server-side para el miembro
@@ -354,24 +352,20 @@ export async function POST(req: NextRequest) {
       } catch { serverCouponDiscount = 0 }
     }
 
-    // ── HU-297 · total DERIVADO del servidor: subtotal(BD) + envío − cupón − promo
-    // − VIP. El crédito (gift card/saldo) se resta después. El cliente no decide
-    // el total; `discount`/`total`/`subtotal` recibidos se ignoran.
-    const extraDiscount = promoDiscount + vipDiscount
+    // ── HU-164 · pipeline único del total (lib/checkout-pricing): subtotal(BD)
+    // − promociones − VIP − cupón (con tope, nunca negativo ni sobre el envío)
+    // + envío = base gravable; luego impuestos y, al final, el valor guardado.
+    // El cliente no decide el total; `discount`/`total`/`subtotal` recibidos se ignoran.
+    const pre = preTaxTotals({
+      subtotal: serverSubtotal, shipping: serverShipping, decimals: currencyDecimals(orderCurrency),
+      discounts: { promotions: promoApplied, vip: vipDiscount, coupon: serverCouponDiscount > 0 && coupon_code ? { code: String(coupon_code), amount: serverCouponDiscount } : null },
+    })
     // HU-499 · trazabilidad del descuento: cupón aplicado y desglose (promociones, cupón, VIP).
-    const discountOrderFields = (serverCouponDiscount > 0 || promoApplied.length || vipDiscount > 0)
-      ? {
-          ...(serverCouponDiscount > 0 && coupon_code ? { coupon_code: String(coupon_code).trim().slice(0, 60) } : {}),
-          discount_detail: {
-            promotions: promoApplied,
-            ...(serverCouponDiscount > 0 && coupon_code ? { coupon: { code: String(coupon_code).trim().slice(0, 60), amount: serverCouponDiscount } } : {}),
-            ...(vipDiscount > 0 ? { vip: vipDiscount } : {}),
-            manual: 0,
-          },
-        }
+    const discountOrderFields = pre.discountDetail
+      ? { ...(pre.couponCode ? { coupon_code: pre.couponCode } : {}), discount_detail: pre.discountDetail }
       : {}
-    const effectiveDiscount = serverCouponDiscount + extraDiscount
-    let effectiveTotal = Math.max(0, serverSubtotal + serverShipping - serverCouponDiscount - extraDiscount)
+    const effectiveDiscount = pre.discount
+    let effectiveTotal = pre.taxable
     // ── HU-467 AC-4 · impuesto del país: incluido (se discrimina) o agregado al total.
     // HU-149 · con reglas por clase de producto y destino manda el motor de impuestos;
     // sin reglas, la tarifa única del mercado (HU-467). Fail-safe: si el motor falla, mercado.
@@ -385,7 +379,7 @@ export async function POST(req: NextRequest) {
         const r = computeOrderTaxes({
           lines: orderItems.map((i) => ({ amount: i.price * i.qty, taxClassId: classes.get(i.variant_id) ?? null })),
           shipping: serverShipping,
-          discount: serverCouponDiscount + extraDiscount,
+          discount: pre.discount,
           destination: { country: (address?.country as string | undefined) ?? ((pricing.market as { countries?: string[] } | null)?.countries?.[0]) ?? 'CO', region: isPickup ? null : (address?.department as string | undefined) ?? null },
           rules: setup.rules, defaultClassId: setup.defaultClassId,
           pricesIncludeTax: pricing.market?.tax_included ?? true,
@@ -460,7 +454,9 @@ export async function POST(req: NextRequest) {
         storeCreditAmount = applied.storeCreditApplied
         appliedGiftCardId = giftCardAmount > 0 ? giftCardId : null
         if (!giftCardAmount) giftCardCodeApplied = null
-        effectiveTotal = Math.max(0, effectiveTotal - giftCardAmount - storeCreditAmount)
+        // HU-164 · paso 5 del pipeline: valor guardado con tope sobre el total.
+        const fin = finalizeTotals(pre, { tax: 0, total: effectiveTotal }, { giftCard: giftCardAmount, storeCredit: storeCreditAmount }, currencyDecimals(orderCurrency))
+        effectiveTotal = fin.due
       } catch (e) {
         // Fail-safe: ante error de canje no se cobra el crédito ni se bloquea;
         // se sigue con el monto sin crédito.
@@ -472,6 +468,8 @@ export async function POST(req: NextRequest) {
     if (creditPaid > 0) {
       redeemState = { tenantId, giftCardId: appliedGiftCardId, giftCardAmount, customerId: creditCustomerId, storeCreditAmount, idempotencyKey: redeemKey }
     }
+    // HU-164 AC-4 · desglose del pipeline para la UI y la confirmación.
+    const breakdown = pricingBreakdown(finalizeTotals(pre, tax, { giftCard: giftCardAmount, storeCredit: storeCreditAmount }, currencyDecimals(orderCurrency)))
     const creditOrderFields = {
       gift_card_code: giftCardCodeApplied,
       gift_card_amount: giftCardAmount,
@@ -576,7 +574,7 @@ export async function POST(req: NextRequest) {
       await applyStockForOrder(order.order_number).catch((e) => console.error('[checkout] applyStock credit:', e instanceof Error ? e.message : e))
       orderWasCreated = true
       await autoSaveAddress(order.order_number)
-      return NextResponse.json({ order_number: order.order_number, order_id: order.id, payment_url: null, manual: true, paid_with_credit: true })
+      return NextResponse.json({ order_number: order.order_number, order_id: order.id, payment_url: null, manual: true, paid_with_credit: true, breakdown })
     }
 
     // ── Caso 'none': no hay pasarela de pago activa → el pedido se crea como
@@ -603,6 +601,7 @@ export async function POST(req: NextRequest) {
       orderWasCreated = true
       await autoSaveAddress(order.order_number)
       return NextResponse.json({
+        breakdown,
         order_number: order.order_number,
         order_id: order.id,
         payment_url: null,
@@ -707,7 +706,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Flujo según el medio de pago (cada uno es distinto en la modalidad integrador).
-        const base = { order_number: order.order_number, order_id: order.id, codigoSeguimiento: result.codigoSeguimiento ?? null }
+        const base = { order_number: order.order_number, order_id: order.id, codigoSeguimiento: result.codigoSeguimiento ?? null, breakdown }
         if (tc.method === 'pse') {
           // Producción: redirección a la página del banco.
           if (result.urlBanco) {
@@ -795,6 +794,7 @@ export async function POST(req: NextRequest) {
     })
 
     return NextResponse.json({
+      breakdown,
       order_number: order.order_number,
       order_id: order.id,
       payment_url,

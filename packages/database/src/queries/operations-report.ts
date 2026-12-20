@@ -249,3 +249,72 @@ export function productionOrdersToCsv(rows: ProductionOrderRow[], itemName: Reco
     completada_en: r.completed_at ?? '',
   })))
 }
+
+// ── HU-183 · inventario por sede ────────────────────────────────────────────
+
+export interface LocationInventoryRow {
+  key: string; name: string; item_class: string; reorder_point: number | null
+  /** Disponible por sede (id → cantidad); `null` = sin sede asignada. */
+  byLocation: Record<string, number>
+  total: number
+  /** Sedes donde está bajo el punto de reorden (o agotado). */
+  low: string[]
+}
+export interface LocationInventoryFilter { location?: string | null; itemClass?: string | null; q?: string | null; onlyLow?: boolean }
+
+/**
+ * Matriz ítem × sede a partir de la proyección del libro. Una sede está «baja»
+ * si su disponible es ≤ 0 o menor al punto de reorden. Filtra por sede, clase,
+ * texto (nombre o clave) y solo bajos. PURA.
+ */
+export function buildLocationInventory(
+  items: Array<{ id: number; key: string; name: string; item_class: string; reorder_point?: number | null }>,
+  rows: Array<{ stock_item_id: number; location_id: number | null; available: number | string | null }>,
+  filter: LocationInventoryFilter = {},
+): LocationInventoryRow[] {
+  const per = new Map<number, Record<string, number>>()
+  for (const r of rows) {
+    const k = r.location_id == null ? 'none' : String(r.location_id)
+    const m = per.get(r.stock_item_id) ?? {}
+    m[k] = Math.round(((m[k] ?? 0) + Number(r.available ?? 0)) * 1000) / 1000
+    per.set(r.stock_item_id, m)
+  }
+  const q = (filter.q ?? '').trim().toLowerCase()
+  const out: LocationInventoryRow[] = []
+  for (const i of items) {
+    if (filter.itemClass && i.item_class !== filter.itemClass) continue
+    if (q && !i.name.toLowerCase().includes(q) && !i.key.toLowerCase().includes(q)) continue
+    const byLocation = per.get(i.id) ?? {}
+    const rp = i.reorder_point ?? null
+    const low = Object.entries(byLocation).filter(([k, v]) => k !== 'none' && (v <= 0 || (rp != null && v < rp))).map(([k]) => k)
+    if (filter.location && !(filter.location in byLocation)) continue
+    if (filter.onlyLow && !(filter.location ? low.includes(filter.location) : low.length)) continue
+    const total = Math.round(Object.values(byLocation).reduce((n, v) => n + v, 0) * 1000) / 1000
+    out.push({ key: i.key, name: i.name, item_class: i.item_class, reorder_point: rp, byLocation, total, low })
+  }
+  return out.sort((a, b) => b.low.length - a.low.length || a.name.localeCompare(b.name))
+}
+
+export async function inventoryByLocation(db: Db, filter: LocationInventoryFilter = {}): Promise<LocationInventoryRow[]> {
+  const items = await listStockItems(db, { activeOnly: true })
+  if (!items.length) return []
+  const rows: Array<{ stock_item_id: number; location_id: number | null; available: number | string | null }> = []
+  const ids = items.map((i) => i.id)
+  for (let k = 0; k < ids.length; k += 500) {
+    const { data } = await db.from('stock_item_available').select('stock_item_id, location_id, available').in('stock_item_id', ids.slice(k, k + 500))
+    rows.push(...((data ?? []) as typeof rows))
+  }
+  return buildLocationInventory(items.map((i) => ({ id: i.id, key: i.key, name: i.name, item_class: i.item_class, reorder_point: i.reorder_point ?? null })), rows, filter)
+}
+
+/** CSV del inventario por sede: una columna por sede + total + sedes bajas (puro). */
+export function locationInventoryToCsv(rows: LocationInventoryRow[], locations: Array<{ id: number; name: string }>): string {
+  const cols = locations.map((l) => ({ id: String(l.id), header: `sede_${l.name}` }))
+  const headers = ['clave', 'nombre', 'clase', 'punto_reorden', ...cols.map((c) => c.header), 'sin_sede', 'total', 'sedes_bajas']
+  const name = new Map(locations.map((l) => [String(l.id), l.name]))
+  return objectsToCsv(headers, rows.map((r) => ({
+    clave: r.key, nombre: r.name, clase: r.item_class, punto_reorden: r.reorder_point ?? '',
+    ...Object.fromEntries(cols.map((c) => [c.header, r.byLocation[c.id] ?? 0])),
+    sin_sede: r.byLocation.none ?? 0, total: r.total, sedes_bajas: r.low.map((k) => name.get(k) ?? k).join(' | '),
+  })))
+}

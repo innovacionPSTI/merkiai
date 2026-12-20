@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from './stack'
 import { isCrossSiteMutation, generateNonce, corsDecision, corsHeaders, parseAllowedOrigins } from '@merkiai/tenancy/security'
 import { contentSecurityPolicy } from './lib/csp'
+import { resolveRequestId, REQUEST_ID_HEADER } from '@merkiai/tenancy/request-id'
 
 /**
  * Middleware del panel admin Merkiai.
@@ -112,8 +113,12 @@ export async function middleware(request: NextRequest) {
   const reqHeaders = new Headers(request.headers)
   reqHeaders.set('x-nonce', nonce)
   reqHeaders.set('Content-Security-Policy', csp)
+  // HU-199 · id de correlación: el que llega (si es seguro) o uno nuevo; vuelve en la respuesta.
+  const requestId = resolveRequestId(request.headers.get(REQUEST_ID_HEADER))
+  reqHeaders.set(REQUEST_ID_HEADER, requestId)
   const res = withCors(request, await route(request, reqHeaders))
   res.headers.set('Content-Security-Policy', csp)
+  res.headers.set(REQUEST_ID_HEADER, requestId)
   return res
 }
 

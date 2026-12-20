@@ -7,12 +7,15 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
-import { inventoryValuationRows, inventoryValuationToCsv, movementsSummarySince, movementsSummaryToCsv, listMovements, listUoms, kardexToCsv, listPurchases, listSuppliers, purchasesToCsv, listProductionOrders, listStockItems, productionOrdersToCsv } from '@merkiai/database'
+import { inventoryValuationRows, inventoryValuationToCsv, movementsSummarySince, movementsSummaryToCsv, listMovements, listUoms, kardexToCsv, listPurchases, listSuppliers, purchasesToCsv, listProductionOrders, listStockItems, productionOrdersToCsv, inventoryByLocation, locationInventoryToCsv, listLocations } from '@merkiai/database'
+import { userCanAccess } from '@/lib/roles'
 import { getTenantEntitlements, requireFeature, EntitlementError, FEATURES } from '@/lib/entitlements'
 
 export async function GET(req: NextRequest) {
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  // HU-183 AC-3 · solo quien puede ver inventario (mismo permiso que el tablero de operaciones).
+  if (!userCanAccess(adminUser, 'productos')) return NextResponse.json({ error: 'Permisos insuficientes' }, { status: 403 })
   const { entitlements } = await getTenantEntitlements(adminUser.tenantId)
   if (entitlements) {
     try { requireFeature(entitlements, FEATURES.INVENTORY) }
@@ -45,6 +48,15 @@ export async function GET(req: NextRequest) {
     for (const i of items) itemName[i.id] = i.name
     csv = productionOrdersToCsv(orders, itemName)
     filename = `produccion-${date}.csv`
+  } else if (type === 'by_location') {
+    // HU-183 · inventario por sede con los mismos filtros de la vista.
+    const sp = req.nextUrl.searchParams
+    const [rows, locations] = await Promise.all([
+      inventoryByLocation(db, { location: sp.get('location') || null, itemClass: sp.get('class') || null, q: sp.get('q')?.slice(0, 60) || null, onlyLow: sp.get('low') === '1' }),
+      listLocations(db),
+    ])
+    csv = locationInventoryToCsv(rows, locations)
+    filename = `inventario-por-sede-${date}.csv`
   } else if (type === 'movements') {
     const days = Math.min(365, Math.max(1, Number(req.nextUrl.searchParams.get('days')) || 30))
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()

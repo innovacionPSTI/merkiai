@@ -202,7 +202,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (pricing), checkout, pasos de regla conectables
-**Estado:** 🔲 Pendiente (roadmap) — **enabler de HU-147/148/149/167**
+**Estado:** ✅ Hecho (v371) — `lib/checkout-pricing.ts` (puro, con pruebas): `preTaxTotals` (subtotal → promociones → VIP → cupón con tope, nunca negativo ni sobre el envío → + envío = base gravable, `discount_detail`), `finalizeTotals` (impuestos → tarjeta de regalo → saldo a favor = lo que cobra la pasarela) y `pricingBreakdown` (desglose). El checkout usa el pipeline para el total, el impuesto y el canje, y responde `breakdown`. La caja conserva su motor offline (`computeSaleTotals`) con la misma secuencia
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

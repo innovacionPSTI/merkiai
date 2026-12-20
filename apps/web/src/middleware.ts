@@ -5,6 +5,7 @@ import { isCrossSiteMutation, generateNonce, corsDecision, corsHeaders, parseAll
 import { contentSecurityPolicy } from './lib/csp'
 import { edgeCachePolicy, edgeCacheOptionsFromEnv } from '@merkiai/tenancy/edge-cache'
 import { resolveLocaleRoute, localizedPath, LOCALE_COOKIE, type LocaleConfig } from './lib/locale-routing'
+import { resolveRequestId, REQUEST_ID_HEADER } from '@merkiai/tenancy/request-id'
 
 /**
  * Middleware de Merkiai Web.
@@ -327,8 +328,12 @@ export async function middleware(request: NextRequest) {
   reqHeaders.delete('x-locale')
   reqHeaders.delete('x-pathname')
   reqHeaders.set('Content-Security-Policy', csp)
+  // HU-199 · id de correlación: el que llega (si es seguro) o uno nuevo; vuelve en la respuesta.
+  const requestId = resolveRequestId(request.headers.get(REQUEST_ID_HEADER))
+  reqHeaders.set(REQUEST_ID_HEADER, requestId)
   const res = withCors(request, await route(request, reqHeaders))
   res.headers.set('Content-Security-Policy', csp)
+  res.headers.set(REQUEST_ID_HEADER, requestId)
   // HU-515 · caché de borde (Cloudflare) por comercio: solo lo público y anónimo;
   // todo lo demás queda `no-store` en el borde. El navegador no ve esta cabecera.
   const edge = edgeCachePolicy({

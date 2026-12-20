@@ -42,6 +42,7 @@ const SERVICE_ROLE_ALLOW = {
   'apps/admin/src/app/api/internal/carts/remind/route.ts': 'descubre tenants con carritos abiertos en la BD compartida; los dedicados los envía la consola',
   'apps/admin/src/app/api/internal/einvoicing/process/route.ts': 'HU-166 · descubre tenants con documentos fiscales pendientes en la BD compartida; los dedicados los envía la consola',
   'apps/admin/src/app/api/internal/webhooks/deliver/route.ts': 'HU-165 · descubre tenants con entregas de webhooks vencidas en la BD compartida; los dedicados los envía la consola',
+  'apps/admin/src/app/api/internal/events/dispatch/route.ts': 'HU-196 · descubre tenants con eventos de dominio vencidos en la BD compartida; los dedicados los envía la consola',
   'apps/admin/src/app/api/internal/retention/sweep/route.ts': 'purga de retención en la BD compartida (todos los tenants); los dedicados van por la fábrica',
   'apps/admin/src/app/api/internal/receivables/sweep/route.ts': 'descubre tenants con cartera abierta en la BD compartida; los dedicados los envía la consola',
   'apps/admin/src/app/api/internal/memberships/sweep/route.ts': 'descubre tenants con membresías vivas en la BD compartida (solo tenant_id); los dedicados los envía la consola',
