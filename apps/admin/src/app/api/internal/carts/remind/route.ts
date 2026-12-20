@@ -16,14 +16,13 @@ import {
 import { withInternalAuth } from '@/lib/internal-route'
 import { getAdminDb } from '@/lib/admin-db'
 import { resolveStoreBaseUrl } from '@/lib/store-url'
+import { verifiedDedicatedTenants } from '@/lib/internal-tenants'
 
 export const dynamic = 'force-dynamic'
 
 export const POST = withInternalAuth(async (req: NextRequest) => {
-  const body = (await req.json().catch(() => ({}))) as { dedicatedTenantIds?: unknown }
-  const dedicated = Array.isArray(body.dedicatedTenantIds)
-    ? body.dedicatedTenantIds.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
-    : []
+  // HU-198 · solo los tenants dedicados con contexto firmado por la consola.
+  const dedicated = await verifiedDedicatedTenants(await req.json().catch(() => ({})), 'carts/remind')
   let tenants: string[]
   try {
     tenants = [...new Set([...(await listTenantsWithOpenCarts(createServerClient())), ...dedicated])]

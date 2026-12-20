@@ -437,3 +437,15 @@ export async function setOrderAttribution(db: Db, orderNumber: string, utm: Reco
   if (!Object.keys(utm).length) return
   await (db as any).from('orders').update({ utm }).eq('order_number', orderNumber)
 }
+
+/** HU-197 · crea un pedido con la fila completa (la caja arma la fila; ventas la escribe). */
+export async function insertOrderRow(db: Db, row: Record<string, unknown>): Promise<{ data: { id: number; order_number: string } | null; error: { message: string; code?: string } | null }> {
+  const { data, error } = await (db as any).from('orders').insert(row).select('id, order_number').single()
+  return { data: (data as { id: number; order_number: string }) ?? null, error: error ?? null }
+}
+
+/** HU-197 · actualiza un pedido de la tienda por id. */
+export async function patchTenantOrder(db: Db, tenantId: string, id: number, patch: Record<string, unknown>): Promise<{ error: { message: string } | null }> {
+  const { error } = await (db as any).from('orders').update(patch).eq('tenant_id', tenantId).eq('id', id)
+  return { error: error ?? null }
+}

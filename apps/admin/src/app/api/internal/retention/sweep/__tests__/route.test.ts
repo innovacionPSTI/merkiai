@@ -14,6 +14,7 @@ jest.mock('@/lib/admin-db', () => ({ getAdminDb: jest.fn((id: string) => ({ kind
 import { purgeExpiredData } from '@merkiai/database'
 import { POST } from '../route'
 import { __resetRateLimit } from '@/lib/rate-limit'
+import { signTenantContext } from '@merkiai/tenancy/tenant-context'
 
 const SECRET = 'test-secret-0123456789abcdef'
 const DED = '11111111-1111-1111-1111-111111111111'
@@ -29,11 +30,19 @@ it('sin secreto → 401 y no purga', async () => {
   expect(purgeExpiredData).not.toHaveBeenCalled()
 })
 
-it('purga la compartida y cada dedicado válido; reporta totales y errores', async () => {
-  const res = await POST(req({ dedicatedTenantIds: [DED, 'no-uuid'] }))
+it('purga la compartida y cada dedicado con contexto firmado; reporta totales y errores', async () => {
+  const ok = await signTenantContext({ tenantId: DED, audience: 'admin' }, SECRET)
+  const forged = await signTenantContext({ tenantId: '22222222-2222-2222-2222-222222222222', audience: 'admin' }, 'otro-secreto-0123456789abcdef')
+  const res = await POST(req({ dedicatedTenantContexts: [ok, forged, 'basura'] }))
   expect(res.status).toBe(200)
   const body = await res.json()
   expect(purgeExpiredData).toHaveBeenCalledTimes(2)
   expect((purgeExpiredData as jest.Mock).mock.calls[1][0]).toEqual({ kind: 'dedicated', id: DED })
   expect(body).toMatchObject({ sharedDeleted: 2, dedicated: { [DED]: 2 }, errors: 2 })
+})
+
+it('HU-198 · una lista de tenants sin firma no se procesa (fail-closed)', async () => {
+  const res = await POST(req({ dedicatedTenantIds: [DED] }))
+  expect(res.status).toBe(200)
+  expect(purgeExpiredData).toHaveBeenCalledTimes(1)
 })

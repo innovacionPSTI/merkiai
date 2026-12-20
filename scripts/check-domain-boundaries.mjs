@@ -78,6 +78,8 @@ export function importsInSource(src, fromMod) {
   const out = new Set()
   const s = strip(src)
   for (const m of s.matchAll(/(?:import|export)\s[^'"]*?from\s+['"](\.{1,2}\/[^'"]+)['"]|import\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) {
+    // Solo tipos (`import type` / `export type`): no acoplan en tiempo de ejecución.
+    if (/^(import|export)\s+type\s/.test(m[0])) continue
     const spec = m[1] ?? m[2]
     let target = posix.normalize(posix.join(posix.dirname(fromMod), spec)).replace(/\.(ts|tsx|js|mjs)$/, '')
     out.add(target)

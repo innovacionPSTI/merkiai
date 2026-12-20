@@ -7,6 +7,7 @@
  * confía en lo que manda el navegador): tipos, obligatorios, opciones válidas y
  * longitudes; lo que no está definido se descarta.
  */
+import { createSectionItem, type CreateSectionItemInput } from './content'
 import type { Db } from '../client'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -141,14 +142,11 @@ export const DEFAULT_FORM_FIELDS: Array<{ title: string; metadata: Record<string
 export async function seedDefaultFormFields(db: Db, tenantId: string, sectionId: number): Promise<number> {
   const { count } = await t(db).from('section_items').select('id', { count: 'exact', head: true }).eq('section_id', sectionId)
   if ((count ?? 0) > 0) return 0
-  const now = new Date().toISOString()
-  const rows = DEFAULT_FORM_FIELDS.map((f, i) => ({
-    tenant_id: tenantId, section_id: sectionId, item_type: 'form_field', title: f.title, metadata: f.metadata,
-    order_index: i, enabled: true, created_at: now, updated_at: now,
-  }))
-  const { error } = await t(db).from('section_items').insert(rows)
-  if (error) throw error
-  return rows.length
+  // HU-197 · los ítems de bloque los escribe el dominio de contenido.
+  for (const [i, f] of DEFAULT_FORM_FIELDS.entries()) {
+    await createSectionItem({ tenant_id: tenantId, section_id: sectionId, item_type: 'form_field', title: f.title, metadata: f.metadata, order_index: i, enabled: true } as unknown as CreateSectionItemInput, db)
+  }
+  return DEFAULT_FORM_FIELDS.length
 }
 
 /** Bloque de formulario publicado (con sus campos) por id de sección. */

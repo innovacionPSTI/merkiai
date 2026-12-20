@@ -10,15 +10,14 @@ import { createServerClient, listTenantsWithDueDomainEvents, dispatchDomainEvent
 import { withInternalAuth } from '@/lib/internal-route'
 import { getAdminDb } from '@/lib/admin-db'
 import { ADMIN_CONSUMERS } from '@/lib/domain-consumers'
+import { verifiedDedicatedTenants } from '@/lib/internal-tenants'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
 export const POST = withInternalAuth(async (req: NextRequest) => {
-  const body = (await req.json().catch(() => ({}))) as { dedicatedTenantIds?: unknown }
-  const dedicated = Array.isArray(body.dedicatedTenantIds)
-    ? body.dedicatedTenantIds.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
-    : []
+  // HU-198 · solo los tenants dedicados con contexto firmado por la consola.
+  const dedicated = await verifiedDedicatedTenants(await req.json().catch(() => ({})), 'events/dispatch')
   const tenants = [...new Set([...(await listTenantsWithDueDomainEvents(createServerClient()).catch(() => [])), ...dedicated])]
   const total = { tenants: tenants.length, claimed: 0, done: 0, retried: 0, dead: 0, errors: 0 }
   for (const tenantId of tenants) {

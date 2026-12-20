@@ -9,6 +9,7 @@ import { NextResponse } from '@/lib/api-response'
 import { createServerClient, listTenantsWithPendingFiscalDocs, processFiscalDocuments, safeLog } from '@merkiai/database'
 import { withInternalAuth } from '@/lib/internal-route'
 import { getAdminDb } from '@/lib/admin-db'
+import { verifiedDedicatedTenants } from '@/lib/internal-tenants'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -17,10 +18,8 @@ export const maxDuration = 120
 const isProduction = () => process.env.VERCEL_ENV === 'production'
 
 export const POST = withInternalAuth(async (req: NextRequest) => {
-  const body = (await req.json().catch(() => ({}))) as { dedicatedTenantIds?: unknown }
-  const dedicated = Array.isArray(body.dedicatedTenantIds)
-    ? body.dedicatedTenantIds.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
-    : []
+  // HU-198 · solo los tenants dedicados con contexto firmado por la consola.
+  const dedicated = await verifiedDedicatedTenants(await req.json().catch(() => ({})), 'einvoicing/process')
   const tenants = [...new Set([...(await listTenantsWithPendingFiscalDocs(createServerClient()).catch(() => [])), ...dedicated])]
   const total = { tenants: tenants.length, processed: 0, issued: 0, waiting: 0, failed: 0, errors: 0 }
   for (const tenantId of tenants) {

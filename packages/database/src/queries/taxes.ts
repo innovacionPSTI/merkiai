@@ -170,7 +170,4 @@ export async function getVariantTaxClasses(db: Db, variantIds: number[]): Promis
   return out
 }
 
-export async function setProductTaxClass(db: Db, tenantId: string, productId: number, taxClassId: number | null): Promise<void> {
-  const { error } = await t(db).from('products').update({ tax_class_id: taxClassId }).eq('tenant_id', tenantId).eq('id', productId)
-  if (error) throw new Error('No se pudo asignar la clase de impuesto.')
-}
+// `setProductTaxClass` vive en el dominio de catálogo (queries/products, HU-197).

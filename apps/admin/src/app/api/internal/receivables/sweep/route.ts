@@ -15,6 +15,7 @@ import { createServerClient, expireLayaways, refreshDocumentStatus, getReceivabl
 import { withInternalAuth } from '@/lib/internal-route'
 import { getAdminDb } from '@/lib/admin-db'
 import { formatMoney } from '@merkiai/i18n'
+import { verifiedDedicatedTenants } from '@/lib/internal-tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,10 +23,8 @@ const money = (n: number) => formatMoney(n)
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
 export const POST = withInternalAuth(async (req: Request) => {
-  const body = (await req.json().catch(() => ({}))) as { dedicatedTenantIds?: unknown }
-  const dedicated = Array.isArray(body.dedicatedTenantIds)
-    ? body.dedicatedTenantIds.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
-    : []
+  // HU-198 · solo los tenants dedicados con contexto firmado por la consola.
+  const dedicated = await verifiedDedicatedTenants(await req.json().catch(() => ({})), 'receivables/sweep')
   let tenants: string[]
   try {
     tenants = [...new Set([...(await listTenantsWithOpenReceivables(createServerClient())), ...dedicated])]

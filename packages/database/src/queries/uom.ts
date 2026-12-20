@@ -6,7 +6,7 @@
  * de su dimensión mediante `to_base_factor` (base = factor 1); dos unidades solo
  * son convertibles entre sí si comparten dimensión.
  */
-import { slugifyKey } from './blueprint'
+import { slugifyKey } from '../lib/slug'
 
 export const ITEM_CLASSES = ['materia_prima', 'insumo', 'terminado', 'servicio'] as const
 export type ItemClass = (typeof ITEM_CLASSES)[number]

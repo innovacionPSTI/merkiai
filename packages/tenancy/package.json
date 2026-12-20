@@ -12,7 +12,8 @@
     "./entitlements": "./src/entitlements.ts",
     "./security": "./src/security.ts",
     "./edge-cache": "./src/edge-cache.ts",
-    "./request-id": "./src/request-id.ts"
+    "./request-id": "./src/request-id.ts",
+    "./tenant-context": "./src/tenant-context-token.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.0",

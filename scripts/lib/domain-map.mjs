@@ -19,7 +19,7 @@
 
 export const KERNEL = [
   'client', 'types', 'index', 'testing', 'attribution',
-  'lib/redact', 'lib/error-reporter', 'lib/secret-box', 'lib/csv', 'lib/contract', 'lib/event-contracts',
+  'lib/redact', 'lib/error-reporter', 'lib/secret-box', 'lib/csv', 'lib/slug', 'lib/contract', 'lib/event-contracts',
   'queries/index', 'providers/registry',
 ]
 
@@ -43,27 +43,27 @@ export const DOMAINS = {
   catalog: {
     description: 'Productos, variantes, categorías, precios por lista, paquetes y reseñas',
     tables: ['products', 'product_variants', 'variant_types', 'categories', 'product_reviews', 'bundles', 'bundle_components',
-      'price_lists', 'price_list_items', 'modifier_groups', 'modifier_options', 'uoms', 'product_translations', 'category_translations'],
+      'price_lists', 'price_list_items', 'modifier_groups', 'modifier_options', 'product_translations', 'category_translations'],
     modules: ['queries/products', 'queries/admin-products', 'queries/admin-categories', 'queries/variant-types', 'queries/variant-prices',
-      'queries/reviews', 'queries/bundles', 'queries/price-lists', 'queries/modifiers', 'queries/uom', 'queries/carousel',
+      'queries/reviews', 'queries/bundles', 'queries/price-lists', 'queries/modifiers', 'queries/carousel',
       'queries/recommendations', 'queries/market-pricing', 'queries/thumbnails', 'lib/product-import', 'lib/category-import'],
-    api: ['queries/products', 'queries/variant-prices', 'queries/bundles', 'queries/price-lists', 'queries/market-pricing', 'queries/uom'],
+    api: ['queries/products', 'queries/variant-prices', 'queries/bundles', 'queries/price-lists', 'queries/market-pricing', 'queries/recommendations'],
   },
   inventory: {
-    description: 'Existencias, sedes, movimientos (ledger), compras, producción, lotes y seriales',
+    description: 'Existencias, sedes, unidades de medida, movimientos (ledger), compras, producción, lotes y seriales',
     tables: ['stock_items', 'stock_movements', 'stock_transfers', 'stock_lots', 'stock_serials', 'locations', 'suppliers',
-      'purchases', 'purchase_items', 'boms', 'bom_components', 'production_orders', 'stock_notifications', 'order_item_traces'],
+      'purchases', 'purchase_items', 'uoms', 'boms', 'bom_components', 'production_orders', 'stock_notifications', 'order_item_traces'],
     modules: ['queries/stock-items', 'queries/stock-movements', 'queries/stock-transfer', 'queries/locations', 'queries/procurement',
       'queries/bom', 'queries/production', 'queries/costing', 'queries/opening-stock', 'queries/sale-ledger', 'queries/stock-notifications',
-      'queries/operations-alerts', 'queries/operations-report', 'lib/stock'],
-    api: ['lib/stock', 'queries/sale-ledger', 'queries/locations', 'queries/stock-items', 'queries/stock-movements'],
+      'queries/operations-alerts', 'queries/operations-report', 'queries/stock-traces', 'queries/uom', 'lib/stock'],
+    api: ['lib/stock', 'queries/sale-ledger', 'queries/locations', 'queries/stock-items', 'queries/stock-movements', 'queries/stock-traces', 'queries/uom', 'queries/production', 'queries/stock-transfer'],
   },
   sales: {
     description: 'Carrito, pedidos, cotizaciones, devoluciones, reembolsos, riesgo, ruteo de despacho y retiro en tienda',
     tables: ['orders', 'cart_items', 'abandoned_carts', 'quotes', 'quote_items', 'order_returns', 'order_refunds', 'order_risk', 'wishlist_items'],
     modules: ['queries/orders', 'queries/cart', 'queries/abandoned-carts', 'queries/quotes', 'queries/returns', 'queries/refunds',
       'queries/order-risk', 'queries/pickup', 'queries/wishlist', 'queries/purchase-patterns', 'queries/fulfillment-routing', 'lib/checkout-pricing'],
-    api: ['queries/orders', 'lib/checkout-pricing', 'queries/refunds', 'queries/returns', 'queries/fulfillment-routing', 'queries/pickup'],
+    api: ['queries/orders', 'lib/checkout-pricing', 'queries/refunds', 'queries/returns', 'queries/fulfillment-routing', 'queries/pickup', 'queries/purchase-patterns'],
   },
   customers: {
     description: 'Clientes, direcciones, segmentos y perfiles',
@@ -122,7 +122,7 @@ export const DOMAINS = {
       'queries/portal', 'queries/page-package', 'queries/page-schedule', 'queries/template-package', 'queries/blueprint', 'queries/home',
       'queries/storage-usage', 'blocks/*', 'lib/blog-import', 'lib/preview', 'providers/storage/*', 'providers/cdn/*'],
     api: ['queries/pages', 'queries/content', 'queries/collections', 'queries/blog', 'queries/translations', 'queries/home', 'queries/nav',
-      'queries/themes', 'blocks/*', 'providers/storage/*', 'providers/cdn/*', 'queries/media', 'queries/portal'],
+      'queries/themes', 'blocks/*', 'providers/storage/*', 'providers/cdn/*', 'queries/media', 'queries/portal', 'queries/page-package'],
   },
   services: {
     description: 'Formularios, trámites, certificados y membresías',

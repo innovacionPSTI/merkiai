@@ -178,3 +178,14 @@ export async function findLoyaltyCustomerByEmail(db: Db, tenantId: string, email
   const { data } = await t(db).from('customers').select('id, name, email').eq('tenant_id', tenantId).ilike('email', e.replace(/[\\%_]/g, (c) => `\\${c}`)).maybeSingle()
   return (data as { id: string; name: string | null; email: string } | null) ?? null
 }
+
+/**
+ * HU-197 · registra un movimiento de puntos ligado a un pedido (lo usa la caja).
+ * Un duplicado (reintento, o el trigger ya lo registró) no es error: devuelve false.
+ */
+export async function recordLoyaltyEntry(db: Db, e: { tenantId: string; customerId: string | null; delta: number; reason: 'earn' | 'adjust'; orderId: number; note: string }): Promise<boolean> {
+  const { error } = await t(db).from('loyalty_ledger').insert({ tenant_id: e.tenantId, customer_id: e.customerId, delta: e.delta, reason: e.reason, order_id: e.orderId, note: e.note })
+  if (!error) return true
+  if (String(error.message ?? '').includes('duplicate')) return false
+  throw new Error(error.message)
+}

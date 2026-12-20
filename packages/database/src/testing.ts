@@ -19,6 +19,7 @@ export const REAL_DATA_FNS = [
   'findOrderByNumber', 'updateOrderByNumber', 'patchOrderByNumber', 'patchOrderById',
   'findOrderById', 'updateOrderById', 'listAdminOrders', 'listShippedOrdersWithShipment', 'sanitizeSearchTerm',
   'setOrderAttribution', 'recordOrderPayment', 'orderPaymentPatch', 'claimOrderStock', 'assignGuestOrdersToCustomer',
+  'insertOrderRow', 'patchTenantOrder', 'patchCustomerRow', 'insertCustomerRow', 'recordLoyaltyEntry', 'setProductTaxClass',
   'isSafeShipmentRef', 'findOrderTenantByShipment', 'updateOrderStatusByShipment',
   // clientes y direcciones
   'findCustomerIdByStackId', 'findCustomerIdByEmail', 'findCustomerIdForUser', 'findCustomerByEmail', 'getCustomerContact',
@@ -42,7 +43,7 @@ export const REAL_DATA_FNS = [
 /** Módulos creados en HU-439: se exponen completos. */
 export const REAL_DATA_MODULES = [
   './queries/customer-addresses', './queries/variant-prices', './queries/newsletter', './queries/dashboard',
-  './queries/admin-products', './queries/admin-categories', './queries/admin-content', './queries/admin-users', './queries/admin-lookups', './queries/admin-cms', './queries/admin-site-snapshot', './queries/abandoned-carts', './queries/pickup', './queries/content-revisions', './queries/fulfillment-routing', './queries/vip-recurrence', './queries/web-vitals', './queries/retention', './queries/customer-privacy', './queries/forms', './queries/requests', './queries/certificates', './queries/marketing', './queries/memberships', './queries/portal', './queries/einvoicing', './queries/taxes', './lib/checkout-pricing',
+  './queries/admin-products', './queries/admin-categories', './queries/admin-content', './queries/admin-users', './queries/admin-lookups', './queries/admin-cms', './queries/admin-site-snapshot', './queries/abandoned-carts', './queries/pickup', './queries/content-revisions', './queries/fulfillment-routing', './queries/vip-recurrence', './queries/web-vitals', './queries/retention', './queries/customer-privacy', './queries/forms', './queries/requests', './queries/certificates', './queries/marketing', './queries/memberships', './queries/portal', './queries/einvoicing', './queries/taxes', './lib/checkout-pricing', './queries/stock-traces',
 ] as const
 
 declare const jest: { requireActual<T>(m: string): T }

@@ -23,9 +23,9 @@ test('HU-197 · detecta escrituras encadenadas y no confunde lecturas', () => {
   assert.deepEqual([...writesInSource(src)].sort(), ['customers', 'stock_lots'])
 })
 
-test('HU-195 · resuelve importaciones relativas', () => {
-  const i = importsInSource("import { a } from '../queries/orders'\nimport type { B } from './stock'\nimport x from '@supabase/x'", 'lib/bold-reconcile')
-  assert.deepEqual([...i].sort(), ['lib/stock', 'queries/orders'])
+test('HU-195 · resuelve importaciones relativas (ignora las de solo tipos)', () => {
+  const i = importsInSource("import { a } from '../queries/orders'\nimport type { B } from './stock'\nimport { c } from './csv'\nimport x from '@supabase/x'", 'lib/bold-reconcile')
+  assert.deepEqual([...i].sort(), ['lib/csv', 'queries/orders'])
 })
 
 test('mapa: dueños y API pública', () => {
@@ -41,5 +41,6 @@ test('mapa: dueños y API pública', () => {
 test('repo: toda tabla y todo módulo tienen dueño; la capa de dominio no usa Next', () => {
   const r = analyzeRepo()
   assert.deepEqual(r.problems, { unownedTables: [], dupTables: [], unownedModules: [], unknownTables: [], next: [], appDeep: [] })
-  assert.ok(!r.writes.some((w) => w.startsWith('lib/') && w.includes('reconcile')), 'la conciliación ya no escribe pedidos directamente')
+  assert.deepEqual(r.writes, [], 'ningún módulo escribe tablas de otro dominio (HU-197 AC-2)')
+  assert.deepEqual(r.imports, [], 'ningún módulo importa internals de otro dominio (HU-195 AC-1)')
 })

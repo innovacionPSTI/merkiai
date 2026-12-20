@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hasCronSecret, hasInternalSecret } from '@/lib/auth'
 import { platformDb } from '@/lib/platform-db'
 import { listDedicatedTenantIds } from '@merkiai/database/platform/tenants'
+import { internalHeaders, internalTenantBody } from '@/lib/internal-tenants'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,8 +22,8 @@ async function run() {
     const dedicatedTenantIds = await listDedicatedTenantIds(platformDb()).catch(() => [])
     const r = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/einvoicing/process`, {
       method: 'POST',
-      headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET, 'content-type': 'application/json' },
-      body: JSON.stringify({ dedicatedTenantIds }),
+      headers: internalHeaders(),
+      body: await internalTenantBody(dedicatedTenantIds),
       cache: 'no-store',
     })
     return NextResponse.json(await r.json().catch(() => ({ status: r.status })), { status: r.ok ? 200 : 502 })
