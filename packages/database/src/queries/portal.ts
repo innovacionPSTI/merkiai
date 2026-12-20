@@ -107,17 +107,37 @@ export function recordText(data: Record<string, unknown>): string {
  * Busca en el sitio público. Solo contenido publicado y páginas PÚBLICAS (las de
  * intranet nunca aparecen). Cada fuente falla en silencio (p. ej. sin migración).
  */
+/** Fila de `search_fulltext` (e17/128). */
+interface FullTextRow { kind: 'post' | 'record' | 'product'; title: string; slug: string; collection_key: string | null; excerpt: string | null; rank: number }
+
+async function fullTextSearch(db: Db, q: string): Promise<FullTextRow[] | null> {
+  try {
+    const { data, error } = await t(db).rpc('search_fulltext', { p_q: q, p_limit: 60 })
+    return error ? null : ((data ?? []) as FullTextRow[])
+  } catch {
+    return null
+  }
+}
+
 export async function searchSite(db: Db, rawQ: string, opts: { limit?: number; includeProducts?: boolean } = {}): Promise<SearchResult[]> {
   const q = normalizeQuery(rawQ)
   if (q.length < 2) return []
   const like = `%${q}%`
+  // HU-342 · texto completo en español (e17/128): sin tildes, con raíces y prefijos.
+  // Sin la migración (o si falla) sigue la coincidencia de texto de siempre.
+  const fts = await fullTextSearch(db, q)
   const [pages, posts, records, products] = await Promise.all([
     t(db).from('pages').select('*').eq('enabled', true).or(`label.ilike.${like},meta_description.ilike.${like},meta_title.ilike.${like}`).limit(20),
-    t(db).from('blog_posts').select('title, slug, excerpt, seo_desc').eq('published', true).or(`title.ilike.${like},excerpt.ilike.${like}`).limit(20),
-    t(db).from('collection_items').select('collection_key, slug, title, data').eq('status', 'published').ilike('title', like).limit(30),
-    opts.includeProducts === false ? Promise.resolve({ data: [] }) : t(db).from('products').select('name, slug, description').eq('active', true).ilike('name', like).limit(20),
+    fts ? Promise.resolve({ data: [] }) : t(db).from('blog_posts').select('title, slug, excerpt, seo_desc').eq('published', true).or(`title.ilike.${like},excerpt.ilike.${like}`).limit(20),
+    fts ? Promise.resolve({ data: [] }) : t(db).from('collection_items').select('collection_key, slug, title, data').eq('status', 'published').ilike('title', like).limit(30),
+    fts || opts.includeProducts === false ? Promise.resolve({ data: [] }) : t(db).from('products').select('name, slug, description').eq('active', true).ilike('name', like).limit(20),
   ])
   const out: SearchResult[] = []
+  for (const r of fts ?? []) {
+    if (r.kind === 'product' && opts.includeProducts === false) continue
+    const url = r.kind === 'post' ? `/blog/${r.slug}` : r.kind === 'record' ? `/${r.collection_key}/${r.slug}` : `/shop/${r.slug}`
+    out.push({ kind: r.kind, title: r.title, url, excerpt: makeExcerpt(r.excerpt, q), score: scoreResult(r.title, r.excerpt, q) + Math.round(Number(r.rank) * 20) })
+  }
   // HU-377 · coincidencias DENTRO de los bloques de las páginas (títulos, textos, ítems).
   const blockHits = await searchBlocks(db, like)
   const blockKeys = [...new Set(blockHits.map((h) => h.pageKey))]
