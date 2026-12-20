@@ -272,7 +272,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** routing i18n de Next, `hreflang`, sitemap por idioma
-**Estado:** 🔲 Pendiente (roadmap v17) — depende de HU-114a
+**Estado:** ✅ Hecho como **HU-462** (E28 · v284: enrutamiento por idioma, hreflang y sitemap)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -286,7 +286,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** admin (editor multi-idioma), indicador de cobertura de traducción
-**Estado:** 🔲 Pendiente (roadmap v17) — depende de HU-114a; sinergia con HU-118 (traducción por IA)
+**Estado:** ✅ Hecho como **HU-464** (E28 · v285: Contenido → Traducciones) + HU-118 (traducción con IA, v346)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

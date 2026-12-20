@@ -2973,6 +2973,14 @@ const adminEn: Record<string, string> = {
   "Instrucciones (opcional)": "Instructions (optional)",
   "Contenido del QR": "QR content",
   "Sin contenido el cobro con QR queda apagado. La confirmación es manual; la confirmación automática requiere conectar el proveedor de pagos.": "Without content QR payments stay off. Confirmation is manual; automatic confirmation requires connecting the payment provider.",
+  "Inventario por sede": "Inventory by location",
+  "Disponible de cada ítem en cada sede según el libro de inventario. Rojo: agotado o bajo el punto de reorden.": "Available stock of each item at each location from the inventory ledger. Red: out of stock or below the reorder point.",
+  "Volver a operaciones": "Back to operations",
+  "Nombre o clave": "Name or key",
+  "Solo bajos o agotados": "Only low or out of stock",
+  "Filtrar": "Filter",
+  "Sin ítems con esos filtros.": "No items match those filters.",
+  "Bajo el punto de reorden": "Below the reorder point",
 }
 
 export default adminEn

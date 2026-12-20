@@ -129,7 +129,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** reportes por ubicación (extiende HU-106/116; se consolidan en E24 · HU-409)
-**Estado:** 🟡 Alertas (v233) — `evaluateInventoryAlertsByLocation` (puro) + `inventoryAlertsByLocation` (sobre `stock_item_available`) comparan el disponible de cada sede contra el punto de reorden del ítem; sección **"Alertas por ubicación"** en `/operaciones` (gated por `multi_location`). Reusa el motor de alertas de HU-409·F2a. Tests: database 591. **Pendiente:** reportes/exportables desglosados por ubicación.
+**Estado:** ✅ Hecho (v371) — alertas por sede (v233) + **Operaciones → Inventario por sede** (`/operaciones/sedes`): matriz ítem × sede sobre el libro con filtros (sede, clase, texto, solo bajos), marcas de bajo mínimo/agotado y CSV con los mismos filtros (`?type=by_location`); requiere permiso de productos y la función multisede; el export exige también el permiso.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -287,7 +287,7 @@
 
 **Estimación:** M (5 puntos)
 **Módulo:** `migrations/upgrade.sql` (+ `01_schema.sql`), `queries/shipping-profile.ts` (deprecar), `queries/customer-addresses.ts`, `api/shipping-profile/` → `api/account/addresses/`, `components/account/ShippingProfileForm.tsx`, checkout (pre-llenado)
-**Estado:** 🔲 Pendiente (deuda técnica detectada en la revisión del modelo v20)
+**Estado:** ✅ Hecho (v371) — migración `e17/126_consolidate_shipping_profiles`: copia cada perfil al cliente con el mismo correo en la tienda (sin duplicar; por defecto si no tenía), informa los omitidos, deja una sola dirección por defecto (índice único parcial) y marca `shipping_profiles` como DEPRECADA (el DROP va en una migración posterior). Se retiraron `/api/shipping-profile`, `ShippingProfileForm` y `getShippingProfile`/`upsertShippingProfile`; Mi cuenta usa `/api/account/addresses` y el checkout la dirección por defecto
 **Depende de:** que el usuario esté autenticado (Stack Auth) para tener `customer_id`.
 
 | # | Escenario | Resultado esperado |
