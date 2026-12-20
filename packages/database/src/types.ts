@@ -170,6 +170,7 @@ export type Database = {
           sold_by_weight?: boolean
           weight_unit?: string
           scale_plu?: string | null
+          tracking?: string
         }
         Insert: {
           tenant_id?: string
@@ -191,6 +192,7 @@ export type Database = {
           sold_by_weight?: boolean
           weight_unit?: string
           scale_plu?: string | null
+          tracking?: string
         }
         Update: {
           tenant_id?: string
@@ -212,6 +214,7 @@ export type Database = {
           sold_by_weight?: boolean
           weight_unit?: string
           scale_plu?: string | null
+          tracking?: string
         }
         Relationships: [
           {

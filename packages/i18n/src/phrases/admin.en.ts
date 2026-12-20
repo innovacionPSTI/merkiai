@@ -2945,6 +2945,23 @@ const adminEn: Record<string, string> = {
   "cumplida": "met",
   "Sin meta": "No goal",
   "incluye bono {b}": "includes bonus {b}",
+  "Trazabilidad": "Traceability",
+  "En inventario": "In stock",
+  "Recibido": "Received",
+  "No se pudo consultar la trazabilidad.": "Could not load traceability.",
+  "Buscar serial o lote": "Find serial or lot",
+  "Serial o lote": "Serial or lot",
+  "No hay registros con ese código.": "No records with that code.",
+  "Serial": "Serial",
+  "Lote": "Lot",
+  "Lotes vencidos o por vencer": "Expired or expiring lots",
+  "Próximos días": "Next days",
+  "No hay lotes por vencer.": "No lots expiring.",
+  "vencido": "expired",
+  "Trazabilidad en la caja": "Traceability at the register",
+  "Ninguna": "None",
+  "Serial por unidad (garantías)": "Serial per unit (warranties)",
+  "Lote y vencimiento": "Lot and expiry",
 }
 
 export default adminEn

@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
-  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel, aisleSources, validateAisle,
-  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup, type WeightUnit, type AisleOrder,
+  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel, aisleSources, validateAisle, validateLineTrace, normalizeTraceCode, expiryStatus, duplicateSerials,
+  type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup, type WeightUnit, type AisleOrder, type LineTrace,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
@@ -33,7 +33,13 @@ export type Modifiers = Array<{ id?: number; name: string; priceDelta: number }>
 export const lineFromItem = (i: PosCatalogItem, modifiers?: Modifiers, qty = 1): CartLine => ({ variantId: i.variantId, name: i.name, variantLabel: i.variantLabel, qty, unitPrice: i.price, listPrice: i.price, stock: i.stock, allowBackorder: i.allowBackorder, ...(i.byWeight ? { byWeight: i.byWeight } : {}), ...(modifiers?.length ? { modifiers } : {}) })
 
 /** Agrega una unidad; une con una línea igual (misma variante, precio y modificadores, sin nota). */
-export function addToCart(lines: CartLine[], item: PosCatalogItem, modifiers?: Modifiers, weight?: number): CartLine[] {
+export function addToCart(lines: CartLine[], item: PosCatalogItem, modifiers?: Modifiers, weight?: number, trace?: LineTrace & { qty?: number }): CartLine[] {
+  // HU-511 · lo que lleva serial o lote va en su propia línea con lo capturado.
+  if (trace) {
+    const qty = trace.serials?.length ? trace.serials.length : Math.max(1, Math.round(trace.qty ?? 1))
+    const { qty: _q, ...t } = trace
+    return [...lines, { ...lineFromItem(item, modifiers, qty), trace: t }]
+  }
   // HU-510 · cada pesada es una línea aparte con su peso como cantidad.
   if (item.byWeight) { const q = weightQty(weight ?? 0); return q ? [...lines, lineFromItem(item, modifiers, q)] : lines }
   const key = modifiersKey(modifiers)
@@ -45,6 +51,8 @@ export function addToCart(lines: CartLine[], item: PosCatalogItem, modifiers?: M
 const modsLabel = (m?: Modifiers) => (m?.length ? ` (${m.map((x) => x.name).join(', ')})` : '')
 const modsDelta = (m?: Modifiers) => (m ?? []).reduce((n, x) => n + x.priceDelta, 0)
 
+/** HU-511 · serial o lote en el recibo (garantía). */
+const traceLabel = (t?: LineTrace | null) => (t?.serials?.length ? ` · S/N ${t.serials.join(', ')}` : t?.lot ? ` · ${tx('Lote')} ${t.lot}${t.expiresOn ? ` (${tx('vence')} ${t.expiresOn})` : ''}` : '')
 const labelOf = (l: { name: string; variantLabel?: string }) => (l.variantLabel ? `${l.name} ${l.variantLabel}` : l.name)
 
 /** HU-499 · promociones vigentes (+ cupón) sobre el carrito; corre en la caja, sin conexión. */
@@ -80,7 +88,11 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   const lines: PosSaleLine[] = input.lines.map((l) => ({
     variantId: l.variantId, name: l.byWeight ? `${l.name} (${l.byWeight})` : l.name, qty: l.qty, unitPrice: l.unitPrice, listPrice: l.listPrice,
     ...(l.variantLabel ? { variantLabel: l.variantLabel } : {}), ...(l.modifiers?.length ? { modifiers: l.modifiers } : {}), ...(l.note ? { note: l.note } : {}),
+    ...(l.trace ? { trace: l.trace } : {}),
   }))
+  // HU-511 · un mismo serial no puede salir dos veces en la venta.
+  const dupSerials = duplicateSerials(lines)
+  if (dupSerials.length) return { ok: false, message: tx('Serial repetido: {s}', { s: dupSerials.join(', ') }) }
   const auto = input.benefits?.total ?? 0
   const discount = input.discount + auto
   const gross = computeSaleTotals(lines, discount, input.tip, [], ctx.decimals)
@@ -132,7 +144,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   }
   const sale: LocalSale = {
     eventId, ticket: payload.ticket, sessionRef: payload.sessionRef, at: occurredAt, total: totals.total, change: totals.change, tip: totals.tip,
-    lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l) + modsLabel(l.modifiers), qty: l.qty, price: l.unitPrice + modsDelta(l.modifiers) })),
+    lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l) + modsLabel(l.modifiers) + traceLabel(l.trace), qty: l.qty, price: l.unitPrice + modsDelta(l.modifiers) })),
     tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0,
     ...(input.benefits && input.benefits.total > 0 ? { benefits: benefitLabels(input.benefits) } : {}),
     // HU-500 · puntos estimados (el servidor los registra al sincronizar con la misma regla).
@@ -497,13 +509,15 @@ function VariantPicker({ variants, onPick, onClose }: { variants: PosCatalogItem
   )
 }
 
-export function CatalogPicker({ onPick: emitRaw, footer }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers, weight?: number) => void; footer?: ReactNode }) {
+export function CatalogPicker({ onPick: emitRaw, footer, receiving = false, noTrace = false }: { onPick: (i: PosCatalogItem, modifiers?: Modifiers, weight?: number, trace?: LineTrace & { qty?: number }) => void; footer?: ReactNode; receiving?: boolean; noTrace?: boolean }) {
   const { engine, money, notify, devices } = usePos()
   const [q, setQ] = useState('')
   const [camera, setCamera] = useState(false)
   // HU-510 · los productos por peso piden el peso (o lo leen de la báscula) antes de agregarse.
   const [weighFor, setWeighFor] = useState<PosCatalogItem | null>(null)
-  const emit = useCallback((i: PosCatalogItem, m?: Modifiers) => { if (i.byWeight) setWeighFor(i); else emitRaw(i, m) }, [emitRaw])
+  // HU-511 · lo que lleva serial o lote pide el código antes de agregarse.
+  const [traceFor, setTraceFor] = useState<{ item: PosCatalogItem; mods?: Modifiers } | null>(null)
+  const emit = useCallback((i: PosCatalogItem, m?: Modifiers) => { if (i.byWeight) setWeighFor(i); else if (!noTrace && i.tracking && i.tracking !== 'none') setTraceFor({ item: i, mods: m }); else emitRaw(i, m) }, [emitRaw, noTrace])
   const [picking, setPicking] = useState<PosCatalogItem[] | null>(null)
   const [modFor, setModFor] = useState<PosCatalogItem | null>(null)
   // HU-491 · productos con modificadores abren la selección antes de agregarse.
@@ -565,6 +579,7 @@ export function CatalogPicker({ onPick: emitRaw, footer }: { onPick: (i: PosCata
       {footer}
       {picking && <VariantPicker variants={picking} onClose={() => setPicking(null)} onPick={(v) => { onPick(v); setPicking(null) }} />}
       {camera && <CameraScan onCode={(c) => { setCamera(false); byCode(c) }} onClose={() => setCamera(false)} />}
+      {traceFor && <TraceModal item={traceFor.item} receiving={receiving} onClose={() => setTraceFor(null)} onDone={(t) => { emitRaw(traceFor.item, traceFor.mods, undefined, t); setTraceFor(null) }} />}
       {weighFor && <WeightModal item={weighFor} onClose={() => setWeighFor(null)} onDone={(w) => { emitRaw(weighFor, undefined, w); setWeighFor(null) }} />}
       {modFor && <ModifierPicker item={modFor} groups={engine.replica?.config.modifierGroups?.[modFor.productId] ?? []} onClose={() => setModFor(null)} onDone={(m) => { emit(modFor, m); setModFor(null) }} />}
     </div>
@@ -617,6 +632,7 @@ export function CartLines({ lines, onChange, editable = true }: { lines: CartLin
               </button>
               {l.modifiers?.length ? <div className="muted">{l.modifiers.map((m) => `${m.name}${m.priceDelta ? ` ${m.priceDelta > 0 ? '+' : ''}${money(m.priceDelta)}` : ''}`).join(' · ')}</div> : null}
               {l.note && <div className="muted">{tx('Nota: {n}', { n: l.note })}</div>}
+              {l.trace && <div className="muted">{traceLabel(l.trace).replace(/^ · /, '')}</div>}
               {oversold && <div className="muted" style={{ color: 'var(--warn)' }}>{tx('Supera lo disponible en la sede ({n}).', { n: l.stock ?? 0 })}</div>}
             </div>
             <div className="col" style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -627,7 +643,13 @@ export function CartLines({ lines, onChange, editable = true }: { lines: CartLin
                   <button onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label={tx(`Quitar ${l.name}`)}>✕</button>
                 </div>
               )}
-              {editable && !l.byWeight && (
+              {editable && !l.byWeight && l.trace?.serials?.length ? (
+                <div className="qty">
+                  <span>{l.qty}</span>
+                  <button onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label={tx(`Quitar ${l.name}`)}>✕</button>
+                </div>
+              ) : null}
+              {editable && !l.byWeight && !l.trace?.serials?.length && (
                 <div className="qty">
                   <button onClick={() => (l.qty <= 1 ? onChange(lines.filter((_, j) => j !== i)) : set(i, { qty: l.qty - 1 }))} aria-label={tx(`Quitar uno de ${l.name}`)}>−</button>
                   <span aria-label={tx("Cantidad")}>{l.qty}</span>
@@ -765,7 +787,7 @@ export default function Sell() {
   const itemCount = lines.reduce((n, l) => n + l.qty, 0)
   return (
     <div className={`sell${mobileCart ? ' cart-open' : ''}`}>
-      <CatalogPicker onPick={(i, m, w) => setLines((l) => addToCart(l, i, m, w))}
+      <CatalogPicker onPick={(i, m, w, t) => setLines((l) => addToCart(l, i, m, w, t))}
         footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileCart(true)} disabled={!lines.length}>{tx('Ver carrito ({n}) · {t}', { n: itemCount, t: money(settle ? settle.due : totals.total) })}</button></div>} />
       <aside className="cart" aria-label={tx('Carrito')}>
         <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Seguir vendiendo')}</button></div>
@@ -934,6 +956,57 @@ function AisleModal({ lines, customer, onClose, onDone }: { lines: CartLine[]; c
       <label className="field">{tx('Teléfono de contacto')}<input className="input" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
       {bad && source && <p className="muted" role="status" style={{ margin: 0 }}>{tx(bad)}</p>}
       <button className="btn primary big" disabled={!!bad || !chosen?.covers} onClick={() => chosen && onDone({ ...draft, sourceName: chosen.name })}>{tx('Usar esta sede')}</button>
+    </Modal>
+  )
+}
+
+/** HU-511 · captura de seriales (uno por unidad, escaneando) o del lote y su vencimiento. */
+function TraceModal({ item, receiving, onClose, onDone }: { item: PosCatalogItem; receiving: boolean; onClose: () => void; onDone: (t: LineTrace & { qty?: number }) => void }) {
+  const mode = item.tracking === 'serial' ? 'serial' : 'lot'
+  const [serials, setSerials] = useState<string[]>([])
+  const [code, setCode] = useState('')
+  const [lot, setLot] = useState('')
+  const [expiresOn, setExpiresOn] = useState('')
+  const [qty, setQty] = useState('1')
+  const [error, setError] = useState('')
+  const addSerial = () => {
+    const c = normalizeTraceCode(code)
+    if (!c) return
+    if (serials.includes(c)) { setError(tx('Ese serial ya está en la lista.')); return }
+    setSerials([...serials, c]); setCode(''); setError('')
+  }
+  const status = expiryStatus(expiresOn || null, new Date().toISOString().slice(0, 10))
+  const submit = () => {
+    const t: LineTrace & { qty?: number } = mode === 'serial' ? { serials } : { lot: normalizeTraceCode(lot, 60), expiresOn: expiresOn || null, qty: Math.max(1, Math.round(num(qty))) }
+    const bad = validateLineTrace(mode === 'serial' ? serials.length || 1 : t.qty ?? 1, mode, t)
+    if (bad) return setError(tx(bad))
+    if (!receiving && status === 'expired') return setError(tx('Ese lote está vencido: no se puede vender.'))
+    onDone(t)
+  }
+  return (
+    <Modal title={labelOf(item)} onClose={onClose}>
+      {mode === 'serial' ? (
+        <>
+          <p className="muted" style={{ margin: 0 }}>{tx('Escanea o escribe el serial de cada unidad.')}</p>
+          <div className="row">
+            <input className="input" style={{ flex: 1 }} autoFocus data-scanner="1" aria-label={tx('Serial')} placeholder={tx('Serial')} maxLength={80} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addSerial() }} />
+            <button className="btn" onClick={addSerial}>{tx('Agregar')}</button>
+          </div>
+          <div className="list" aria-live="polite">
+            {serials.map((x) => <div key={x} className="row"><span style={{ flex: 1 }}>{x}</span><button className="btn" aria-label={tx('Quitar {n}', { n: x })} onClick={() => setSerials(serials.filter((y) => y !== x))}>✕</button></div>)}
+          </div>
+        </>
+      ) : (
+        <>
+          <label className="field">{tx('Lote')}<input className="input" autoFocus maxLength={60} value={lot} onChange={(e) => setLot(e.target.value)} /></label>
+          <label className="field">{tx('Vencimiento (opcional)')}<input className="input" type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} /></label>
+          {status === 'expired' && <p className="error" role="alert" style={{ margin: 0 }}>{tx('Lote vencido.')}</p>}
+          {status === 'soon' && <p className="muted" role="status" style={{ margin: 0 }}>{tx('Vence en menos de 30 días.')}</p>}
+          <label className="field">{tx('Cantidad')}<input className="input" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+        </>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={mode === 'serial' ? !serials.length : !lot.trim()} onClick={submit}>{mode === 'serial' ? tx('Agregar {n} unidad(es)', { n: serials.length }) : tx('Agregar')}</button>
     </Modal>
   )
 }

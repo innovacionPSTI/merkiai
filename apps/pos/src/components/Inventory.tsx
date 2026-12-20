@@ -7,13 +7,13 @@
  * diferencia al aplicarlo.
  */
 import { useState } from 'react'
-import { countAdjustments, mergeScanLines, MAX_STOCK_LINES, type PosCatalogItem, type PosExpectedStock, type StockCountPayload, type StockReceivePayload } from '@merkiai/database/pos'
+import { countAdjustments, MAX_STOCK_LINES, type PosCatalogItem, type PosExpectedStock, type StockCountPayload, type StockReceivePayload, type LineTrace } from '@merkiai/database/pos'
 import { usePos } from './ui'
 import { CatalogPicker } from './Sell'
 import { tx } from '@/lib/client/i18n'
 
 type Mode = 'receive' | 'count'
-interface Line { variantId: number; name: string; qty: number }
+interface Line { variantId: number; name: string; qty: number; trace?: LineTrace | null }
 
 export default function Inventory() {
   const { engine, operator, supervisor, sync, notify } = usePos()
@@ -25,11 +25,19 @@ export default function Inventory() {
   const [error, setError] = useState('')
   const [mobileList, setMobileList] = useState(false)
 
-  const add = (i: PosCatalogItem, weight?: number) => {
+  const add = (i: PosCatalogItem, weight?: number, trace?: LineTrace & { qty?: number }) => {
     setExpected(null)
     const step = weight ?? 1
+    // HU-511 · lo recibido con lote o seriales va en su propia línea.
+    if (trace) {
+      const { qty: tq, ...t } = trace
+      const qty = t.serials?.length ? t.serials.length : Math.max(1, tq ?? 1)
+      const label = t.serials?.length ? ` · S/N ${t.serials.join(', ')}` : t.lot ? ` · ${tx('Lote')} ${t.lot}${t.expiresOn ? ` (${tx('vence')} ${t.expiresOn})` : ''}` : ''
+      setLines((ls) => [...ls, { variantId: i.variantId, name: (i.variantLabel ? `${i.name} · ${i.variantLabel}` : i.name) + label, qty, trace: t }])
+      return
+    }
     setLines((ls) => {
-      const at = ls.findIndex((l) => l.variantId === i.variantId)
+      const at = ls.findIndex((l) => l.variantId === i.variantId && !l.trace)
       if (at >= 0) return ls.map((l, j) => (j === at ? { ...l, qty: Math.round((l.qty + step) * 1000) / 1000 } : l))
       if (ls.length >= MAX_STOCK_LINES) { notify(tx('Máximo {n} productos por registro.', { n: MAX_STOCK_LINES }), 'error'); return ls }
       return [...ls, { variantId: i.variantId, name: (i.variantLabel ? `${i.name} · ${i.variantLabel}` : i.name) + (i.byWeight ? ` (${i.byWeight})` : ''), qty: step }]
@@ -60,7 +68,7 @@ export default function Inventory() {
     if (!sup) return setError(tx('No autorizado.'))
     setBusy(true)
     if (mode === 'receive') {
-      await engine.enqueue<StockReceivePayload>('stock_receive', { operatorId: operator.id, supervisorId: sup.id, reference: reference.trim().slice(0, 80) || null, lines: mergeScanLines(lines.map((l) => ({ variantId: l.variantId, qty: l.qty })), 'qty') })
+      await engine.enqueue<StockReceivePayload>('stock_receive', { operatorId: operator.id, supervisorId: sup.id, reference: reference.trim().slice(0, 80) || null, lines: lines.map((l) => ({ variantId: l.variantId, qty: l.qty, ...(l.trace ? { trace: l.trace } : {}) })) })
       notify(tx('Recepción de {n} unidad(es) registrada', { n: units }))
     } else {
       await engine.enqueue<StockCountPayload>('stock_count', { operatorId: operator.id, supervisorId: sup.id, note: reference.trim().slice(0, 120) || null, lines: lines.map((l) => ({ variantId: l.variantId, counted: l.qty })) })
@@ -76,7 +84,7 @@ export default function Inventory() {
 
   return (
     <div className={`sell${mobileList ? ' cart-open' : ''}`}>
-      <CatalogPicker onPick={(i, _m, w) => add(i, w)}
+      <CatalogPicker receiving={mode === 'receive'} noTrace={mode === 'count'} onPick={(i, _m, w, t) => add(i, w, t)}
         footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileList(true)} disabled={!lines.length}>{tx('Ver lista ({n})', { n: itemCount })}</button></div>} />
       <aside className="cart" aria-label={mode === 'receive' ? tx('Recepción') : tx('Conteo')}>
         <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileList(false)}>{tx('← Seguir escaneando')}</button></div>
@@ -92,7 +100,7 @@ export default function Inventory() {
           {lines.map((l, i) => {
             const a = adjOf(l.variantId)
             return (
-              <div key={l.variantId} className="cart-line">
+              <div key={`${l.variantId}-${i}`} className="cart-line">
                 <div>
                   <div>{l.name}</div>
                   {a && (a.skipped

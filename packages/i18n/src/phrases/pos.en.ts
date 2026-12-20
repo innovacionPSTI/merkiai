@@ -592,6 +592,21 @@ const posEn: Record<string, string> = {
   "elige cómo lo recibe el cliente": "choose how the customer receives it",
   "falta la dirección de envío": "the shipping address is missing",
   "falta un teléfono de contacto válido": "a valid contact phone is missing",
+  "vence": "expires",
+  "Lote": "Lot",
+  "Serial": "Serial",
+  "Serial repetido: {s}": "Repeated serial: {s}",
+  "Ese serial ya está en la lista.": "That serial is already listed.",
+  "Ese lote está vencido: no se puede vender.": "That lot has expired: it cannot be sold.",
+  "Escanea o escribe el serial de cada unidad.": "Scan or type the serial of each unit.",
+  "Vencimiento (opcional)": "Expiry (optional)",
+  "Lote vencido.": "Lot expired.",
+  "Vence en menos de 30 días.": "Expires in less than 30 days.",
+  "Agregar {n} unidad(es)": "Add {n} unit(s)",
+  "los productos con serial se venden por unidad": "serialized products are sold by unit",
+  "hay seriales repetidos": "there are repeated serials",
+  "falta el lote": "the lot is missing",
+  "vencimiento inválido": "invalid expiry",
 }
 
 export default posEn
