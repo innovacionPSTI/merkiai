@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   TENDER_METHODS, CASHIER_TENDERS, thumbUrlFor, productInitials, computeSaleTotals, saleNeedsSupervisor, validateSalePayload, searchCatalog, receiptLines, giftReceiptLines,
   ticketNumber, splitEvenly, groupByProduct, variantMatrix, exchangeSettlement, creditCheck, applyModifierSelection, modifiersKey,
-  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel, aisleSources, validateAisle, validateLineTrace, normalizeTraceCode, expiryStatus, duplicateSerials,
+  computePosBenefits, loyaltyBase, posPointsEarned, pointsToCover, whatsappReceiptLink, customerDisplayCart, parseScaleBarcode, normalizePlu, weightQty, weightFromLabelPrice, parseScaleReading, qtyLabel, aisleSources, validateAisle, validateLineTrace, normalizeTraceCode, expiryStatus, duplicateSerials, qrSvg, qrTenderReference, terminalTenderReference,
   type PosBenefits, type PosCoupon, type PosCatalogItem, type PosCustomer, type PosSaleLine, type SalePayload, type SaleTender, type TenderMethod, type PosOperator, type ExchangePayload, type PosModifierGroup, type WeightUnit, type AisleOrder, type LineTrace,
 } from '@merkiai/database/pos'
 import { PosEngine, type LocalSale } from '@/lib/client/engine'
@@ -20,7 +20,7 @@ import { CustomerPicker, CustomerHistoryPanel } from './Customers'
 import { CameraScan } from './CameraScan'
 import { LayawayModal } from './Receivables'
 import { tx, getLocale } from '@/lib/client/i18n'
-import { publishDisplay } from '@/lib/client/customer-display'
+import { publishDisplay, showQrOnDisplay, restoreDisplay } from '@/lib/client/customer-display'
 
 export type CartLine = PosSaleLine & { stock: number | null; allowBackorder: boolean; byWeight?: WeightUnit | null }
 export interface Printable {
@@ -182,7 +182,11 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
 }
 
 export function PayModal({ total, allowTip, title, credit, customer, onClose, onPay }: { total: number; allowTip?: boolean; title?: string; credit?: { available: number | null } | null; customer?: PosCustomer | null; onClose: () => void; onPay: (tenders: SaleTender[], tip: number) => Promise<string | null> }) {
-  const { money, decimals, engine, operator, notify, sync } = usePos()
+  const { money, decimals, engine, operator, notify, sync, devices } = usePos()
+  // HU-505 / HU-506 · QR del comercio y datáfono integrado.
+  const qr = engine.replica?.config.qrPayment
+  const [qrOpen, setQrOpen] = useState<number | null>(null)
+  const [terminalBusy, setTerminalBusy] = useState<AbortController | null>(null)
   const [redeemed, setRedeemed] = useState<Array<{ key: string; giftCardId: number | null; gift: number; credit: number }>>([])
   const [tip, setTip] = useState(0)
   const [tenders, setTenders] = useState<SaleTender[]>([])
@@ -226,6 +230,23 @@ export function PayModal({ total, allowTip, title, credit, customer, onClose, on
     notify(tx(`Aplicado ${money(r.gift + r.credit)}`))
   }
   const quick = [t.due, ...[10000, 20000, 50000, 100000].filter((q) => q > t.due)].slice(0, 4)
+  const target = () => (parts ? parts[tenders.length] ?? t.due : Math.min(num(amount) || t.due, t.due))
+  const chargeTerminal = async () => {
+    const value = target()
+    if (!(value > 0)) return
+    const ctrl = new AbortController()
+    setTerminalBusy(ctrl); setError('')
+    const reference = uuid()
+    const r = await devices.terminal.charge({ amount: value, currency: engine.replica?.config.currency ?? 'COP', reference }, { signal: ctrl.signal })
+    setTerminalBusy(null)
+    if (r.status === 'approved') {
+      setTenders((all) => [...all, { method: 'card_terminal', amount: value, reference: terminalTenderReference(r) }])
+      setAmount(''); notify(tx('Aprobado {a}', { a: r.authCode }))
+    } else {
+      if (ctrl.signal.aborted) void devices.terminal.cancel(reference)
+      setError(r.status === 'declined' || r.status === 'error' ? tx(r.message) : tx('El datáfono no respondió.'))
+    }
+  }
   return (
     <Modal title={title ?? tx(`Cobrar ${money(t.total)}`)} onClose={cancel}>
       {allowTip && (
@@ -252,6 +273,16 @@ export function PayModal({ total, allowTip, title, credit, customer, onClose, on
         <input className="input" style={{ flex: 1 }} inputMode="decimal" placeholder={money(parts ? parts[tenders.length] ?? t.due : t.due)} aria-label={tx("Monto recibido")} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         <button className="btn" onClick={() => add(parts ? parts[tenders.length] ?? t.due : undefined)}>{tx("Agregar")}</button>
       </div>
+      {method === 'card_terminal' && devices.terminal.available && t.due > 0 && (
+        terminalBusy
+          ? <div className="row" role="status"><span style={{ flex: 1 }}>{tx('Esperando el datáfono…')}</span><button className="btn" onClick={() => terminalBusy.abort()}>{tx('Cancelar')}</button></div>
+          : <button className="btn primary" onClick={() => void chargeTerminal()}>{tx('Cobrar {m} en el datáfono', { m: money(target()) })}</button>
+      )}
+      {qr?.enabled && t.due > 0 && <button className="btn" onClick={() => setQrOpen(target())}>{tx('Cobrar {m} con QR {l}', { m: money(target()), l: qr.label })}</button>}
+      {qrOpen != null && qr && (
+        <QrPayModal amount={qrOpen} label={qr.label} payload={qr.payload} instructions={qr.instructions} onClose={() => { setQrOpen(null); restoreDisplay() }}
+          onPaid={(ref) => { setTenders((all) => [...all, { method: 'transfer', amount: qrOpen, reference: ref }]); setQrOpen(null); restoreDisplay(); setAmount('') }} />
+      )}
       {method !== 'cash' && <input className="input" placeholder={tx("Referencia / aprobación (opcional)")} aria-label={tx("Referencia")} value={reference} onChange={(e) => setReference(e.target.value)} />}
       {method === 'cash' && t.due > 0 && <div className="row">{quick.map((q) => <button key={q} className="btn" onClick={() => add(q)}>{money(q)}</button>)}</div>}
       {tenders.length > 0 && (
@@ -1007,6 +1038,40 @@ function TraceModal({ item, receiving, onClose, onDone }: { item: PosCatalogItem
       )}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary big" disabled={mode === 'serial' ? !serials.length : !lot.trim()} onClick={submit}>{mode === 'serial' ? tx('Agregar {n} unidad(es)', { n: serials.length }) : tx('Agregar')}</button>
+    </Modal>
+  )
+}
+
+/**
+ * HU-505 · Cobro con el QR del comercio: se muestra aquí y en la pantalla del
+ * cliente con el monto; el cajero confirma cuando ve el pago en su banco o
+ * billetera y anota la referencia (queda como transferencia en el arqueo).
+ */
+function QrPayModal({ amount, label, payload, instructions, onClose, onPaid }: { amount: number; label: string; payload: string; instructions: string; onClose: () => void; onPaid: (reference: string) => void }) {
+  const { money, engine } = usePos()
+  const [ref, setRef] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const cfg = engine.replica?.config
+    if (cfg) showQrOnDisplay({ phase: 'qr', storeName: cfg.storeName, currency: cfg.currency, decimals: cfg.decimals, locale: getLocale(), label, payload, amount, instructions: instructions || null })
+  }, [engine, label, payload, amount, instructions])
+  const svg = useMemo(() => { try { return qrSvg(payload, { size: 220 }) } catch { return null } }, [payload])
+  const confirm = () => {
+    const r = qrTenderReference(label, ref)
+    if (!r) return setError(tx('Escribe la referencia del pago (mínimo 4 caracteres).'))
+    onPaid(r)
+  }
+  return (
+    <Modal title={tx('Cobrar con QR {l}', { l: label })} onClose={onClose}>
+      <div className="center" style={{ minHeight: 'auto', padding: 0 }}>
+        {svg ? <div style={{ background: '#fff', padding: 8, borderRadius: 8 }} dangerouslySetInnerHTML={{ __html: svg }} /> : <p className="error">{tx('El contenido del QR es demasiado largo.')}</p>}
+      </div>
+      <p style={{ margin: 0, textAlign: 'center' }}><strong>{money(amount)}</strong></p>
+      {instructions && <p className="muted" style={{ margin: 0 }}>{instructions}</p>}
+      <p className="muted" style={{ margin: 0 }}>{tx('El cliente escanea el QR (también se ve en su pantalla). Confirma solo cuando veas el pago recibido.')}</p>
+      <label className="field">{tx('Referencia del pago')}<input className="input" autoFocus maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') confirm() }} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" onClick={confirm}>{tx('Pago recibido')}</button>
     </Modal>
   )
 }

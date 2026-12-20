@@ -24,6 +24,20 @@ function open(): BroadcastChannel | null {
 }
 
 /** Lado caja: publica el estado actual (no hace nada si el navegador no tiene el canal). */
+let beforeQr: CustomerDisplayState | null = null
+
+/** HU-505 · muestra el QR de pago en la pantalla del cliente (recuerda lo que había). */
+export function showQrOnDisplay(state: Extract<CustomerDisplayState, { phase: 'qr' }>): void {
+  if (last?.phase !== 'qr') beforeQr = last
+  publishDisplay(state)
+}
+
+/** HU-505 · al cerrar el cobro por QR vuelve a lo que mostraba antes. */
+export function restoreDisplay(): void {
+  if (last?.phase === 'qr' && beforeQr) publishDisplay(beforeQr)
+  beforeQr = null
+}
+
 export function publishDisplay(state: CustomerDisplayState): void {
   // Al terminar la venta el carrito se vacía: no tapar el «gracias» con la espera (la pantalla vuelve sola).
   if (state.phase === 'idle' && last?.phase === 'thanks' && Date.now() - thanksAt < THANKS_HOLD_MS) return

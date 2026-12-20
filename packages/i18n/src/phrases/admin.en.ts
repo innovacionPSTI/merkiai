@@ -2962,6 +2962,17 @@ const adminEn: Record<string, string> = {
   "Ninguna": "None",
   "Serial por unidad (garantías)": "Serial per unit (warranties)",
   "Lote y vencimiento": "Lot and expiry",
+  "Sin integrar (el cajero digita la aprobación)": "Not integrated (cashier types the approval)",
+  "Integrado por el agente local": "Integrated through the local agent",
+  "Dirección del agente del datáfono": "Card terminal agent address",
+  "Cobro con QR": "QR payments",
+  "Pega el contenido del QR con el que ya recibes pagos (tu llave Bre-B, el enlace de pago o el texto que trae el QR de tu banco o billetera). La caja lo muestra con el monto, también en la pantalla del cliente, y el cajero confirma con la referencia del pago.": "Paste the content of the QR you already use to get paid (your Bre-B key, payment link or the text inside your bank or wallet QR). The register shows it with the amount, also on the customer display, and the cashier confirms with the payment reference.",
+  "Cobrar con QR en la caja": "Accept QR payments at the register",
+  "Nombre que ve el cliente": "Name the customer sees",
+  "Bre-B, Nequi, Daviplata…": "Bre-B, Nequi, Daviplata…",
+  "Instrucciones (opcional)": "Instructions (optional)",
+  "Contenido del QR": "QR content",
+  "Sin contenido el cobro con QR queda apagado. La confirmación es manual; la confirmación automática requiere conectar el proveedor de pagos.": "Without content QR payments stay off. Confirmation is manual; automatic confirmation requires connecting the payment provider.",
 }
 
 export default adminEn

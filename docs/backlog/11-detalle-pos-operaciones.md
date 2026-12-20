@@ -956,17 +956,32 @@ stock único) es **prerequisito del POS**. Ajustes de maduración:
 | AC-1 | Historial | En la ficha del cliente y con el botón 🕘 del carrito: últimas 10 compras pagadas (tienda y en línea) con productos y talla/variante, número de compras, total, última compra, lo que más compra, puntos y saldo a favor. En línea; nada se guarda en el equipo |
 | AC-2 | Custodia | La consulta de la ficha sigue registrándose (HU-429) |
 
-### HU-505 — Cobro con QR (Bre-B, Nequi, Daviplata) · E25 · 🔲
+### HU-505 — Cobro con QR (Bre-B, Nequi, Daviplata) · E25
 
 > Como cajero, quiero mostrar un QR de pago y que la venta se confirme sola al recibir el pago.
 
-**Estimación:** M (5 puntos) · **Estado:** 🔲 Pendiente — depende de pasarela
+**Estimación:** M (5 puntos) · **Módulo:** Punto de venta → Configuración → Cobro con QR · caja → Cobrar · migración `e17/125_pos_qr_payment` · **Estado:** 🟡 Parcial (v370) — confirmación manual; la automática espera el proveedor
 
-### HU-506 — Datáfono integrado · E25 · 🔲
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Configurar | El comercio pega el contenido del QR con el que ya cobra (llave Bre-B, enlace de pago o el texto del QR de su banco o billetera), el nombre que ve el cliente e instrucciones |
+| AC-2 | Cobrar | «Cobrar $X con QR …»: la caja dibuja el QR (generador propio, verificado con un lector independiente) con el monto, también en la pantalla del cliente; funciona sin conexión |
+| AC-3 | Confirmar | El cajero confirma al ver el pago y anota la referencia (mín. 4 caracteres): queda como «Transferencia» con referencia `QR <nombre> · <ref>` en el arqueo |
+| AC-4 | Pendiente | Confirmación automática (QR dinámico con monto + aviso del pago) al conectar un proveedor con API Bre-B o de la billetera; se agrega como adaptador sin cambiar la caja |
+
+### HU-506 — Datáfono integrado · E25
 
 > Como cajero, quiero enviar el monto al datáfono y recibir la aprobación sin digitarla.
 
-**Estimación:** L (8 puntos) · **Estado:** 🔲 Pendiente — adaptador por proveedor
+**Estimación:** L (8 puntos) · **Módulo:** Punto de venta → Cajas → Periféricos («Datáfono») · caja → Cobrar · protocolo `docs/POS-AGENTE-LOCAL.md` · **Estado:** ✅ Hecho (v370) — falta el agente de la marca elegida
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Configurar | Por caja: sin integrar (se digita la aprobación, como hoy) o «integrado por el agente local» con su dirección `localhost` |
+| AC-2 | Cobrar | «Cobrar $X en el datáfono» envía el monto al agente; espera la respuesta (consulta cada 2 s hasta 120 s) y se puede cancelar |
+| AC-3 | Resultado | Aprobado → pago «Tarjeta (datáfono)» con referencia `Marca *1234 Aut 123456`; rechazado o error → mensaje y se puede reintentar u otro medio. Reintentos idempotentes por referencia del intento |
+| AC-4 | PCI | La caja nunca recibe el número de tarjeta: solo autorización, marca y últimos 4 dígitos (si llegan más dígitos se descartan) |
+| AC-5 | Probar | `scripts/pos-terminal-mock.mjs` simula un datáfono (aprueba pares, rechaza impares, «en curso» los grandes) |
 
 ### HU-507 — Recibo digital por WhatsApp o correo · E25
 
