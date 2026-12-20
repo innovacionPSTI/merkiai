@@ -3,7 +3,7 @@
  * motor `parseCsv` del importador de productos. El vínculo con la categoría
  * madre se expresa por `parent_slug` (el endpoint lo resuelve a `parent_id`).
  */
-import { parseCsv } from './product-import'
+import { parseCsv } from './csv'
 
 export interface ImportCategory {
   slug: string

@@ -147,6 +147,16 @@ export async function importPagePackage(raw: unknown, db: Db, opts: ImportPageOp
     style: (pageFields.style && typeof pageFields.style === 'object') ? pageFields.style as Record<string, unknown> : null,
   }, db)
 
+  await writePageSections(key, sections, db)
+
+  return page
+}
+
+/**
+ * Crea las secciones (y sus ítems) de un paquete bajo una página existente.
+ * Lo usan la importación de página (HU-255) y la de sitio (HU-123 v2).
+ */
+export async function writePageSections(key: string, sections: PagePackageSection[], db: Db): Promise<number> {
   for (const [i, s] of sections.entries()) {
     const created = await createPageSection({
       page_key: key,
@@ -186,5 +196,5 @@ export async function importPagePackage(raw: unknown, db: Db, opts: ImportPageOp
     }
   }
 
-  return page
+  return sections.length
 }

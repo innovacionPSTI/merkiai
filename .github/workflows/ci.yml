@@ -46,6 +46,9 @@ jobs:
       - name: Índices por tenant_id (HU-445)
         run: node scripts/check-tenant-indexes.mjs --strict
 
+      - name: Límites entre dominios (HU-195/197)
+        run: node scripts/check-domain-boundaries.mjs
+
       - name: Accesibilidad del storefront (HU-154)
         run: node scripts/check-a11y.mjs
 

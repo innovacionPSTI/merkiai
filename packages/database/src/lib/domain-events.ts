@@ -16,6 +16,7 @@
  *   consumidor recibe el contexto (tenant y correlación, HU-198/199).
  */
 import type { Db } from '../client'
+import { validateEventPayload } from './event-contracts'
 import { safeLog, withLogContext } from './redact'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -78,6 +79,14 @@ export async function dispatchDomainEvents(transport: EventTransport, tenantId: 
   const events = await transport.claim(tenantId, opts.limit ?? 50)
   const out: DispatchResult = { claimed: events.length, done: 0, retried: 0, dead: 0, deliveries: 0 }
   for (const ev of events) {
+    // HU-195 AC-2 · un evento que no cumple su contrato no llega a los consumidores.
+    const contract = validateEventPayload(ev.type, ev.payload)
+    if (!contract.ok) {
+      const msg = `contrato ${ev.type}: ${contract.error}`.slice(0, 500)
+      await transport.dead(ev, ev.attempts + 1, msg); out.dead++
+      safeLog('error', 'domain-events', `evento ${ev.type} #${ev.id} rechazado por contrato`, { tenantId: ev.tenant_id, error: contract.error })
+      continue
+    }
     const already = await transport.delivered(ev.id)
     const errors: string[] = []
     for (const c of consumers) {
@@ -138,6 +147,8 @@ export function outboxTransport(db: Db): EventTransport {
 
 /** Publica un evento desde la app (mismo SQL que los triggers). */
 export async function publishDomainEvent(db: Db, e: { tenantId: string; type: string; aggregateType: string; aggregateId: string; payload?: Record<string, unknown> }): Promise<void> {
+  const contract = validateEventPayload(e.type, e.payload ?? {})
+  if (!contract.ok) throw new Error(`Contrato de ${e.type}: ${contract.error}`)
   const { error } = await t(db).rpc('publish_domain_event', { p_tenant: e.tenantId, p_type: e.type, p_aggregate_type: e.aggregateType, p_aggregate_id: e.aggregateId, p_payload: e.payload ?? {} })
   if (error) throw new Error(error.message)
 }

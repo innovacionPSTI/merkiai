@@ -1,3 +1,4 @@
+import { assignGuestOrdersToCustomer } from './orders'
 import type { Db } from '../client'
 
 export interface EnsureCustomerInput {
@@ -40,7 +41,7 @@ export async function ensureCustomer(
     .eq('tenant_id', tenantId).eq('stack_id', stackUserId)
     .maybeSingle()
   if (byStack.data?.id) {
-    await claimGuestOrders(db, tenantId, email, byStack.data.id)
+    await assignGuestOrdersToCustomer(db, tenantId, email, byStack.data.id)
     return { id: byStack.data.id }
   }
 
@@ -55,7 +56,7 @@ export async function ensureCustomer(
         .update({ stack_id: stackUserId, ...(name ? { name } : {}) })
         .eq('id', byEmail.data.id)
     }
-    await claimGuestOrders(db, tenantId, email, byEmail.data.id)
+    await assignGuestOrdersToCustomer(db, tenantId, email, byEmail.data.id)
     return { id: byEmail.data.id }
   }
 
@@ -75,24 +76,8 @@ export async function ensureCustomer(
     throw created.error
   }
 
-  await claimGuestOrders(db, tenantId, email, created.data.id)
+  await assignGuestOrdersToCustomer(db, tenantId, email, created.data.id)
   return { id: created.data.id }
-}
-
-/**
- * Reclama (best-effort) los pedidos de invitado del mismo email que aún no tienen
- * `customer_id`, enlazándolos al cliente. No bloquea el flujo si falla.
- */
-async function claimGuestOrders(db: Db, tenantId: string, email: string, customerId: string): Promise<void> {
-  try {
-    await db.from('orders')
-      .update({ customer_id: customerId })
-      .eq('tenant_id', tenantId)
-      .eq('customer_email', email)
-      .is('customer_id', null)
-  } catch {
-    /* non-critical */
-  }
 }
 
 // ── HU-439 · búsquedas del cliente sin provisioning ──────────────────────────

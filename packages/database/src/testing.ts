@@ -18,6 +18,7 @@ export const REAL_DATA_FNS = [
   // pedidos
   'findOrderByNumber', 'updateOrderByNumber', 'patchOrderByNumber', 'patchOrderById',
   'findOrderById', 'updateOrderById', 'listAdminOrders', 'listShippedOrdersWithShipment', 'sanitizeSearchTerm',
+  'setOrderAttribution', 'recordOrderPayment', 'orderPaymentPatch', 'claimOrderStock', 'assignGuestOrdersToCustomer',
   'isSafeShipmentRef', 'findOrderTenantByShipment', 'updateOrderStatusByShipment',
   // clientes y direcciones
   'findCustomerIdByStackId', 'findCustomerIdByEmail', 'findCustomerIdForUser', 'findCustomerByEmail', 'getCustomerContact',

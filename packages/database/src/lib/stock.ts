@@ -18,6 +18,7 @@
 import { createServerClient } from '../client'
 import { applyLedgerSaleForOrder, reverseLedgerSaleForOrder, returnLedgerLinesForOrder, resolveVariantConsumptions } from '../queries/sale-ledger'
 import { getAvailableMap } from '../queries/stock-movements'
+import { claimOrderStock } from '../queries/orders'
 
 /**
  * HU-510 · el stock general de la variante es entero: una venta por peso (0,35 kg)
@@ -101,16 +102,10 @@ export async function applyStockForOrder(orderNumber: string): Promise<void> {
   const supabase = createServerClient()
 
   // Reclamo idempotente: solo procede quien logre poner stock_applied de false→true.
-  const { data: claimed } = await supabase
-    .from('orders')
-    .update({ stock_applied: true })
-    .eq('order_number', orderNumber)
-    .eq('stock_applied', false)
-    .select('items')
-    .maybeSingle()
+  const claimed = await claimOrderStock(supabase, orderNumber, 'apply')
 
   if (claimed) {
-    const items = (claimed.items ?? []) as OrderItemRef[]
+    const items = claimed as OrderItemRef[]
     for (const it of items) {
       if (!it.variant_id || !it.qty) continue
       await supabase.rpc('decrement_variant_stock', { p_variant_id: it.variant_id, p_qty: legacyUnits(it.qty) })
@@ -130,17 +125,11 @@ export async function applyStockForOrder(orderNumber: string): Promise<void> {
 export async function restoreStockForOrder(orderNumber: string): Promise<void> {
   const supabase = createServerClient()
 
-  const { data: claimed } = await supabase
-    .from('orders')
-    .update({ stock_restored: true })
-    .eq('order_number', orderNumber)
-    .eq('stock_applied', true)     // solo repone si se había descontado
-    .eq('stock_restored', false)
-    .select('items')
-    .maybeSingle()
+  // solo repone si se había descontado (reclamo en el dominio de ventas)
+  const claimed = await claimOrderStock(supabase, orderNumber, 'restore')
 
   if (claimed) {
-    const items = (claimed.items ?? []) as OrderItemRef[]
+    const items = claimed as OrderItemRef[]
     for (const it of items) {
       if (!it.variant_id || !it.qty) continue
       await supabase.rpc('restore_variant_stock', { p_variant_id: it.variant_id, p_qty: legacyUnits(it.qty) })

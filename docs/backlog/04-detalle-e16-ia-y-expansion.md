@@ -489,13 +489,13 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (`site-package.ts`), admin (`/api/admin/site-export`), esquema de paquete con versión
-**Estado:** 🔶 **v1 (export/backup).** `buildSitePackage`/`exportSite` empaquetan el sitio del tenant en un JSON versionado (`kind: 'merkiai.site'`, v1): **Tema** (paquete de HU-129), **config NO sensible** (allowlist `safeStoreConfig` — nunca `resend_api_key` ni columnas internas/secretas; las credenciales de pago viven en otra tabla y no se tocan), **nav** y **todas las páginas** (paquetes de HU-255). Botón "Backup del sitio" en el Constructor → `GET /api/admin/site-export` (descarga). 4 tests (foco en el stripping de secretos). **Pendiente v2:** importador de sitio completo con **remapeo de colisiones** (`key`/`slug`/`nav_key`) + extensión a productos/categorías/variantes; hoy las piezas ya se importan por separado (Tema HU-129, páginas HU-255).
+**Estado:** ✅ **v2 (v373): importar/restaurar.** `importSite` (`queries/site-package.ts`) restaura un respaldo de sitio o completo de esta versión o anteriores (rechaza uno más nuevo), con **previsualización** (`dryRun`) y **estrategia de colisión**: omitir lo que ya existe o actualizar las páginas por `key` (reemplaza sus secciones y conserva si está publicada); un `slug` ocupado por otra página nunca se pisa; páginas nuevas entran como borrador; colecciones y bloques guardados se crean si faltan; el menú solo se restaura si la tienda no tiene menú; la plantilla entra como tema inactivo y la configuración solo con campos seguros (nunca correo de envío ni modo mantenimiento). `POST /api/admin/site-import` (permiso de datos, auditado) y Configuración → General → «Respaldos automáticos y restauración». **v1:** `buildSitePackage`/`exportSite` empaquetan el sitio del tenant en un JSON versionado (`kind: 'merkiai.site'`, v1): **Tema** (paquete de HU-129), **config NO sensible** (allowlist `safeStoreConfig` — nunca `resend_api_key` ni columnas internas/secretas; las credenciales de pago viven en otra tabla y no se tocan), **nav** y **todas las páginas** (paquetes de HU-255). Botón "Backup del sitio" en el Constructor → `GET /api/admin/site-export` (descarga). 4 tests (foco en el stripping de secretos). **Pendiente v2:** importador de sitio completo con **remapeo de colisiones** (`key`/`slug`/`nav_key`) + extensión a productos/categorías/variantes; hoy las piezas ya se importan por separado (Tema HU-129, páginas HU-255).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
 | AC-1 | Exportar | ✅ v1: Tema + config (segura) + nav + páginas/secciones/ítems, con versión de esquema. *(Productos/categorías/variantes → v2.)* |
-| AC-2 | Importar una versión anterior | ⏳ v2 (los parsers de HU-129/255 ya son tolerantes a versiones) |
-| AC-3 | Colisiones | ⏳ v2 (estrategia omitir/actualizar por `key`/`slug`/`nav_key`) |
+| AC-2 | Importar una versión anterior | ✅ v2: valida tipo y versión; acepta anteriores |
+| AC-3 | Colisiones | ✅ v2: omitir/actualizar por `key`, `slug` protegido, previsualización |
 | AC-4 | Extensibilidad | ✅ El manifiesto compone paquetes por entidad (Tema, página…); añadir uno nuevo no reescribe el resto |
 | AC-5 | Seguridad | ✅ El export **nunca** incluye secretos (allowlist de config; sin credenciales de pago) |
 
@@ -858,13 +858,13 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database` (restore), tarea programada, admin
-**Estado:** 🔶 **Restauración manual cubierta (vía export↔import).** Cada entidad importable (productos, categorías, cupones, clientes, blog) tiene **export CSV simétrico** con el mismo header que su importador, así un respaldo CSV se **restaura reimportándolo con "Actualizar existentes"** (upsert por clave estable), con previsualización. **Pendiente (roadmap v17):** restauración de respaldos **JSON** (HU-125) con validación de versión, estrategia de colisión transaccional, y **respaldos programados** (diario/semanal + retención) — requiere infra de cron/almacenamiento.
+**Estado:** ✅ **Hecho (v373).** Migración `e17/129_scheduled_backups`: frecuencia (desactivado/diario/semanal) y retención (1–60) por tienda + tabla `site_backups`. Cada respaldo (`merkiai.backup` v1) guarda el sitio y los productos, pedidos y clientes en el bucket privado (`<tienda>/backups/`), se lista, descarga con URL firmada, elimina y **restaura** con previsualización (HU-123 v2). El barrido diario de la consola crea los vencidos y aplica la retención (`/api/internal/backups/run`). Antes: Cada entidad importable (productos, categorías, cupones, clientes, blog) tiene **export CSV simétrico** con el mismo header que su importador, así un respaldo CSV se **restaura reimportándolo con "Actualizar existentes"** (upsert por clave estable), con previsualización. **Pendiente (roadmap v17):** restauración de respaldos **JSON** (HU-125) con validación de versión, estrategia de colisión transaccional, y **respaldos programados** (diario/semanal + retención) — requiere infra de cron/almacenamiento.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Cargar un respaldo (HU-125) | 🔶 CSV: previsualización + reimport (upsert). JSON con validación de versión → v2 |
-| AC-2 | Restaurar | 🔶 Vía reimport con upsert por clave estable (previsualizado). Transaccional → v2 |
-| AC-3 | Programación | ◻️ Respaldos automáticos periódicos + retención → v2 (infra cron/almacenamiento) |
+| AC-1 | Cargar un respaldo (HU-125) | ✅ JSON con validación de versión (respaldo guardado o archivo) + CSV por reimport |
+| AC-2 | Restaurar | ✅ Sitio con plan previo y estrategia de colisión; cada pieza se aplica y los errores se informan sin detener el resto. Datos de negocio: reimport CSV/JSON |
+| AC-3 | Programación | ✅ Diario/semanal + retención, en el barrido diario de la consola |
 | AC-4 | Seguridad | ✅ Gating por rol + RLS por tenant; auditoría → con HU-117/134 |
 
 ---

@@ -2,7 +2,7 @@
  * coupon-import — parser PURO de cupones en CSV (HU-132). Reusa `parseCsv`.
  * Identidad por `code` (se normaliza a MAYÚSCULAS). Reporta por `code`.
  */
-import { parseCsv } from './product-import'
+import { parseCsv } from './csv'
 
 export interface ImportCoupon {
   code: string

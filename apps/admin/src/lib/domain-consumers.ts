@@ -3,7 +3,7 @@
  * idempotente por (evento, consumidor) gracias al registro de entregas; si uno
  * falla, solo él se reintenta.
  */
-import { logAudit, findOrderByNumber, resolveEmailConfig, deliverStorefrontEmail, sendOrderConfirmation, type DomainEventConsumer, type Order } from '@merkiai/database'
+import { logAudit, findOrderByNumber, resolveEmailConfig, deliverStorefrontEmail, sendOrderConfirmation, applyStockForOrder, restoreStockForOrder, type DomainEventConsumer, type Order } from '@merkiai/database'
 import { getAdminDb } from './admin-db'
 import { syncProductIndexNow, embeddingsProvider } from './ai-index'
 
@@ -63,4 +63,33 @@ export const orderConfirmationEmail: DomainEventConsumer = {
   },
 }
 
-export const ADMIN_CONSUMERS: DomainEventConsumer[] = [orderLifecycleAudit, productSearchIndex, orderConfirmationEmail]
+/** Medios cuyo inventario se descuenta en el pedido web (los de la caja y las cotizaciones llevan su propio flujo). */
+export const GATEWAY_METHODS = new Set(['wompi', 'mercadopago', 'tucompra', 'bold', 'payzen'])
+
+/**
+ * HU-196 F3 · Conciliación del inventario por eventos: el webhook o la conciliación
+ * de la pasarela descuentan el stock al aprobar el pago; si ese paso falló (o el
+ * pago se aprobó por otra vía), `order.paid` lo completa. Una cancelación repone lo
+ * descontado. Ambos pasos son idempotentes (reclamo `stock_applied`/`stock_restored`
+ * en el dominio de ventas y `op_key` en el libro), así que repetirlos no duplica.
+ */
+export const orderStockReconciliation: DomainEventConsumer = {
+  name: 'inventory.order_stock',
+  handles: ['order.paid', 'order.status_changed'],
+  async handle(ev, ctx) {
+    const p = ev.payload as { channel?: string; status?: string }
+    if (p.channel === 'pos') return
+    if (ev.type === 'order.status_changed' && p.status !== 'cancelled') return
+    const db = getAdminDb(ctx.tenantId, 'domain-events')
+    const { data: order } = await findOrderByNumber(ev.aggregate_id, db)
+    const o = order as (Order & { payment_method?: string | null }) | null
+    if (!o || !GATEWAY_METHODS.has(String(o.payment_method ?? ''))) return
+    if (ev.type === 'order.paid') {
+      if (o.payment_status === 'approved' && o.status !== 'cancelled') await applyStockForOrder(o.order_number)
+    } else {
+      await restoreStockForOrder(o.order_number)
+    }
+  },
+}
+
+export const ADMIN_CONSUMERS: DomainEventConsumer[] = [orderLifecycleAudit, productSearchIndex, orderConfirmationEmail, orderStockReconciliation]

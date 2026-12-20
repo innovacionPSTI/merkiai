@@ -16,9 +16,8 @@ import { createServerClient } from '../client'
 import { resolveActivePayment } from '../providers/payment/resolve'
 import { WompiGateway } from '../providers/payment/WompiGateway'
 import { applyStockForOrder } from './stock'
-import type { Database } from '../types'
+import { recordOrderPayment } from '../queries/orders'
 
-type OrderUpdate = Database['public']['Tables']['orders']['Update']
 
 export type WompiReconcileStatus = 'approved' | 'rejected' | 'pending'
 
@@ -79,21 +78,10 @@ export async function reconcileWompiOrder(
     paymentStatus = 'pending'
   }
 
-  const updatePayload: OrderUpdate = {
-    payment_status: paymentStatus,
-    updated_at: new Date().toISOString(),
-    payment_id: result.paymentId,
-    ...(paymentStatus === 'approved' ? { status: 'processing' as const } : {}),
-  }
+  // HU-197 · el pedido lo escribe el dominio de ventas.
+  const updated = await recordOrderPayment(supabase, orderNumber, { status: paymentStatus, paymentId: result.paymentId })
 
-  const { data: updated, error } = await supabase
-    .from('orders')
-    .update(updatePayload)
-    .eq('order_number', orderNumber)
-    .select('order_number')
-    .single()
-
-  if (error || !updated) return { ok: true, status: paymentStatus }
+  if (!updated) return { ok: true, status: paymentStatus }
 
   if (paymentStatus === 'approved') {
     await applyStockForOrder(orderNumber)

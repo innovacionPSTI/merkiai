@@ -1,6 +1,6 @@
 import type { Db } from '../client'
 import { currencyDecimals } from '@merkiai/i18n'
-import { objectsToCsv } from '../lib/product-import'
+import { objectsToCsv } from '../lib/csv'
 
 /**
  * Reportes de ventas (HU-116). Agrega los pedidos de un rango de fechas para el

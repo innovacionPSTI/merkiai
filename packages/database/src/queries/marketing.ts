@@ -121,11 +121,7 @@ export function campaignsToCsv(rows: CampaignRow[]): string {
     .map((l) => l.map(esc).join(',')).join('\n') + '\n'
 }
 
-/** Copia la atribución a un pedido ya creado (best-effort; sin la migración no hace nada). */
-export async function setOrderAttribution(db: Db, orderNumber: string, utm: Record<string, string>): Promise<void> {
-  if (!Object.keys(utm).length) return
-  await t(db).from('orders').update({ utm }).eq('order_number', orderNumber)
-}
+// `setOrderAttribution` vive en el dominio de ventas (queries/orders, HU-197).
 
 // ── Email-marketing (HU-332) ──────────────────────────────────────────────────
 

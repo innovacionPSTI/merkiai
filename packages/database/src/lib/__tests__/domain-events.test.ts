@@ -14,7 +14,7 @@ function memTransport(events: DomainEvent[]) {
   }
   return { tr, deliveries, state, reopen: (id: number) => { const s = state.get(id)!; state.set(id, { ...s, status: 'pending' }) } }
 }
-const ev = (id: number, type: string): DomainEvent => ({ id, tenant_id: 't1', type, aggregate_type: 'order', aggregate_id: 'A-1', payload: {}, correlation_id: 'req-1', attempts: 0, created_at: '' })
+const ev = (id: number, type: string): DomainEvent => ({ id, tenant_id: 't1', type, aggregate_type: 'order', aggregate_id: 'A-1', payload: { order_id: id, order_number: 'A-1', product_id: id }, correlation_id: 'req-1', attempts: 0, created_at: '' })
 
 describe('consumerHandles / nextEventAttempt', () => {
   it('tipos exactos, prefijos y comodín', () => {

@@ -1,0 +1,24 @@
+{
+  "writes": [
+    "queries/forms → section_items (content)",
+    "queries/marketing → store_config (platform)",
+    "queries/pos → customers (customers)",
+    "queries/pos → loyalty_ledger (promotions)",
+    "queries/pos → order_item_traces (inventory)",
+    "queries/pos → orders (sales)",
+    "queries/pos → stock_lots (inventory)",
+    "queries/pos → stock_serials (inventory)",
+    "queries/receivables → customers (customers)",
+    "queries/stock-items → uoms (catalog)",
+    "queries/taxes → products (catalog)"
+  ],
+  "imports": [
+    "providers/ai/page-design → queries/page-package (content, interno)",
+    "providers/ai/tasks → queries/purchase-patterns (sales, interno)",
+    "queries/blueprint → queries/seed (orquestador)",
+    "queries/purchase-patterns → queries/recommendations (catalog, interno)",
+    "queries/receivables → queries/production (inventory, interno)",
+    "queries/receivables → queries/stock-transfer (inventory, interno)",
+    "queries/uom → queries/blueprint (content, interno)"
+  ]
+}
