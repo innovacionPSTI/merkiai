@@ -16,7 +16,7 @@ import SessionDetail from './SessionDetail'
 
 type Tab = 'tablero' | 'reportes' | 'metas' | 'trazabilidad' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'etiquetas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
-interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string }; scale?: { adapter?: string; baudRate?: number; command?: string } }
+interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string }; scale?: { adapter?: string; baudRate?: number; command?: string }; terminal?: { adapter?: string; agentUrl?: string } }
 interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null }
 interface Session { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string }
 interface Dashboard { sales: number; tickets: number; avgTicket: number; openSessions: number; byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>; byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; bySalesperson?: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; alerts: Array<{ kind: string; severity: string; message: string }> }
@@ -210,6 +210,14 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
                     <option value="keyboard">{tx('Lector USB/Bluetooth (como teclado)')}</option><option value="camera">{tx('Cámara del dispositivo')}</option><option value="none">{tx('Sin lector')}</option>
                   </select>
                 </label>
+                <label className="block text-xs font-medium text-gray-600"><T>Datáfono</T>
+                  <select className={input} value={editing.peripherals.terminal?.adapter ?? 'none'} onChange={(e) => setEditing({ ...editing, peripherals: { ...editing.peripherals, terminal: { ...editing.peripherals.terminal, adapter: e.target.value } } })}>
+                    <option value="none">{tx('Sin integrar (el cajero digita la aprobación)')}</option><option value="agent">{tx('Integrado por el agente local')}</option>
+                  </select>
+                </label>
+                {editing.peripherals.terminal?.adapter === 'agent' && (
+                  <label className="block text-xs font-medium text-gray-600"><T>Dirección del agente del datáfono</T><input className={input} placeholder="http://localhost:9100/terminal" value={editing.peripherals.terminal?.agentUrl ?? ''} onChange={(e) => setEditing({ ...editing, peripherals: { ...editing.peripherals, terminal: { ...editing.peripherals.terminal, agentUrl: e.target.value } } })} /></label>
+                )}
                 <label className="block text-xs font-medium text-gray-600"><T>Báscula</T>
                   <select className={input} value={editing.peripherals.scale?.adapter ?? 'none'} onChange={(e) => setEditing({ ...editing, peripherals: { ...editing.peripherals, scale: { ...editing.peripherals.scale, adapter: e.target.value } } })}>
                     <option value="none">{tx('Sin báscula (peso digitado)')}</option><option value="serial">{tx('Báscula por puerto serie / USB')}</option>

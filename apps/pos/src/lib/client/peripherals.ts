@@ -5,7 +5,7 @@
  * local (ESC/POS por HTTP en el propio equipo), lector como teclado y cámara.
  * Agregar un equipo = otro adaptador con el mismo contrato.
  */
-import { escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, type PeripheralConfig } from '@merkiai/database/pos'
+import { escposReceipt, ESCPOS_OPEN_DRAWER, isScannerBurst, parseTerminalResponse, type PeripheralConfig, type TerminalChargeRequest, type TerminalChargeResult } from '@merkiai/database/pos'
 
 export interface PrinterAdapter { print(lines: string[], opts?: { openDrawer?: boolean }): Promise<boolean> }
 export interface DrawerAdapter { open(): Promise<boolean> }
@@ -47,7 +47,8 @@ export function peripheralsFor(cfg: PeripheralConfig | undefined) {
   const printer: PrinterAdapter = p?.adapter === 'agent' && p.agentUrl ? agentPrinter(p.agentUrl) : p?.adapter === 'none' ? none : browserPrinter
   const drawer: DrawerAdapter = d?.adapter === 'agent' && d.agentUrl ? agentDrawer(d.agentUrl) : none
   const scale: ScaleAdapter = cfg?.scale?.adapter === 'serial' ? serialScale(cfg.scale.baudRate ?? 9600, cfg.scale.command) : noScale
-  return { printer, drawer, scale, width: (p?.width ?? 42) as 32 | 42 | 48, scanner: cfg?.scanner?.adapter ?? 'keyboard' }
+  const terminal: TerminalAdapter = cfg?.terminal?.adapter === 'agent' && cfg.terminal.agentUrl ? agentTerminal(cfg.terminal.agentUrl) : noTerminal
+  return { printer, drawer, scale, terminal, width: (p?.width ?? 42) as 32 | 42 | 48, scanner: cfg?.scanner?.adapter ?? 'keyboard' }
 }
 
 // ── HU-510 · báscula ─────────────────────────────────────────────────────────
@@ -140,4 +141,44 @@ export async function scanWithCamera(video: HTMLVideoElement, onCode: (code: str
   }
   void loop()
   return true
+}
+
+// ── HU-506 · datáfono integrado por el agente local ─────────────────────────
+
+/**
+ * El agente local habla con el datáfono de cualquier marca (SDK del fabricante)
+ * y responde con el protocolo de docs/POS-AGENTE-LOCAL.md. La caja nunca ve los
+ * datos de la tarjeta: solo autorización, marca y últimos 4 dígitos.
+ */
+export interface TerminalAdapter {
+  available: boolean
+  charge(req: TerminalChargeRequest, opts?: { signal?: AbortSignal; onPending?: () => void }): Promise<TerminalChargeResult>
+  cancel(reference: string): Promise<void>
+}
+const noTerminal: TerminalAdapter = { available: false, charge: async () => ({ status: 'error', message: 'Sin datáfono integrado.' }), cancel: async () => undefined }
+
+const TERMINAL_TIMEOUT_MS = 120_000
+const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(new Error('aborted')) }, { once: true }) })
+
+export function agentTerminal(url: string): TerminalAdapter {
+  const post = async (body: Record<string, unknown>, signal?: AbortSignal): Promise<TerminalChargeResult> => {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+      return parseTerminalResponse(await r.json().catch(() => null))
+    } catch (e) { return { status: 'error', message: (e as Error).name === 'AbortError' ? 'Cobro cancelado.' : 'No se pudo conectar con el agente del datáfono.' } }
+  }
+  return {
+    available: true,
+    async charge(req, opts) {
+      let res = await post({ action: 'charge', ...req }, opts?.signal)
+      const deadline = Date.now() + TERMINAL_TIMEOUT_MS
+      while (res.status === 'pending' && Date.now() < deadline) {
+        opts?.onPending?.()
+        try { await sleep(2000, opts?.signal) } catch { return { status: 'error', message: 'Cobro cancelado.' } }
+        res = await post({ action: 'status', reference: req.reference }, opts?.signal)
+      }
+      return res.status === 'pending' ? { status: 'error', message: 'El datáfono no respondió a tiempo.' } : res
+    },
+    async cancel(reference) { await post({ action: 'cancel', reference }) },
+  }
 }

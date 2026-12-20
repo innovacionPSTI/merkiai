@@ -10,6 +10,8 @@ interface Settings {
   blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean
   /** HU-510 · etiquetas de báscula. */
   scaleBarcode?: { enabled: boolean; prefix: string; pluDigits: number; value: 'weight' | 'price'; weightDecimals: number }
+  /** HU-505 · QR de pago. */
+  qrPayment?: { enabled: boolean; label: string; payload: string; instructions: string }
 }
 
 const input = 'mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm'
@@ -68,6 +70,7 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
             <span><T>Aprobar las cajas nuevas</T><span className="block text-xs text-gray-500"><T>Una caja recién emparejada no recibe el catálogo ni vende hasta que la apruebes en Cajas.</T></span></span></label>
         </div>
       </div>
+      <QrPaymentConfig value={s.qrPayment} canEdit={canEdit} onChange={(v) => set('qrPayment', v)} />
       <ScaleBarcodeConfig value={s.scaleBarcode} canEdit={canEdit} onChange={(v) => set('scaleBarcode', v)} />
       <div>
         <h2 className="font-semibold text-gray-800"><T>Recibo y propinas</T></h2>
@@ -174,6 +177,33 @@ function ScaleBarcodeConfig({ value, canEdit, onChange }: { value?: Settings['sc
               </label>
             )}
             <p className="text-xs text-gray-500 md:col-span-4"><T>Ejemplo del formato:</T> <code>{v.prefix}{'P'.repeat(v.pluDigits)}{(v.value === 'weight' ? 'W' : '$').repeat(valueDigits)}C</code></p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** HU-505 · QR con el que el comercio recibe pagos: la caja lo muestra con el monto. */
+function QrPaymentConfig({ value, canEdit, onChange }: { value?: Settings['qrPayment']; canEdit: boolean; onChange: (v: NonNullable<Settings['qrPayment']>) => void }) {
+  const tx = useTx()
+  const v = value ?? { enabled: false, label: 'Bre-B', payload: '', instructions: '' }
+  const set = (patch: Partial<typeof v>) => onChange({ ...v, ...patch })
+  return (
+    <div>
+      <h2 className="font-semibold text-gray-800"><T>Cobro con QR</T></h2>
+      <p className="mt-1 text-xs text-gray-500"><T>Pega el contenido del QR con el que ya recibes pagos (tu llave Bre-B, el enlace de pago o el texto que trae el QR de tu banco o billetera). La caja lo muestra con el monto, también en la pantalla del cliente, y el cajero confirma con la referencia del pago.</T></p>
+      <div className="mt-3 space-y-3">
+        <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={v.enabled} disabled={!canEdit} onChange={(e) => set({ enabled: e.target.checked })} />
+          <span><T>Cobrar con QR en la caja</T></span></label>
+        {v.enabled && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className={field}><T>Nombre que ve el cliente</T><input className={input} maxLength={40} value={v.label} disabled={!canEdit} onChange={(e) => set({ label: e.target.value })} placeholder={tx('Bre-B, Nequi, Daviplata…')} /></label>
+            <label className={field}><T>Instrucciones (opcional)</T><input className={input} maxLength={200} value={v.instructions} disabled={!canEdit} onChange={(e) => set({ instructions: e.target.value })} /></label>
+            <label className={`${field} md:col-span-2`}><T>Contenido del QR</T>
+              <textarea className={input} rows={3} maxLength={600} value={v.payload} disabled={!canEdit} onChange={(e) => set({ payload: e.target.value })} />
+              <span className="mt-1 block font-normal text-gray-500"><T>Sin contenido el cobro con QR queda apagado. La confirmación es manual; la confirmación automática requiere conectar el proveedor de pagos.</T></span>
+            </label>
           </div>
         )}
       </div>

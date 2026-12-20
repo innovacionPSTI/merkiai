@@ -37,7 +37,7 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, validateLineTrace, normalizeTraceCode, isIsoDate, expiryStatus, type LineTrace, type TrackingMode, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, validateLineTrace, normalizeTraceCode, isIsoDate, expiryStatus, type LineTrace, type TrackingMode, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, normalizeQrPayment, type QrPaymentConfig, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -200,6 +200,7 @@ export function normalizePeripherals(input: Record<string, unknown>): Peripheral
   const d = (input.drawer ?? {}) as Record<string, unknown>
   const s = (input.scanner ?? {}) as Record<string, unknown>
   const sc = (input.scale ?? {}) as Record<string, unknown>
+  const tm = (input.terminal ?? {}) as Record<string, unknown>
   const url = (v: unknown) => (typeof v === 'string' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?(\/[\w\-./]*)?$/.test(v) ? v : undefined)
   const width = [32, 42, 48].includes(Number(p.width)) ? (Number(p.width) as 32 | 42 | 48) : 42
   return {
@@ -212,6 +213,8 @@ export function normalizePeripherals(input: Record<string, unknown>): Peripheral
       baudRate: [1200, 2400, 4800, 9600, 19200, 38400].includes(Number(sc.baudRate)) ? Number(sc.baudRate) : 9600,
       ...(typeof sc.command === 'string' && /^[A-Za-z0-9$#@!?]{0,4}$/.test(sc.command) && sc.command ? { command: sc.command } : {}),
     },
+    // HU-506 · datáfono por el agente local (solo localhost, como la impresora).
+    terminal: { adapter: (['agent', 'none'] as const).find((x) => x === tm.adapter) ?? 'none', agentUrl: url(tm.agentUrl) },
   }
 }
 
@@ -532,7 +535,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
       currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
-      promotions, loyalty, scaleBarcode: settings.scaleBarcode,
+      promotions, loyalty, scaleBarcode: settings.scaleBarcode, qrPayment: settings.qrPayment,
     },
     catalog, catalogVersion, operators, tables, customers, dataKey: device.dataKey,
     ticketSeq: await lastTicketSeq(db, device).catch(() => 0),
@@ -1803,14 +1806,22 @@ export async function getPosSettings(db: Db, tenantId: string): Promise<PosSetti
     customerRetentionMonths: Number(r.customer_retention_months), receiptHeader: (r.receipt_header as string | null) ?? null, receiptFooter: String(r.receipt_footer ?? ''),
     tipPercents: (r.tip_percents as number[] | null) ?? undefined, alertOfflineMinutes: Number(r.alert_offline_minutes), alertSessionHours: Number(r.alert_session_hours),
     blindCount: r.blind_count === true, closeRequiresSupervisor: r.close_requires_supervisor === true, approveNewDevices: r.approve_new_devices === true,
-    scaleBarcode: await getScaleBarcode(db, tenantId),
+    ...(await getExtraSettings(db, tenantId)),
   })
 }
 
-/** HU-510 · formato de etiquetas de báscula (columna de la migración 122; sin ella, el predeterminado apagado). */
-async function getScaleBarcode(db: Db, tenantId: string): Promise<ScaleBarcodeConfig> {
-  const { data, error } = await t(db).from('pos_settings').select('scale_barcode').eq('tenant_id', tenantId).maybeSingle()
-  return normalizeScaleBarcode(error ? null : ((data as { scale_barcode?: Partial<ScaleBarcodeConfig> | null } | null)?.scale_barcode ?? null))
+/**
+ * Configuración de columnas posteriores (HU-510 etiquetas de báscula, migración
+ * 122; HU-505 QR de pago, migración 125). Cada una se lee aparte para que la
+ * falta de una migración no apague la otra.
+ */
+async function getExtraSettings(db: Db, tenantId: string): Promise<{ scaleBarcode: ScaleBarcodeConfig; qrPayment: QrPaymentConfig }> {
+  const col = async <T,>(name: string): Promise<T | null> => {
+    const { data, error } = await t(db).from('pos_settings').select(name).eq('tenant_id', tenantId).maybeSingle()
+    return error ? null : (((data as Record<string, unknown> | null)?.[name] as T | undefined) ?? null)
+  }
+  const [scale, qr] = await Promise.all([col<Partial<ScaleBarcodeConfig>>('scale_barcode'), col<Partial<QrPaymentConfig>>('qr_payment')])
+  return { scaleBarcode: normalizeScaleBarcode(scale), qrPayment: normalizeQrPayment(qr) }
 }
 
 export async function savePosSettings(db: Db, tenantId: string, input: Partial<PosSettings>): Promise<PosSettings> {
@@ -1825,6 +1836,10 @@ export async function savePosSettings(db: Db, tenantId: string, input: Partial<P
     const { error: e2 } = await t(db).from('pos_settings').update({ scale_barcode: s.scaleBarcode }).eq('tenant_id', tenantId)
     // Sin la migración 122 solo falla si de verdad se quiere activar.
     if (e2 && s.scaleBarcode.enabled) throw new Error('Para usar etiquetas de báscula aplica la migración e17/122_pos_weight_sale.')
+  }
+  if (input.qrPayment) {
+    const { error: e3 } = await t(db).from('pos_settings').update({ qr_payment: s.qrPayment }).eq('tenant_id', tenantId)
+    if (e3 && s.qrPayment.enabled) throw new Error('Para cobrar con QR aplica la migración e17/125_pos_qr_payment.')
   }
   return s
 }

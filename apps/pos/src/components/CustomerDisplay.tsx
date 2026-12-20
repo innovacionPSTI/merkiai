@@ -5,7 +5,7 @@
  * local; no consulta el servidor ni guarda nada.
  */
 import { useEffect, useRef, useState } from 'react'
-import type { CustomerDisplayState } from '@merkiai/database/pos'
+import { qrSvg, type CustomerDisplayState } from '@merkiai/database/pos'
 import { subscribeDisplay } from '@/lib/client/customer-display'
 import { moneyFormatter } from './ui'
 import { tx, setLocale } from '@/lib/client/i18n'
@@ -28,6 +28,17 @@ export default function CustomerDisplay() {
   if (!state) return <main className="display center"><p className="muted">{tx('Esperando la caja… Abre esta pantalla desde Ajustes de la caja en este mismo equipo.')}</p></main>
   const money = moneyFormatter(state.currency, state.decimals)
   if (state.phase === 'idle') return <main className="display center"><h1>{state.storeName}</h1><p className="muted">{tx('¡Bienvenido!')}</p></main>
+  if (state.phase === 'qr') {
+    return (
+      <main className="display center" aria-live="polite">
+        <h1>{tx('Paga con {l}', { l: state.label })}</h1>
+        {/* El SVG lo genera qrSvg (solo rectángulos); el contenido del QR no se inserta como marcado. */}
+        <div style={{ background: '#fff', padding: 12, borderRadius: 12 }} dangerouslySetInnerHTML={{ __html: qrSvg(state.payload, { size: 320 }) }} />
+        <p className="display-total">{money(state.amount)}</p>
+        {state.instructions && <p className="muted">{state.instructions}</p>}
+      </main>
+    )
+  }
   if (state.phase === 'thanks') {
     return (
       <main className="display center" aria-live="polite">

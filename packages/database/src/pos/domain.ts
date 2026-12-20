@@ -107,6 +107,8 @@ export interface PosConfig {
   loyalty?: PosLoyalty | null
   /** HU-510 · formato de las etiquetas con peso o precio embebido. */
   scaleBarcode?: ScaleBarcodeConfig
+  /** HU-505 · QR de pago del comercio. */
+  qrPayment?: QrPaymentConfig
 }
 
 export type PosPromotion = Promotion
@@ -123,6 +125,8 @@ export interface PeripheralConfig {
   scanner?: { adapter: 'keyboard' | 'camera' | 'none' }
   /** HU-510 · báscula por puerto serie (Web Serial) o digitación manual del peso. */
   scale?: { adapter: 'serial' | 'none'; baudRate?: number; command?: string }
+  /** HU-506 · datáfono integrado a través del agente local (protocolo en docs/POS-AGENTE-LOCAL.md). */
+  terminal?: { adapter: 'agent' | 'none'; agentUrl?: string }
 }
 
 // ── Eventos que suben ────────────────────────────────────────────────────────
@@ -865,6 +869,26 @@ export interface PosSettings {
   approveNewDevices: boolean
   /** HU-510 · etiquetas de báscula (EAN-13 con peso o precio embebido). */
   scaleBarcode: ScaleBarcodeConfig
+  /** HU-505 · cobro con QR. */
+  qrPayment: QrPaymentConfig
+}
+
+/** HU-505 · QR con el que el comercio recibe pagos (Bre-B, Nequi, Daviplata, enlace de pago…). */
+export interface QrPaymentConfig { enabled: boolean; label: string; payload: string; instructions: string }
+export const DEFAULT_QR_PAYMENT: QrPaymentConfig = { enabled: false, label: 'Bre-B', payload: '', instructions: '' }
+
+/** Normaliza la configuración del QR (sin caracteres de control; se apaga si no hay contenido). PURA. */
+export function normalizeQrPayment(input: Partial<QrPaymentConfig> | null | undefined): QrPaymentConfig {
+  const i = input ?? {}
+  const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max) : '')
+  const payload = clean(i.payload, 600)
+  return { enabled: i.enabled === true && payload.length > 0, label: clean(i.label, 40) || DEFAULT_QR_PAYMENT.label, payload, instructions: clean(i.instructions, 200) }
+}
+
+/** Referencia del pago por QR para el arqueo y la conciliación. PURA. */
+export function qrTenderReference(label: string, ref: string): string | null {
+  const r = ref.replace(/[^\p{L}\p{N}-]/gu, '').slice(0, 40)
+  return r.length >= 4 ? `QR ${label}`.slice(0, 18) + ` · ${r}` : null
 }
 
 /**
@@ -879,6 +903,7 @@ export const DEFAULT_POS_SETTINGS: PosSettings = {
   maxDiscountPct: 10, lockAfterMinutes: 5, maxPinAttempts: 5, customerRetentionMonths: 12,
   receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16, blindCount: false, closeRequiresSupervisor: false, approveNewDevices: false,
   scaleBarcode: DEFAULT_SCALE_BARCODE,
+  qrPayment: DEFAULT_QR_PAYMENT,
 }
 
 /** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
@@ -903,6 +928,7 @@ export function normalizePosSettings(input: Partial<PosSettings> | null | undefi
     closeRequiresSupervisor: typeof i.closeRequiresSupervisor === 'boolean' ? i.closeRequiresSupervisor : d.closeRequiresSupervisor,
     approveNewDevices: typeof i.approveNewDevices === 'boolean' ? i.approveNewDevices : d.approveNewDevices,
     scaleBarcode: normalizeScaleBarcode(i.scaleBarcode),
+    qrPayment: normalizeQrPayment(i.qrPayment),
   }
 }
 
@@ -1078,6 +1104,8 @@ export type CustomerDisplayState =
     subtotal: number; discounts: Array<{ label: string; amount: number }>; total: number; credit?: number; due: number
   }
   | { phase: 'thanks'; storeName: string; currency: string; decimals: number; locale?: string | null; total: number; paid: number; change: number; points?: number | null }
+  /** HU-505 · QR de pago para que el cliente lo escanee desde la segunda pantalla. */
+  | { phase: 'qr'; storeName: string; currency: string; decimals: number; locale?: string | null; label: string; payload: string; amount: number; instructions?: string | null }
 
 export const MAX_DISPLAY_LINES = 60
 
@@ -1285,4 +1313,40 @@ export function duplicateSerials(lines: Array<{ variantId: number; trace?: LineT
     if (seen.has(k)) dup.add(c); else seen.add(k)
   }
   return [...dup]
+}
+
+// ── HU-506 · datáfono integrado (agente local) ──────────────────────────────
+
+/** Solicitud al agente: el monto va en la moneda de la tienda; `reference` es la del intento (idempotente). */
+export interface TerminalChargeRequest { amount: number; currency: string; reference: string; ticket?: string | null }
+export type TerminalChargeResult =
+  | { status: 'approved'; authCode: string; last4: string | null; brand: string | null; receipt?: string | null }
+  | { status: 'declined'; message: string }
+  | { status: 'pending' }
+  | { status: 'error'; message: string }
+
+/**
+ * Interpreta la respuesta del agente del datáfono (cualquier marca, protocolo en
+ * docs/POS-AGENTE-LOCAL.md). Nunca acepta datos de tarjeta completos: solo los
+ * últimos 4 dígitos y la autorización. PURA.
+ */
+export function parseTerminalResponse(body: unknown): TerminalChargeResult {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+  const status = str(b.status, 20).toLowerCase()
+  if (status === 'approved') {
+    const authCode = str(b.authCode ?? b.auth_code, 20).replace(/[^A-Za-z0-9]/g, '')
+    if (!authCode) return { status: 'error', message: 'El datáfono aprobó sin número de autorización.' }
+    // Solo exactamente 4 dígitos: un número de tarjeta completo nunca se guarda (ni recortado).
+    const last4 = typeof b.last4 === 'string' ? b.last4.trim() : ''
+    return { status: 'approved', authCode, last4: /^\d{4}$/.test(last4) ? last4 : null, brand: str(b.brand, 20) || null, receipt: str(b.receipt, 2000) || null }
+  }
+  if (status === 'declined') return { status: 'declined', message: str(b.message, 140) || 'Transacción rechazada.' }
+  if (status === 'pending') return { status: 'pending' }
+  return { status: 'error', message: str(b.message, 140) || 'Respuesta inválida del datáfono.' }
+}
+
+/** Referencia del pago con datáfono para el arqueo. PURA. */
+export function terminalTenderReference(r: { authCode: string; last4: string | null; brand: string | null }): string {
+  return [r.brand, r.last4 ? `*${r.last4}` : null, `Aut ${r.authCode}`].filter(Boolean).join(' ').slice(0, 60)
 }
