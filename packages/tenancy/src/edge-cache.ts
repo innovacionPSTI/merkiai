@@ -26,6 +26,12 @@ export interface EdgeCacheRequest {
   status: number
   setsCookie: boolean
   contentType?: string | null
+  /**
+   * HU-520 · la petición trae cabeceras que la llave de caché NO incluye pero que
+   * podrían cambiar la respuesta (p. ej. `X-Forwarded-Host` distinto de `Host`).
+   * Esa respuesta nunca se guarda (anti cache-key injection).
+   */
+  unkeyedInput?: boolean
 }
 
 export interface EdgeCacheOptions {
@@ -54,6 +60,8 @@ export const PRIVATE_PREFIXES = [
 export const PUBLIC_API = ['/api/search/suggest', '/api/locales']
 const CRAWL = new Set(['/robots.txt', '/sitemap.xml'])
 
+export const SENSITIVE_PARAM = /(^|&)(preview|draft|token|t|key|sig|signature|code|auth|access_token|reset)=/i
+
 const SESSION_COOKIE = /^(stack-|__merkiai_preview|__session|sb-)/
 
 export const normalizeHost = (h: string) => h.toLowerCase().replace(/:\d+$/, '').replace(/[^a-z0-9.-]/g, '')
@@ -71,13 +79,16 @@ export function edgeCachePolicy(r: EdgeCacheRequest, o: EdgeCacheOptions = {}): 
   if (r.status !== 200) return noStore('status')
   if (r.setsCookie) return noStore('set-cookie')
   if (!normalizeHost(r.host)) return noStore('host')
+  if (r.unkeyedInput) return noStore('unkeyed-input')
   // Rutas con prefijo de idioma (`/en/checkout`) se evalúan sin el prefijo.
   const path = (r.pathname || '/').replace(/^\/[a-z]{2}(?:-[A-Za-z]{2})?(?=\/|$)/, '') || '/'
   if (CRAWL.has(path)) return (o.crawlTtl ?? 3600) > 0 ? store(o.crawlTtl ?? 3600, r.host, 'crawl') : noStore('crawl-off')
   if (PUBLIC_API.some((p) => path === p)) return (o.apiTtl ?? 60) > 0 ? store(o.apiTtl ?? 60, r.host, 'public-api') : noStore('api-off')
   if (PRIVATE_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p.endsWith('/') ? p : `${p}/`) || path === p)) return noStore('private-path')
   if (r.cookieNames.some((c) => SESSION_COOKIE.test(c))) return noStore('session')
-  if (/(^|&)(preview|draft|token)=/.test((r.search ?? '').replace(/^\?/, ''))) return noStore('preview')
+  // HU-520 · parámetros que llevan credenciales o enlaces privados (vista previa,
+  // seguimiento con token `t`, firmas): nunca se guardan en el borde.
+  if (SENSITIVE_PARAM.test((r.search ?? '').replace(/^\?/, ''))) return noStore('sensitive-param')
   const ttl = o.htmlTtl ?? 0
   if (ttl <= 0) return noStore('html-off')
   if (r.contentType && !/text\/html/i.test(r.contentType)) return noStore('content-type')

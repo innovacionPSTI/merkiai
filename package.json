@@ -23,7 +23,9 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "db:generate": "supabase gen types typescript --local > packages/database/src/types.ts",
     "db:generate:remote": "supabase gen types typescript --project-id \"$SUPABASE_PROJECT_REF\" --schema public > packages/database/src/types.ts",
-    "domains:check": "node scripts/check-domain-boundaries.mjs"
+    "domains:check": "node scripts/check-domain-boundaries.mjs",
+    "host:check": "node scripts/check-host-headers.mjs",
+    "cache:probe": "node scripts/cache-poisoning-probe.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

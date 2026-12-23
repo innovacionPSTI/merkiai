@@ -39,16 +39,27 @@ reglas que ignoren el host en la llave.
    *Eligible for cache*, **Edge TTL: «Use cache-control header if present»** y en
    *Status code TTL* solo `200` con caché (los demás «no store»). Así una página de
    error nunca queda en caché.
-3. **Seguridad administrada (incluida):** *Managed Rules* (WAF de Cloudflare) y
+3. **HTTPS obligatorio (HU-520):** *SSL/TLS → Edge Certificates* → **Always Use HTTPS = On**
+   y **Automatic HTTPS Rewrites = On** en la zona (aplica también a los custom hostnames
+   de Cloudflare for SaaS). Las apps ya envían HSTS de 2 años (`includeSubDomains; preload`);
+   inscribe el dominio raíz en hstspreload.org cuando todos los subdominios sirvan HTTPS.
+   Los dominios propios de los comercios no quedan cubiertos por el preload: dependen de
+   esta redirección y del HSTS de la primera visita.
+4. **Llave de caché (HU-520):** deja la llave por defecto (*esquema + host + ruta + query*).
+   No crees reglas que ignoren el host o la query, ni que agreguen a la llave cabeceras
+   del cliente. Opcional y recomendado: *Rules → Transform Rules → Modify Request Header*
+   → **quitar** `X-Forwarded-Host`, `X-Host`, `X-Original-URL` y `X-Rewrite-URL` entrantes
+   (la app ya no las lee, pero así nunca llegan al origen).
+5. **Seguridad administrada (incluida):** *Managed Rules* (WAF de Cloudflare) y
    protección DDoS HTTP en modo predeterminado; *Bot Fight Mode* opcional. No se
    escriben reglas a la medida (fuera de alcance).
-4. **Medios en R2** (HU-432, ya en código): bucket R2 + dominio público
+6. **Medios en R2** (HU-432, ya en código): bucket R2 + dominio público
    (`media.<zona>`), y en web/admin `STORAGE_PROVIDER=r2` con `STORAGE_S3_*` y
    `STORAGE_PUBLIC_BASE_URL` (ver `docs/ENV-VARS-MATRIZ.md`). Migrar los archivos
    existentes antes de cambiar el proveedor.
-5. **Token de purga:** *API Tokens → Create* con permiso **Zone · Cache Purge · Purge**
+7. **Token de purga:** *API Tokens → Create* con permiso **Zone · Cache Purge · Purge**
    solo sobre la zona. En el **admin**: `CLOUDFLARE_CDN_ZONE_ID` y `CLOUDFLARE_CDN_API_TOKEN`.
-6. **Token de analítica** (para el indicador de caché, HU-518): permiso
+8. **Token de analítica** (para el indicador de caché, HU-518): permiso
    **Zone · Analytics · Read**. En GitHub: secreto `CLOUDFLARE_ANALYTICS_TOKEN` y variable
    `CLOUDFLARE_CDN_ZONE_ID`.
 
@@ -77,3 +88,38 @@ curl -sI https://<tienda>/robots.txt | grep -iE 'cdn-cache-control|cache-tag'
 # con Cloudflare: la segunda petición debe ser HIT
 node scripts/edge-probe.mjs https://<tienda>/robots.txt https://<tienda>/checkout --n 20
 ```
+
+## 5. Host confiable y prueba de envenenamiento de caché (HU-520)
+
+**Qué garantiza el código**
+
+- El host de la petición sale **solo** de `Host` (`@merkiai/tenancy/trusted-host`), la misma
+  cabecera con la que Cloudflare arma la llave y con la que Vercel/Cloudflare enrutan; un
+  `Host` que no sea un dominio configurado no llega a la app. `X-Forwarded-Host` y
+  `X-Forwarded-Proto` se ignoran en la resolución de la tienda, el idioma, los precios, las
+  URLs de pago/retorno, los enlaces de correo, el certificado, `robots.txt`, `sitemap.xml`,
+  canónicas y CORS/CSRF. El protocolo es siempre `https` (salvo desarrollo local).
+- Si llega un `X-Forwarded-Host` distinto del `Host`, la respuesta sale `no-store` en el
+  borde (`reason: unkeyed-input`).
+- URLs con credenciales o enlaces privados (`t`, `token`, `preview`, `draft`, `key`, `sig`,
+  `signature`, `code`, `auth`, `access_token`, `reset`) nunca se guardan en el borde.
+- Guard en CI: `node scripts/check-host-headers.mjs` falla si algún código vuelve a leer
+  `X-Forwarded-Host/Proto/Scheme/Server`, `X-Host`, `X-Original-URL`, `X-Rewrite-URL` o
+  `Forwarded`.
+
+**Prueba en staging (nunca en producción)**
+
+```bash
+# Una tienda, y la prueba entre comercios (A no debe servir contenido de B)
+node scripts/cache-poisoning-probe.mjs https://tienda-a.staging.<zona> https://tienda-b.staging.<zona> \
+  --cross https://tienda-b.staging.<zona>
+```
+
+O desde GitHub: *Actions → Cache probe* con las dos URLs. Por cada ruta cacheable
+(`/robots.txt`, `/sitemap.xml`, `/api/locales`, `/api/search/suggest`, `/`) y cada cabecera
+fuera de la llave (`X-Forwarded-Host`, `X-Host`, `Forwarded`, `X-Forwarded-Proto/Scheme/Port`,
+`X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `Accept-Language`, cookie de
+idioma) envía la cabecera con un canario y un `?cb=` único, repite sin la cabecera y falla si
+la segunda respuesta trae el canario o quedó en caché. También verifica HTTP→HTTPS y HSTS.
+Repetir antes de activar `CDN_HTML_TTL` y después de cualquier cambio en las reglas de caché.
+Complemento manual: Param Miner (Burp, «Guess headers») o Web Cache Vulnerability Scanner.

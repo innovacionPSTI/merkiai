@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyChargeLink, getCharge, getMembership, getMembershipPlan, checkRateLimit } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 import { chargePaymentUrl } from '@/lib/membership-payments'
 
 export const dynamic = 'force-dynamic'
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null)
   const chargeId = Number(form?.get('c'))
   const sig = String(form?.get('s') ?? '')
-  const site = baseUrlFromRequest(req)
+  const site = (await canonicalSiteUrl(req))
   const back = (error?: string) => NextResponse.redirect(`${site}/membresias/pagar?c=${chargeId}&s=${encodeURIComponent(sig)}${error ? `&error=${encodeURIComponent(error)}` : ''}`, 303)
 
   const { tenantId } = await resolveTenant()

@@ -19,6 +19,7 @@ import { sanitizeTracking } from '@merkiai/database'
 import TrackingScripts from '@/components/marketing/TrackingScripts'
 import AttributionCapture from '@/components/marketing/AttributionCapture'
 import './globals.css'
+import { trustedOrigin } from '@merkiai/tenancy/trusted-host'
 
 // ── Fuentes ───────────────────────────────────────────────────────────────────
 // Se cargan por <link> de Google Fonts en runtime (NO next/font), para que el
@@ -56,11 +57,8 @@ export async function generateMetadata(_props: object, _parent: ResolvingMetadat
   // propio o subdominio del tenant), no un NEXT_PUBLIC_SITE_URL fijo que
   // apuntaría siempre a una sola tienda. Fallback al env en dev/single-tenant.
   const h = await headers()
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? ''
-  const proto = h.get('x-forwarded-proto') ?? (host.includes('localhost') ? 'http' : 'https')
-  const BASE_URL = host
-    ? `${proto}://${host}`
-    : (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
+  // HU-520 · solo `Host` (la llave de la caché) y siempre https.
+  const BASE_URL = trustedOrigin((n) => h.get(n)) || (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
 
   const storeName   = config?.store_name   ?? 'Tienda en línea'
   const description = config?.store_description ?? 'Bienvenido a nuestra tienda en línea. Explora nuestros productos y realiza tu pedido de forma segura.'

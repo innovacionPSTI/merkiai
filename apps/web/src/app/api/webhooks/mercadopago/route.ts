@@ -3,7 +3,7 @@ import { resolveActivePayment, resolveEmailConfig, applyStockForOrder, markWebho
 import { resolveTenant } from '@/lib/tenant-context'
 import { handleReceivableWebhook, isReceivableReference } from '@/lib/receivable-payments'
 import { handleMembershipWebhook, isMembershipReference, handleMercadoPagoPreapproval } from '@/lib/membership-payments'
-import { baseUrlFromRequest as membershipSite } from '@/lib/base-url'
+import { canonicalSiteUrl as membershipSite } from '@/lib/base-url'
 import { getMachineDb } from '@/lib/machine-db'
 import { getMercadoPagoPayment, mapMercadoPagoStatus, verifyMercadoPagoSignature } from '@/lib/mercadopago'
 import { amountCoversOrder } from '@/lib/payment-guards'
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     if (!act || act.provider !== 'mercadopago' || !act.credentials.access_token) return NextResponse.json({ error: 'MP not configured' }, { status: 503 })
     const ok = verifyMercadoPagoSignature({ xSignature: req.headers.get('x-signature'), xRequestId: req.headers.get('x-request-id'), dataId: String(preId), secret: act.credentials.webhook_secret ?? null })
     if (ok === false) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
-    return handleMercadoPagoPreapproval({ tenantId, accessToken: act.credentials.access_token, preapprovalId: String(preId), site: membershipSite(req) })
+    return handleMercadoPagoPreapproval({ tenantId, accessToken: act.credentials.access_token, preapprovalId: String(preId), site: (await membershipSite(req)) })
   }
   if (type !== 'payment') return NextResponse.json({ ok: true })
 
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
   }
   // E20 · HU-312/313 · cuota de membresía (MEM-…) o cobro de suscripción (MEMS-…), no un pedido.
   if (isMembershipReference(reference)) {
-    return handleMembershipWebhook({ tenantId, provider: 'mercadopago', reference: reference, approved: mapMercadoPagoStatus(mpStatus) === 'approved', paymentId, amount: typeof payment.transaction_amount === 'number' ? payment.transaction_amount : null, site: membershipSite(req) })
+    return handleMembershipWebhook({ tenantId, provider: 'mercadopago', reference: reference, approved: mapMercadoPagoStatus(mpStatus) === 'approved', paymentId, amount: typeof payment.transaction_amount === 'number' ? payment.transaction_amount : null, site: (await membershipSite(req)) })
   }
 
   let paymentStatus = mapMercadoPagoStatus(mpStatus)

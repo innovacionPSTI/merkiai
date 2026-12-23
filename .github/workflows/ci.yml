@@ -49,6 +49,9 @@ jobs:
       - name: Límites entre dominios (HU-195/197)
         run: node scripts/check-domain-boundaries.mjs
 
+      - name: Host confiable / anti cache-key injection (HU-520)
+        run: node scripts/check-host-headers.mjs
+
       - name: Accesibilidad del storefront (HU-154)
         run: node scripts/check-a11y.mjs
 

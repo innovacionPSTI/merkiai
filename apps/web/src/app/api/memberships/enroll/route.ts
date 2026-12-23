@@ -18,7 +18,7 @@ import {
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 import { hydrateManagedPayment } from '@/lib/merkiai-pagos'
 import { chargePaymentUrl, notifyMembership } from '@/lib/membership-payments'
 
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     const mode = effectiveCollection(plan.collection, active?.provider)
     if (!active || mode === 'none') return NextResponse.json({ error: 'Esta tienda aún no tiene habilitado el pago en línea de cuotas.' }, { status: 503 })
 
-    const site = baseUrlFromRequest(req)
+    const site = (await canonicalSiteUrl(req))
     const utm = resolveAttribution(null, parseUtmCookie(req.cookies.get(UTM_COOKIE)?.value))
     const key = typeof body.idempotency_key === 'string' ? body.idempotency_key : null
     const { membership, charge, reused } = await createMembership(db, tenantId, {

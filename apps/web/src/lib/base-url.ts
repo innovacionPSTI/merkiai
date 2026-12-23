@@ -13,19 +13,22 @@
  *   3. `NEXT_PUBLIC_SITE_URL` — fallback single-tenant/dev.
  */
 
+import { trustedOrigin } from '@merkiai/tenancy/trusted-host'
+
 function stripTrailingSlash(u: string): string {
   return u.replace(/\/$/, '')
 }
 
-/** Deriva `${proto}://${host}` desde los headers de la petición. */
+/**
+ * Deriva `https://${host}` desde la petición. HU-520: SOLO `Host` (la misma
+ * cabecera con la que el CDN arma la llave de caché y con la que Vercel/Cloudflare
+ * enrutan: un host que no sea un dominio configurado nunca llega a la app);
+ * `X-Forwarded-Host` / `X-Forwarded-Proto` se ignoran y el protocolo es https
+ * salvo en desarrollo local.
+ */
 export function baseUrlFromRequest(req: { headers: Headers }): string {
-  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
-  if (host) {
-    const isLocal = host.startsWith('localhost') || host.startsWith('127.')
-    const proto = req.headers.get('x-forwarded-proto') ?? (isLocal ? 'http' : 'https')
-    return stripTrailingSlash(`${proto}://${host}`)
-  }
-  return stripTrailingSlash(process.env.NEXT_PUBLIC_SITE_URL ?? '')
+  const origin = trustedOrigin((n) => req.headers.get(n))
+  return stripTrailingSlash(origin || (process.env.NEXT_PUBLIC_SITE_URL ?? ''))
 }
 
 /**
@@ -51,4 +54,20 @@ export function resolveBaseUrl(
   tenant?: { primaryDomain?: string | null; subdomain?: string | null } | null,
 ): string {
   return tenantBaseUrl(tenant) ?? baseUrlFromRequest(req)
+}
+
+/**
+ * HU-520 · URL para enlaces que SALEN de la petición (correos, retorno de pago,
+ * certificados): el dominio CANÓNICO de la tienda (dominio propio verificado o
+ * subdominio) resuelto contra el registro de tiendas por el `Host`. Si no se puede
+ * resolver (desarrollo, pruebas), cae al origen confiable de la petición.
+ */
+export async function canonicalSiteUrl(req: { headers: Headers }): Promise<string> {
+  try {
+    const mod = await import('./tenant-context')
+    const t = typeof mod.tryResolveTenantByHost === 'function' ? await mod.tryResolveTenantByHost() : null
+    return resolveBaseUrl(req, t)
+  } catch {
+    return baseUrlFromRequest(req)
+  }
 }

@@ -215,3 +215,19 @@
 
 ---
 
+
+---
+
+### HU-520 — Host confiable y caché de borde sin envenenamiento (cache-key injection) · E2/E17
+
+> Como plataforma multi-comercio detrás de un CDN, quiero que la tienda, las URLs y el contenido cacheado dependan solo de lo que está en la llave de caché, para que nadie pueda guardar bajo el dominio de un comercio una respuesta armada con otro host o con cabeceras inventadas.
+
+**Estimación:** M (5 puntos) · **Estado:** ✅ Hecho (v375)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Host confiable | ✅ `@merkiai/tenancy/trusted-host`: el host sale solo de `Host` (normalizado, sin caracteres de inyección) y el protocolo es `https` (salvo local). Resolución de tienda, idioma, precios, CORS/CSRF, `robots.txt`, `sitemap.xml`, canónicas y middlewares de web/panel/consola ya no leen `X-Forwarded-Host`/`X-Forwarded-Proto` |
+| AC-2 | Enlaces salientes | ✅ correos, retorno de pagos, certificados y membresías usan el dominio canónico de la tienda (`canonicalSiteUrl` → dominio propio o subdominio del registro) |
+| AC-3 | Caché | ✅ `edgeCachePolicy`: no guarda respuestas con `X-Forwarded-Host` distinto del `Host` (`unkeyed-input`) ni URLs con credenciales o enlaces privados (`t`, `token`, `preview`, `draft`, `key`, `sig`, `signature`, `code`, `auth`, `access_token`, `reset`) |
+| AC-4 | Verificable | ✅ guard en CI `scripts/check-host-headers.mjs`; prueba de staging `scripts/cache-poisoning-probe.mjs` (y workflow manual «Cache probe») con canarios por cabecera, prueba entre comercios, HTTP→HTTPS y HSTS |
+| AC-5 | HTTPS | ✅ HSTS de 2 años en las cuatro apps; «Always Use HTTPS» y llave de caché por defecto documentados en `docs/CDN-CLOUDFLARE.md` §2 y §5 |

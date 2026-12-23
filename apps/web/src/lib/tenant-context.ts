@@ -21,6 +21,7 @@
 import { headers } from 'next/headers'
 import { MissingTenantContextError, type PlanEntitlements, type DbTarget } from '@merkiai/tenancy'
 import { consoleUrl } from './console-url'
+import { trustedHost } from '@merkiai/tenancy/trusted-host'
 
 export interface ResolvedTenant {
   tenantId: string
@@ -130,7 +131,7 @@ function strictMode(): boolean {
  */
 export async function tryResolveTenantByHost(resolver: TenantResolver = defaultResolver()): Promise<ResolvedTenant | null> {
   const h = await headers()
-  const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').toLowerCase().replace(/:\d+$/, '')
+  const host = trustedHost((n) => h.get(n))
   if (!host) return null
   const hit = cache.get(host)
   if (hit && hit.expires > Date.now()) return hit.value
@@ -149,7 +150,7 @@ export async function tryResolveTenantByHost(resolver: TenantResolver = defaultR
  */
 export async function resolveTenant(resolver: TenantResolver = defaultResolver()): Promise<ResolvedTenant> {
   const h = await headers()
-  const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').toLowerCase().replace(/:\d+$/, '')
+  const host = trustedHost((n) => h.get(n))
   if (!host) {
     if (strictMode()) throw new MissingTenantContextError('Petición sin Host')
     return DEFAULT_TENANT

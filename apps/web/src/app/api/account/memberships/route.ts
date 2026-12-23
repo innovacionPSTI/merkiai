@@ -11,7 +11,7 @@ import {
 } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 import { notifyMembership } from '@/lib/membership-payments'
 import { membershipsForAccount } from '@/lib/account-memberships'
 
@@ -27,7 +27,7 @@ async function context() {
 export async function GET(req: NextRequest) {
   const ctx = await context()
   if (!ctx) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
-  return NextResponse.json({ memberships: await membershipsForAccount(ctx.tenantId, ctx.email, baseUrlFromRequest(req)) })
+  return NextResponse.json({ memberships: await membershipsForAccount(ctx.tenantId, ctx.email, (await canonicalSiteUrl(req))) })
 }
 
 export async function POST(req: NextRequest) {
@@ -58,6 +58,6 @@ export async function POST(req: NextRequest) {
   if (immediate) await applyMembershipEvent(ctx.db, ctx.tenantId, m.id, 'canceled', { actorEmail: ctx.email, data: { source: 'cliente' } })
   else await scheduleMembershipCancel(ctx.db, ctx.tenantId, m.id, ctx.email)
   await logAudit(ctx.db, { tenantId: ctx.tenantId, actorEmail: ctx.email, actorRole: 'cliente', action: 'membership.cancel', entity: 'membership', entityId: String(m.id), summary: `El cliente canceló ${plan.name}${immediate ? '' : ' al fin del periodo'}` }).catch(() => undefined)
-  await notifyMembership(ctx.tenantId, 'canceled', m, plan, { site: baseUrlFromRequest(req), periodEnd: immediate ? null : m.currentPeriodEnd })
+  await notifyMembership(ctx.tenantId, 'canceled', m, plan, { site: (await canonicalSiteUrl(req)), periodEnd: immediate ? null : m.currentPeriodEnd })
   return NextResponse.json({ ok: true, immediate })
 }

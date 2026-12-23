@@ -24,7 +24,7 @@ describe('HU-515 · caché de borde por comercio', () => {
   it('con sesión, vista previa o Set-Cookie no se cachea', () => {
     expect(edgeCachePolicy(req({ cookieNames: ['stack-access'] }), { htmlTtl: 300 }).reason).toBe('session')
     expect(edgeCachePolicy(req({ cookieNames: ['__merkiai_preview'] }), { htmlTtl: 300 }).reason).toBe('session')
-    expect(edgeCachePolicy(req({ search: '?preview=1' }), { htmlTtl: 300 }).reason).toBe('preview')
+    expect(edgeCachePolicy(req({ search: '?preview=1' }), { htmlTtl: 300 }).reason).toBe('sensitive-param')
     expect(edgeCachePolicy(req({ setsCookie: true }), { htmlTtl: 300 }).reason).toBe('set-cookie')
   })
   it('POST, redirecciones y errores no se cachean', () => {
@@ -38,5 +38,14 @@ describe('HU-515 · caché de borde por comercio', () => {
   })
   it('las opciones del entorno tienen topes', () => {
     expect(edgeCacheOptionsFromEnv({ CDN_HTML_TTL: '99999', CDN_API_TTL: 'x' })).toEqual({ htmlTtl: 600, apiTtl: 60, crawlTtl: 3600 })
+  })
+})
+
+describe('HU-520 · cache-key injection', () => {
+  it('no guarda respuestas con entrada fuera de la llave ni enlaces con token', () => {
+    expect(edgeCachePolicy(req({ pathname: '/robots.txt', unkeyedInput: true })).reason).toBe('unkeyed-input')
+    for (const q of ['?n=SOL-1&t=abc', '?token=x', '?sig=1', '?access_token=z', '?a=1&code=9'])
+      expect(edgeCachePolicy(req({ search: q }), { htmlTtl: 300 }).reason).toBe('sensitive-param')
+    expect(edgeCachePolicy(req({ search: '?page=2&sort=price' }), { htmlTtl: 300 }).cacheable).toBe(true)
   })
 })

@@ -1,0 +1,35 @@
+# HU-520 · Prueba de envenenamiento de caché (cache-key injection) contra STAGING.
+# Manual: Actions → «Cache probe» → URLs de dos tiendas de staging.
+name: Cache probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      store_a:
+        description: 'URL de la tienda A en staging (https://…)'
+        required: true
+      store_b:
+        description: 'URL de la tienda B en staging (para la prueba entre comercios)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Cache-key injection (A, y A↔B si se indicó)
+        env:
+          STORE_A: ${{ inputs.store_a }}
+          STORE_B: ${{ inputs.store_b }}
+        run: |
+          if [ -n "$STORE_B" ]; then
+            node scripts/cache-poisoning-probe.mjs "$STORE_A" "$STORE_B" --cross "$STORE_B"
+          else
+            node scripts/cache-poisoning-probe.mjs "$STORE_A"
+          fi
