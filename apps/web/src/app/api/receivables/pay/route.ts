@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyReceivableLink, receivablePaymentReference, resolveActivePayment, gatewayFromInstance, checkRateLimit, findReceivableDocumentForPayment, getDocumentBalance } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 
 export const dynamic = 'force-dynamic'
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null)
   const documentId = Number(form?.get('d'))
   const sig = String(form?.get('s') ?? '')
-  const site = baseUrlFromRequest(req)
+  const site = (await canonicalSiteUrl(req))
   const back = (error?: string) => NextResponse.redirect(`${site}/pagar-saldo?d=${documentId}&s=${encodeURIComponent(sig)}${error ? `&error=${encodeURIComponent(error)}` : ''}`, 303)
 
   const { tenantId } = await resolveTenant()

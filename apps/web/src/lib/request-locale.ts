@@ -14,6 +14,7 @@ import { buildAlternates, localizedPath, type LocaleConfig } from './locale-rout
 import { localizePrices } from './request-pricing'
 import { resolveTenant } from './tenant-context'
 import { getMachineDb } from './machine-db'
+import { trustedOrigin, trustedHost } from '@merkiai/tenancy/trusted-host'
 
 export interface RequestLocale {
   /** Locale pedido si difiere del por defecto de la tienda; `null` = idioma por defecto. */
@@ -89,9 +90,7 @@ export async function getPageLang(): Promise<string> {
 
 async function origin(): Promise<string> {
   const h = await headers()
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? ''
-  const proto = h.get('x-forwarded-proto') ?? (host.includes('localhost') ? 'http' : 'https')
-  return host ? `${proto}://${host}` : ''
+  return trustedOrigin((n) => h.get(n))
 }
 
 /**
@@ -123,6 +122,6 @@ export async function pathInRequestLocale(path: string): Promise<string> {
   const config = await getLocaleConfig()
   const current = normalizeLocale((await headers()).get('x-locale'))
   const h = await headers()
-  const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').toLowerCase().replace(/:\d+$/, '')
+  const host = trustedHost((n) => h.get(n))
   return current ? localizedPath(path, current, host, config) : path
 }

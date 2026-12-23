@@ -3,7 +3,7 @@ import { resolveActivePayment, resolveEmailConfig, PayzenGateway, applyStockForO
 import { resolveTenant } from '@/lib/tenant-context'
 import { handleReceivableWebhook, isReceivableReference } from '@/lib/receivable-payments'
 import { handleMembershipWebhook, isMembershipReference } from '@/lib/membership-payments'
-import { baseUrlFromRequest as membershipSite } from '@/lib/base-url'
+import { canonicalSiteUrl as membershipSite } from '@/lib/base-url'
 import { getMachineDb } from '@/lib/machine-db'
 import { amountCoversOrder } from '@/lib/payment-guards'
 import { hydrateManagedPayment, reportMerkiaiFee, MERKIAI_PAGOS } from '@/lib/merkiai-pagos'
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
   }
   // E20 · HU-312/313 · cuota de membresía (MEM-…) o cobro de suscripción (MEMS-…), no un pedido.
   if (isMembershipReference(orderReference)) {
-    return handleMembershipWebhook({ tenantId, provider: 'payzen', reference: orderReference, approved: paymentStatus === 'approved', paymentId, amount: amountCop, site: membershipSite(req) })
+    return handleMembershipWebhook({ tenantId, provider: 'payzen', reference: orderReference, approved: paymentStatus === 'approved', paymentId, amount: amountCop, site: (await membershipSite(req)) })
   }
 
   // Idempotencia por id de evento (no reprocesar reintentos del mismo evento).

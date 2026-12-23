@@ -4,6 +4,7 @@ import { getProducts, getBlogPosts, availableLocales, slugForLocale, listTransla
 import { getStoreContext } from '@/lib/store-context'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { localizedUrl } from '@/lib/locale-routing'
+import { trustedOrigin } from '@merkiai/tenancy/trusted-host'
 
 // Multi-tenant: el sitemap es por-tenant (resuelto por Host). Dinámico, sin cache.
 export const dynamic = 'force-dynamic'
@@ -15,9 +16,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Base URL del host de la petición (el dominio/subdominio del tenant), no un
   // NEXT_PUBLIC_SITE_URL fijo que apuntaría a una sola tienda.
   const h = await headers()
-  const host = h.get('host') ?? ''
-  const proto = h.get('x-forwarded-proto') ?? (host.includes('localhost') ? 'http' : 'https')
-  const BASE_URL = host ? `${proto}://${host}` : ''
+  // HU-520 · solo `Host` y siempre https (sin X-Forwarded-*).
+  const BASE_URL = trustedOrigin((n) => h.get(n))
 
   // E28 · HU-462 · una entrada por versión de idioma con sus alternas (xhtml:link).
   const config = await getLocaleConfig()

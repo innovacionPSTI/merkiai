@@ -25,7 +25,7 @@ import { resolveRequestId, REQUEST_ID_HEADER } from '@merkiai/tenancy/request-id
 function crossSiteBlocked(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl
   if (!pathname.startsWith('/api/')) return null
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const host = request.headers.get('host')
   const origin = request.headers.get('origin')
   // HU-202 · CORS explícito: deny cross-origin por defecto; solo los orígenes de
   // `API_CORS_ALLOWED_ORIGINS` (sin comodines ni credenciales).
@@ -45,7 +45,7 @@ function crossSiteBlocked(request: NextRequest): NextResponse | null {
 /** HU-202 · agrega las cabeceras CORS a la respuesta de un origen permitido. */
 function withCors(request: NextRequest, res: NextResponse): NextResponse {
   if (!request.nextUrl.pathname.startsWith('/api/')) return res
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const host = request.headers.get('host')
   const cors = corsDecision(request.headers.get('origin'), host, parseAllowedOrigins(process.env.API_CORS_ALLOWED_ORIGINS))
   if (cors.kind === 'allowed') for (const [k, v] of Object.entries(corsHeaders(cors.origin))) res.headers.set(k, v)
   return res

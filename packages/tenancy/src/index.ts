@@ -31,6 +31,8 @@ export { parseMfaPolicy, mfaPending } from './mfa'
 export type { MfaPolicy } from './mfa'
 
 export { withTenant, buildJwtClaims } from './with-tenant'
+// HU-520 · host confiable (solo `Host`, https).
+export { trustedHost, trustedProto, trustedOrigin, normalizeRequestHost, forwardedHostMismatch, isLocalHost } from './trusted-host'
 // HU-198 · contexto de tenant firmado entre procesos.
 export { signTenantContext, verifyTenantContext, signTenantContexts, verifyTenantContexts, TENANT_CONTEXT_HEADER } from './tenant-context-token'
 export type { TenantContextClaims } from './tenant-context-token'

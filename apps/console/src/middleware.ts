@@ -23,7 +23,7 @@ import { resolveRequestId, REQUEST_ID_HEADER } from '@merkiai/tenancy/request-id
 function crossSiteBlocked(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl
   if (!pathname.startsWith('/api/')) return null
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const host = request.headers.get('host')
   if (isCrossSiteMutation(request.method, request.headers.get('origin'), host)) {
     return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 })
   }

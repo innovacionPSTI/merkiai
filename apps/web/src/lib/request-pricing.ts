@@ -13,9 +13,10 @@ import { getPricingContext, basePricingContext, localizeProductPrices, amountIn,
 import { resolveTenant } from './tenant-context'
 import { getMachineDb } from './machine-db'
 import { LOCALE_COOKIE } from './locale-routing'
+import { trustedHost } from '@merkiai/tenancy/trusted-host'
 
 function hostOf(h: Headers): string {
-  return (h.get('x-forwarded-host') ?? h.get('host') ?? '').toLowerCase()
+  return trustedHost((n) => h.get(n))
 }
 
 /** Contexto de precios de la página actual (una vez por petición). */

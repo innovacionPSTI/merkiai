@@ -3,7 +3,7 @@ import { resolveActivePayment, resolveEmailConfig, applyStockForOrder, markWebho
 import { resolveTenant } from '@/lib/tenant-context'
 import { handleReceivableWebhook, isReceivableReference } from '@/lib/receivable-payments'
 import { handleMembershipWebhook, isMembershipReference } from '@/lib/membership-payments'
-import { baseUrlFromRequest as membershipSite } from '@/lib/base-url'
+import { canonicalSiteUrl as membershipSite } from '@/lib/base-url'
 import { getMachineDb } from '@/lib/machine-db'
 import { verifyWompiWebhook, isWompiTimestampFresh, mapWompiStatus } from '@/lib/wompi'
 import { amountCoversOrder } from '@/lib/payment-guards'
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
   }
   // E20 · HU-312/313 · cuota de membresía (MEM-…) o cobro de suscripción (MEMS-…), no un pedido.
   if (isMembershipReference(reference)) {
-    return handleMembershipWebhook({ tenantId, provider: 'wompi', reference: reference, approved: mapWompiStatus(wompiStatus) === 'approved', paymentId, amount: amountInCents != null ? amountInCents / 100 : null, site: membershipSite(req) })
+    return handleMembershipWebhook({ tenantId, provider: 'wompi', reference: reference, approved: mapWompiStatus(wompiStatus) === 'approved', paymentId, amount: amountInCents != null ? amountInCents / 100 : null, site: (await membershipSite(req)) })
   }
 
   // Idempotencia por id de evento: no reprocesar reintentos del mismo estado.

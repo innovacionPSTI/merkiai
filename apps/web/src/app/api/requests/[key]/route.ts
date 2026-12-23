@@ -14,7 +14,7 @@ import {
 import { escapeHtml } from '@merkiai/tenancy'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 
 export const dynamic = 'force-dynamic'
 const MIN_FILL_MS = 3000
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ key
     if (form.get('marketing_opt_in') === 'true' && v.email) {
       await syncMarketingContact(db, tenantId, 'request', { email: v.email, name, attributes: { MERKIAI_SOURCE: type.name } })
     }
-    const trackUrl = `${baseUrlFromRequest(req)}/solicitudes/seguimiento?n=${encodeURIComponent(created.number)}&t=${encodeURIComponent(created.token)}`
+    const trackUrl = `${(await canonicalSiteUrl(req))}/solicitudes/seguimiento?n=${encodeURIComponent(created.number)}&t=${encodeURIComponent(created.token)}`
 
     try {
       const ec = await resolveEmailConfig(db, tenantId)

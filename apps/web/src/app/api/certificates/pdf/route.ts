@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getRequestForApplicant, getCertificate, certificatePdf, getStoreConfig, checkRateLimit } from '@merkiai/database'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const cert = await getCertificate(db, { code: r.certificateCode })
   if (!cert || cert.revokedAt) return NextResponse.json({ error: 'Certificado no disponible.' }, { status: 404 })
   const cfg = await getStoreConfig(db, tenantId).catch(() => null)
-  const pdf = certificatePdf(cert, cfg?.store_name ?? 'Merkiai', baseUrlFromRequest(req))
+  const pdf = certificatePdf(cert, cfg?.store_name ?? 'Merkiai', (await canonicalSiteUrl(req)))
   return new Response(new Uint8Array(pdf), {
     headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="certificado-${cert.code}.pdf"`, 'Cache-Control': 'no-store' },
   })

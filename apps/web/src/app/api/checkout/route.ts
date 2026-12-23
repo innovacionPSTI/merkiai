@@ -9,7 +9,7 @@ import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale, currencyDecimals } from '@merkiai/i18n'
 import { sanitizeCheckoutAddress, pickupShippingAddress } from '@/lib/shipping-address'
 import { stackServerApp } from '@/stack'
-import { baseUrlFromRequest } from '@/lib/base-url'
+import { canonicalSiteUrl } from '@/lib/base-url'
 import { resolveTenant } from '@/lib/tenant-context';
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import { getMachineDb } from '@/lib/machine-db'
@@ -497,7 +497,7 @@ export async function POST(req: NextRequest) {
     // E17/HU-157: la base URL (webhook + return de pagos) sale del host del
     // tenant (subdominio/dominio propio), no de una env global. Fallback a
     // NEXT_PUBLIC_SITE_URL en single-tenant/dev.
-    const siteUrl = baseUrlFromRequest(req)
+    const siteUrl = (await canonicalSiteUrl(req))
 
     // ── HU-156: provisioning del cliente + enlace del pedido. Si hay sesión,
     // asegura la fila en `customers` (vincula por stack_id / email, reclama

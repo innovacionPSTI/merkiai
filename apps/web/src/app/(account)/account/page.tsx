@@ -10,6 +10,7 @@ import { headers } from 'next/headers'
 import MembershipsPanel from '@/components/account/MembershipsPanel'
 import LoyaltyPanel from '@/components/account/LoyaltyPanel'
 import { membershipsForAccount } from '@/lib/account-memberships'
+import { trustedOrigin } from '@merkiai/tenancy/trusted-host'
 
 export const metadata: Metadata = { title: 'Mi perfil' }
 
@@ -59,8 +60,7 @@ export default async function MiCuentaPage() {
     const { tenantId } = await resolveTenant()
     await ensureCustomer({ stackUserId: user.id, email, name: displayName, tenantId }, getMachineDb(tenantId)).catch(() => null)
     const h = await headers()
-    const host = h.get('x-forwarded-host') ?? h.get('host') ?? ''
-    const site = host ? `${h.get('x-forwarded-proto') ?? (host.includes('localhost') ? 'http' : 'https')}://${host}` : (process.env.NEXT_PUBLIC_SITE_URL ?? '')
+    const site = trustedOrigin((n) => h.get(n)) || (process.env.NEXT_PUBLIC_SITE_URL ?? '')
     memberships = await membershipsForAccount(tenantId, email, site).catch(() => [])
   }
 
