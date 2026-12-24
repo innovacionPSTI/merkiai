@@ -2,9 +2,10 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
-import { resolveEmailConfig, sendWithConfig, listActiveSubscriberEmails, listSegmentSubscriberEmails } from '@merkiai/database'
+import { resolveEmailConfig, sendWithConfig, listActiveSubscriberEmails, listSegmentSubscriberEmails, subscriberUnsubscribeTokens, unsubscribeUrl } from '@merkiai/database'
+import { resolveStoreBaseUrl } from '@/lib/store-url'
 
-function baseTemplate(content: string, storeName: string, siteUrl?: string): string {
+function baseTemplate(content: string, storeName: string, siteUrl?: string, unsubscribe?: string | null): string {
   const url = (siteUrl ?? '').replace(/\/$/, '')
   return `<!DOCTYPE html>
 <html lang="es">
@@ -30,7 +31,7 @@ function baseTemplate(content: string, storeName: string, siteUrl?: string): str
                 ${storeName}${url ? ` · <a href="${url}" style="color: #614a2a;">${url.replace(/^https?:\/\//, '')}</a>` : ''}
               </p>
               <p style="margin: 8px 0 0; font-size: 11px; color: #b08a5a; font-family: sans-serif;">
-                Recibiste este correo porque te suscribiste al boletín de ${storeName}.
+                Recibiste este correo porque te suscribiste al boletín de ${storeName}.${unsubscribe ? ` <a href="${unsubscribe}" style="color: #614a2a;">Darte de baja</a>.` : ''}
               </p>
             </td>
           </tr>
@@ -110,11 +111,13 @@ export async function POST(req: NextRequest) {
   if (!subscribers.length) {
     return NextResponse.json({ error: 'No hay suscriptores activos' }, { status: 422 })
   }
+  // HU-163 · cada boletín lleva el enlace personal de baja del suscriptor.
+  const tokens = await subscriberUnsubscribeTokens(supabase, user!.tenantId, subscribers.map((s) => s.email))
 
   const storeName = ec.storeName ?? 'Merkiai'
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  // La URL pública de ESTA tienda (dominio propio o subdominio); la del entorno solo como respaldo.
+  const siteUrl = (await resolveStoreBaseUrl(user!.tenantId).catch(() => null)) ?? process.env.NEXT_PUBLIC_SITE_URL
   const htmlContent = markdownToEmailHtml(emailBody)
-  const html = baseTemplate(htmlContent, storeName, siteUrl)
   const emails = subscribers.map((s) => s.email)
   const config = { apiKey: ec.apiKey, fromEmail: ec.fromEmail, storeName, emailProvider: ec.provider, credentials: ec.credentials }
   const from = `${storeName.replace(/[<>"\\\r\n]/g, '')} <${ec.fromEmail}>`
@@ -126,7 +129,7 @@ export async function POST(req: NextRequest) {
   const CONCURRENCY = 5
   for (let i = 0; i < emails.length; i += CONCURRENCY) {
     const results = await Promise.allSettled(
-      emails.slice(i, i + CONCURRENCY).map((to) => sendWithConfig(config, { from, to: [to], subject, html })),
+      subscribers.slice(i, i + CONCURRENCY).map((sub) => sendWithConfig(config, { from, to: [sub.email], subject, html: baseTemplate(htmlContent, storeName, siteUrl, unsubscribeUrl(siteUrl, tokens.get(sub.email) ?? null)) })),
     )
     for (const r of results) r.status === 'fulfilled' ? sent++ : failed++
   }

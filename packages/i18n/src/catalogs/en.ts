@@ -81,6 +81,11 @@ const en = {
       confirm_add: 'Add “{name}” to your cart?', choose_option: 'Choose an option', quantity: 'Quantity', add_to_cart: 'Add to cart',
       added: 'Added to cart ✓', see_cart: 'View cart', go_checkout: 'Go to checkout',
     },
+    newsletter_unsubscribe: {
+      title: 'Unsubscribe from the newsletter', intro: 'You will stop receiving the {store} newsletter at {email}. You will still receive emails about your orders.',
+      confirm: 'Confirm unsubscribe', done: 'Done: you will no longer receive the newsletter. If this was a mistake, you can subscribe again from the site.',
+      already: 'This email is no longer subscribed to the newsletter.', not_found: 'The unsubscribe link is invalid or has expired.', error: 'We could not process the request. Please try again.',
+    },
     certificates: {
       title: 'Certificate verification', not_found: 'We could not find a certificate with that code. Check that it is typed correctly.',
       valid: 'Valid certificate', revoked: 'Revoked certificate', invalid: 'Invalid certificate',

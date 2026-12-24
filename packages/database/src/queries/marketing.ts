@@ -9,6 +9,7 @@
  * - MarketingProvider: interfaz swappable (Brevo hoy). Solo se envían contactos
  *   que dieron su autorización de marketing explícita.
  */
+import { createHash } from 'node:crypto'
 import type { Db } from '../client'
 import { getActiveInstance } from './integration-instances'
 import { updateStoreConfig, type UpdateStoreConfigInput } from './store-config'
@@ -134,6 +135,8 @@ export interface MarketingProvider {
   readonly name: string
   /** Crea o actualiza el contacto y lo agrega a las listas dadas. */
   upsertContact(contact: MarketingContact, listIds: number[]): Promise<void>
+  /** HU-163 · baja de comunicaciones de marketing (idempotente; no existir no es error). */
+  unsubscribe(email: string): Promise<void>
 }
 
 type Fetch = typeof fetch
@@ -155,6 +158,80 @@ export class BrevoProvider implements MarketingProvider {
     })
     if (!res.ok && res.status !== 204) throw new Error(`brevo ${res.status}`)
   }
+
+  async unsubscribe(email: string): Promise<void> {
+    const res = await this.doFetch(`https://api.brevo.com/v3/contacts/${encodeURIComponent(email)}`, {
+      method: 'PUT',
+      headers: { 'api-key': this.apiKey, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ emailBlacklisted: true }),
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok && res.status !== 204 && res.status !== 404) throw new Error(`brevo ${res.status}`)
+  }
+}
+
+/** HU-163 · Beehiiv (API v2): suscripciones de una publicación. */
+export class BeehiivProvider implements MarketingProvider {
+  readonly name = 'beehiiv'
+  constructor(private readonly apiKey: string, private readonly publicationId: string, private readonly doubleOptIn: boolean, private readonly doFetch: Fetch = fetch) {}
+  private url(path: string) { return `https://api.beehiiv.com/v2/publications/${encodeURIComponent(this.publicationId)}${path}` }
+  private headers() { return { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json', accept: 'application/json' } }
+
+  async upsertContact(contact: MarketingContact): Promise<void> {
+    const res = await this.doFetch(this.url('/subscriptions'), {
+      method: 'POST', headers: this.headers(),
+      body: JSON.stringify({
+        email: contact.email, reactivate_existing: true, send_welcome_email: true,
+        double_opt_override: this.doubleOptIn ? 'on' : 'not_set',
+        utm_source: 'merkiai', utm_medium: String(contact.attributes?.MERKIAI_EVENT ?? 'customer'),
+      }),
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) throw new Error(`beehiiv ${res.status}`)
+  }
+
+  async unsubscribe(email: string): Promise<void> {
+    const found = await this.doFetch(this.url(`/subscriptions/by_email/${encodeURIComponent(email)}`), { headers: this.headers(), signal: AbortSignal.timeout(5000) })
+    if (found.status === 404) return
+    if (!found.ok) throw new Error(`beehiiv ${found.status}`)
+    const id = ((await found.json().catch(() => ({}))) as { data?: { id?: string } }).data?.id
+    if (!id) return
+    const res = await this.doFetch(this.url(`/subscriptions/${encodeURIComponent(id)}`), {
+      method: 'PUT', headers: this.headers(), body: JSON.stringify({ unsubscribe: true }), signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok && res.status !== 404) throw new Error(`beehiiv ${res.status}`)
+  }
+}
+
+/** HU-163 · Mailchimp (Marketing API 3.0): miembros de una audiencia. */
+export class MailchimpProvider implements MarketingProvider {
+  readonly name = 'mailchimp'
+  private readonly base: string
+  constructor(private readonly apiKey: string, private readonly listId: string, private readonly doubleOptIn: boolean, private readonly doFetch: Fetch = fetch) {
+    const dc = /-([a-z]{2,4}\d{1,3})$/.exec(apiKey)?.[1]
+    if (!dc) throw new Error('La API key de Mailchimp debe terminar en el centro de datos (p. ej. …-us21).')
+    this.base = `https://${dc}.api.mailchimp.com/3.0/lists/${encodeURIComponent(listId)}/members/`
+  }
+  private headers() { return { authorization: `Basic ${Buffer.from(`merkiai:${this.apiKey}`).toString('base64')}`, 'content-type': 'application/json', accept: 'application/json' } }
+  private member(email: string) { return this.base + createHash('md5').update(email.trim().toLowerCase()).digest('hex') }
+
+  async upsertContact(contact: MarketingContact): Promise<void> {
+    const [first, ...rest] = (contact.name ?? '').trim().split(/\s+/)
+    const res = await this.doFetch(this.member(contact.email), {
+      method: 'PUT', headers: this.headers(),
+      body: JSON.stringify({
+        email_address: contact.email, status_if_new: this.doubleOptIn ? 'pending' : 'subscribed',
+        merge_fields: { ...(first ? { FNAME: first } : {}), ...(rest.length ? { LNAME: rest.join(' ') } : {}) },
+      }),
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) throw new Error(`mailchimp ${res.status}`)
+  }
+
+  async unsubscribe(email: string): Promise<void> {
+    const res = await this.doFetch(this.member(email), { method: 'PATCH', headers: this.headers(), body: JSON.stringify({ status: 'unsubscribed' }), signal: AbortSignal.timeout(5000) })
+    if (!res.ok && res.status !== 404) throw new Error(`mailchimp ${res.status}`)
+  }
 }
 
 /** Proveedor activo del tenant + listas configuradas por evento. */
@@ -162,7 +239,35 @@ export function marketingProviderFrom(provider: string, creds: Record<string, st
   const ids = (v: string | undefined) => (v ?? '').split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)
   const lists = { lead: ids(creds.list_leads), request: ids(creds.list_requests), customer: ids(creds.list_customers) }
   if (provider === 'brevo' && creds.api_key) return { provider: new BrevoProvider(creds.api_key, doFetch), lists }
+  const doubleOptIn = /^(si|sí|true|1|on)$/i.test((creds.double_opt_in ?? '').trim())
+  if (provider === 'beehiiv' && creds.api_key && creds.publication_id) return { provider: new BeehiivProvider(creds.api_key, creds.publication_id.trim(), doubleOptIn, doFetch), lists }
+  if (provider === 'mailchimp' && creds.api_key && creds.list_id) {
+    try { return { provider: new MailchimpProvider(creds.api_key.trim(), creds.list_id.trim(), doubleOptIn, doFetch), lists } } catch { return null }
+  }
   return null
+}
+
+/** HU-163 · propaga una baja del sitio a la plataforma externa activa. Best-effort: nunca lanza. */
+export async function unsubscribeMarketingContact(db: Db, tenantId: string, email: string): Promise<boolean> {
+  try {
+    const inst = await getActiveInstance(db, tenantId, 'marketing')
+    if (!inst?.enabled) return false
+    const m = marketingProviderFrom(inst.provider, inst.credentials as Record<string, string | undefined>)
+    if (!m) return false
+    await m.provider.unsubscribe(email.trim().toLowerCase())
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** HU-163 · token del webhook entrante de bajas de la plataforma activa (null = no configurado). */
+export async function getMarketingWebhookToken(db: Db, tenantId: string): Promise<string | null> {
+  try {
+    const inst = await getActiveInstance(db, tenantId, 'marketing')
+    const tok = (inst?.credentials as Record<string, string | undefined> | undefined)?.webhook_token?.trim()
+    return inst?.enabled && tok && tok.length >= 16 ? tok : null
+  } catch { return null }
 }
 
 /**
