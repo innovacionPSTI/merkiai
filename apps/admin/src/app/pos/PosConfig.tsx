@@ -7,7 +7,7 @@ import { T, useTx } from '@merkiai/ui'
 interface Settings {
   maxDiscountPct: number; lockAfterMinutes: number; maxPinAttempts: number; customerRetentionMonths: number
   receiptHeader: string | null; receiptFooter: string; tipPercents: number[]; alertOfflineMinutes: number; alertSessionHours: number
-  blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean
+  blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean; requireSalesperson?: boolean
   /** HU-510 · etiquetas de báscula. */
   scaleBarcode?: { enabled: boolean; prefix: string; pluDigits: number; value: 'weight' | 'price'; weightDecimals: number }
   /** HU-505 · QR de pago. */
@@ -60,6 +60,13 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
             <span><T>Conteo a ciegas</T><span className="block text-xs text-gray-500"><T>El cajero no ve el efectivo esperado: cuenta, registra y solo después ve la diferencia.</T></span></span></label>
           <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={s.closeRequiresSupervisor} disabled={!canEdit} onChange={(e) => set('closeRequiresSupervisor', e.target.checked)} />
             <span><T>El cierre requiere supervisor</T><span className="block text-xs text-gray-500"><T>Cerrar la caja o cambiar de turno pide el PIN de un supervisor, que queda registrado en el arqueo.</T></span></span></label>
+        </div>
+      </div>
+      <div>
+        <h2 className="font-semibold text-gray-800"><T>Asesores</T></h2>
+        <div className="mt-3 space-y-2">
+          <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={!!s.requireSalesperson} disabled={!canEdit} onChange={(e) => set('requireSalesperson', e.target.checked)} />
+            <span><T>Exigir asesor en cada venta</T><span className="block text-xs text-gray-500"><T>La caja no cobra hasta elegir quién atendió (puede ser el mismo cajero). Úsalo si pagas comisiones. Las correcciones se hacen en el detalle del arqueo y quedan en Auditoría.</T></span></span></label>
         </div>
       </div>
       <ThumbnailsBackfill canEdit={canEdit} />

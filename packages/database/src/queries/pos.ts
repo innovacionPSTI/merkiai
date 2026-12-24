@@ -40,7 +40,7 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, validateLineTrace, normalizeTraceCode, isIsoDate, expiryStatus, type LineTrace, type TrackingMode, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, normalizeQrPayment, type QrPaymentConfig, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, validateLineTrace, normalizeTraceCode, isIsoDate, expiryStatus, type LineTrace, type TrackingMode, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, normalizeQrPayment, type QrPaymentConfig, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, buildLocationGoals, type LocationGoalRow, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -536,7 +536,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   return {
     config: {
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
-      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, requireSalesperson: settings.requireSalesperson, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
       promotions, loyalty, scaleBarcode: settings.scaleBarcode, qrPayment: settings.qrPayment,
     },
@@ -614,6 +614,8 @@ async function handleSale(ctx: SyncCtx, ev: PosEvent<SalePayload>, extra: { exch
   }
 
   const flags: string[] = []
+  // HU-522 · si la tienda exige asesor y la venta llegó sin él (caja desactualizada), se acepta y se marca.
+  if (!p.salespersonId && (await getPosSettings(db, tenantId).catch(() => null))?.requireSalesperson) flags.push('no_salesperson')
   // Precio contra el catálogo del servidor (ADR-015 §2.7): se acepta, pero se marca.
   const variantIds = [...new Set(p.lines.map((l) => l.variantId))]
   const { data: vrows } = await t(db).from('product_variants').select('id, price, product_id').in('id', variantIds)
@@ -1692,13 +1694,13 @@ export async function getPosSettings(db: Db, tenantId: string): Promise<PosSetti
  * 122; HU-505 QR de pago, migración 125). Cada una se lee aparte para que la
  * falta de una migración no apague la otra.
  */
-async function getExtraSettings(db: Db, tenantId: string): Promise<{ scaleBarcode: ScaleBarcodeConfig; qrPayment: QrPaymentConfig }> {
+async function getExtraSettings(db: Db, tenantId: string): Promise<{ scaleBarcode: ScaleBarcodeConfig; qrPayment: QrPaymentConfig; requireSalesperson: boolean }> {
   const col = async <T,>(name: string): Promise<T | null> => {
     const { data, error } = await t(db).from('pos_settings').select(name).eq('tenant_id', tenantId).maybeSingle()
     return error ? null : (((data as Record<string, unknown> | null)?.[name] as T | undefined) ?? null)
   }
-  const [scale, qr] = await Promise.all([col<Partial<ScaleBarcodeConfig>>('scale_barcode'), col<Partial<QrPaymentConfig>>('qr_payment')])
-  return { scaleBarcode: normalizeScaleBarcode(scale), qrPayment: normalizeQrPayment(qr) }
+  const [scale, qr, reqSp] = await Promise.all([col<Partial<ScaleBarcodeConfig>>('scale_barcode'), col<Partial<QrPaymentConfig>>('qr_payment'), col<boolean>('require_salesperson')])
+  return { scaleBarcode: normalizeScaleBarcode(scale), qrPayment: normalizeQrPayment(qr), requireSalesperson: reqSp === true }
 }
 
 export async function savePosSettings(db: Db, tenantId: string, input: Partial<PosSettings>): Promise<PosSettings> {
@@ -1717,6 +1719,10 @@ export async function savePosSettings(db: Db, tenantId: string, input: Partial<P
   if (input.qrPayment) {
     const { error: e3 } = await t(db).from('pos_settings').update({ qr_payment: s.qrPayment }).eq('tenant_id', tenantId)
     if (e3 && s.qrPayment.enabled) throw new Error('Para cobrar con QR aplica la migración e17/125_pos_qr_payment.')
+  }
+  if (input.requireSalesperson !== undefined) {
+    const { error: e4 } = await t(db).from('pos_settings').update({ require_salesperson: s.requireSalesperson }).eq('tenant_id', tenantId)
+    if (e4 && s.requireSalesperson) throw new Error('Para exigir asesor aplica la migración e17/130_pos_salesperson_goals.')
   }
   return s
 }
@@ -1769,7 +1775,7 @@ export function posReportToCsv(r: PosReport): string {
 
 export interface CashSessionDetail {
   session: { id: number; device_id: number; device_name: string; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string; note: string | null; opened_by: string | null; closed_by: string | null }
-  sales: Array<{ id: number; order_number: string; ticket: string | null; created_at: string; total: number; operator: string | null; refunded: number; flags: string[]; tenders: Array<{ method: TenderMethod; label: string; amount: number; change: number }> }>
+  sales: Array<{ id: number; order_number: string; ticket: string | null; created_at: string; total: number; operator: string | null; salespersonId: number | null; salesperson: string | null; refunded: number; flags: string[]; tenders: Array<{ method: TenderMethod; label: string; amount: number; change: number }> }>
   movements: Array<{ id: number; kind: 'in' | 'out'; method: string; amount: number; reason: string; created_at: string; operator: string | null }>
 }
 
@@ -1779,11 +1785,11 @@ export async function getCashSessionDetail(db: Db, tenantId: string, sessionId: 
   const sess = s as { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string; note: string | null; opened_by: number | null; closed_by: number | null }
   const [devices, operators, { data: orders }, { data: moves }] = await Promise.all([
     listPosDevices(db, tenantId), listPosOperators(db, tenantId),
-    t(db).from('orders').select('id, order_number, pos_ticket, created_at, total, pos_operator_id, refunded_amount, pos_flags').eq('tenant_id', tenantId).eq('cash_session_id', sessionId).order('created_at').limit(5000),
+    t(db).from('orders').select('id, order_number, pos_ticket, created_at, total, pos_operator_id, salesperson_id, refunded_amount, pos_flags').eq('tenant_id', tenantId).eq('cash_session_id', sessionId).order('created_at').limit(5000),
     t(db).from('cash_movements').select('id, kind, method, amount, reason, created_at, operator_id').eq('tenant_id', tenantId).eq('session_id', sessionId).order('created_at'),
   ])
   const opName = new Map(operators.map((o) => [o.id, o.name]))
-  const orderRows = (orders ?? []) as Array<{ id: number; order_number: string; pos_ticket: string | null; created_at: string; total: number; pos_operator_id: number | null; refunded_amount: number | null; pos_flags: string[] | null }>
+  const orderRows = (orders ?? []) as Array<{ id: number; order_number: string; pos_ticket: string | null; created_at: string; total: number; pos_operator_id: number | null; salesperson_id: number | null; refunded_amount: number | null; pos_flags: string[] | null }>
   const tenders = new Map<number, CashSessionDetail['sales'][number]['tenders']>()
   for (let i = 0; i < orderRows.length; i += 500) {
     const { data } = await t(db).from('pos_tenders').select('order_id, method, amount, change').eq('tenant_id', tenantId).in('order_id', orderRows.slice(i, i + 500).map((o) => o.id))
@@ -1793,7 +1799,7 @@ export async function getCashSessionDetail(db: Db, tenantId: string, sessionId: 
   }
   return {
     session: { ...sess, opening_float: Number(sess.opening_float), device_name: devices.find((d) => d.id === sess.device_id)?.name ?? `#${sess.device_id}`, opened_by: sess.opened_by ? opName.get(sess.opened_by) ?? null : null, closed_by: sess.closed_by ? opName.get(sess.closed_by) ?? null : null },
-    sales: orderRows.map((o) => ({ id: o.id, order_number: o.order_number, ticket: o.pos_ticket, created_at: o.created_at, total: Number(o.total), operator: o.pos_operator_id ? opName.get(o.pos_operator_id) ?? null : null, refunded: Number(o.refunded_amount ?? 0), flags: o.pos_flags ?? [], tenders: tenders.get(o.id) ?? [] })),
+    sales: orderRows.map((o) => ({ id: o.id, order_number: o.order_number, ticket: o.pos_ticket, created_at: o.created_at, total: Number(o.total), operator: o.pos_operator_id ? opName.get(o.pos_operator_id) ?? null : null, salespersonId: o.salesperson_id ?? o.pos_operator_id ?? null, salesperson: (o.salesperson_id ?? o.pos_operator_id) ? opName.get((o.salesperson_id ?? o.pos_operator_id)!) ?? null : null, refunded: Number(o.refunded_amount ?? 0), flags: o.pos_flags ?? [], tenders: tenders.get(o.id) ?? [] })),
     movements: ((moves ?? []) as Array<{ id: number; kind: 'in' | 'out'; method: string | null; amount: number; reason: string; created_at: string; operator_id: number | null }>).map((m) => ({ id: m.id, kind: m.kind, method: m.method ?? 'cash', amount: Number(m.amount), reason: m.reason, created_at: m.created_at, operator: m.operator_id ? opName.get(m.operator_id) ?? null : null })),
   }
 }
@@ -1880,4 +1886,75 @@ export async function posOperatorGoal(db: Db, device: AuthedDevice, operatorId: 
   const row = g as { id: number; target: number; commission_pct: number; bonus_pct: number } | null
   const goal: PosGoal = { id: row?.id, operatorId, period, target: Number(row?.target ?? 0), commissionPct: Number(row?.commission_pct ?? 0), bonusPct: Number(row?.bonus_pct ?? 0) }
   return { ...goal, operatorName: (op as { name: string }).name, net: s.net, tickets: s.tickets, hasGoal: !!row, ...goalProgress(goal, s.net, decimals) }
+}
+
+// ── HU-522 · corrección del asesor de una venta ─────────────────────────────
+
+/** ¿La venta todavía se puede corregir? Solo del mes actual o del anterior (UTC). PURA. */
+export function salespersonEditable(createdAt: string, now: Date = new Date()): boolean {
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime())) return false
+  const months = (now.getUTCFullYear() - d.getUTCFullYear()) * 12 + (now.getUTCMonth() - d.getUTCMonth())
+  return months >= 0 && months <= 1
+}
+
+/**
+ * Cambia el asesor de una venta de la caja. Solo ventas del canal POS, del mes
+ * actual o del anterior (las comisiones más viejas ya se liquidaron) y hacia un
+ * asesor de la tienda. Devuelve el asesor anterior y el nuevo (para la auditoría).
+ */
+export async function reassignSalesperson(db: Db, tenantId: string, orderId: number, operatorId: number, now: Date = new Date()): Promise<{ orderNumber: string; ticket: string | null; from: { id: number | null; name: string | null }; to: { id: number; name: string } }> {
+  const { data: o } = await t(db).from('orders').select('id, order_number, pos_ticket, channel, created_at, salesperson_id, pos_operator_id, pos_flags').eq('tenant_id', tenantId).eq('id', orderId).maybeSingle()
+  const order = o as { id: number; order_number: string; pos_ticket: string | null; channel: string; created_at: string; salesperson_id: number | null; pos_operator_id: number | null; pos_flags: string[] | null } | null
+  if (!order || order.channel !== 'pos') throw new Error('Venta de la caja no encontrada.')
+  if (!salespersonEditable(order.created_at, now)) throw new Error('Solo se pueden corregir ventas del mes actual o del anterior.')
+  const ops = await listPosOperators(db, tenantId)
+  const target = ops.find((x) => x.id === operatorId)
+  if (!target) throw new Error('Asesor no encontrado.')
+  const prevId = order.salesperson_id ?? order.pos_operator_id ?? null
+  const { error } = await patchTenantOrder(db, tenantId, orderId, { salesperson_id: operatorId, pos_flags: (order.pos_flags ?? []).filter((f) => f !== 'no_salesperson'), updated_at: now.toISOString() })
+  if (error) throw new Error('No se pudo cambiar el asesor.')
+  return { orderNumber: order.order_number, ticket: order.pos_ticket, from: { id: prevId, name: ops.find((x) => x.id === prevId)?.name ?? null }, to: { id: target.id, name: target.name } }
+}
+
+// ── HU-523 · metas por sede ─────────────────────────────────────────────────
+
+/** Metas del mes por sede con su avance y el cuadre con las metas de los asesores. Sin la migración 130 → sin metas de sede. */
+export async function listLocationGoals(db: Db, tenantId: string, period: string): Promise<{ rows: LocationGoalRow[]; unassignedAdvisorTargets: number }> {
+  const { from, to } = goalPeriodRange(period)
+  const orders: Array<{ pos_device_id: number | null; total: number; tip_amount: number | null; refunded_amount: number | null }> = []
+  for (let page = 0; page < 50; page++) {
+    const { data, error } = await t(db).from('orders').select('pos_device_id, total, tip_amount, refunded_amount').eq('tenant_id', tenantId).eq('channel', 'pos')
+      .in('payment_status', ['approved', 'refunded']).gte('created_at', from).lt('created_at', to).order('id').range(page * 1000, page * 1000 + 999)
+    if (error) throw new Error(error.message)
+    orders.push(...((data ?? []) as typeof orders))
+    if ((data ?? []).length < 1000) break
+  }
+  const [{ data: locs }, goalsRes, { data: advisorGoals }, devices, ops] = await Promise.all([
+    t(db).from('locations').select('id, name, active').eq('tenant_id', tenantId),
+    t(db).from('pos_location_goals').select('id, location_id, target').eq('tenant_id', tenantId).eq('period', period),
+    t(db).from('pos_goals').select('operator_id, target').eq('tenant_id', tenantId).eq('period', period),
+    listPosDevices(db, tenantId),
+    listPosOperators(db, tenantId),
+  ])
+  const goals = goalsRes.error ? [] : ((goalsRes.data ?? []) as Array<{ id: number; location_id: number; target: number }>)
+  return buildLocationGoals({
+    locations: ((locs ?? []) as Array<{ id: number; name: string; active: boolean | null }>).filter((l) => l.active !== false),
+    goals, orders,
+    deviceLocation: new Map(devices.map((d) => [d.id, (d as unknown as { location_id: number }).location_id])),
+    advisorGoals: (advisorGoals ?? []) as Array<{ operator_id: number; target: number }>,
+    operatorLocations: new Map(ops.map((o) => [o.id, o.location_ids])),
+  })
+}
+
+export async function saveLocationGoal(db: Db, tenantId: string, g: { locationId: number; period: string; target: number }): Promise<void> {
+  const { error } = await t(db).from('pos_location_goals').upsert(
+    { tenant_id: tenantId, location_id: g.locationId, period: g.period, target: g.target, updated_at: new Date().toISOString() },
+    { onConflict: 'tenant_id,location_id,period' })
+  if (error) throw new Error(/pos_location_goals/.test(error.message) ? 'Para metas por sede aplica la migración e17/130_pos_salesperson_goals.' : 'No se pudo guardar la meta de la sede.')
+}
+
+export async function deleteLocationGoal(db: Db, tenantId: string, id: number): Promise<void> {
+  const { error } = await t(db).from('pos_location_goals').delete().eq('tenant_id', tenantId).eq('id', id)
+  if (error) throw new Error('No se pudo quitar la meta de la sede.')
 }

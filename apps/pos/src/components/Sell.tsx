@@ -108,6 +108,8 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   }
   const invalid = validateSalePayload(draft, ctx.decimals)
   if (invalid) return { ok: false, message: tx('No se puede registrar: {r}.', { r: tx(invalid) }) }
+  // HU-522 · la tienda exige asesor: no se cobra sin elegirlo (con un solo usuario en la sede, es él).
+  if (replica.config.requireSalesperson && !ctx.salesperson && (replica.operators ?? []).length > 1) return { ok: false, message: tx('Elige el asesor que atendió esta venta.') }
   const reasons = saleNeedsSupervisor(draft, replica.config.maxDiscountPct)
   // HU-457 · parte a crédito: requiere cliente; si supera el cupo, pide supervisor.
   const creditPart = tenders.filter((t) => t.method === 'credit').reduce((n, t) => n + t.amount, 0)
@@ -146,7 +148,7 @@ export async function finalizeSale(ctx: PosCtx, input: FinalizeInput): Promise<{
   const sale: LocalSale = {
     eventId, ticket: payload.ticket, sessionRef: payload.sessionRef, at: occurredAt, total: totals.total, change: totals.change, tip: totals.tip,
     lines: lines.map((l) => ({ variantId: l.variantId, name: labelOf(l) + modsLabel(l.modifiers) + traceLabel(l.trace), qty: l.qty, price: l.unitPrice + modsDelta(l.modifiers) })),
-    tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0,
+    tenders: payload.tenders.map((t) => ({ method: t.method, amount: t.amount })), customerId: payload.customerId, returned: 0, salesperson: ctx.salesperson?.name ?? null,
     ...(input.benefits && input.benefits.total > 0 ? { benefits: benefitLabels(input.benefits) } : {}),
     // HU-500 · puntos estimados (el servidor los registra al sincronizar con la misma regla).
     ...(input.customer && replica.config.loyalty ? { points: posPointsEarned(loyaltyBase(totals.total, totals.tip, payload.tenders), replica.config.loyalty) } : {}),
@@ -173,7 +175,7 @@ export function printableFor(ctx: PosCtx, sale: LocalSale, customer: string | nu
   const totals = computeSaleTotals(sale.lines.map((l) => ({ qty: l.qty, unitPrice: l.price })), Math.max(0, sale.lines.reduce((n, l) => n + l.qty * l.price, 0) + (sale.tip ?? 0) - sale.total), sale.tip ?? 0, sale.tenders as SaleTender[], ctx.decimals)
   return {
     receipt: receiptLines({
-      storeName: cfg.storeName, t: tx, header: cfg.receiptHeader ?? null, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, customer,
+      storeName: cfg.storeName, t: tx, header: cfg.receiptHeader ?? null, locationName: cfg.locationName, ticket: sale.ticket, date, operator: ctx.operator.name, salesperson: sale.salesperson ?? null, customer,
       lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, amount: l.qty * l.price })), totals, tenders: sale.tenders as SaleTender[], footer: cfg.receiptFooter, money: ctx.money,
       benefits: sale.benefits, pointsEarned: sale.points,
       fiscalNote: tx('Documento equivalente POS. Si necesitas factura electrónica, solicítala con este tiquete.'),
@@ -716,11 +718,17 @@ function SalespersonSelect() {
   // HU-490 · incluye asesores (sin acceso a la caja)
   const ops = engine.replica?.operators ?? []
   if (ops.length < 2) return null
+  // HU-522 · si la tienda exige asesor, hay que elegirlo explícitamente (también puede ser quien cobra).
+  const required = !!engine.replica?.config.requireSalesperson
+  const missing = required && !salesperson
   return (
-    <label className="row" style={{ gap: 6, padding: '0 10px 10px', borderBottom: '1px solid var(--line)' }}>
-      <span className="muted">{tx("Asesor")}</span>
-      <select className="input" style={{ flex: 1, minHeight: 40 }} value={salesperson?.id ?? ''} onChange={(e) => setSalesperson(ops.find((o) => o.id === Number(e.target.value)) ?? null)}>
-        <option value="">{operator.name} (quien cobra)</option>
+    <label className="row" style={{ gap: 6, padding: '0 14px 10px', borderBottom: '1px solid var(--line)' }}>
+      <span className="muted" style={missing ? { color: 'var(--warn)', fontWeight: 600 } : undefined}>{tx("Asesor")}{required ? ' *' : ''}</span>
+      <select className="input" style={{ flex: 1, minHeight: 40, ...(missing ? { borderColor: 'var(--warn)' } : {}) }} aria-required={required} aria-invalid={missing}
+        value={salesperson?.id ?? ''} onChange={(e) => setSalesperson(ops.find((o) => o.id === Number(e.target.value)) ?? null)}>
+        {required
+          ? <><option value="">{tx('Elige el asesor…')}</option><option value={operator.id}>{tx('{n} (quien cobra)', { n: operator.name })}</option></>
+          : <option value="">{tx('{n} (quien cobra)', { n: operator.name })}</option>}
         {ops.filter((o) => o.id !== operator.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
     </label>
@@ -817,6 +825,8 @@ export default function Sell() {
   }
 
   const itemCount = lines.reduce((n, l) => n + l.qty, 0)
+  // HU-522 · la tienda exige asesor y no se ha elegido.
+  const needsSalesperson = !!engine.replica?.config.requireSalesperson && !ctx.salesperson && (engine.replica?.operators ?? []).length > 1
   return (
     <div className={`sell${mobileCart ? ' cart-open' : ''}`}>
       <CatalogPicker onPick={(i, m, w, t) => setLines((l) => addToCart(l, i, m, w, t))}
@@ -861,7 +871,8 @@ export default function Sell() {
           {settle && <div className="line"><span>{tx("Crédito por cambio")}</span><span>−{money(settle.applied)}</span></div>}
           <div className="line grand"><span>{settle ? (settle.due > 0 ? tx('A cobrar') : tx('Saldo a favor')) : tx('Total')}</span><span>{money(settle ? (settle.due > 0 ? settle.due : settle.leftover) : totals.total)}</span></div>
           {customer && loyalty && !exchange && totals.total > 0 && <p className="muted" style={{ margin: 0 }}>{tx('Esta compra suma {n} puntos.', { n: posPointsEarned(totals.total, loyalty) })}</p>}
-          <button className="btn primary big block" disabled={!lines.length} onClick={() => setPaying(true)}>{settle ? (settle.due > 0 ? tx('Cobrar diferencia') : tx('Registrar cambio')) : tx('Cobrar')}</button>
+          {needsSalesperson && lines.length > 0 && <p className="muted" style={{ margin: 0, color: 'var(--warn)' }}>{tx('Elige el asesor antes de cobrar.')}</p>}
+          <button className="btn primary big block" disabled={!lines.length} onClick={() => (needsSalesperson ? ctx.notify(tx('Elige el asesor que atendió esta venta.'), 'error') : setPaying(true))}>{settle ? (settle.due > 0 ? tx('Cobrar diferencia') : tx('Registrar cambio')) : tx('Cobrar')}</button>
           {creditOn && !exchange && (
             <button className="btn block" disabled={!lines.length} onClick={() => (customer ? setLayaway(true) : (ctx.notify(tx("Elige el cliente para apartar."), 'error'), setPicking(true)))}>{tx("Apartar con anticipo")}</button>
           )}

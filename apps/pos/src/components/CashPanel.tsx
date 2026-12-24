@@ -146,7 +146,7 @@ function MoveModal({ kind, onClose }: { kind: 'in' | 'out'; onClose: () => void 
  * bloquea la caja. Con conteo a ciegas el esperado se ve solo después de registrar.
  */
 function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Record<TenderMethod, number>>; shift: boolean; blind: boolean; onClose: () => void }) {
-  const { engine, operator, money, decimals, sync, notify, bump, devices, supervisor, lock } = usePos()
+  const { engine, operator, money, decimals, sync, notify, bump, devices, supervisor, lock, setSalesperson } = usePos()
   const methods: TenderMethod[] = ['cash', ...(Object.keys(expected) as TenderMethod[]).filter((m) => m !== 'cash')]
   const [counted, setCounted] = useState<Record<string, string>>({})
   const [note, setNote] = useState('')
@@ -166,6 +166,8 @@ function CloseModal({ expected, shift, blind, onClose }: { expected: Partial<Rec
     } else if (cfg.closeRequiresSupervisor) supervisorId = operator.id
     const s = engine.session!
     await engine.enqueue('cash_close', { sessionRef: s.ref, operatorId: operator.id, counted: values, supervisorId, ...(note.trim() ? { note: `${shift ? 'Cambio de turno. ' : ''}${note.trim()}`.slice(0, 300) } : shift ? { note: tx('Cambio de turno') } : {}) })
+    // HU-522 · el siguiente turno empieza sin el asesor del anterior.
+    setSalesperson(null)
     const lines = [cfg.storeName, cfg.locationName, shift ? tx('CAMBIO DE TURNO') : tx('CIERRE DE CAJA'), tx(`Cajero: ${operator.name}`), new Date().toLocaleString(getLocale()), '-'.repeat(devices.width),
       ...methods.map((m) => tx(`${tx(TENDER_METHODS[m])}: esperado ${money(expected[m] ?? 0)} / contado ${money(values[m] ?? 0)} / dif ${money(diff.byMethod[m] ?? 0)}`)),
       '-'.repeat(devices.width), tx(`Diferencia total: ${money(diff.total)}`), ...(note.trim() ? [tx(`Nota: ${note.trim()}`)] : [])]
