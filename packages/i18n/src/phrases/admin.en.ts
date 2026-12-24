@@ -3086,6 +3086,8 @@ const adminEn: Record<string, string> = {
   "{n} cliente(s)": "{n} customer(s)",
   "puntaje {p}/100": "score {p}/100",
   "Crear y usar": "Create and use",
+  "Tus boletines se envían desde {p}": "Your newsletters are sent from {p}",
+  "Redacta y envía tus campañas en esa plataforma; los suscriptores del sitio ya se sincronizan allá y las bajas en ambos sentidos. Así nadie recibe dos boletines. Para volver a enviar desde aquí, cambia «Envío los boletines desde esta plataforma» a «no» en Configuración → Integraciones.": "Write and send your campaigns on that platform; site subscribers are already synced there and unsubscribes go both ways, so nobody gets two newsletters. To send from here again, set “I send newsletters from this platform” to “no” in Settings → Integrations.",
 }
 
 export default adminEn

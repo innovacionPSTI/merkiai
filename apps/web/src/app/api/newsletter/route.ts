@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const { wasAlreadyActive } = await subscribeNewsletter(tenantId, email, supabase)
 
     // E22 · HU-332 · suscribirse es autorización de marketing → email-marketing (best-effort).
-    if (!wasAlreadyActive) await syncMarketingContact(supabase, tenantId, 'customer', { email: String(email).trim().toLowerCase() })
+    if (!wasAlreadyActive) await syncMarketingContact(supabase, tenantId, 'newsletter', { email: String(email).trim().toLowerCase() })
 
     // Send confirmation email only on first subscription
     if (!wasAlreadyActive) {

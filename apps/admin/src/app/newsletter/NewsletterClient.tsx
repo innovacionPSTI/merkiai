@@ -10,11 +10,13 @@ interface Props {
   initialSubscribers: NewsletterSubscriber[]
   /** HU-141 · segmentos de clientes (manuales, por reglas o por afinidad). */
   segments?: Array<{ id: number; name: string; type: string }>
+  /** HU-163 · plataforma desde la que la tienda envía sus boletines (null = desde el panel). */
+  externalSender?: string | null
 }
 
 type Tab = 'suscriptores' | 'enviar'
 
-export default function NewsletterClient({ initialSubscribers, segments = [] }: Props) {
+export default function NewsletterClient({ initialSubscribers, segments = [], externalSender = null }: Props) {
   const tx = useTx()
   const [tab, setTab] = useState<Tab>('suscriptores')
   const [subscribers] = useState<NewsletterSubscriber[]>(initialSubscribers)
@@ -181,7 +183,13 @@ export default function NewsletterClient({ initialSubscribers, segments = [] }: 
       )}
 
       {/* Enviar campaña tab */}
-      {tab === 'enviar' && (
+      {tab === 'enviar' && externalSender && (
+        <div role="status" className="bg-white rounded-2xl shadow-sm border border-brand-primary/5 p-6 space-y-2">
+          <h2 className="font-brand font-semibold text-brand-primary">{tx('Tus boletines se envían desde {p}', { p: externalSender })}</h2>
+          <p className="font-brand text-sm text-brand-primary/60"><T>Redacta y envía tus campañas en esa plataforma; los suscriptores del sitio ya se sincronizan allá y las bajas en ambos sentidos. Así nadie recibe dos boletines. Para volver a enviar desde aquí, cambia «Envío los boletines desde esta plataforma» a «no» en Configuración → Integraciones.</T></p>
+        </div>
+      )}
+      {tab === 'enviar' && !externalSender && (
         <div className="bg-white rounded-2xl shadow-sm border border-brand-primary/5 p-6">
           <div className="mb-6">
             <h2 className="font-brand font-semibold text-brand-primary mb-1"><T>Nueva campaña</T></h2>

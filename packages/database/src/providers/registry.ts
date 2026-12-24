@@ -197,6 +197,7 @@ export const MARKETING_PROVIDERS: ProviderDef[] = [
       { key: 'list_leads',     label: 'ID de lista para leads de formularios', type: 'text', placeholder: '3', hint: 'Contacts → Lists → ID (número).' },
       { key: 'list_requests',  label: 'ID de lista para solicitudes (trámites)', type: 'text', placeholder: '4' },
       { key: 'list_customers', label: 'ID de lista para suscriptores del newsletter', type: 'text', placeholder: '5' },
+      { key: 'newsletter_from_platform', label: 'Envío los boletines desde Brevo (si/no)', type: 'text', placeholder: 'no', hint: '«si» = el panel ya no envía boletines (Newsletter → Enviar campaña queda bloqueado) para que nadie reciba dos.' },
       { key: 'webhook_token', label: 'Token del webhook de bajas', type: 'secret', placeholder: 'mínimo 16 caracteres', hint: 'Opcional. Inventa una clave larga y registra en la plataforma el webhook https://<dominio-de-la-tienda>/api/webhooks/newsletter?token=<esta clave> para que las bajas hechas allá se reflejen aquí.' },
     ],
     detectEnv: () => 'production',
@@ -210,6 +211,8 @@ export const MARKETING_PROVIDERS: ProviderDef[] = [
     fields: [
       { key: 'api_key',        label: 'API Key', type: 'secret', placeholder: 'Clave de API de Beehiiv', hint: 'Beehiiv → Settings → API.', required: true },
       { key: 'publication_id', label: 'ID de la publicación', type: 'text', placeholder: 'pub_…', hint: 'Beehiiv → Settings → API → Publication ID.', required: true },
+      { key: 'sync_scope', label: 'Contactos a sincronizar (boletin/todos)', type: 'text', placeholder: 'boletin', hint: '«boletin» (recomendado) = solo quien se suscribe al boletín. «todos» = también formularios, solicitudes y membresías con autorización de novedades, marcados con su origen.' },
+      { key: 'newsletter_from_platform', label: 'Envío los boletines desde esta plataforma (si/no)', type: 'text', placeholder: 'si', hint: '«si» = el panel ya no envía boletines (Newsletter → Enviar campaña queda bloqueado) para que nadie reciba dos.' },
       { key: 'double_opt_in',  label: 'Doble confirmación (si/no)', type: 'text', placeholder: 'si', hint: '«si» = Beehiiv envía el correo de confirmación antes de activar la suscripción.' },
       { key: 'webhook_token', label: 'Token del webhook de bajas', type: 'secret', placeholder: 'mínimo 16 caracteres', hint: 'Opcional. Inventa una clave larga y registra en la plataforma el webhook https://<dominio-de-la-tienda>/api/webhooks/newsletter?token=<esta clave> para que las bajas hechas allá se reflejen aquí.' },
     ],
@@ -224,6 +227,8 @@ export const MARKETING_PROVIDERS: ProviderDef[] = [
     fields: [
       { key: 'api_key',       label: 'API Key (…-us21)', type: 'secret', placeholder: 'xxxxxxxx-us21', hint: 'Mailchimp → Profile → Extras → API keys. Termina en tu centro de datos.', required: true },
       { key: 'list_id',       label: 'ID de la audiencia', type: 'text', placeholder: 'a1b2c3d4e5', hint: 'Audience → Settings → Audience name and defaults → Audience ID.', required: true },
+      { key: 'sync_scope', label: 'Contactos a sincronizar (boletin/todos)', type: 'text', placeholder: 'boletin', hint: '«boletin» (recomendado) = solo quien se suscribe al boletín. «todos» = también formularios, solicitudes y membresías con autorización de novedades, marcados con su origen.' },
+      { key: 'newsletter_from_platform', label: 'Envío los boletines desde esta plataforma (si/no)', type: 'text', placeholder: 'si', hint: '«si» = el panel ya no envía boletines (Newsletter → Enviar campaña queda bloqueado) para que nadie reciba dos.' },
       { key: 'double_opt_in', label: 'Doble confirmación (si/no)', type: 'text', placeholder: 'si', hint: '«si» = queda «pendiente» hasta que la persona confirme desde el correo de Mailchimp.' },
       { key: 'webhook_token', label: 'Token del webhook de bajas', type: 'secret', placeholder: 'mínimo 16 caracteres', hint: 'Opcional. Inventa una clave larga y registra en la plataforma el webhook https://<dominio-de-la-tienda>/api/webhooks/newsletter?token=<esta clave> para que las bajas hechas allá se reflejen aquí.' },
     ],

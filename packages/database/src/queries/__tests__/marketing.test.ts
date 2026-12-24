@@ -80,7 +80,7 @@ describe('MarketingProvider (HU-332)', () => {
   it('construye el proveedor con listas por evento', () => {
     const m = marketingProviderFrom('brevo', { api_key: 'k', list_leads: '2, 5', list_requests: 'x', list_customers: '' })
     expect(m?.provider.name).toBe('brevo')
-    expect(m?.lists).toEqual({ lead: [2, 5], request: [], customer: [] })
+    expect(m?.lists).toEqual({ lead: [2, 5], request: [], customer: [], newsletter: [] })
     expect(marketingProviderFrom('brevo', {})).toBeNull()
     expect(marketingProviderFrom('otro', { api_key: 'k' })).toBeNull()
   })

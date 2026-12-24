@@ -80,3 +80,40 @@ describe('HU-163 · bajas entrantes y enlace de baja', () => {
     expect(unsubscribeUrl('https://tienda.co', 'malo')).toBeNull()
   })
 })
+
+import { marketingEventAllowed, newsletterSentFromPlatform, marketingOriginTag, syncMarketingContact } from '../marketing'
+
+describe('HU-163 · qué se sincroniza y quién envía', () => {
+  it('Beehiiv/Mailchimp: por defecto solo el boletín; «todos» agrega el resto; Brevo siempre por listas', () => {
+    expect(marketingEventAllowed('beehiiv', {}, 'newsletter')).toBe(true)
+    expect(marketingEventAllowed('beehiiv', {}, 'lead')).toBe(false)
+    expect(marketingEventAllowed('mailchimp', { sync_scope: 'boletin' }, 'customer')).toBe(false)
+    expect(marketingEventAllowed('mailchimp', { sync_scope: 'Todos' }, 'request')).toBe(true)
+    expect(marketingEventAllowed('brevo', {}, 'lead')).toBe(true)
+  })
+  it('envío desde la plataforma y etiquetas de origen', () => {
+    expect(newsletterSentFromPlatform({ newsletter_from_platform: 'Sí' })).toBe(true)
+    expect(newsletterSentFromPlatform({ newsletter_from_platform: 'no' })).toBe(false)
+    expect(newsletterSentFromPlatform(null)).toBe(false)
+    expect(marketingOriginTag('newsletter')).toBe('merkiai-boletin')
+    expect(marketingOriginTag('lead')).toBe('merkiai-formulario')
+  })
+  it('Mailchimp etiqueta el origen del contacto', async () => {
+    const { f, calls } = fakeFetch([{ status: 200 }, { status: 204 }])
+    await new MailchimpProvider('abc-us21', 'L1', false, f).upsertContact({ email: 'a@x.co', attributes: { MERKIAI_ORIGIN: 'merkiai-formulario' } })
+    expect(calls[1].url).toMatch(/\/members\/[0-9a-f]{32}\/tags$/)
+    expect(JSON.parse(String(calls[1].init.body))).toEqual({ tags: [{ name: 'merkiai-formulario', status: 'active' }] })
+  })
+  it('syncMarketingContact respeta el alcance (lead no va a Beehiiv por defecto)', async () => {
+    const realFetch = global.fetch
+    const spy = jest.fn(async () => new Response(null, { status: 201 }))
+    global.fetch = spy as unknown as typeof fetch
+    const db = { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { provider: 'beehiiv', enabled: true, credentials: { api_key: 'k', publication_id: 'pub_1' } }, error: null }) }) }) }) }) }) } as never
+    try {
+      expect(await syncMarketingContact(db, 't1', 'lead', { email: 'a@x.co' })).toBe(false)
+      expect(spy).not.toHaveBeenCalled()
+      expect(await syncMarketingContact(db, 't1', 'newsletter', { email: 'a@x.co' })).toBe(true)
+      expect(JSON.parse(String((spy.mock.calls[0] as unknown[])[1] && ((spy.mock.calls[0] as unknown[])[1] as RequestInit).body))).toMatchObject({ utm_medium: 'merkiai-boletin' })
+    } finally { global.fetch = realFetch }
+  })
+})
