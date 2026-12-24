@@ -12,7 +12,10 @@ jest.mock('@merkiai/database', () => ({
   sendWithConfig: (...a: unknown[]) => mockSend(...a),
   listActiveSubscriberEmails: async () => ({ data: [{ email: 'uno@x.co' }, { email: 'dos@x.co' }, { email: 'tres@x.co' }], error: null }),
   listSegmentSubscriberEmails: (...a: unknown[]) => mockSeg(...a),
+  subscriberUnsubscribeTokens: async () => new Map([['dos@x.co', '11111111-2222-4333-8444-555555555555']]),
+  unsubscribeUrl: jest.requireActual('../../../../../../../../packages/database/src/queries/newsletter').unsubscribeUrl,
 }))
+jest.mock('@/lib/store-url', () => ({ resolveStoreBaseUrl: async () => 'https://tienda.example' }))
 import { NextRequest } from 'next/server'
 import { POST, GET } from '../send/route'
 
@@ -25,6 +28,8 @@ it('con segmento envía solo a sus suscriptores', async () => {
   expect(d).toMatchObject({ ok: true, segmentId: 5, total: 1, sent: 1 })
   expect(mockSeg).toHaveBeenCalledWith({}, 5)
   expect(mockSend.mock.calls[0][1].to).toEqual(['dos@x.co'])
+  // HU-163 · enlace personal de baja con el dominio de la tienda.
+  expect(mockSend.mock.calls[0][1].html).toContain('https://tienda.example/newsletter/baja?t=11111111-2222-4333-8444-555555555555')
 })
 
 it('segmento sin suscriptores → 422 sin enviar; sin segmento → todos', async () => {

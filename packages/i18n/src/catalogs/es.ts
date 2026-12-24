@@ -85,6 +85,11 @@ const es = {
       confirm_add: '¿Agregar «{name}» al carrito?', choose_option: 'Elige una opción', quantity: 'Cantidad', add_to_cart: 'Agregar al carrito',
       added: 'Agregado al carrito ✓', see_cart: 'Ver carrito', go_checkout: 'Ir a pagar',
     },
+    newsletter_unsubscribe: {
+      title: 'Darte de baja del boletín', intro: 'Dejarás de recibir el boletín de {store} en {email}. Seguirás recibiendo los correos de tus pedidos.',
+      confirm: 'Confirmar baja', done: 'Listo: ya no recibirás el boletín. Si fue un error, puedes suscribirte de nuevo desde el sitio.',
+      already: 'Este correo ya no está suscrito al boletín.', not_found: 'El enlace de baja no es válido o ya expiró.', error: 'No pudimos procesar la baja. Intenta de nuevo.',
+    },
     certificates: {
       title: 'Verificación de certificado', not_found: 'No encontramos un certificado con ese código. Revisa que esté bien escrito.',
       valid: 'Certificado válido', revoked: 'Certificado revocado', invalid: 'Certificado no válido',
