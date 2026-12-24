@@ -644,6 +644,10 @@ const posEn: Record<string, string> = {
   "Volver a la mesa": "Back to the table",
   "Merkiai · Punto de venta": "Merkiai · Point of sale",
   "Supervisor": "Supervisor",
+  "Elige el asesor que atendió esta venta.": "Choose the advisor who served this sale.",
+  "Elige el asesor…": "Choose the advisor…",
+  "{n} (quien cobra)": "{n} (cashier)",
+  "Elige el asesor antes de cobrar.": "Choose the advisor before charging.",
 }
 
 export default posEn

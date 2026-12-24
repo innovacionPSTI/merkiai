@@ -106,7 +106,7 @@ export const DOMAINS = {
   },
   pos: {
     description: 'Punto de venta: cajas, cajeros, turnos, pagos, metas, mesas y comandas',
-    tables: ['pos_devices', 'pos_goals', 'pos_kitchen_tickets', 'pos_operators', 'pos_pairing_codes', 'pos_settings', 'pos_sync_events',
+    tables: ['pos_devices', 'pos_goals', 'pos_location_goals', 'pos_kitchen_tickets', 'pos_operators', 'pos_pairing_codes', 'pos_settings', 'pos_sync_events',
       'pos_tables', 'pos_tenders', 'cash_sessions', 'cash_movements'],
     modules: ['queries/pos', 'pos/*'],
     api: ['queries/pos', 'pos/*'],

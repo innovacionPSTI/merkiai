@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { T, useTx } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
+import LocationGoals from './LocationGoals'
 
 interface Row {
   id?: number; operatorId: number; operatorName: string; period: string; target: number; commissionPct: number; bonusPct: number
@@ -62,6 +63,8 @@ export default function PosGoals({ canEdit }: { canEdit: boolean }) {
         <a className="rounded-lg border border-gray-300 px-3 py-2 text-sm" href={`/api/admin/pos/goals?period=${period}&format=csv`}><T>Exportar CSV</T></a>
         <p className="text-xs text-gray-500"><T>Ventas netas = ventas de la caja atribuidas al asesor, sin propinas ni devoluciones. La comisión es un % de esas ventas; el bono es un % adicional si cumple la meta.</T></p>
       </div>
+      <LocationGoals period={period} canEdit={canEdit} />
+      <h3 className="font-semibold text-gray-800"><T>Metas por asesor</T></h3>
       {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
       {rows && !rows.length && !msg && <p className="text-sm text-gray-500"><T>No hay asesores activos.</T></p>}
       {rows && rows.length > 0 && (

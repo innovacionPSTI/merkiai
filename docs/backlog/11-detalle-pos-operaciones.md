@@ -1100,3 +1100,29 @@ primitivas.*
 | AC-3 | Vender | ✅ Buscador con icono, tarjetas de producto con sombra y foco, carrito con encabezado «Venta actual» + contador, cantidades en control segmentado, total destacado y avisos (cambio, pedido a otra sede) en franja informativa |
 | AC-4 | Acceso | ✅ Emparejar, PIN, caja pendiente y revocada con la composición del inicio de sesión del panel (franja de marca + tarjeta); cajeros como tarjetas con iniciales |
 | AC-5 | Consistencia | ✅ Iconos de trazo de `@merkiai/ui` (copia local `components/icon.tsx`) en lugar de emojis; modales con encabezado y cierre uniformes; notificaciones (toast) de marca; páginas con ancho y márgenes comunes (`.page`); KDS y pantalla del cliente con la misma marca |
+
+### HU-522 — Atribución confiable de la venta al asesor · E25 (cierra huecos de HU-483/512)
+
+> Como dueño que paga comisiones, quiero que cada venta quede a nombre de quien la atendió y poder corregirla con registro, para liquidar sin discusiones.
+
+**Estado:** ✅ Hecho (v377) · migración `e17/130_pos_salesperson_goals`
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Asesor obligatorio | ✅ Configuración del punto de venta → «Exigir asesor en cada venta»: la caja no cobra hasta elegirlo (puede ser quien cobra, elegido explícitamente); el selector se marca y el botón Cobrar avisa. Con un solo usuario en la sede no se exige |
+| AC-2 | Caja desactualizada | ✅ Si llega una venta sin asesor y la tienda lo exige, el servidor la acepta (nunca se pierde una venta sin conexión) y la marca `no_salesperson`; el tablero del POS la muestra como alerta |
+| AC-3 | Recibo | ✅ El recibo imprime «Asesor: …» cuando atendió alguien distinto de quien cobra |
+| AC-4 | Corrección auditada | ✅ En el detalle del arqueo cada venta muestra su asesor y «Cambiar»: nuevo asesor + motivo obligatorio; solo ventas del mes actual o del anterior; queda en Auditoría (anterior → nuevo, motivo) y quita la marca `no_salesperson` |
+| AC-5 | Cambio de turno | ✅ Al cerrar la caja se borra el asesor elegido; el siguiente turno empieza sin arrastrarlo |
+
+### HU-523 — Metas por sede · E25
+
+> Como dueño de varias sedes, quiero una meta mensual por sede y ver si las metas de los asesores la cubren.
+
+**Estado:** ✅ Hecho (v377) · migración `e17/130_pos_salesperson_goals`
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Meta | ✅ Punto de venta → Metas y comisiones → «Metas por sede»: meta mensual por sede (crear, actualizar, quitar; auditado) |
+| AC-2 | Avance | ✅ Ventas netas de las cajas de la sede (total − propina − reembolsado, por la sede de la caja que vendió), tiquetes, % de avance y si cumplió; total del mes |
+| AC-3 | Cuadre | ✅ Suma de las metas de los asesores asignados solo a esa sede y «Sin repartir» (meta de la sede − metas de asesores; se resalta si los asesores suman más). Los asesores de varias sedes o de todas se informan aparte |

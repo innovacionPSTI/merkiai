@@ -97,6 +97,8 @@ export interface PosConfig {
   /** HU-489 · el cierre no muestra el esperado hasta registrar el conteo; y pide supervisor. */
   blindCount?: boolean
   closeRequiresSupervisor?: boolean
+  /** HU-522 · no se cobra sin elegir asesor. */
+  requireSalesperson?: boolean
   /** HU-492 · idioma por defecto de la tienda (la caja puede elegir otro en Ajustes). */
   locale?: string
   /** HU-491 · grupos de modificadores por producto (opciones con ajuste de precio). */
@@ -603,7 +605,7 @@ export interface PosAlertInput {
   pairingLocks?: Array<{ at: string }>
 }
 
-export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending' | 'device_awaiting' | 'pairing_locked' | 'benefit_mismatch'; severity: 'warning' | 'critical'; message: string; ref?: number }
+export interface PosAlert { kind: 'offline_queue' | 'session_open' | 'cash_difference' | 'oversold' | 'price_mismatch' | 'revoked_pending' | 'device_awaiting' | 'pairing_locked' | 'benefit_mismatch' | 'no_salesperson'; severity: 'warning' | 'critical'; message: string; ref?: number }
 
 /** Alertas operativas del POS. PURA. */
 export function posAlerts(i: PosAlertInput): PosAlert[] {
@@ -624,6 +626,7 @@ export function posAlerts(i: PosAlertInput): PosAlert[] {
   for (const o of i.flaggedOrders) {
     if (o.flags.includes('oversold')) out.push({ kind: 'oversold', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: sobreventa`, ref: o.id })
     if (o.flags.includes('price_mismatch')) out.push({ kind: 'price_mismatch', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: precio distinto al de lista sin autorización`, ref: o.id })
+    if (o.flags.includes('no_salesperson')) out.push({ kind: 'no_salesperson', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: sin asesor (la tienda lo exige); asígnalo en el detalle del arqueo`, ref: o.id })
     if (o.flags.includes('promo_mismatch') || o.flags.includes('coupon_mismatch')) out.push({ kind: 'benefit_mismatch', severity: 'warning', message: `Venta ${o.ticket ?? o.id}: promoción o cupón distinto al vigente en el servidor`, ref: o.id })
   }
   return out
@@ -637,6 +640,8 @@ export interface ReceiptInput {
   ticket: string
   date: string
   operator: string
+  /** HU-522 · asesor que atendió (se imprime si es distinto de quien cobra). */
+  salesperson?: string | null
   lines: Array<{ name: string; qty: number; amount: number }>
   totals: SaleTotals
   tenders: SaleTender[]
@@ -665,6 +670,7 @@ export function receiptLines(r: ReceiptInput, width: 32 | 42 | 48 = 42): string[
   const hr = '-'.repeat(width)
   const t = r.t ?? ((x: string) => x)
   const out = [center(r.storeName, width), ...(r.header ? r.header.split('\n').filter(Boolean).map((h) => center(h, width)) : []), center(r.locationName, width), hr, pad(`${t('Tiquete')} ${r.ticket}`, r.date, width), `${t('Cajero')}: ${r.operator}`.slice(0, width)]
+  if (r.salesperson && r.salesperson !== r.operator) out.push(`${t('Asesor')}: ${r.salesperson}`.slice(0, width))
   if (r.customer) out.push(`${t('Cliente')}: ${r.customer}`.slice(0, width))
   out.push(hr)
   for (const l of r.lines) out.push(pad(`${l.qty} x ${l.name}`, r.money(l.amount), width))
@@ -871,6 +877,8 @@ export interface PosSettings {
   scaleBarcode: ScaleBarcodeConfig
   /** HU-505 · cobro con QR. */
   qrPayment: QrPaymentConfig
+  /** HU-522 · cada venta debe tener un asesor elegido explícitamente. */
+  requireSalesperson: boolean
 }
 
 /** HU-505 · QR con el que el comercio recibe pagos (Bre-B, Nequi, Daviplata, enlace de pago…). */
@@ -904,6 +912,7 @@ export const DEFAULT_POS_SETTINGS: PosSettings = {
   receiptHeader: null, receiptFooter: 'Gracias por tu compra', tipPercents: [0, 5, 10], alertOfflineMinutes: 120, alertSessionHours: 16, blindCount: false, closeRequiresSupervisor: false, approveNewDevices: false,
   scaleBarcode: DEFAULT_SCALE_BARCODE,
   qrPayment: DEFAULT_QR_PAYMENT,
+  requireSalesperson: false,
 }
 
 /** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
@@ -929,6 +938,7 @@ export function normalizePosSettings(input: Partial<PosSettings> | null | undefi
     approveNewDevices: typeof i.approveNewDevices === 'boolean' ? i.approveNewDevices : d.approveNewDevices,
     scaleBarcode: normalizeScaleBarcode(i.scaleBarcode),
     qrPayment: normalizeQrPayment(i.qrPayment),
+    requireSalesperson: i.requireSalesperson === true,
   }
 }
 
@@ -1220,6 +1230,88 @@ export function netSalesBySalesperson(orders: Array<{ salesperson_id: number | n
     out.set(o.salesperson_id, { net: Math.round((cur.net + net) * 100) / 100, tickets: cur.tickets + 1 })
   }
   return out
+}
+
+// ── HU-523 · metas por sede ─────────────────────────────────────────────────
+
+export interface LocationGoalRow {
+  locationId: number
+  locationName: string
+  /** Meta de la sede (null = sin meta). */
+  target: number | null
+  goalId: number | null
+  net: number
+  tickets: number
+  progressPct: number
+  achieved: boolean
+  /** Suma de las metas de los asesores asignados a esta sede. */
+  advisorTargets: number
+  /** Asesores con meta en esta sede. */
+  advisors: number
+  /** Meta de la sede − suma de metas de sus asesores (null sin meta de sede). Negativo: los asesores suman más que la sede. */
+  gap: number | null
+}
+
+/**
+ * Avance por sede: ventas netas de la caja (total − propina − reembolsado) por la
+ * sede de la caja que vendió, meta de la sede y cuadre con las metas de sus
+ * asesores (cada asesor cuenta en la sede cuando tiene exactamente esa sede
+ * asignada; los asignados a varias o a todas se informan aparte). PURA.
+ */
+export function buildLocationGoals(input: {
+  locations: Array<{ id: number; name: string }>
+  goals: Array<{ id: number; location_id: number; target: number }>
+  orders: Array<{ pos_device_id: number | null; total: number | string; tip_amount?: number | string | null; refunded_amount?: number | string | null }>
+  deviceLocation: Map<number, number>
+  advisorGoals: Array<{ operator_id: number; target: number }>
+  operatorLocations: Map<number, number[] | null>
+}): { rows: LocationGoalRow[]; unassignedAdvisorTargets: number } {
+  const sales = new Map<number, { net: number; tickets: number }>()
+  for (const o of input.orders) {
+    const loc = o.pos_device_id != null ? input.deviceLocation.get(o.pos_device_id) : undefined
+    if (loc == null) continue
+    const net = Number(o.total) - Number(o.tip_amount ?? 0) - Number(o.refunded_amount ?? 0)
+    const cur = sales.get(loc) ?? { net: 0, tickets: 0 }
+    sales.set(loc, { net: Math.round((cur.net + net) * 100) / 100, tickets: cur.tickets + 1 })
+  }
+  const advisorByLoc = new Map<number, { sum: number; n: number }>()
+  let unassigned = 0
+  for (const g of input.advisorGoals) {
+    const locs = input.operatorLocations.get(g.operator_id) ?? null
+    if (locs && locs.length === 1) {
+      const cur = advisorByLoc.get(locs[0]) ?? { sum: 0, n: 0 }
+      advisorByLoc.set(locs[0], { sum: Math.round((cur.sum + Number(g.target)) * 100) / 100, n: cur.n + 1 })
+    } else unassigned = Math.round((unassigned + Number(g.target)) * 100) / 100
+  }
+  const goals = new Map(input.goals.map((g) => [g.location_id, g]))
+  const ids = new Set<number>([...input.locations.map((l) => l.id), ...goals.keys(), ...sales.keys()])
+  const names = new Map(input.locations.map((l) => [l.id, l.name]))
+  const rows = [...ids].map((locationId) => {
+    const g = goals.get(locationId)
+    const sv = sales.get(locationId) ?? { net: 0, tickets: 0 }
+    const adv = advisorByLoc.get(locationId) ?? { sum: 0, n: 0 }
+    const target = g ? Number(g.target) : null
+    const net = Math.max(0, sv.net)
+    return {
+      locationId, locationName: names.get(locationId) ?? `#${locationId}`, target, goalId: g?.id ?? null,
+      net: sv.net, tickets: sv.tickets,
+      progressPct: target && target > 0 ? Math.round((net / target) * 1000) / 10 : 0,
+      achieved: !!target && target > 0 && net >= target,
+      advisorTargets: adv.sum, advisors: adv.n,
+      gap: target == null ? null : Math.round((target - adv.sum) * 100) / 100,
+    }
+  }).sort((a, b) => a.locationName.localeCompare(b.locationName))
+  return { rows, unassignedAdvisorTargets: unassigned }
+}
+
+/** Valida una meta de sede del panel. PURA. */
+export function validateLocationGoal(input: Record<string, unknown>): { ok: true; goal: { locationId: number; period: string; target: number } } | { ok: false; error: string } {
+  const locationId = Number(input.locationId)
+  if (!Number.isInteger(locationId) || locationId <= 0) return { ok: false, error: 'Elige la sede.' }
+  if (!isGoalPeriod(input.period)) return { ok: false, error: 'Mes inválido.' }
+  const target = Math.round(Number(input.target) * 100) / 100
+  if (!Number.isFinite(target) || target <= 0 || target > 1e12) return { ok: false, error: 'La meta debe ser mayor que cero.' }
+  return { ok: true, goal: { locationId, period: input.period as string, target } }
 }
 
 // ── HU-503 · pedir a otra sede (pasillo infinito) ───────────────────────────
