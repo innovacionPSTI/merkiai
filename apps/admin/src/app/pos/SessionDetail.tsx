@@ -11,7 +11,7 @@ interface Detail {
   movements: Array<{ id: number; kind: 'in' | 'out'; method: string; amount: number; reason: string; created_at: string; operator: string | null }>
 }
 
-export default function SessionDetail({ id, methods, onClose }: { id: number; methods: Record<string, string>; onClose: () => void }) {
+export default function SessionDetail({ id, methods, onClose, canFixSalesperson = true }: { id: number; methods: Record<string, string>; onClose: () => void; canFixSalesperson?: boolean }) {
   const tx = useTx()
   const [d, setD] = useState<Detail | null>(null)
   const [error, setError] = useState('')
@@ -71,7 +71,7 @@ export default function SessionDetail({ id, methods, onClose }: { id: number; me
                       <td>{s.operator ?? '—'}</td>
                       <td>
                         <span className={s.flags.includes('no_salesperson') ? 'text-amber-700' : ''}>{s.flags.includes('no_salesperson') ? tx('Sin asesor') : (s.salesperson ?? '—')}</span>
-                        {editing?.orderId !== s.id && <button type="button" className="ml-1 text-brand-primary underline" onClick={() => setEditing({ orderId: s.id, operatorId: String(s.salespersonId ?? ''), reason: '', error: '' })}><T>Cambiar</T></button>}
+                        {canFixSalesperson && editing?.orderId !== s.id && <button type="button" className="ml-1 text-brand-primary underline" onClick={() => setEditing({ orderId: s.id, operatorId: String(s.salespersonId ?? ''), reason: '', error: '' })}><T>Cambiar</T></button>}
                       </td>
                       <td>{s.tenders.map((x) => `${tx(methods[x.method] ?? x.label)} ${money(x.amount)}${x.change ? ` (${tx('cambio')} ${money(x.change)})` : ''}`).join(' · ')}</td>
                       <td className="text-right tabular-nums">{money(s.total)}</td>

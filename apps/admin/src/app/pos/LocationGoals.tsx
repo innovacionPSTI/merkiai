@@ -15,11 +15,12 @@ export default function LocationGoals({ period, canEdit }: { period: string; can
   const [edit, setEdit] = useState<Record<number, string>>({})
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [scope, setScope] = useState<number[] | null | 'none'>('none')
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/pos/goals/locations?period=${period}`)
     const d = await r.json().catch(() => ({}))
     if (!r.ok) { setRows([]); setMsg({ ok: false, text: d.error ?? tx('No se pudieron consultar las metas por sede.') }); return }
-    setRows(d.rows); setUnassigned(d.unassignedAdvisorTargets ?? 0)
+    setRows(d.rows); setUnassigned(d.unassignedAdvisorTargets ?? 0); setScope(d.scope === undefined ? 'none' : d.scope)
     setEdit(Object.fromEntries((d.rows as Row[]).map((x) => [x.locationId, x.target != null ? String(x.target) : ''])))
   }, [period, tx])
   useEffect(() => { void load() }, [load])
@@ -32,6 +33,8 @@ export default function LocationGoals({ period, canEdit }: { period: string; can
     if (!r.ok) setMsg({ ok: false, text: d.error ?? tx('No se pudo guardar.') }); else { setMsg({ ok: true, text: tx('Meta de la sede guardada') }); void load() }
   }
   const remove = async (id: number) => { setBusy(true); await fetch(`/api/admin/pos/goals/locations?id=${id}`, { method: 'DELETE' }); setBusy(false); void load() }
+  // HU-524 · el supervisor de sede edita solo sus sedes (scope = lista); el Admin todas.
+  const can = (locationId: number) => canEdit || (Array.isArray(scope) && scope.includes(locationId))
   const totals = (rows ?? []).reduce((a, r) => ({ target: a.target + (r.target ?? 0), net: a.net + r.net }), { target: 0, net: 0 })
 
   return (
@@ -53,7 +56,7 @@ export default function LocationGoals({ period, canEdit }: { period: string; can
               {rows.map((r) => (
                 <tr key={r.locationId} className="border-t border-gray-100">
                   <td className="p-3 font-medium">{r.locationName}<span className="block text-xs font-normal text-gray-500">{tx('{n} tiquete(s)', { n: r.tickets })}</span></td>
-                  <td className="p-3 min-w-[120px]"><input className={input} inputMode="decimal" aria-label={tx('Meta de {n}', { n: r.locationName })} disabled={!canEdit} value={edit[r.locationId] ?? ''} onChange={(e) => setEdit({ ...edit, [r.locationId]: e.target.value })} /></td>
+                  <td className="p-3 min-w-[120px]"><input className={input} inputMode="decimal" aria-label={tx('Meta de {n}', { n: r.locationName })} disabled={!can(r.locationId)} value={edit[r.locationId] ?? ''} onChange={(e) => setEdit({ ...edit, [r.locationId]: e.target.value })} /></td>
                   <td className="p-3 text-right">{formatMoney(r.net)}</td>
                   <td className="p-3 min-w-[140px]">
                     {r.target ? (
@@ -68,8 +71,8 @@ export default function LocationGoals({ period, canEdit }: { period: string; can
                   <td className="p-3 text-right">{formatMoney(r.advisorTargets)}<span className="block text-xs text-gray-500">{tx('{n} asesor(es)', { n: r.advisors })}</span></td>
                   <td className={`p-3 text-right ${r.gap != null && r.gap < 0 ? 'text-amber-700' : ''}`}>{r.gap == null ? '—' : formatMoney(r.gap)}{r.gap != null && r.gap < 0 && <span className="block text-xs"><T>Los asesores suman más que la sede</T></span>}</td>
                   <td className="p-3 whitespace-nowrap">
-                    {canEdit && <button type="button" disabled={busy} onClick={() => void save(r.locationId)} className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs text-white disabled:opacity-50"><T>Guardar</T></button>}
-                    {canEdit && r.goalId && <button type="button" disabled={busy} onClick={() => void remove(r.goalId!)} className="ml-2 text-xs text-red-600"><T>Quitar</T></button>}
+                    {can(r.locationId) && <button type="button" disabled={busy} onClick={() => void save(r.locationId)} className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs text-white disabled:opacity-50"><T>Guardar</T></button>}
+                    {can(r.locationId) && r.goalId && <button type="button" disabled={busy} onClick={() => void remove(r.goalId!)} className="ml-2 text-xs text-red-600"><T>Quitar</T></button>}
                   </td>
                 </tr>
               ))}

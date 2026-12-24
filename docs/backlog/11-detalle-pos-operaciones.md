@@ -1126,3 +1126,28 @@ primitivas.*
 | AC-1 | Meta | ✅ Punto de venta → Metas y comisiones → «Metas por sede»: meta mensual por sede (crear, actualizar, quitar; auditado) |
 | AC-2 | Avance | ✅ Ventas netas de las cajas de la sede (total − propina − reembolsado, por la sede de la caja que vendió), tiquetes, % de avance y si cumplió; total del mes |
 | AC-3 | Cuadre | ✅ Suma de las metas de los asesores asignados solo a esa sede y «Sin repartir» (meta de la sede − metas de asesores; se resalta si los asesores suman más). Los asesores de varias sedes o de todas se informan aparte |
+
+### HU-524 — Supervisor de sede en el panel · E25
+
+> Como dueño de varias sedes, quiero que el líder de cada sede fije las metas y corrija el asesor de las ventas de su sede, sin darle permisos de administrador.
+
+**Estado:** ✅ Hecho (v378) · migración `e17/131_pos_panel_supervisors`
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Asignar | ✅ Punto de venta → Metas y comisiones → «Supervisores de sede» (solo Admin): correo del usuario del panel + sedes. Alta, edición y baja auditadas |
+| AC-2 | Metas | ✅ El supervisor edita metas de los asesores cuyas sedes están todas dentro de las suyas (los asesores «de todas las sedes» quedan para el Admin) y la meta de sus sedes. Copiar el mes anterior sigue siendo solo del Admin |
+| AC-3 | Asesor de la venta | ✅ Corrige el asesor solo en ventas de cajas de sus sedes y solo hacia asesores que trabajan en esa sede (mismas reglas de motivo y plazo de la HU-522) |
+| AC-4 | Servidor | ✅ El alcance se valida en la API (no solo en la pantalla): fuera de su sede responde 403. El usuario necesita además acceso a Pedidos para ver el punto de venta |
+
+### HU-525 — Color de la tienda en la caja · E25
+
+> Como comercio, quiero que la caja use el color de mi marca, igual que el panel.
+
+**Estado:** ✅ Hecho (v378) · sin migración
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Color | ✅ La réplica de la caja recibe el acento del panel (Configuración → Apariencia) y lo aplica a botones, pestañas y resaltados |
+| AC-2 | Legibilidad | ✅ El texto sobre el acento pasa a oscuro cuando el color es claro (contraste WCAG); un color inválido deja el índigo por defecto |
+

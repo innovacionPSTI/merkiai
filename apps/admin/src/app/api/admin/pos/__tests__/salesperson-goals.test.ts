@@ -11,7 +11,7 @@ const mockList = jest.fn()
 const mockSave = jest.fn()
 let mockGuardResult: any = { user: { tenantId: 't1', email: 'a@x.co', role: 'admin' }, db: {} }
 
-jest.mock('@/lib/pos-guard', () => ({ requirePos: () => mockGuardResult }))
+jest.mock('@/lib/pos-guard', () => ({ requirePos: () => mockGuardResult, requirePosGoals: () => ({ ...mockGuardResult, scope: null }), posGoalsAccess: async () => null }))
 jest.mock('@merkiai/database', () => ({
   reassignSalesperson: (...a: unknown[]) => mockReassign(...a),
   logAudit: (...a: unknown[]) => mockAudit(...a),
@@ -38,7 +38,7 @@ describe('PATCH /api/admin/pos/sales/[id]/salesperson', () => {
     mockReassign.mockResolvedValue({ orderNumber: 'POS-1', ticket: 'C1-9', from: { id: 1, name: 'Ana' }, to: { id: 2, name: 'Luis' } })
     const res = await patch('5', { operatorId: 2, reason: 'La atendió Luis' })
     expect(res.status).toBe(200)
-    expect(mockReassign).toHaveBeenCalledWith({}, 't1', 5, 2)
+    expect(mockReassign).toHaveBeenCalledWith({}, 't1', 5, 2, expect.any(Date), null)
     expect(mockAudit).toHaveBeenCalledWith({}, expect.objectContaining({ action: 'pos.salesperson_change', entityId: 5, summary: expect.stringContaining('Ana → Luis'), metadata: expect.objectContaining({ reason: 'La atendió Luis' }) }))
   })
   it('una venta fuera de plazo devuelve el motivo', async () => {
@@ -54,7 +54,7 @@ describe('/api/admin/pos/goals/locations', () => {
     expect((await GET(new NextRequest('http://x/api?period=2026-13') as any)).status).toBe(400)
     mockList.mockResolvedValue({ rows: [], unassignedAdvisorTargets: 0 })
     const r = await GET(new NextRequest('http://x/api?period=2026-12') as any)
-    expect(await r.json()).toEqual({ rows: [], unassignedAdvisorTargets: 0 })
+    expect(await r.json()).toEqual({ rows: [], unassignedAdvisorTargets: 0, scope: null })
   })
   it('PUT valida, guarda y audita', async () => {
     expect((await PUT(new NextRequest('http://x', { method: 'PUT', body: JSON.stringify({ locationId: 1, period: '2026-12', target: 0 }) }) as any)).status).toBe(400)
