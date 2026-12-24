@@ -9,6 +9,7 @@ import { PosEngine, APP_VERSION } from '@/lib/client/engine'
 import { startPwa } from '@/lib/client/pwa'
 import { kv } from '@/lib/client/kv'
 import { tx, setLocale } from '@/lib/client/i18n'
+import { initialOf } from './ui'
 
 interface Ticket { ref: string; table_label: string | null; items: Array<{ name: string; qty: number; note?: string; modifiers?: string[] }>; note: string | null; status: 'new' | 'preparing' | 'ready'; created_at: string }
 const NEXT: Record<Ticket['status'], { status: 'preparing' | 'ready' | 'served'; label: string }> = {
@@ -50,15 +51,15 @@ export default function Kds() {
   }
 
   if (!ready) return <div className="center"><p className="muted">{tx("Cargando…")}</p></div>
-  if (!engine.paired) return <div className="center"><div className="card narrow col"><h1 style={{ margin: 0, fontSize: 22 }}>{tx("Pantalla de cocina")}</h1><p className="muted">{tx("Empareja primero este equipo como caja de la sede (abre la página principal con el código del panel) y vuelve a /kds.")}</p><a className="btn primary" href="/">{tx("Emparejar")}</a></div></div>
+  if (!engine.paired) return <div className="center"><div className="card narrow col"><h1 className="h-title">{tx("Pantalla de cocina")}</h1><p className="muted">{tx("Empareja primero este equipo como caja de la sede (abre la página principal con el código del panel) y vuelve a /kds.")}</p><a className="btn primary" href="/">{tx("Emparejar")}</a></div></div>
 
   return (
     <div className="app">
       <header className="topbar">
-        <strong>{tx('Cocina · {l}', { l: engine.replica?.config.locationName ?? '' })}</strong>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">{initialOf(engine.replica?.config.storeName)}</span><span className="col" style={{ gap: 0 }}><span className="brand-name">{tx('Cocina · {l}', { l: engine.replica?.config.locationName ?? '' })}</span><span className="brand-sub">{engine.replica?.config.storeName}</span></span></div>
         <span className="grow" />
-        {error ? <span className="badge warn" role="status">{error}</span> : <span className="badge ok">{tx("● En línea")}</span>}
-        <span className="muted">{tickets.length} comanda(s)</span>
+        {error ? <span className="badge warn" role="status">{error}</span> : <span className="badge ok">{tx("En línea")}</span>}
+        <span className="badge">{tx('{n} comanda(s)', { n: tickets.length })}</span>
       </header>
       <main className="scroll" style={{ flex: 1 }}>
         <div className="kds" aria-live="polite">

@@ -627,6 +627,23 @@ const posEn: Record<string, string> = {
   "Transacción rechazada.": "Transaction declined.",
   "Respuesta inválida del datáfono.": "Invalid response from the card terminal.",
   "El datáfono aprobó sin número de autorización.": "The card terminal approved without an authorization number.",
+  "Seguir escaneando": "Keep scanning",
+  "{n} comanda(s)": "{n} ticket(s)",
+  "Código de la caja": "Register code",
+  "Hola, {n}": "Hi, {n}",
+  "Elige tu usuario": "Choose your user",
+  "Ingresa tu PIN": "Enter your PIN",
+  "No hay supervisores guardados en el equipo; contacta al administrador.": "No supervisors are saved on this device; contact the administrator.",
+  "Seguir vendiendo": "Keep selling",
+  "Venta actual": "Current sale",
+  "{n} artículos": "{n} items",
+  "Cambio del tiquete": "Exchange for receipt",
+  "Cliente (opcional)": "Customer (optional)",
+  "Pedido a otra sede: despacha {s} · {m}": "Order from another location: ships from {s} · {m}",
+  "Agregar productos": "Add products",
+  "Volver a la mesa": "Back to the table",
+  "Merkiai · Punto de venta": "Merkiai · Point of sale",
+  "Supervisor": "Supervisor",
 }
 
 export default posEn

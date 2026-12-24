@@ -9,6 +9,7 @@
 import { useState } from 'react'
 import { countAdjustments, MAX_STOCK_LINES, type PosCatalogItem, type PosExpectedStock, type StockCountPayload, type StockReceivePayload, type LineTrace } from '@merkiai/database/pos'
 import { usePos } from './ui'
+import { Icon } from './icon'
 import { CatalogPicker } from './Sell'
 import { tx } from '@/lib/client/i18n'
 
@@ -87,7 +88,7 @@ export default function Inventory() {
       <CatalogPicker receiving={mode === 'receive'} noTrace={mode === 'count'} onPick={(i, _m, w, t) => add(i, w, t)}
         footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileList(true)} disabled={!lines.length}>{tx('Ver lista ({n})', { n: itemCount })}</button></div>} />
       <aside className="cart" aria-label={mode === 'receive' ? tx('Recepción') : tx('Conteo')}>
-        <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileList(false)}>{tx('← Seguir escaneando')}</button></div>
+        <div className="cart-back" style={{ padding: '10px 14px 0' }}><button className="btn block" onClick={() => setMobileList(false)}><Icon name="chevron-left" />{tx('Seguir escaneando')}</button></div>
         <div className="row" role="radiogroup" aria-label={tx('Tipo de registro')} style={{ padding: 10 }}>
           <button role="radio" aria-checked={mode === 'receive'} className={`btn ${mode === 'receive' ? 'primary' : ''}`} style={{ flex: 1 }} onClick={() => switchMode('receive')}>{tx('Recibir mercancía')}</button>
           <button role="radio" aria-checked={mode === 'count'} className={`btn ${mode === 'count' ? 'primary' : ''}`} style={{ flex: 1 }} onClick={() => switchMode('count')}>{tx('Conteo cíclico')}</button>

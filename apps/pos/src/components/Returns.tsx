@@ -56,8 +56,8 @@ export default function Returns() {
   if (!engine.session) return <div className="center" style={{ minHeight: 'auto', width: '100%' }}><div className="card narrow col"><p>{tx("Abre la caja para registrar devoluciones.")}</p><button className="btn primary" onClick={() => goTo('cash')}>{tx("Ir a Caja")}</button></div></div>
 
   return (
-    <div className="scroll" style={{ padding: 14, width: '100%' }}>
-      <div className="col" style={{ width: 'min(720px, 100%)' }}>
+    <div className="page">
+      <div className="page-inner">
         <div className="row">
           <input className="input" style={{ flex: 1 }} placeholder={tx("Número de tiquete")} aria-label={tx("Número de tiquete")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void lookup() }} />
           <button className="btn primary" disabled={busy} onClick={() => void lookup()}>{tx("Buscar")}</button>
