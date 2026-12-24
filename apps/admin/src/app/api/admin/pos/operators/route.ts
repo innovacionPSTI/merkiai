@@ -1,7 +1,8 @@
 /** E25 · HU-428 · Cajeros: GET lista (sin PIN) · POST { name, role, pin, locationIds? } */
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { listPosOperators, createPosOperator, logAudit } from '@merkiai/database'
+import { listPosOperators, createPosOperator, listOperatorEmails, logAudit } from '@merkiai/database'
+import { userCanManageData } from '@/lib/roles'
 import { requirePos } from '@/lib/pos-guard'
 
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,11 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const g = await requirePos()
   if ('error' in g) return g.error
-  return NextResponse.json({ operators: await listPosOperators(g.db, g.user.tenantId) })
+  const ops = await listPosOperators(g.db, g.user.tenantId)
+  // HU-526 · el correo del asesor (dato personal) solo lo ve quien administra.
+  if (!userCanManageData(g.user)) return NextResponse.json({ operators: ops })
+  const emails = await listOperatorEmails(g.db, g.user.tenantId)
+  return NextResponse.json({ operators: ops.map((o) => ({ ...o, email: emails.get(o.id) ?? null })) })
 }
 
 export async function POST(req: NextRequest) {

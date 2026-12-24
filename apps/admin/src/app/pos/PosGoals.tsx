@@ -58,6 +58,13 @@ export default function PosGoals({ canEdit, locations = [] }: { canEdit: boolean
     setMsg(r.ok ? { ok: true, text: tx('{n} meta(s) copiadas del mes anterior', { n: d.copied ?? 0 }) } : { ok: false, text: d.error ?? tx('No se pudieron copiar las metas.') })
     if (r.ok) void load()
   }
+  const sendDigest = async () => {
+    setBusy(true); setMsg(null)
+    const r = await fetch('/api/admin/pos/goals/digest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ period }) })
+    const d = await r.json().catch(() => ({}))
+    setBusy(false)
+    setMsg(r.ok ? { ok: true, text: tx('Resumen enviado: {a} asesor(es) y {s} supervisor(es)', { a: d.advisors ?? 0, s: d.supervisors ?? 0 }) } : { ok: false, text: d.error ?? tx('No se pudo enviar el resumen.') })
+  }
   const set = (id: number, k: 'target' | 'commissionPct' | 'bonusPct', v: string) => setEdit({ ...edit, [id]: { ...edit[id], [k]: v } })
   const totals = (rows ?? []).reduce((a, r) => ({ net: a.net + r.net, earned: a.earned + r.earned }), { net: 0, earned: 0 })
   const can = (r: Row) => canEdit || r.editable === true
@@ -68,6 +75,7 @@ export default function PosGoals({ canEdit, locations = [] }: { canEdit: boolean
         <label className="block text-xs text-gray-600"><T>Mes</T><input type="month" className="mt-1 block rounded-lg border border-gray-200 px-3 py-2 text-sm" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} /></label>
         {canEdit && <button type="button" disabled={busy} onClick={() => void copy()} className="rounded-lg border border-gray-300 px-3 py-2 text-sm"><T>Copiar metas del mes anterior</T></button>}
         <a className="rounded-lg border border-gray-300 px-3 py-2 text-sm" href={`/api/admin/pos/goals?period=${period}&format=csv`}><T>Exportar CSV</T></a>
+        {canEdit && <button type="button" disabled={busy} onClick={() => void sendDigest()} className="rounded-lg border border-gray-300 px-3 py-2 text-sm"><T>Enviar resumen por correo</T></button>}
         <p className="text-xs text-gray-500"><T>Ventas netas = ventas de la caja atribuidas al asesor, sin propinas ni devoluciones. La comisión es un % de esas ventas; el bono es un % adicional si cumple la meta.</T></p>
       </div>
       {canEdit && <PanelSupervisors locations={locations} />}

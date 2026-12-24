@@ -17,7 +17,7 @@ import SessionDetail from './SessionDetail'
 type Tab = 'tablero' | 'reportes' | 'metas' | 'trazabilidad' | 'cajas' | 'cajeros' | 'sesiones' | 'mesas' | 'etiquetas' | 'config'
 interface Device { id: number; location_id: number; location_name?: string | null; name: string; prefix: string; status: string; peripherals: Peripherals; app_version: string | null; pending_events: number; last_seen_at: string | null }
 interface Peripherals { printer?: { adapter?: string; width?: number; agentUrl?: string }; drawer?: { adapter?: string; agentUrl?: string }; scanner?: { adapter?: string }; scale?: { adapter?: string; baudRate?: number; command?: string }; terminal?: { adapter?: string; agentUrl?: string } }
-interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null }
+interface Operator { id: number; name: string; role: 'cashier' | 'supervisor' | 'seller'; active: boolean; location_ids: number[] | null; email?: string | null }
 interface Session { id: number; device_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected: Record<string, number> | null; counted: Record<string, number> | null; difference: number | null; status: string }
 interface Dashboard { sales: number; tickets: number; avgTicket: number; openSessions: number; byDevice: Array<{ deviceId: number; name: string; sales: number; tickets: number }>; byOperator: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; bySalesperson?: Array<{ operatorId: number; name: string; sales: number; tickets: number }>; alerts: Array<{ kind: string; severity: string; message: string }> }
 
@@ -368,6 +368,7 @@ function OperatorEditModal({ op, locations, busy, onClose, onSave }: { op: Opera
   const [role, setRole] = useState<Operator['role']>(op.role)
   const [pin, setPin] = useState('')
   const [sedes, setSedes] = useState<number[]>(op.location_ids ?? [])
+  const [email, setEmail] = useState(op.email ?? '')
   const needsPin = op.role === 'seller' && role !== 'seller'
   const valid = name.trim().length >= 2 && (!needsPin || PIN_RE.test(pin))
   useEffect(() => {
@@ -383,6 +384,7 @@ function OperatorEditModal({ op, locations, busy, onClose, onSave }: { op: Opera
     if (needsPin) patch.pin = pin
     const before = [...(op.location_ids ?? [])].sort().join(',')
     if ([...sedes].sort().join(',') !== before) patch.locationIds = sedes
+    if (email.trim().toLowerCase() !== (op.email ?? '')) patch.email = email.trim()
     if (!Object.keys(patch).length) { onClose(); return }
     onSave(patch)
   }
@@ -404,6 +406,10 @@ function OperatorEditModal({ op, locations, busy, onClose, onSave }: { op: Opera
             <input className={input} type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={pin} onChange={(e) => setPin(pinDigits(e.target.value))} />
           </label>
         )}
+        <label className="block text-xs font-medium text-gray-600"><T>Correo (opcional)</T>
+          <input className={input} type="email" autoComplete="off" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <span className="mt-1 block font-normal text-gray-500"><T>Para enviarle el resumen de su meta. No se guarda en las cajas.</T></span>
+        </label>
         <fieldset className="space-y-1">
           <legend className="text-xs font-medium text-gray-600"><T>Sedes donde puede entrar</T></legend>
           {locations.map((l) => (

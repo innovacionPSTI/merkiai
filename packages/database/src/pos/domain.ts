@@ -881,6 +881,8 @@ export interface PosSettings {
   qrPayment: QrPaymentConfig
   /** HU-522 · cada venta debe tener un asesor elegido explícitamente. */
   requireSalesperson: boolean
+  /** HU-526 · resumen de metas por correo (lunes y cierre de mes) a asesores y supervisores de sede. */
+  goalsDigest: boolean
 }
 
 /** HU-505 · QR con el que el comercio recibe pagos (Bre-B, Nequi, Daviplata, enlace de pago…). */
@@ -915,6 +917,7 @@ export const DEFAULT_POS_SETTINGS: PosSettings = {
   scaleBarcode: DEFAULT_SCALE_BARCODE,
   qrPayment: DEFAULT_QR_PAYMENT,
   requireSalesperson: false,
+  goalsDigest: false,
 }
 
 /** Normaliza y acota la configuración (valores fuera de rango → límite). PURA. */
@@ -941,6 +944,7 @@ export function normalizePosSettings(input: Partial<PosSettings> | null | undefi
     scaleBarcode: normalizeScaleBarcode(i.scaleBarcode),
     qrPayment: normalizeQrPayment(i.qrPayment),
     requireSalesperson: i.requireSalesperson === true,
+    goalsDigest: i.goalsDigest === true,
   }
 }
 
@@ -1352,6 +1356,81 @@ export function posBrandPalette(hex: string | null | undefined): { primary: stri
   const vsDark = (lum + 0.05) / (0.0137 + 0.05)
   const dark = rgb.map((c) => Math.round(c * 0.85))
   return { primary: rgb.join(' '), dark: dark.join(' '), contrast: vsWhite >= vsDark ? '#fff' : '#111827' }
+}
+
+// ── HU-526 · resumen de metas por correo ────────────────────────────────────
+
+/** Día de la semana (0 = domingo) y día del mes en la zona de la tienda. PURA. */
+function localDay(date: Date, timeZone: string): { weekday: number; day: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', day: 'numeric' }).formatToParts(date)
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.find((p) => p.type === 'weekday')!.value)
+  return { weekday: wd, day: Number(parts.find((p) => p.type === 'day')!.value) }
+}
+
+/** Mes anterior de 'YYYY-MM'. PURA. */
+export function previousGoalPeriod(period: string): string {
+  const [y, m] = period.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)
+}
+
+/**
+ * ¿Toca enviar el resumen de metas? El barrido corre a diario:
+ *   - cierre de mes: la primera corrida del mes (días 1–7) envía el resultado FINAL del mes anterior;
+ *   - semanal: cada lunes envía el avance del mes en curso (máximo uno cada 6 días).
+ * Devuelve el mes a resumir o null. PURA.
+ */
+export function goalsDigestDue(enabled: boolean, lastSentAt: string | null, now: Date, timeZone = 'America/Bogota'): { period: string; final: boolean } | null {
+  if (!enabled) return null
+  const period = goalPeriodOf(now, timeZone)
+  const last = lastSentAt ? new Date(lastSentAt) : null
+  const valid = last && !Number.isNaN(last.getTime())
+  const { weekday, day } = localDay(now, timeZone)
+  if (day <= 7 && (!valid || goalPeriodOf(last!, timeZone) < period)) return { period: previousGoalPeriod(period), final: true }
+  if (weekday === 1 && (!valid || now.getTime() - last!.getTime() >= 6 * 86400_000)) return { period, final: false }
+  return null
+}
+
+const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const goalPeriodLabel = (period: string) => { const [y, m] = period.split('-').map(Number); return `${MONTHS[m - 1]} de ${y}` }
+
+const bar = (pct: number, ok: boolean) => `<div style="background:#f1f2f5;border-radius:6px;height:8px;width:100%"><div style="background:${ok ? '#16a34a' : '#4f46e5'};border-radius:6px;height:8px;width:${Math.max(0, Math.min(100, pct))}%"></div></div>`
+const shell = (store: string, body: string) => `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto;color:#1f2937">${body}<p style="color:#6b7280;font-size:12px;margin-top:24px">${escHtml(store)} · resumen automático de metas del punto de venta. Las cifras son ventas netas (sin propinas ni devoluciones).</p></div>`
+
+/** Correo de un asesor con su avance y lo que lleva ganado. PURA. */
+export function renderAdvisorGoalDigest(o: { storeName: string; period: string; final: boolean; row: Pick<PosGoalRow, 'operatorName' | 'target' | 'net' | 'tickets' | 'progressPct' | 'achieved' | 'earned' | 'bonus'>; money: (n: number) => string }): { subject: string; html: string } {
+  const r = o.row
+  const label = goalPeriodLabel(o.period)
+  const subject = o.final ? `Tu resultado de ${label}: ${r.progressPct}% de la meta` : `Tu avance de ${label}: ${r.progressPct}% de la meta`
+  const missing = Math.max(0, r.target - r.net)
+  const html = shell(o.storeName, `<p>Hola, <strong>${escHtml(r.operatorName)}</strong>.</p>
+    <p>${o.final ? `Así cerraste ${label}` : `Así vas en ${label}`}:</p>
+    <p style="font-size:20px;margin:8px 0"><strong>${o.money(r.net)}</strong> de ${o.money(r.target)} · ${r.progressPct}%${r.achieved ? ' · ¡meta cumplida!' : ''}</p>
+    ${bar(r.progressPct, r.achieved)}
+    <p>${r.tickets} venta(s)${!r.achieved && !o.final ? ` · te faltan <strong>${o.money(missing)}</strong>` : ''}.</p>
+    <p>${o.final ? 'Comisión del mes' : 'Comisión acumulada'}: <strong>${o.money(r.earned)}</strong>${r.bonus > 0 ? ` (incluye bono ${o.money(r.bonus)})` : ''}.</p>`)
+  return { subject, html }
+}
+
+/** Correo de un supervisor de sede: sus sedes y los asesores en su alcance. PURA. */
+export function renderSupervisorGoalDigest(o: { storeName: string; period: string; final: boolean; locations: Array<Pick<LocationGoalRow, 'locationName' | 'target' | 'net' | 'progressPct' | 'achieved'>>; advisors: Array<Pick<PosGoalRow, 'operatorName' | 'target' | 'net' | 'progressPct' | 'achieved' | 'earned'>>; money: (n: number) => string }): { subject: string; html: string } {
+  const label = goalPeriodLabel(o.period)
+  const subject = o.final ? `Cierre de metas de ${label}` : `Avance de metas de ${label}`
+  const td = 'style="padding:6px 8px;border-top:1px solid #e6e8eb"'
+  const locs = o.locations.map((l) => `<tr><td ${td}>${escHtml(l.locationName)}</td><td ${td} align="right">${o.money(l.net)}</td><td ${td} align="right">${l.target ? `${o.money(l.target)} · ${l.progressPct}%${l.achieved ? ' ✓' : ''}` : 'sin meta'}</td></tr>`).join('')
+  const advs = [...o.advisors].sort((a, b) => b.progressPct - a.progressPct).map((a) => `<tr><td ${td}>${escHtml(a.operatorName)}</td><td ${td} align="right">${o.money(a.net)}</td><td ${td} align="right">${a.target ? `${a.progressPct}%${a.achieved ? ' ✓' : ''}` : 'sin meta'}</td><td ${td} align="right">${o.money(a.earned)}</td></tr>`).join('')
+  const html = shell(o.storeName, `<p>${o.final ? `Resultado final de ${label}` : `Avance de ${label}`} en tus sedes.</p>
+    ${locs ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">Sede</th><th align="right">Ventas netas</th><th align="right">Meta</th></tr>${locs}</table>` : ''}
+    ${advs ? `<h3 style="font-size:15px;margin-top:20px">Asesores</h3><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">Asesor</th><th align="right">Ventas</th><th align="right">Avance</th><th align="right">A pagar</th></tr>${advs}</table>` : '<p>No hay asesores con meta en tus sedes.</p>'}`)
+  return { subject, html }
+}
+
+/** Valida el correo opcional de un asesor (vacío = quitarlo). PURA. */
+export function normalizeOperatorEmail(v: unknown): { ok: true; email: string | null } | { ok: false; error: string } {
+  const e = typeof v === 'string' ? v.trim().toLowerCase() : ''
+  if (!e) return { ok: true, email: null }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 200) return { ok: false, error: 'Correo inválido.' }
+  return { ok: true, email: e }
 }
 
 /** Valida un supervisor de sede del panel. PURA. */

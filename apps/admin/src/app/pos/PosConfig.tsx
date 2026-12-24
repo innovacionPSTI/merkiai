@@ -7,7 +7,7 @@ import { T, useTx } from '@merkiai/ui'
 interface Settings {
   maxDiscountPct: number; lockAfterMinutes: number; maxPinAttempts: number; customerRetentionMonths: number
   receiptHeader: string | null; receiptFooter: string; tipPercents: number[]; alertOfflineMinutes: number; alertSessionHours: number
-  blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean; requireSalesperson?: boolean
+  blindCount: boolean; closeRequiresSupervisor: boolean; approveNewDevices: boolean; requireSalesperson?: boolean; goalsDigest?: boolean
   /** HU-510 · etiquetas de báscula. */
   scaleBarcode?: { enabled: boolean; prefix: string; pluDigits: number; value: 'weight' | 'price'; weightDecimals: number }
   /** HU-505 · QR de pago. */
@@ -67,6 +67,8 @@ export default function PosConfig({ canEdit }: { canEdit: boolean }) {
         <div className="mt-3 space-y-2">
           <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={!!s.requireSalesperson} disabled={!canEdit} onChange={(e) => set('requireSalesperson', e.target.checked)} />
             <span><T>Exigir asesor en cada venta</T><span className="block text-xs text-gray-500"><T>La caja no cobra hasta elegir quién atendió (puede ser el mismo cajero). Úsalo si pagas comisiones. Las correcciones se hacen en el detalle del arqueo y quedan en Auditoría.</T></span></span></label>
+          <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={!!s.goalsDigest} disabled={!canEdit} onChange={(e) => set('goalsDigest', e.target.checked)} />
+            <span><T>Enviar resumen de metas por correo</T><span className="block text-xs text-gray-500"><T>Cada lunes el avance del mes y al iniciar el mes el cierre del anterior: a cada asesor con meta y correo (Cajeros → Editar) y a los supervisores de sede. Usa el correo de la tienda.</T></span></span></label>
         </div>
       </div>
       <ThumbnailsBackfill canEdit={canEdit} />

@@ -1,5 +1,5 @@
 /**
- * Barrido DIARIO de retención de datos (HU-185 AC-3) y de respaldos programados (HU-133). Los datos operativos viven
+ * Barrido DIARIO de retención de datos (HU-185 AC-3), de respaldos programados (HU-133) y del resumen de metas del POS (HU-526). Los datos operativos viven
  * en la BD de tienda → los purga el admin; la consola solo dispara y le pasa
  * los tenants dedicados (HU-438).
  *  - `GET`  → Vercel Cron (`vercel.json`), autenticado con `CRON_SECRET`.
@@ -33,8 +33,15 @@ async function run() {
       body: await internalTenantBody(dedicatedTenantIds),
       cache: 'no-store',
     }).then(async (x) => (x.ok ? x.json() : { status: x.status })).catch((e) => ({ error: String((e as Error)?.message ?? e) }))
+    // HU-526 · resumen de metas del POS por correo (cada tienda decide si le toca hoy).
+    const goalsDigest = await fetch(`${adminUrl.replace(/\/$/, '')}/api/internal/pos/goals-digest`, {
+      method: 'POST',
+      headers: internalHeaders(),
+      body: await internalTenantBody(dedicatedTenantIds),
+      cache: 'no-store',
+    }).then(async (x) => (x.ok ? x.json() : { status: x.status })).catch((e) => ({ error: String((e as Error)?.message ?? e) }))
     const retention = await r.json().catch(() => ({ status: r.status }))
-    return NextResponse.json({ ...retention, backups }, { status: r.ok ? 200 : 502 })
+    return NextResponse.json({ ...retention, backups, goalsDigest }, { status: r.ok ? 200 : 502 })
   } catch (err) {
     return NextResponse.json({ error: 'sweep_failed', detail: String((err as Error)?.message ?? err) }, { status: 502 })
   }
