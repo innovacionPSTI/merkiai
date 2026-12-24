@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from 'next'
+import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import './globals.css'
+
+// Misma tipografía del panel y la consola (Cormorant Garamond + DM Sans). next/font
+// la sirve desde el propio dominio: funciona sin conexión y respeta la CSP.
+const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-ahsing', display: 'swap' })
+const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-geeeki', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'Merkiai POS',
@@ -15,7 +21,7 @@ export const viewport: Viewport = { themeColor: '#0f172a', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" className={`${cormorant.variable} ${dmSans.variable}`}>
       <body>{children}</body>
     </html>
   )

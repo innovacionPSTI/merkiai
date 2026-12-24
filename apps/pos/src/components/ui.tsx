@@ -10,6 +10,7 @@ import type { DataKeys } from '@/lib/client/crypto'
 import { verifyPin } from '@/lib/client/crypto'
 import type { peripheralsFor } from '@/lib/client/peripherals'
 import { tx, getLocale } from '@/lib/client/i18n'
+import { Icon } from './icon'
 
 export interface PosCtx {
   engine: PosEngine
@@ -81,7 +82,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
-        <div className="row"><h2 style={{ margin: 0, flex: 1, fontSize: 20 }}>{title}</h2><button className="btn" onClick={onClose} aria-label={tx("Cerrar")}>✕</button></div>
+        <div className="modal-head"><h2>{title}</h2><button className="btn icon-btn" onClick={onClose} aria-label={tx("Cerrar")}><Icon name="close" /></button></div>
         {children}
       </div>
     </div>
@@ -111,9 +112,9 @@ export function PinPad({ onSubmit, disabled, length = 8 }: { onSubmit: (pin: str
       <div className="dots" aria-live="polite" aria-label={tx(`${pin.length} dígitos`)}>{'•'.repeat(pin.length) || ' '}</div>
       <div className="pinpad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} onClick={() => press(d)} disabled={disabled}>{d}</button>)}
-        <button onClick={() => setPin(pin.slice(0, -1))} disabled={disabled} aria-label={tx("Borrar")}>⌫</button>
+        <button onClick={() => setPin(pin.slice(0, -1))} disabled={disabled} aria-label={tx("Borrar")}><Icon name="chevron-left" size={26} /></button>
         <button onClick={() => press('0')} disabled={disabled}>0</button>
-        <button onClick={() => { if (pin.length >= 4) { onSubmit(pin); setPin('') } }} disabled={disabled || pin.length < 4} aria-label={tx("Entrar")}>✓</button>
+        <button onClick={() => { if (pin.length >= 4) { onSubmit(pin); setPin('') } }} disabled={disabled || pin.length < 4} aria-label={tx("Entrar")}><Icon name="check" size={26} /></button>
       </div>
     </div>
   )
@@ -143,7 +144,7 @@ export function SupervisorModal({ reason, operators, onDone }: { reason: string;
       <p className="muted" style={{ margin: 0 }}>{reason}</p>
       {!sups.length && <p className="error">{tx("No hay supervisores configurados para esta sede.")}</p>}
       {!who ? (
-        <div className="list">{sups.map((s) => <button key={s.id} className="btn big" onClick={() => setWho(s)}>{s.name}</button>)}</div>
+        <div className="operator-list">{sups.map((s) => <button key={s.id} className="operator" onClick={() => setWho(s)}><span className="avatar" aria-hidden="true">{initialsOf(s.name)}</span>{s.name}</button>)}</div>
       ) : (
         <>
           <p style={{ margin: 0 }}>{tx("Supervisor:")} <strong>{who.name}</strong>{sups.length > 1 && <button className="btn" style={{ marginLeft: 8 }} onClick={() => setWho(null)}>{tx("Cambiar")}</button>}</p>
@@ -152,5 +153,37 @@ export function SupervisorModal({ reason, operators, onDone }: { reason: string;
         </>
       )}
     </Modal>
+  )
+}
+
+/** Inicial de la marca de la tienda (logo tipográfico de la barra). */
+export const initialOf = (name: string | null | undefined) => (String(name ?? '').trim()[0] ?? 'M').toUpperCase()
+
+/** Iniciales de una persona (máx. 2) para el avatar. */
+export function initialsOf(name: string | null | undefined): string {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '·'
+}
+
+/**
+ * Pantallas de acceso (emparejar, PIN, estados de la caja) con la misma composición
+ * del inicio de sesión del panel: franja de marca oscura + tarjeta clara.
+ */
+export function AuthShell({ title, subtitle, storeName, children }: { title: string; subtitle?: string; storeName?: string | null; children: ReactNode }) {
+  return (
+    <div className="auth">
+      <aside className="auth-side">
+        <div>
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">{initialOf(storeName ?? 'Merkiai')}</span>
+            <span className="brand-name" style={{ color: '#fff' }}>{storeName || 'Merkiai'}</span>
+          </div>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        <p className="auth-foot">{tx('Merkiai · Punto de venta')}</p>
+      </aside>
+      <main className="auth-main"><div className="card col">{children}</div></main>
+    </div>
   )
 }

@@ -30,8 +30,8 @@ export default function Pickups() {
   }, [engine])
   useEffect(() => { void load() }, [load])
   return (
-    <div className="col" style={{ padding: 12, width: '100%', maxWidth: 900, margin: '0 auto' }}>
-      <h2 style={{ margin: 0 }}>{tx('Pedidos web para recoger')}</h2>
+    <div className="page col" style={{ maxWidth: 940, margin: '0 auto' }}>
+      <h2 className="h-section">{tx('Pedidos web para recoger')}</h2>
       <div className="row">
         <input className="input" style={{ flex: 1 }} type="search" placeholder={tx('Número de pedido o nombre del cliente')} aria-label={tx('Buscar pedido')} value={q}
           onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void load(q) }} />

@@ -61,7 +61,7 @@ export default function CashPanel() {
     return (
       <div className="center" style={{ minHeight: 'auto', width: '100%' }}>
         <div className="card narrow col">
-          <h2 style={{ margin: 0 }}>{tx("Abrir caja")}</h2>
+          <h2 className="h-section">{tx("Abrir caja")}</h2>
           <label className="field">{tx("Base de efectivo")}<input className="input" inputMode="decimal" placeholder={money(0)} value={float} onChange={(e) => setFloat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void open() }} /></label>
           <button className="btn primary big" onClick={() => void open()}>{tx("Abrir caja")}</button>
         </div>
@@ -72,8 +72,8 @@ export default function CashPanel() {
   const sum = sessionSummary(engine, decimals)
   const expected = expectedByMethod(sum, decimals)
   return (
-    <div className="scroll" style={{ padding: 14, width: '100%' }}>
-      <div className="col" style={{ width: 'min(720px, 100%)' }}>
+    <div className="page">
+      <div className="page-inner">
         <MyGoal />
         <div className="card col">
           <div className="row"><strong style={{ flex: 1 }}>{tx("Caja abierta")}</strong><span className="muted">{new Date(engine.session.openedAt).toLocaleString(getLocale())}</span></div>

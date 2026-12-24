@@ -16,6 +16,7 @@ import { PosEngine, type LocalSale } from '@/lib/client/engine'
 import { uuid } from '@/lib/client/crypto'
 import { listenKeyboardScanner } from '@/lib/client/peripherals'
 import { Modal, num, usePos, type PosCtx, type ExchangeDraft } from './ui'
+import { Icon } from './icon'
 import { CustomerPicker, CustomerHistoryPanel } from './Customers'
 import { CameraScan } from './CameraScan'
 import { LayawayModal } from './Receivables'
@@ -585,9 +586,9 @@ export function CatalogPicker({ onPick: emitRaw, footer, receiving = false, noTr
   return (
     <div className="catalog">
       <div className="row">
-        <input className="input" style={{ flex: 1 }} type="search" placeholder={tx("Buscar producto, referencia o código")} aria-label={tx("Buscar producto")} value={q} data-scanner="1"
-          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && groups.length === 1) { open(groups[0].variants.length > 1 && results.length === 1 ? results : groups[0].variants); setQ('') } }} />
-        {devices.scanner === 'camera' && <button className="btn" onClick={() => setCamera(true)} aria-label={tx("Escanear con cámara")}>📷</button>}
+        <div className="search"><Icon name="search" /><input className="input" type="search" placeholder={tx("Buscar producto, referencia o código")} aria-label={tx("Buscar producto")} value={q} data-scanner="1"
+          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && groups.length === 1) { open(groups[0].variants.length > 1 && results.length === 1 ? results : groups[0].variants); setQ('') } }} /></div>
+        {devices.scanner === 'camera' && <button className="btn icon-btn" style={{ width: 48, height: 48 }} onClick={() => setCamera(true)} aria-label={tx("Escanear con cámara")}><Icon name="camera" /></button>}
       </div>
       <div className="grid" role="list">
         {groups.map((g) => {
@@ -810,7 +811,7 @@ export default function Sell() {
   if (!engine.session) {
     return (
       <div className="center" style={{ minHeight: 'auto', width: '100%' }}>
-        <div className="card narrow col"><h2 style={{ margin: 0 }}>{tx("Caja cerrada")}</h2><p className="muted">{tx("Abre la caja con la base de efectivo para empezar a vender.")}</p><button className="btn primary big" onClick={() => goTo('cash')}>{tx("Abrir caja")}</button></div>
+        <div className="card narrow col"><h2 className="h-section">{tx("Caja cerrada")}</h2><p className="muted">{tx("Abre la caja con la base de efectivo para empezar a vender.")}</p><button className="btn primary big" onClick={() => goTo('cash')}>{tx("Abrir caja")}</button></div>
       </div>
     )
   }
@@ -821,29 +822,32 @@ export default function Sell() {
       <CatalogPicker onPick={(i, m, w, t) => setLines((l) => addToCart(l, i, m, w, t))}
         footer={<div className="cart-bar"><button className="btn primary" onClick={() => setMobileCart(true)} disabled={!lines.length}>{tx('Ver carrito ({n}) · {t}', { n: itemCount, t: money(settle ? settle.due : totals.total) })}</button></div>} />
       <aside className="cart" aria-label={tx('Carrito')}>
-        <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Seguir vendiendo')}</button></div>
+        <div className="cart-back" style={{ padding: '10px 14px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}><Icon name="chevron-left" />{tx('Seguir vendiendo')}</button></div>
+        <div className="cart-head">
+          <h2>{tx('Venta actual')} <span className="count" aria-label={tx('{n} artículos', { n: itemCount })}>{itemCount}</span></h2>
+          <button className="btn danger" disabled={!lines.length} onClick={clear}><Icon name="trash" size={18} />{tx("Vaciar")}</button>
+        </div>
         {exchange && (
-          <div className="row" style={{ padding: 10, background: 'var(--card)', borderBottom: '1px solid var(--line)' }} role="status">
-            <span style={{ flex: 1 }}>{tx("🔁 Cambio del tiquete")} <strong>{exchange.originalTicket}</strong>: {tx('devuelve {d}', { d: exchange.lines.map((l) => `${l.qty} × ${l.name}`).join(', ') })} · {tx('crédito')} <strong>{money(exchange.credit)}</strong></span>
+          <div className="row notice" role="status">
+            <Icon name="refresh" /><span style={{ flex: 1 }}>{tx("Cambio del tiquete")} <strong>{exchange.originalTicket}</strong>: {tx('devuelve {d}', { d: exchange.lines.map((l) => `${l.qty} × ${l.name}`).join(', ') })} · {tx('crédito')} <strong>{money(exchange.credit)}</strong></span>
             <button className="btn" onClick={() => setExchange(null)}>{tx("Cancelar cambio")}</button>
           </div>
         )}
-        <div className="row" style={{ padding: 10 }}>
-          <button className="btn" style={{ flex: 1, textAlign: 'left' }} onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name ?? customer.documentNumber}` : tx('👤 Cliente (opcional)')}</button>
-          {customer && <button className="btn" aria-label={tx("Historial del cliente")} title={tx("Historial del cliente")} onClick={() => setHistory(true)}>🕘</button>}
+        <div className="row" style={{ padding: '10px 14px' }}>
+          <button className="btn" style={{ flex: 1, justifyContent: 'flex-start' }} onClick={() => setPicking(true)}><Icon name="customer" />{customer ? (customer.name ?? customer.documentNumber) : tx('Cliente (opcional)')}</button>
+          {customer && <button className="btn icon-btn" aria-label={tx("Historial del cliente")} title={tx("Historial del cliente")} onClick={() => setHistory(true)}><Icon name="clock" /></button>}
           {customer && <button className="btn" aria-label={tx("Quitar cliente")} onClick={() => setCustomer(null)}>✕</button>}
-          <button className="btn danger" disabled={!lines.length} onClick={clear}>{tx("Vaciar")}</button>
         </div>
         <SalespersonSelect />
         <CartLines lines={lines} onChange={setLines} />
         {aisle && (
-          <div className="row" role="status" style={{ padding: 10, background: 'var(--card)', borderTop: '1px solid var(--line)' }}>
-            <span style={{ flex: 1 }}>{tx('📦 Pedido a otra sede: despacha {s} · {m}', { s: aisle.sourceName, m: aisle.method === 'pickup' ? tx('retiro en esta tienda') : tx('envío a domicilio') })}</span>
+          <div className="row notice" role="status">
+            <Icon name="truck" /><span style={{ flex: 1 }}>{tx('Pedido a otra sede: despacha {s} · {m}', { s: aisle.sourceName, m: aisle.method === 'pickup' ? tx('retiro en esta tienda') : tx('envío a domicilio') })}</span>
             <button className="btn" onClick={() => setAisle(null)}>{tx('Quitar')}</button>
           </div>
         )}
         {!aisle && !exchange && lines.some((l) => l.stock !== null && l.qty > Math.max(0, l.stock)) && (
-          <button className="btn block" style={{ margin: '0 10px' }} onClick={() => (customer ? setAisleOpen(true) : (ctx.notify(tx('Elige el cliente para pedir a otra sede.'), 'error'), setPicking(true)))}>{tx('📦 Pedir a otra sede')}</button>
+          <button className="btn" style={{ margin: '0 14px 10px' }} onClick={() => (customer ? setAisleOpen(true) : (ctx.notify(tx('Elige el cliente para pedir a otra sede.'), 'error'), setPicking(true)))}><Icon name="truck" />{tx('Pedir a otra sede')}</button>
         )}
         <div className="totals">
           <div className="line"><span>{tx("Subtotal")}</span><span>{money(totals.subtotal)}</span></div>
@@ -851,7 +855,7 @@ export default function Sell() {
             <input className="input" style={{ flex: 1 }} placeholder={tx("Descuento (monto o %)")} aria-label={tx("Descuento")} value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') applyDiscount() }} />
             <button className="btn" onClick={applyDiscount} disabled={!lines.length}>{tx("Aplicar")}</button>
           </div>
-          {benefits.promotions.map((p) => <div key={p.promotionId} className="line success"><span>🏷 {p.name}</span><span>−{money(p.amount)}</span></div>)}
+          {benefits.promotions.map((p) => <div key={p.promotionId} className="line success"><span>{p.name}</span><span>−{money(p.amount)}</span></div>)}
           {!exchange && <CouponRow coupon={coupon} applied={benefits.coupon?.amount ?? 0} belowMin={benefits.couponBelowMin} subtotal={totals.subtotal} onChange={setCoupon} />}
           {manual > 0 && <div className="line"><span>{tx("Descuento")}</span><span>−{money(manual)}</span></div>}
           {settle && <div className="line"><span>{tx("Crédito por cambio")}</span><span>−{money(settle.applied)}</span></div>}

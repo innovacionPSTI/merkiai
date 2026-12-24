@@ -1084,3 +1084,19 @@ reconciliación con E18. Las claves de feature son **nombres abstractos de
 capacidad**; su alta en el catálogo de entitlements se define al priorizar. Sin
 marcas ni clientes: cualquier caso de uso es una **instancia de datos** sobre estas
 primitivas.*
+
+---
+
+### HU-521 — Línea gráfica de la caja alineada con el panel y la consola · E25 (toca ADR-003)
+
+> Como comercio, quiero que la caja se vea como el resto de Merkiai (panel y consola), ordenada y profesional, sin perder lo que necesita un punto de venta: botones grandes, alto contraste y rapidez.
+
+**Estado:** ✅ Hecho (v376)
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Misma marca | ✅ Tokens idénticos al panel (`--brand-*`, `--ui-*`): superficies claras, barra oscura slate-900, acento índigo, Cormorant Garamond + DM Sans (`next/font`, funciona sin conexión), radios 10/16 y sombras suaves |
+| AC-2 | Navegación ordenada | ✅ Barra superior con marca de la tienda, sede/caja, estados en chips, cajero con avatar y bloqueo; secciones con iconos (columna lateral en pantallas ≥ 1180 px, pestañas en tablet/teléfono) |
+| AC-3 | Vender | ✅ Buscador con icono, tarjetas de producto con sombra y foco, carrito con encabezado «Venta actual» + contador, cantidades en control segmentado, total destacado y avisos (cambio, pedido a otra sede) en franja informativa |
+| AC-4 | Acceso | ✅ Emparejar, PIN, caja pendiente y revocada con la composición del inicio de sesión del panel (franja de marca + tarjeta); cajeros como tarjetas con iniciales |
+| AC-5 | Consistencia | ✅ Iconos de trazo de `@merkiai/ui` (copia local `components/icon.tsx`) en lugar de emojis; modales con encabezado y cierre uniformes; notificaciones (toast) de marca; páginas con ancho y márgenes comunes (`.page`); KDS y pantalla del cliente con la misma marca |

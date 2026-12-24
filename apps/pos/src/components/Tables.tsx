@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { computeSaleTotals, computePosBenefits, type PosCustomer } from '@merkiai/database/pos'
 import type { Tab } from '@/lib/client/engine'
 import { usePos } from './ui'
+import { Icon } from './icon'
 import { CatalogPicker, CartLines, PayModal, ReceiptModal, addToCart, finalizeSale, type CartLine, type Printable } from './Sell'
 import { CustomerPicker } from './Customers'
 import { tx } from '@/lib/client/i18n'
@@ -53,7 +54,7 @@ export default function Tables() {
 
   if (!tab) {
     return (
-      <div className="scroll" style={{ padding: 14, width: '100%' }}>
+      <div className="page">
         <div className="table-grid">
           {tables.map((t) => {
             const busy = tabs[t.label]
@@ -81,7 +82,7 @@ export default function Tables() {
   return (
     <div className={`sell${mobileCart ? ' cart-open' : ''}`}>
       <div className="catalog">
-        <div className="row"><button className="btn" onClick={() => { setOpen(null); setAdding(false) }}>{tx("← Mesas")}</button><h2 style={{ margin: 0 }}>{tx('Mesa {l}', { l: tab.tableLabel })}</h2></div>
+        <div className="row"><button className="btn" onClick={() => { setOpen(null); setAdding(false) }}><Icon name="chevron-left" />{tx("Mesas")}</button><h2 className="h-section">{tx('Mesa {l}', { l: tab.tableLabel })}</h2></div>
         {adding ? (
           <>
             <button className="btn" onClick={() => setAdding(false)}>{tx("Listo")}</button>
@@ -89,18 +90,18 @@ export default function Tables() {
           </>
         ) : (
           <div className="col">
-            <button className="btn big" onClick={() => setAdding(true)}>{tx("+ Agregar productos")}</button>
+            <button className="btn big" onClick={() => setAdding(true)}><Icon name="plus" />{tx("Agregar productos")}</button>
             <button className="btn big" disabled={!unsent} onClick={() => void sendToKitchen(tab)}>{tx('Enviar a cocina')}{unsent ? ' ' + tx('(nuevos)') : ''}</button>
-            <button className="btn" onClick={() => setPicking(true)}>{customer ? `👤 ${customer.name}` : tx('👤 Cliente (opcional)')}</button>
+            <button className="btn" onClick={() => setPicking(true)}><Icon name="customer" />{customer ? customer.name : tx('Cliente (opcional)')}</button>
           </div>
         )}
         <div className="cart-bar"><button className="btn primary" onClick={() => setMobileCart(true)}>{tx('Ver cuenta ({n}) · {t}', { n: itemCount, t: money(totals.total) })}</button></div>
       </div>
       <aside className="cart" aria-label={tx('Cuenta')}>
-        <div className="cart-back" style={{ padding: '10px 10px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}>{tx('← Volver a la mesa')}</button></div>
+        <div className="cart-back" style={{ padding: '10px 14px 0' }}><button className="btn block" onClick={() => setMobileCart(false)}><Icon name="chevron-left" />{tx('Volver a la mesa')}</button></div>
         <CartLines lines={cart} onChange={(l) => void save(tab.tableLabel, { ...tab, lines: fromCart(l) })} />
         <div className="totals">
-          {benefits.promotions.map((p) => <div key={p.promotionId} className="line success"><span>🏷 {p.name}</span><span>−{money(p.amount)}</span></div>)}
+          {benefits.promotions.map((p) => <div key={p.promotionId} className="line success"><span>{p.name}</span><span>−{money(p.amount)}</span></div>)}
           <div className="line grand"><span>{tx("Cuenta")}</span><span>{money(totals.total)}</span></div>
           <button className="btn primary big block" disabled={!cart.length} onClick={() => (engine.session ? setPaying(true) : goTo('cash'))}>{engine.session ? tx('Cobrar') : tx('Abre la caja para cobrar')}</button>
         </div>

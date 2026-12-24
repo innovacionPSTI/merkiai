@@ -90,8 +90,8 @@ export default function Customers() {
     if (!c.id.startsWith('local:')) { await engine.enqueue('customer_lookup', { customerId: c.id, operatorId: operator.id }); sync() }
   }
   return (
-    <div className="scroll" style={{ padding: 14, width: '100%' }}>
-      <div className="col narrow" style={{ width: 'min(720px, 100%)' }}>
+    <div className="page">
+      <div className="page-inner">
         <div className="row">
           <input className="input" style={{ flex: 1 }} type="search" autoComplete="off" placeholder={tx("Documento, teléfono o nombre")} aria-label={tx("Buscar cliente")} value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn primary" onClick={() => setCreating(true)}>{tx("Nuevo")}</button>
