@@ -3058,6 +3058,12 @@ const adminEn: Record<string, string> = {
   "Correo del usuario": "User email",
   "Sedes": "Locations",
   "Guardar supervisor": "Save supervisor",
+  "Para enviarle el resumen de su meta. No se guarda en las cajas.": "To send them their goal summary. It is not stored on the registers.",
+  "Enviar resumen de metas por correo": "Email goal summary",
+  "Cada lunes el avance del mes y al iniciar el mes el cierre del anterior: a cada asesor con meta y correo (Cajeros → Editar) y a los supervisores de sede. Usa el correo de la tienda.": "Every Monday the month-to-date progress and, at the start of each month, the previous month's results: to each sales associate with a goal and an email (Cashiers → Edit) and to location supervisors. Uses the store email.",
+  "Resumen enviado: {a} asesor(es) y {s} supervisor(es)": "Summary sent: {a} associate(s) and {s} supervisor(s)",
+  "No se pudo enviar el resumen.": "Could not send the summary.",
+  "Enviar resumen por correo": "Email summary",
 }
 
 export default adminEn

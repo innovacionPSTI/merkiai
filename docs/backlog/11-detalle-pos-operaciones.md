@@ -1151,3 +1151,17 @@ primitivas.*
 | AC-1 | Color | ✅ La réplica de la caja recibe el acento del panel (Configuración → Apariencia) y lo aplica a botones, pestañas y resaltados |
 | AC-2 | Legibilidad | ✅ El texto sobre el acento pasa a oscuro cuando el color es claro (contraste WCAG); un color inválido deja el índigo por defecto |
 
+### HU-526 — Resumen de metas por correo · E25
+
+> Como dueño, quiero que cada asesor reciba su avance y cada supervisor de sede el de sus sedes, sin tener que entrar al panel.
+
+**Estado:** ✅ Hecho (v379) · migración `e17/132_pos_goals_digest`
+
+| # | Escenario | Resultado esperado |
+|---|-----------|-------------------|
+| AC-1 | Activar | ✅ Punto de venta → Configuración → «Enviar resumen de metas por correo» (apagado por defecto) |
+| AC-2 | Correo del asesor | ✅ Cajeros → Editar → «Correo (opcional)». Solo lo ve quien administra y no viaja a las cajas |
+| AC-3 | Cuándo | ✅ Barrido diario de la consola: cada lunes el avance del mes; la primera corrida del mes, el cierre del anterior. Se marca la fecha para no repetir; si la tienda no tiene correo configurado, no marca y reintenta |
+| AC-4 | Contenido | ✅ Asesor: ventas netas vs. meta, %, lo que falta y comisión (con bono). Supervisor de sede (HU-524): sus sedes y los asesores en su alcance, ordenados por avance |
+| AC-5 | Enviar ahora | ✅ Metas y comisiones → «Enviar resumen por correo» para el mes elegido (solo Admin; auditado; no cambia la fecha del envío automático) |
+

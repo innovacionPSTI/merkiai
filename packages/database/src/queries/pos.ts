@@ -1696,13 +1696,13 @@ export async function getPosSettings(db: Db, tenantId: string): Promise<PosSetti
  * 122; HU-505 QR de pago, migración 125). Cada una se lee aparte para que la
  * falta de una migración no apague la otra.
  */
-async function getExtraSettings(db: Db, tenantId: string): Promise<{ scaleBarcode: ScaleBarcodeConfig; qrPayment: QrPaymentConfig; requireSalesperson: boolean }> {
+async function getExtraSettings(db: Db, tenantId: string): Promise<{ scaleBarcode: ScaleBarcodeConfig; qrPayment: QrPaymentConfig; requireSalesperson: boolean; goalsDigest: boolean }> {
   const col = async <T,>(name: string): Promise<T | null> => {
     const { data, error } = await t(db).from('pos_settings').select(name).eq('tenant_id', tenantId).maybeSingle()
     return error ? null : (((data as Record<string, unknown> | null)?.[name] as T | undefined) ?? null)
   }
-  const [scale, qr, reqSp] = await Promise.all([col<Partial<ScaleBarcodeConfig>>('scale_barcode'), col<Partial<QrPaymentConfig>>('qr_payment'), col<boolean>('require_salesperson')])
-  return { scaleBarcode: normalizeScaleBarcode(scale), qrPayment: normalizeQrPayment(qr), requireSalesperson: reqSp === true }
+  const [scale, qr, reqSp, digest] = await Promise.all([col<Partial<ScaleBarcodeConfig>>('scale_barcode'), col<Partial<QrPaymentConfig>>('qr_payment'), col<boolean>('require_salesperson'), col<boolean>('goals_digest')])
+  return { scaleBarcode: normalizeScaleBarcode(scale), qrPayment: normalizeQrPayment(qr), requireSalesperson: reqSp === true, goalsDigest: digest === true }
 }
 
 export async function savePosSettings(db: Db, tenantId: string, input: Partial<PosSettings>): Promise<PosSettings> {
@@ -1725,6 +1725,10 @@ export async function savePosSettings(db: Db, tenantId: string, input: Partial<P
   if (input.requireSalesperson !== undefined) {
     const { error: e4 } = await t(db).from('pos_settings').update({ require_salesperson: s.requireSalesperson }).eq('tenant_id', tenantId)
     if (e4 && s.requireSalesperson) throw new Error('Para exigir asesor aplica la migración e17/130_pos_salesperson_goals.')
+  }
+  if (input.goalsDigest !== undefined) {
+    const { error: e5 } = await t(db).from('pos_settings').update({ goals_digest: s.goalsDigest }).eq('tenant_id', tenantId)
+    if (e5 && s.goalsDigest) throw new Error('Para el resumen de metas por correo aplica la migración e17/132_pos_goals_digest.')
   }
   return s
 }
@@ -2017,3 +2021,37 @@ export async function canManageOperatorGoal(db: Db, tenantId: string, operatorId
   const op = (await listPosOperators(db, tenantId)).find((o) => o.id === operatorId)
   return !!op && operatorInScope(op.location_ids, scope)
 }
+
+// ── HU-526 · resumen de metas por correo ────────────────────────────────────
+
+/** Correos opcionales de los asesores (vacío si falta la migración 132). Nunca viajan a la caja. */
+export async function listOperatorEmails(db: Db, tenantId: string): Promise<Map<number, string>> {
+  const { data, error } = await t(db).from('pos_operators').select('id, email').eq('tenant_id', tenantId).not('email', 'is', null)
+  if (error) return new Map()
+  return new Map(((data ?? []) as Array<{ id: number; email: string | null }>).filter((r) => r.email).map((r) => [Number(r.id), r.email!]))
+}
+
+export async function setOperatorEmail(db: Db, tenantId: string, id: number, email: string | null): Promise<void> {
+  const { error } = await t(db).from('pos_operators').update({ email, updated_at: new Date().toISOString() }).eq('tenant_id', tenantId).eq('id', id)
+  if (error) throw new Error(/email/.test(error.message) ? 'Para guardar el correo del asesor aplica la migración e17/132_pos_goals_digest.' : 'No se pudo guardar el correo.')
+}
+
+/** Estado del resumen de una tienda (apagado si falta la migración). */
+export async function getGoalsDigestState(db: Db, tenantId: string): Promise<{ enabled: boolean; sentAt: string | null }> {
+  const { data, error } = await t(db).from('pos_settings').select('goals_digest, goals_digest_sent_at').eq('tenant_id', tenantId).maybeSingle()
+  if (error || !data) return { enabled: false, sentAt: null }
+  const r = data as { goals_digest: boolean | null; goals_digest_sent_at: string | null }
+  return { enabled: r.goals_digest === true, sentAt: r.goals_digest_sent_at }
+}
+
+export async function markGoalsDigestSent(db: Db, tenantId: string, at: Date = new Date()): Promise<void> {
+  await t(db).from('pos_settings').update({ goals_digest_sent_at: at.toISOString() }).eq('tenant_id', tenantId)
+}
+
+/** Tiendas de la BD compartida con el resumen activo (lectura cross-tenant solo de `tenant_id`). */
+export async function listTenantsWithGoalsDigest(db: Db): Promise<string[]> {
+  const { data, error } = await t(db).from('pos_settings').select('tenant_id').eq('goals_digest', true)
+  if (error) return []
+  return ((data ?? []) as Array<{ tenant_id: string }>).map((r) => r.tenant_id)
+}
+
