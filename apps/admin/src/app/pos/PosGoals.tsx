@@ -4,17 +4,23 @@ import { useCallback, useEffect, useState } from 'react'
 import { T, useTx } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import LocationGoals from './LocationGoals'
+import PanelSupervisors from './PanelSupervisors'
 
 interface Row {
   id?: number; operatorId: number; operatorName: string; period: string; target: number; commissionPct: number; bonusPct: number
   net: number; tickets: number; progressPct: number; achieved: boolean; commission: number; bonus: number; earned: number; hasGoal: boolean
+  editable?: boolean
 }
 
 const input = 'w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm'
 const thisMonth = () => new Date().toISOString().slice(0, 7)
 const prevMonth = (p: string) => { const [y, m] = p.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7) }
 
-export default function PosGoals({ canEdit }: { canEdit: boolean }) {
+/**
+ * `canEdit` = Admin (todas las sedes, copia de mes, supervisores). Un supervisor de
+ * sede (HU-524) llega con `canEdit=false` y edita solo las filas que la API marca `editable`.
+ */
+export default function PosGoals({ canEdit, locations = [] }: { canEdit: boolean; locations?: Array<{ id: number; name: string }> }) {
   const tx = useTx()
   const [period, setPeriod] = useState(thisMonth())
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -54,6 +60,7 @@ export default function PosGoals({ canEdit }: { canEdit: boolean }) {
   }
   const set = (id: number, k: 'target' | 'commissionPct' | 'bonusPct', v: string) => setEdit({ ...edit, [id]: { ...edit[id], [k]: v } })
   const totals = (rows ?? []).reduce((a, r) => ({ net: a.net + r.net, earned: a.earned + r.earned }), { net: 0, earned: 0 })
+  const can = (r: Row) => canEdit || r.editable === true
 
   return (
     <section className="space-y-4">
@@ -63,6 +70,7 @@ export default function PosGoals({ canEdit }: { canEdit: boolean }) {
         <a className="rounded-lg border border-gray-300 px-3 py-2 text-sm" href={`/api/admin/pos/goals?period=${period}&format=csv`}><T>Exportar CSV</T></a>
         <p className="text-xs text-gray-500"><T>Ventas netas = ventas de la caja atribuidas al asesor, sin propinas ni devoluciones. La comisión es un % de esas ventas; el bono es un % adicional si cumple la meta.</T></p>
       </div>
+      {canEdit && <PanelSupervisors locations={locations} />}
       <LocationGoals period={period} canEdit={canEdit} />
       <h3 className="font-semibold text-gray-800"><T>Metas por asesor</T></h3>
       {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
@@ -78,9 +86,9 @@ export default function PosGoals({ canEdit }: { canEdit: boolean }) {
               {rows.map((r) => (
                 <tr key={r.operatorId} className="border-t border-gray-100">
                   <td className="p-3 font-medium">{r.operatorName}<span className="block text-xs font-normal text-gray-500">{tx('{n} tiquete(s)', { n: r.tickets })}</span></td>
-                  <td className="p-3"><input className={input} inputMode="decimal" aria-label={tx('Meta de {n}', { n: r.operatorName })} disabled={!canEdit} value={edit[r.operatorId]?.target ?? ''} onChange={(e) => set(r.operatorId, 'target', e.target.value)} /></td>
-                  <td className="p-3"><input className={input} inputMode="decimal" aria-label={tx('Comisión de {n}', { n: r.operatorName })} disabled={!canEdit} value={edit[r.operatorId]?.commissionPct ?? ''} onChange={(e) => set(r.operatorId, 'commissionPct', e.target.value)} /></td>
-                  <td className="p-3"><input className={input} inputMode="decimal" aria-label={tx('Bono de {n}', { n: r.operatorName })} disabled={!canEdit} value={edit[r.operatorId]?.bonusPct ?? ''} onChange={(e) => set(r.operatorId, 'bonusPct', e.target.value)} /></td>
+                  <td className="p-3"><input className={input} inputMode="decimal" aria-label={tx('Meta de {n}', { n: r.operatorName })} disabled={!can(r)} value={edit[r.operatorId]?.target ?? ''} onChange={(e) => set(r.operatorId, 'target', e.target.value)} /></td>
+                  <td className="p-3"><input className={input} inputMode="decimal" aria-label={tx('Comisión de {n}', { n: r.operatorName })} disabled={!can(r)} value={edit[r.operatorId]?.commissionPct ?? ''} onChange={(e) => set(r.operatorId, 'commissionPct', e.target.value)} /></td>
+                  <td className="p-3"><input className={input} inputMode="decimal" aria-label={tx('Bono de {n}', { n: r.operatorName })} disabled={!can(r)} value={edit[r.operatorId]?.bonusPct ?? ''} onChange={(e) => set(r.operatorId, 'bonusPct', e.target.value)} /></td>
                   <td className="p-3 text-right">{formatMoney(r.net)}</td>
                   <td className="p-3 min-w-[140px]">
                     {r.target > 0 ? (
@@ -94,8 +102,8 @@ export default function PosGoals({ canEdit }: { canEdit: boolean }) {
                   </td>
                   <td className="p-3 text-right">{formatMoney(r.earned)}{r.bonus > 0 && <span className="block text-xs text-gray-500">{tx('incluye bono {b}', { b: formatMoney(r.bonus) })}</span>}</td>
                   <td className="p-3 whitespace-nowrap">
-                    {canEdit && <button type="button" disabled={busy} onClick={() => void save(r.operatorId)} className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs text-white disabled:opacity-50"><T>Guardar</T></button>}
-                    {canEdit && r.id && <button type="button" disabled={busy} onClick={() => void remove(r.id!)} className="ml-2 text-xs text-red-600"><T>Quitar</T></button>}
+                    {can(r) && <button type="button" disabled={busy} onClick={() => void save(r.operatorId)} className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs text-white disabled:opacity-50"><T>Guardar</T></button>}
+                    {can(r) && r.id && <button type="button" disabled={busy} onClick={() => void remove(r.id!)} className="ml-2 text-xs text-red-600"><T>Quitar</T></button>}
                   </td>
                 </tr>
               ))}

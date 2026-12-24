@@ -1,4 +1,4 @@
-import { buildLocationGoals, validateLocationGoal, normalizePosSettings, receiptLines, posAlerts, computeSaleTotals } from '../domain'
+import { posBrandPalette, operatorInScope, locationInScope, validatePanelSupervisor, buildLocationGoals, validateLocationGoal, normalizePosSettings, receiptLines, posAlerts, computeSaleTotals } from '../domain'
 import { salespersonEditable } from '../../queries/pos'
 
 describe('HU-522 · asesor', () => {
@@ -52,5 +52,37 @@ describe('HU-523 · metas por sede', () => {
     expect(validateLocationGoal({ locationId: 0, period: '2026-12', target: 1 })).toMatchObject({ ok: false })
     expect(validateLocationGoal({ locationId: 1, period: '2026-13', target: 1 })).toMatchObject({ ok: false })
     expect(validateLocationGoal({ locationId: 1, period: '2026-12', target: 0 })).toMatchObject({ ok: false })
+  })
+})
+
+describe('HU-524 · alcance del supervisor de sede', () => {
+  it('un asesor está en el alcance si todas sus sedes lo están', () => {
+    expect(operatorInScope([1], null)).toBe(true)
+    expect(operatorInScope([1], [1, 2])).toBe(true)
+    expect(operatorInScope([1, 3], [1, 2])).toBe(false)
+    expect(operatorInScope(null, [1])).toBe(false) // asesor de todas las sedes: solo el Admin
+    expect(operatorInScope([], [1])).toBe(false)
+  })
+  it('sede en el alcance', () => {
+    expect(locationInScope(5, null)).toBe(true)
+    expect(locationInScope(5, [5])).toBe(true)
+    expect(locationInScope(6, [5])).toBe(false)
+    expect(locationInScope(null, [5])).toBe(false)
+  })
+  it('valida el supervisor', () => {
+    expect(validatePanelSupervisor({ email: 'X@Y.co', locationIds: [2, '2', 3] })).toEqual({ ok: true, value: { email: 'x@y.co', locationIds: [2, 3] } })
+    expect(validatePanelSupervisor({ email: 'x@y.co', locationIds: [] }).ok).toBe(false)
+    expect(validatePanelSupervisor({ email: 'malo', locationIds: [1] }).ok).toBe(false)
+  })
+})
+
+describe('HU-525 · color de la tienda en la caja', () => {
+  it('convierte el acento a la paleta de la caja con texto legible', () => {
+    expect(posBrandPalette('#4F46E5')).toEqual({ primary: '79 70 229', dark: '67 60 195', contrast: '#fff' })
+    expect(posBrandPalette('facc15')?.contrast).toBe('#111827') // amarillo: texto oscuro
+    expect(posBrandPalette('#000000')?.contrast).toBe('#fff')
+  })
+  it('ignora valores inválidos (queda el color por defecto)', () => {
+    for (const v of [null, undefined, '', 'red', '#fff', '#12345g', 'url(x)']) expect(posBrandPalette(v)).toBeNull()
   })
 })

@@ -5,7 +5,7 @@
  * réplica local y la cola; la red solo sincroniza.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { canLogIn, isPairingCode, normalizePairingCode, type PosOperator } from '@merkiai/database/pos'
+import { canLogIn, isPairingCode, normalizePairingCode, posBrandPalette, type PosOperator } from '@merkiai/database/pos'
 import { PosEngine, APP_VERSION } from '@/lib/client/engine'
 import { startPwa, usePwa, applyUpdate } from '@/lib/client/pwa'
 import { kv } from '@/lib/client/kv'
@@ -111,6 +111,17 @@ export default function PosApp() {
   }, [phase, engine, lock])
 
   const supervisor = useCallback((reason: string) => new Promise<PosOperator | null>((resolve) => setSup({ reason, resolve })), [])
+
+  // HU-525 · color de la tienda: el acento del panel reemplaza el índigo por defecto.
+  const accent = engine.replica?.config.accentColor ?? null
+  useEffect(() => {
+    const root = document.documentElement.style
+    const p = posBrandPalette(accent)
+    if (!p) { ['--brand-primary', '--brand-dark', '--ui-primary-contrast'].forEach((k) => root.removeProperty(k)); return }
+    root.setProperty('--brand-primary', p.primary)
+    root.setProperty('--brand-dark', p.dark)
+    root.setProperty('--ui-primary-contrast', p.contrast)
+  }, [accent])
 
   if (phase === 'loading') return <div className="center"><div className="col" style={{ alignItems: 'center' }}><span className="brand-mark" aria-hidden="true">M</span><p className="muted">{tx("Cargando caja…")}</p></div></div>
   if (phase === 'pair') return <PairScreen engine={engine} onPaired={() => { decide(); sync() }} />

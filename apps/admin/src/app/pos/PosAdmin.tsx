@@ -29,7 +29,7 @@ const pinDigits = (v: string) => v.replace(/\D/g, '').slice(0, 8)
 
 const METHOD: Record<string, string> = { cash: 'Efectivo', card_terminal: 'Datáfono', transfer: 'Transferencia', other: 'Otro', exchange_credit: 'Crédito por cambio', credit: 'A crédito', gift_card: 'Tarjeta de regalo', store_credit: 'Saldo a favor' }
 
-export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl: string }) {
+export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { canEdit: boolean; posUrl: string; canEditGoals?: boolean }) {
   const tx = useTx()
   const [tab, setTab] = useState<Tab>('tablero')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -291,12 +291,12 @@ export default function PosAdmin({ canEdit, posUrl }: { canEdit: boolean; posUrl
         </section>
       )}
 
-      {detail !== null && <SessionDetail id={detail} methods={METHOD} onClose={() => setDetail(null)} />}
+      {detail !== null && <SessionDetail id={detail} methods={METHOD} canFixSalesperson={canEditGoals} onClose={() => setDetail(null)} />}
       {editOp && <OperatorEditModal op={editOp} locations={locations} busy={busy} onClose={() => setEditOp(null)} onSave={async (patch) => { if (await call(`/api/admin/pos/operators/${editOp.id}`, 'PATCH', patch, tx('Cajero actualizado.'))) setEditOp(null) }} />}
       {pinFor && <PinResetModal name={pinFor.name} busy={busy} onClose={() => setPinFor(null)} onSave={async (pin) => { if (await call(`/api/admin/pos/operators/${pinFor.id}`, 'PATCH', { pin }, tx('PIN restablecido.'))) setPinFor(null) }} />}
       {tab === 'reportes' && <PosReport methods={METHOD} />}
       {tab === 'config' && <PosConfig canEdit={canEdit} />}
-      {tab === 'metas' && <PosGoals canEdit={canEdit} />}
+      {tab === 'metas' && <PosGoals canEdit={canEdit} locations={locations} />}
       {tab === 'trazabilidad' && <PosTrace />}
       {tab === 'etiquetas' && <PosLabels />}
 

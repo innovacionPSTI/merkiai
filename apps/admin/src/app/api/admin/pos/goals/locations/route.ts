@@ -6,9 +6,9 @@
  */
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { listLocationGoals, saveLocationGoal, deleteLocationGoal, logAudit } from '@merkiai/database'
-import { validateLocationGoal, isGoalPeriod } from '@merkiai/database/pos'
-import { requirePos } from '@/lib/pos-guard'
+import { listLocationGoals, saveLocationGoal, deleteLocationGoal, locationGoalLocation, logAudit } from '@merkiai/database'
+import { validateLocationGoal, isGoalPeriod, locationInScope } from '@merkiai/database/pos'
+import { requirePos, requirePosGoals, posGoalsAccess } from '@/lib/pos-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,17 +18,19 @@ export async function GET(req: NextRequest) {
   const period = req.nextUrl.searchParams.get('period') ?? ''
   if (!isGoalPeriod(period)) return NextResponse.json({ error: 'Mes inválido' }, { status: 400 })
   try {
-    return NextResponse.json(await listLocationGoals(g.db, g.user.tenantId, period))
+    const access = await posGoalsAccess(g)
+    return NextResponse.json({ ...(await listLocationGoals(g.db, g.user.tenantId, period)), scope: access === false ? 'none' : access })
   } catch {
     return NextResponse.json({ error: 'No se pudieron consultar las metas por sede.' }, { status: 500 })
   }
 }
 
 export async function PUT(req: NextRequest) {
-  const g = await requirePos(true)
+  const g = await requirePosGoals()
   if ('error' in g) return g.error
   const v = validateLocationGoal(((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>)
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 })
+  if (!locationInScope(v.goal.locationId, g.scope)) return NextResponse.json({ error: 'Esa sede no está entre las que administras.' }, { status: 403 })
   try {
     await saveLocationGoal(g.db, g.user.tenantId, v.goal)
   } catch (e) {
@@ -39,10 +41,15 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const g = await requirePos(true)
+  const g = await requirePosGoals()
   if ('error' in g) return g.error
   const id = Number(req.nextUrl.searchParams.get('id'))
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'Meta inválida' }, { status: 400 })
+  if (g.scope) {
+    const loc = await locationGoalLocation(g.db, g.user.tenantId, id)
+    if (loc == null) return NextResponse.json({ error: 'Meta inválida' }, { status: 404 })
+    if (!locationInScope(loc, g.scope)) return NextResponse.json({ error: 'Esa sede no está entre las que administras.' }, { status: 403 })
+  }
   try {
     await deleteLocationGoal(g.db, g.user.tenantId, id)
   } catch (e) {

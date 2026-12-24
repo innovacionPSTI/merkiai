@@ -40,7 +40,7 @@ import { recordEmail } from './email-log'
 import { currencyDecimals } from '@merkiai/i18n'
 import {
   POS_SUPPORTED_CONTRACTS, computeSaleTotals, validateSalePayload, priceMismatches, nextDevicePrefix, expectedByMethod, cashDifference,
-  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, validateLineTrace, normalizeTraceCode, isIsoDate, expiryStatus, type LineTrace, type TrackingMode, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, normalizeQrPayment, type QrPaymentConfig, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, buildLocationGoals, type LocationGoalRow, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
+  posAlerts, roundMoney, summarizeCustomerOrders, benefitsMismatch, benefitsAmount, loyaltyBase, posPointsEarned, posCouponAmount, exchangeCredit, creditCheck, webReturnMethods, webReturnBlocked, webReturnCredit, validateAisle, validateLineTrace, normalizeTraceCode, isIsoDate, expiryStatus, type LineTrace, type TrackingMode, mergeScanLines, validateStockLines, countAdjustments, MAX_STOCK_LINES, normalizeScaleBarcode, normalizeQrPayment, type QrPaymentConfig, WEIGHT_UNITS, type ScaleBarcodeConfig, type WeightUnit, goalPeriodRange, goalProgress, netSalesBySalesperson, buildLocationGoals, type LocationGoalRow, operatorInScope, locationInScope, type PosGoal, type PosGoalRow, ticketSeqOf, NON_CASH_TENDERS, normalizePosSettings, posSalesByDayAndMethod, TENDER_METHODS,
   type PosEvent, type PosEventResult, type SalePayload, type ExchangePayload, type ReceivablePaymentPayload, type LayawayPayload, type CashInMethod, type ValueVoidPayload, type PickupDeliverPayload, type PosPickupOrder, type WebReturnPayload, type PosWebReturnOrder, type StockReceivePayload, type StockCountPayload, type PosExpectedStock, type PosCustomerHistory, type ReturnPayload, type CashOpenPayload, type CashClosePayload,
   type CashMovementPayload, type CustomerCreatePayload, type KitchenTicketPayload, type KitchenStatusPayload,
   type PosCatalogItem, type PosOperator, type PosTable, type PosCustomer, type PosConfig, type PeripheralConfig, type TenderMethod,
@@ -431,13 +431,15 @@ export interface PosBootstrap {
 
 export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { dineIn: boolean; credit?: boolean; customerMonths?: number } = { dineIn: false }): Promise<PosBootstrap> {
   const tenantId = device.tenantId
-  const [markets, store, { data: loc }, { data: products }, lists, { data: ops }] = await Promise.all([
+  const [markets, store, { data: loc }, { data: products }, lists, { data: ops }, { data: brand }] = await Promise.all([
     listMarkets(db, tenantId).catch(() => []),
     getStoreEmailSettings(db).catch(() => null),
     t(db).from('locations').select('id, name').eq('id', device.locationId).maybeSingle(),
     t(db).from('products').select('id, name, active, images, category_id, category:categories(name), variants:product_variants(id, price, stock, sku, active, attributes, weight, image_url)').eq('tenant_id', tenantId).eq('active', true).limit(5000),
     listPriceLists(db, { activeOnly: true }).catch(() => []),
     t(db).from('pos_operators').select('id, name, role, pin_salt, pin_hash, pin_iterations, location_ids').eq('tenant_id', tenantId).eq('active', true),
+    // HU-525 · el acento del panel (Configuración → Apariencia) también pinta la caja.
+    t(db).from('admin_config').select('accent_color').eq('tenant_id', tenantId).maybeSingle(),
   ])
   const market = defaultMarket(markets)
   const currency = (market.currency || 'COP').toUpperCase()
@@ -536,7 +538,7 @@ export async function buildPosBootstrap(db: Db, device: AuthedDevice, opts: { di
   return {
     config: {
       storeName: store?.store_name ?? 'Tienda', locationId: device.locationId, locationName: (loc as { name?: string } | null)?.name ?? 'Sede',
-      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, requireSalesperson: settings.requireSalesperson, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
+      currency, decimals: currencyDecimals(currency), pricesIncludeTax: market.tax_included ?? true, maxDiscountPct: settings.maxDiscountPct, dineIn: opts.dineIn, credit: !!opts.credit, tipPercents: settings.tipPercents, receiptHeader: settings.receiptHeader, blindCount: settings.blindCount, requireSalesperson: settings.requireSalesperson, accentColor: (brand as { accent_color?: string | null } | null)?.accent_color ?? null, closeRequiresSupervisor: settings.closeRequiresSupervisor, modifierGroups, locale: String(market.default_locale || 'es'),
       lockAfterMinutes: settings.lockAfterMinutes, maxPinAttempts: settings.maxPinAttempts, customerRetentionMonths: months, peripherals: device.peripherals ?? {}, receiptFooter: settings.receiptFooter,
       promotions, loyalty, scaleBarcode: settings.scaleBarcode, qrPayment: settings.qrPayment,
     },
@@ -1903,14 +1905,21 @@ export function salespersonEditable(createdAt: string, now: Date = new Date()): 
  * actual o del anterior (las comisiones más viejas ya se liquidaron) y hacia un
  * asesor de la tienda. Devuelve el asesor anterior y el nuevo (para la auditoría).
  */
-export async function reassignSalesperson(db: Db, tenantId: string, orderId: number, operatorId: number, now: Date = new Date()): Promise<{ orderNumber: string; ticket: string | null; from: { id: number | null; name: string | null }; to: { id: number; name: string } }> {
-  const { data: o } = await t(db).from('orders').select('id, order_number, pos_ticket, channel, created_at, salesperson_id, pos_operator_id, pos_flags').eq('tenant_id', tenantId).eq('id', orderId).maybeSingle()
-  const order = o as { id: number; order_number: string; pos_ticket: string | null; channel: string; created_at: string; salesperson_id: number | null; pos_operator_id: number | null; pos_flags: string[] | null } | null
+export async function reassignSalesperson(db: Db, tenantId: string, orderId: number, operatorId: number, now: Date = new Date(), scope: number[] | null = null): Promise<{ orderNumber: string; ticket: string | null; from: { id: number | null; name: string | null }; to: { id: number; name: string } }> {
+  const { data: o } = await t(db).from('orders').select('id, order_number, pos_ticket, channel, created_at, salesperson_id, pos_operator_id, pos_flags, pos_device_id').eq('tenant_id', tenantId).eq('id', orderId).maybeSingle()
+  const order = o as { id: number; order_number: string; pos_ticket: string | null; channel: string; created_at: string; salesperson_id: number | null; pos_operator_id: number | null; pos_flags: string[] | null; pos_device_id: number | null } | null
   if (!order || order.channel !== 'pos') throw new Error('Venta de la caja no encontrada.')
   if (!salespersonEditable(order.created_at, now)) throw new Error('Solo se pueden corregir ventas del mes actual o del anterior.')
   const ops = await listPosOperators(db, tenantId)
   const target = ops.find((x) => x.id === operatorId)
   if (!target) throw new Error('Asesor no encontrado.')
+  // HU-524 · un supervisor de sede solo corrige ventas de sus sedes, hacia asesores de esa sede.
+  if (scope !== null) {
+    const { data: dev } = order.pos_device_id ? await t(db).from('pos_devices').select('location_id').eq('tenant_id', tenantId).eq('id', order.pos_device_id).maybeSingle() : { data: null }
+    const loc = (dev as { location_id?: number } | null)?.location_id ?? null
+    if (!locationInScope(loc, scope)) throw new Error('Esta venta es de una sede que no administras.')
+    if (target.location_ids && target.location_ids.length && !target.location_ids.includes(loc!)) throw new Error('Ese asesor no trabaja en la sede de la venta.')
+  }
   const prevId = order.salesperson_id ?? order.pos_operator_id ?? null
   const { error } = await patchTenantOrder(db, tenantId, orderId, { salesperson_id: operatorId, pos_flags: (order.pos_flags ?? []).filter((f) => f !== 'no_salesperson'), updated_at: now.toISOString() })
   if (error) throw new Error('No se pudo cambiar el asesor.')
@@ -1957,4 +1966,54 @@ export async function saveLocationGoal(db: Db, tenantId: string, g: { locationId
 export async function deleteLocationGoal(db: Db, tenantId: string, id: number): Promise<void> {
   const { error } = await t(db).from('pos_location_goals').delete().eq('tenant_id', tenantId).eq('id', id)
   if (error) throw new Error('No se pudo quitar la meta de la sede.')
+}
+
+// ── HU-524 · supervisores de sede en el panel ───────────────────────────────
+
+export interface PanelSupervisor { id: number; email: string; locationIds: number[] }
+
+export async function listPanelSupervisors(db: Db, tenantId: string): Promise<PanelSupervisor[]> {
+  const { data, error } = await t(db).from('pos_panel_supervisors').select('id, email, location_ids').eq('tenant_id', tenantId).order('email')
+  if (error) return []
+  return ((data ?? []) as Array<{ id: number; email: string; location_ids: number[] }>).map((r) => ({ id: r.id, email: r.email, locationIds: (r.location_ids ?? []).map(Number) }))
+}
+
+export async function savePanelSupervisor(db: Db, tenantId: string, v: { email: string; locationIds: number[] }): Promise<void> {
+  const { error } = await t(db).from('pos_panel_supervisors').upsert(
+    { tenant_id: tenantId, email: v.email, location_ids: v.locationIds, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id,email' })
+  if (error) throw new Error(/pos_panel_supervisors/.test(error.message) ? 'Para supervisores de sede aplica la migración e17/131_pos_panel_supervisors.' : 'No se pudo guardar el supervisor.')
+}
+
+export async function deletePanelSupervisor(db: Db, tenantId: string, id: number): Promise<void> {
+  const { error } = await t(db).from('pos_panel_supervisors').delete().eq('tenant_id', tenantId).eq('id', id)
+  if (error) throw new Error('No se pudo quitar el supervisor.')
+}
+
+/** Sedes que el usuario del panel supervisa (null = no es supervisor de sede o falta la migración). */
+export async function getPanelSupervisorScope(db: Db, tenantId: string, email: string): Promise<number[] | null> {
+  const { data, error } = await t(db).from('pos_panel_supervisors').select('location_ids').eq('tenant_id', tenantId).eq('email', email.trim().toLowerCase()).maybeSingle()
+  if (error || !data) return null
+  const ids = ((data as { location_ids: number[] }).location_ids ?? []).map(Number)
+  return ids.length ? ids : null
+}
+
+/** Sedes del asesor de una meta (para validar el alcance al quitarla). */
+export async function posGoalOperatorLocations(db: Db, tenantId: string, goalId: number): Promise<{ found: boolean; locations: number[] | null }> {
+  const { data } = await t(db).from('pos_goals').select('operator_id').eq('tenant_id', tenantId).eq('id', goalId).maybeSingle()
+  if (!data) return { found: false, locations: null }
+  const op = (await listPosOperators(db, tenantId)).find((o) => o.id === (data as { operator_id: number }).operator_id)
+  return { found: true, locations: op?.location_ids ?? null }
+}
+
+/** Sede de una meta de sede. */
+export async function locationGoalLocation(db: Db, tenantId: string, id: number): Promise<number | null> {
+  const { data } = await t(db).from('pos_location_goals').select('location_id').eq('tenant_id', tenantId).eq('id', id).maybeSingle()
+  return (data as { location_id: number } | null)?.location_id ?? null
+}
+
+/** ¿El supervisor puede gestionar la meta de este asesor? */
+export async function canManageOperatorGoal(db: Db, tenantId: string, operatorId: number, scope: number[] | null): Promise<boolean> {
+  if (scope === null) return true
+  const op = (await listPosOperators(db, tenantId)).find((o) => o.id === operatorId)
+  return !!op && operatorInScope(op.location_ids, scope)
 }

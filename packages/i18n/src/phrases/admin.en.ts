@@ -3052,6 +3052,12 @@ const adminEn: Record<string, string> = {
   "La meta debe ser mayor que cero.": "The target must be greater than zero.",
   "No se pudo guardar la meta de la sede.": "The location target could not be saved.",
   "No se pudo quitar la meta de la sede.": "The location target could not be removed.",
+  "Supervisor guardado": "Supervisor saved",
+  "Supervisores de sede": "Location supervisors",
+  "Usuarios del panel (con acceso a Pedidos) que pueden fijar las metas y corregir el asesor de las ventas solo de las sedes que les asignes.": "Panel users (with access to Orders) who can set goals and correct the sales associate of sales only for the locations you assign them.",
+  "Correo del usuario": "User email",
+  "Sedes": "Locations",
+  "Guardar supervisor": "Save supervisor",
 }
 
 export default adminEn

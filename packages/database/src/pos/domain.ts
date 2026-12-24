@@ -99,6 +99,8 @@ export interface PosConfig {
   closeRequiresSupervisor?: boolean
   /** HU-522 · no se cobra sin elegir asesor. */
   requireSalesperson?: boolean
+  /** HU-525 · color de acento de la tienda (#RRGGBB, el mismo del panel) para la caja. */
+  accentColor?: string | null
   /** HU-492 · idioma por defecto de la tienda (la caja puede elegir otro en Ajustes). */
   locale?: string
   /** HU-491 · grupos de modificadores por producto (opciones con ajuste de precio). */
@@ -1312,6 +1314,53 @@ export function validateLocationGoal(input: Record<string, unknown>): { ok: true
   const target = Math.round(Number(input.target) * 100) / 100
   if (!Number.isFinite(target) || target <= 0 || target > 1e12) return { ok: false, error: 'La meta debe ser mayor que cero.' }
   return { ok: true, goal: { locationId, period: input.period as string, target } }
+}
+
+// ── HU-524 · supervisores de sede en el panel ───────────────────────────────
+
+/**
+ * ¿Un usuario con alcance `scope` (sedes) puede gestionar a un asesor con sedes
+ * `operatorLocations`? Sin alcance (null) = administración completa. Un asesor de
+ * TODAS las sedes (null) o con alguna sede fuera del alcance solo lo gestiona un Admin. PURA.
+ */
+export function operatorInScope(operatorLocations: number[] | null | undefined, scope: number[] | null): boolean {
+  if (scope === null) return true
+  if (!operatorLocations || !operatorLocations.length) return false
+  return operatorLocations.every((l) => scope.includes(l))
+}
+
+/** ¿La sede está en el alcance? PURA. */
+export const locationInScope = (locationId: number | null | undefined, scope: number[] | null): boolean =>
+  scope === null || (locationId != null && scope.includes(locationId))
+
+// ── HU-525 · color de la tienda en la caja ───────────────────────────────────
+
+/**
+ * Paleta de la caja a partir del acento de la tienda: `primary`/`dark` como
+ * «R G B» (formato de las variables --brand-*) y el color de texto sobre el
+ * acento con contraste suficiente. null si el color no es un #RRGGBB válido. PURA.
+ */
+export function posBrandPalette(hex: string | null | undefined): { primary: string; dark: string; contrast: '#fff' | '#111827' } | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? '').trim())
+  if (!m) return null
+  const n = parseInt(m[1], 16)
+  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+  const lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
+  // Contraste WCAG contra blanco y contra el texto oscuro; gana el mayor.
+  const vsWhite = 1.05 / (lum + 0.05)
+  const vsDark = (lum + 0.05) / (0.0137 + 0.05)
+  const dark = rgb.map((c) => Math.round(c * 0.85))
+  return { primary: rgb.join(' '), dark: dark.join(' '), contrast: vsWhite >= vsDark ? '#fff' : '#111827' }
+}
+
+/** Valida un supervisor de sede del panel. PURA. */
+export function validatePanelSupervisor(input: Record<string, unknown>): { ok: true; value: { email: string; locationIds: number[] } } | { ok: false; error: string } {
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return { ok: false, error: 'Correo inválido.' }
+  const ids = Array.isArray(input.locationIds) ? [...new Set(input.locationIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : []
+  if (!ids.length) return { ok: false, error: 'Elige al menos una sede.' }
+  return { ok: true, value: { email, locationIds: ids.slice(0, 200) } }
 }
 
 // ── HU-503 · pedir a otra sede (pasillo infinito) ───────────────────────────
