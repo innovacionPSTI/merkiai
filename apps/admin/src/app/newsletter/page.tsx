@@ -6,7 +6,7 @@ import { requireAdminDb } from '@/lib/admin-context'
 import type { NewsletterSubscriber } from '@merkiai/database'
 import NewsletterClient from './NewsletterClient'
 import { getAdminTx } from '@/lib/ui-locale'
-import { listNewsletterSubscribers, listSegments } from '@merkiai/database'
+import { listNewsletterSubscribers, listSegments, getExternalNewsletterSender } from '@merkiai/database'
 
 export const metadata: Metadata = { title: 'Newsletter' }
 export const dynamic = 'force-dynamic'
@@ -24,6 +24,8 @@ export default async function NewsletterPage() {
   }
 
   const { db: supabase } = await requireAdminDb()
+  // HU-163 · boletines desde una plataforma externa → el panel no envía.
+  const externalSender = await getExternalNewsletterSender(supabase, adminUser.tenantId)
   const { data } = await listNewsletterSubscribers(supabase)
 
   const subscribers: NewsletterSubscriber[] = data ?? []
@@ -38,7 +40,7 @@ export default async function NewsletterPage() {
           description="Gestiona suscriptores y envía campañas de correo a tu audiencia."
         />
       </div>
-      <NewsletterClient initialSubscribers={subscribers} segments={segments} />
+      <NewsletterClient initialSubscribers={subscribers} segments={segments} externalSender={externalSender} />
     </div>
   )
 }

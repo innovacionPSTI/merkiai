@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
-import { resolveEmailConfig, sendWithConfig, listActiveSubscriberEmails, listSegmentSubscriberEmails, subscriberUnsubscribeTokens, unsubscribeUrl } from '@merkiai/database'
+import { resolveEmailConfig, sendWithConfig, listActiveSubscriberEmails, listSegmentSubscriberEmails, subscriberUnsubscribeTokens, unsubscribeUrl, getExternalNewsletterSender } from '@merkiai/database'
 import { resolveStoreBaseUrl } from '@/lib/store-url'
 
 function baseTemplate(content: string, storeName: string, siteUrl?: string, unsubscribe?: string | null): string {
@@ -85,6 +85,13 @@ export async function POST(req: NextRequest) {
   }
   if (!emailBody?.trim()) {
     return NextResponse.json({ error: 'El cuerpo del correo es requerido' }, { status: 400 })
+  }
+
+  // HU-163 · si la tienda envía sus boletines desde Beehiiv/Mailchimp/Brevo, el panel
+  // no envía: evita que los suscriptores reciban dos boletines.
+  const external = await getExternalNewsletterSender(getAdminDb(user!.tenantId), user!.tenantId)
+  if (external) {
+    return NextResponse.json({ error: `Tus boletines se envían desde ${external}. Redáctalos y envíalos allá (Configuración → Integraciones para cambiarlo).`, externalSender: external }, { status: 409 })
   }
 
   // HU-175 · configuración de correo de la tienda (Resend, SMTP…). Marketing: nunca

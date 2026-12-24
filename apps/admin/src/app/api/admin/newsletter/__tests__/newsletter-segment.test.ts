@@ -5,6 +5,7 @@
  */
 const mockSend = jest.fn()
 const mockSeg = jest.fn()
+let mockExternal: string | null = null
 jest.mock('@/lib/auth', () => ({ getAdminUser: async () => ({ email: 'a@b.co', tenantId: 't1', role: 'admin' }) }))
 jest.mock('@/lib/admin-db', () => ({ getAdminDb: () => ({}) }))
 jest.mock('@merkiai/database', () => ({
@@ -12,6 +13,7 @@ jest.mock('@merkiai/database', () => ({
   sendWithConfig: (...a: unknown[]) => mockSend(...a),
   listActiveSubscriberEmails: async () => ({ data: [{ email: 'uno@x.co' }, { email: 'dos@x.co' }, { email: 'tres@x.co' }], error: null }),
   listSegmentSubscriberEmails: (...a: unknown[]) => mockSeg(...a),
+  getExternalNewsletterSender: async () => mockExternal,
   subscriberUnsubscribeTokens: async () => new Map([['dos@x.co', '11111111-2222-4333-8444-555555555555']]),
   unsubscribeUrl: jest.requireActual('../../../../../../../../packages/database/src/queries/newsletter').unsubscribeUrl,
 }))
@@ -43,4 +45,13 @@ it('segmento sin suscriptores → 422 sin enviar; sin segmento → todos', async
 it('GET cuenta destinatarios por segmento', async () => {
   mockSeg.mockResolvedValueOnce(['a@x.co', 'b@x.co'])
   expect(await (await GET(new NextRequest('http://localhost/api/admin/newsletter/send?segmentId=9'))).json()).toEqual({ count: 2 })
+})
+
+it('HU-163 · si los boletines se envían desde la plataforma externa, el panel no envía', async () => {
+  mockExternal = 'Beehiiv'
+  const r = await POST(req({ subject: 'Hola', body: 'Texto' }))
+  expect(r.status).toBe(409)
+  expect((await r.json()).error).toMatch(/Beehiiv/)
+  expect(mockSend).not.toHaveBeenCalled()
+  mockExternal = null
 })

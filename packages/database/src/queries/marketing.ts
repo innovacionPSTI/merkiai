@@ -127,7 +127,8 @@ export function campaignsToCsv(rows: CampaignRow[]): string {
 
 // ── Email-marketing (HU-332) ──────────────────────────────────────────────────
 
-export type MarketingEvent = 'lead' | 'request' | 'customer'
+/** `newsletter` = suscripción al boletín del sitio; `customer` = otras altas con autorización (p. ej. membresías). */
+export type MarketingEvent = 'lead' | 'request' | 'customer' | 'newsletter'
 
 export interface MarketingContact { email: string; name?: string | null; attributes?: Record<string, string | number | boolean> }
 
@@ -137,6 +138,11 @@ export interface MarketingProvider {
   upsertContact(contact: MarketingContact, listIds: number[]): Promise<void>
   /** HU-163 · baja de comunicaciones de marketing (idempotente; no existir no es error). */
   unsubscribe(email: string): Promise<void>
+}
+
+/** Etiqueta de origen de un contacto (`merkiai-boletin`, `merkiai-formulario`…). PURA. */
+export function marketingOriginTag(event: MarketingEvent): string {
+  return { newsletter: 'merkiai-boletin', lead: 'merkiai-formulario', request: 'merkiai-solicitud', customer: 'merkiai-cliente' }[event]
 }
 
 type Fetch = typeof fetch
@@ -183,7 +189,7 @@ export class BeehiivProvider implements MarketingProvider {
       body: JSON.stringify({
         email: contact.email, reactivate_existing: true, send_welcome_email: true,
         double_opt_override: this.doubleOptIn ? 'on' : 'not_set',
-        utm_source: 'merkiai', utm_medium: String(contact.attributes?.MERKIAI_EVENT ?? 'customer'),
+        utm_source: 'merkiai', utm_medium: String(contact.attributes?.MERKIAI_ORIGIN ?? contact.attributes?.MERKIAI_EVENT ?? 'customer'),
       }),
       signal: AbortSignal.timeout(5000),
     })
@@ -226,6 +232,14 @@ export class MailchimpProvider implements MarketingProvider {
       signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) throw new Error(`mailchimp ${res.status}`)
+    // Etiqueta de origen (boletín, formulario, solicitud…) para segmentar en Mailchimp.
+    const tag = contact.attributes?.MERKIAI_ORIGIN
+    if (typeof tag === 'string' && tag) {
+      const t = await this.doFetch(`${this.member(contact.email)}/tags`, {
+        method: 'POST', headers: this.headers(), body: JSON.stringify({ tags: [{ name: tag, status: 'active' }] }), signal: AbortSignal.timeout(5000),
+      })
+      if (!t.ok && t.status !== 204) throw new Error(`mailchimp tags ${t.status}`)
+    }
   }
 
   async unsubscribe(email: string): Promise<void> {
@@ -234,10 +248,26 @@ export class MailchimpProvider implements MarketingProvider {
   }
 }
 
+/**
+ * HU-163 · ¿Qué contactos se envían a la plataforma? Brevo los reparte por listas
+ * (todos). Beehiiv y Mailchimp tienen una sola publicación/audiencia: por defecto
+ * solo los suscriptores del boletín; «todos» agrega formularios, solicitudes y
+ * membresías con autorización (marcados con su origen). PURA.
+ */
+export function marketingEventAllowed(provider: string, creds: Record<string, string | undefined>, event: MarketingEvent): boolean {
+  if (provider === 'brevo') return true
+  return event === 'newsletter' || /^todos$/i.test((creds.sync_scope ?? '').trim())
+}
+
+/** HU-163 · la tienda envía sus boletines desde la plataforma externa (no desde el panel). PURA. */
+export function newsletterSentFromPlatform(creds: Record<string, string | undefined> | null | undefined): boolean {
+  return /^(si|sí|true|1|on)$/i.test((creds?.newsletter_from_platform ?? '').trim())
+}
+
 /** Proveedor activo del tenant + listas configuradas por evento. */
 export function marketingProviderFrom(provider: string, creds: Record<string, string | undefined>, doFetch?: Fetch): { provider: MarketingProvider; lists: Record<MarketingEvent, number[]> } | null {
   const ids = (v: string | undefined) => (v ?? '').split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)
-  const lists = { lead: ids(creds.list_leads), request: ids(creds.list_requests), customer: ids(creds.list_customers) }
+  const lists = { lead: ids(creds.list_leads), request: ids(creds.list_requests), customer: ids(creds.list_customers), newsletter: ids(creds.list_customers) }
   if (provider === 'brevo' && creds.api_key) return { provider: new BrevoProvider(creds.api_key, doFetch), lists }
   const doubleOptIn = /^(si|sí|true|1|on)$/i.test((creds.double_opt_in ?? '').trim())
   if (provider === 'beehiiv' && creds.api_key && creds.publication_id) return { provider: new BeehiivProvider(creds.api_key, creds.publication_id.trim(), doubleOptIn, doFetch), lists }
@@ -278,9 +308,13 @@ export async function syncMarketingContact(db: Db, tenantId: string, event: Mark
   try {
     const inst = await getActiveInstance(db, tenantId, 'marketing')
     if (!inst?.enabled) return false
-    const m = marketingProviderFrom(inst.provider, inst.credentials as Record<string, string | undefined>)
+    const creds = inst.credentials as Record<string, string | undefined>
+    if (!marketingEventAllowed(inst.provider, creds, event)) return false
+    const m = marketingProviderFrom(inst.provider, creds)
     if (!m) return false
-    await m.provider.upsertContact({ ...contact, attributes: { ...(contact.attributes ?? {}), MERKIAI_EVENT: event } }, m.lists[event])
+    // Brevo conserva su atributo MERKIAI_EVENT histórico ('customer' para el boletín).
+    const legacyEvent = event === 'newsletter' ? 'customer' : event
+    await m.provider.upsertContact({ ...contact, attributes: { ...(contact.attributes ?? {}), MERKIAI_EVENT: legacyEvent, ...(inst.provider === 'brevo' ? {} : { MERKIAI_ORIGIN: marketingOriginTag(event) }) } }, m.lists[event])
     return true
   } catch {
     return false
@@ -293,4 +327,16 @@ export async function hasActiveMarketing(db: Db, tenantId: string): Promise<bool
     const inst = await getActiveInstance(db, tenantId, 'marketing')
     return !!inst?.enabled
   } catch { return false }
+}
+
+/**
+ * HU-163 · ¿La tienda envía los boletines desde su plataforma externa? Si es así,
+ * el panel no envía (evita que los suscriptores reciban dos boletines).
+ */
+export async function getExternalNewsletterSender(db: Db, tenantId: string): Promise<string | null> {
+  try {
+    const inst = await getActiveInstance(db, tenantId, 'marketing')
+    if (!inst?.enabled || !newsletterSentFromPlatform(inst.credentials as Record<string, string | undefined>)) return null
+    return ({ beehiiv: 'Beehiiv', mailchimp: 'Mailchimp', brevo: 'Brevo' } as Record<string, string>)[inst.provider] ?? inst.provider
+  } catch { return null }
 }
