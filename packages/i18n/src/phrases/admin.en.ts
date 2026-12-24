@@ -3064,6 +3064,15 @@ const adminEn: Record<string, string> = {
   "Resumen enviado: {a} asesor(es) y {s} supervisor(es)": "Summary sent: {a} associate(s) and {s} supervisor(s)",
   "No se pudo enviar el resumen.": "Could not send the summary.",
   "Enviar resumen por correo": "Email summary",
+  "Rebote": "Bounce",
+  "Queja (spam)": "Complaint (spam)",
+  "Dirección suprimida": "Address suppressed",
+  "Lista de supresión": "Suppression list",
+  "La tienda no envía correos a estas direcciones. Se agregan solas por rebotes permanentes y quejas (webhook del proveedor o rechazo del servidor SMTP); también puedes agregarlas o quitarlas a mano.": "The store does not send email to these addresses. They are added automatically on hard bounces and complaints (provider webhook or SMTP server rejection); you can also add or remove them manually.",
+  "Para la lista de supresión aplica la migración e17/133_email_suppressions.": "To use the suppression list, apply migration e17/133_email_suppressions.",
+  "Suprimir dirección": "Suppress address",
+  "No hay direcciones suprimidas.": "No suppressed addresses.",
+  "Permitir de nuevo": "Allow again",
 }
 
 export default adminEn

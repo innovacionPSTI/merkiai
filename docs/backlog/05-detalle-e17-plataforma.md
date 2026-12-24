@@ -145,7 +145,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** config de dominio en admin, webhooks de eventos del proveedor, tabla `suppression_list`
-**Estado:** 🟡 (v326 · ADR-013) — dominio de envío por tienda con verificación SPF/DKIM/DMARC (API del proveedor o DNS) y bloqueo de activación sin verificar. Pendiente: rebotes y lista de supresión.
+**Estado:** ✅ Hecho (v326 · ADR-013 + v380) — dominio de envío por tienda con verificación SPF/DKIM/DMARC y bloqueo de activación sin verificar (v326). **v380 · migración `e17/133_email_suppressions`:** lista de supresión por tienda; ningún envío llega a una dirección suprimida (se aplica en el punto único de envío para todo correo resuelto con `resolveEmailConfig`, incluido el respaldo de trial). Se alimenta del webhook de Resend `https://<dominio-de-la-tienda>/api/webhooks/email` (firma Svix con el «Signing secret» de la instancia; fail-closed), de los rechazos permanentes SMTP del destinatario (550/551/553 en RCPT TO) y de altas manuales en el panel (Sistema → Correos → «Lista de supresión», auditadas). Los rebotes temporales no suprimen.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

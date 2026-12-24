@@ -17,6 +17,8 @@
 import type { Db } from '../client'
 import { getActiveInstance } from '../queries/integration-instances'
 import { getStoreConfig } from '../queries/store-config'
+import { findSuppressed, addSuppression } from '../queries/email-suppressions'
+import { withSuppressionHook, type SuppressionHook } from './email-suppression'
 
 export interface ResolvedEmailConfig {
   apiKey: string
@@ -57,7 +59,24 @@ export function platformEmailFromEnv(env: Record<string, string | undefined>): {
   return apiKey && fromEmail ? { apiKey, fromEmail } : null
 }
 
+/** HU-161 · gancho de la lista de supresión de la tienda (fail-open si la consulta falla). */
+function suppressionHook(db: Db, tenantId: string): SuppressionHook {
+  return {
+    check: (emails) => findSuppressed(db, tenantId, emails).catch(() => new Set<string>()),
+    add: (email, detail) => addSuppression(db, tenantId, { email, reason: 'bounce', source: 'smtp', detail }).then(() => undefined, () => undefined),
+  }
+}
+
 export async function resolveEmailConfig(
+  db: Db, tenantId: string, opts: { purpose?: EmailPurpose } = {},
+): Promise<ResolvedEmailConfig | null> {
+  const r = await resolveEmailConfigBase(db, tenantId, opts)
+  if (!r) return null
+  // HU-161 · toda ruta que copie `ec.credentials` a su EmailConfig respeta la lista de supresión.
+  return { ...r, credentials: withSuppressionHook({ ...(r.credentials ?? {}) }, suppressionHook(db, tenantId)) }
+}
+
+async function resolveEmailConfigBase(
   db: Db, tenantId: string, opts: { purpose?: EmailPurpose } = {},
 ): Promise<ResolvedEmailConfig | null> {
   const store = await getStoreConfig(db, tenantId).catch(() => null)

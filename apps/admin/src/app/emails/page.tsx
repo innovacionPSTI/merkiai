@@ -7,6 +7,7 @@ import { userCanManageData } from '@/lib/roles'
 import { formatDateTime } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
+import Suppressions from './Suppressions'
 
 export const metadata: Metadata = { title: 'Correos' }
 export const dynamic = 'force-dynamic'
@@ -43,6 +44,8 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <PageHeader title={tx("Correos")} description="Registro de correos transaccionales enviados y sus fallos (trazabilidad y soporte)." />
+
+      <Suppressions />
 
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">

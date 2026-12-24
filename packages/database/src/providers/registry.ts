@@ -160,6 +160,7 @@ export const EMAIL_PROVIDERS: ProviderDef[] = [
     fields: [
       { key: 'api_key',    label: 'API Key (re_…)',       type: 'secret', placeholder: 're_…', hint: 'Panel Resend → API Keys.', required: true },
       { key: 'from_email', label: 'Correo remitente (from)', type: 'text', placeholder: 'pedidos@mitienda.com', hint: 'Debe ser de un dominio verificado en Resend.', required: true },
+      { key: 'webhook_secret', label: 'Secreto del webhook (whsec_…)', type: 'secret', placeholder: 'whsec_…', hint: 'Opcional (rebotes y quejas). Resend → Webhooks → crea uno a https://<dominio-de-la-tienda>/api/webhooks/email con los eventos email.bounced y email.complained, y pega aquí su «Signing secret».' },
     ],
     detectEnv: () => 'production',
     requiredKeys: ['api_key', 'from_email'],

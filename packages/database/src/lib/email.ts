@@ -6,7 +6,8 @@
  * sendNewsletterConfirmation, buildEmailConfig) permanecen en cada app.
  */
 
-import { getEmailProvider } from '../providers/email'
+import { getEmailProvider, SmtpError } from '../providers/email'
+import { suppressionHookOf, addressOf, isPermanentRecipientFailure } from './email-suppression'
 import type { Db } from '../client'
 import { resolveTemplate, getEmailTemplateOverride } from '../queries/email-templates'
 import { formatDateTime, createTranslator, normalizeLocale, DEFAULT_LOCALE } from '@merkiai/i18n'
@@ -36,9 +37,31 @@ interface EmailPayload {
   html: string
 }
 
+/** HU-161 · error al intentar enviar solo a direcciones de la lista de supresión. */
+export class EmailSuppressedError extends Error {
+  readonly suppressed = true
+  constructor(public readonly emails: string[]) { super('Destinatario en la lista de supresión de la tienda (rebote o queja).') }
+}
+
 async function sendEmail(config: EmailConfig, payload: EmailPayload): Promise<void> {
+  // HU-161 · no se envía a direcciones suprimidas (rebote duro, queja o manual).
+  const hook = suppressionHookOf(config.credentials)
+  let to = payload.to
+  if (hook) {
+    const blocked = await hook.check(to.map(addressOf))
+    if (blocked.size) {
+      to = to.filter((x) => !blocked.has(addressOf(x)))
+      if (!to.length) throw new EmailSuppressedError([...blocked])
+    }
+  }
   const provider = getEmailProvider({ provider: config.emailProvider, apiKey: config.apiKey, credentials: config.credentials })
-  await provider.send(payload)
+  try {
+    await provider.send({ ...payload, to })
+  } catch (e) {
+    // Rechazo permanente del destinatario en SMTP (buzón inexistente) → a la lista.
+    if (hook && e instanceof SmtpError && /RCPT TO/.test(e.message) && isPermanentRecipientFailure(e.code) && to.length === 1) await hook.add(addressOf(to[0]), e.message.slice(0, 300))
+    throw e
+  }
 }
 
 /**
