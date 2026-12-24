@@ -68,8 +68,8 @@ export const DOMAINS = {
   customers: {
     description: 'Clientes, direcciones, segmentos y perfiles',
     tables: ['customers', 'customer_addresses', 'shipping_profiles', 'customer_segments', 'customer_segment_members', 'profiles'],
-    modules: ['queries/customers', 'queries/customer-addresses', 'queries/segments', 'queries/affinity-clusters', 'queries/admin-users', 'lib/customer-import'],
-    api: ['queries/customers', 'queries/customer-addresses', 'queries/segments'],
+    modules: ['queries/customers', 'queries/customer-addresses', 'queries/segments', 'queries/affinity-clusters', 'queries/segment-suggest', 'queries/admin-users', 'lib/customer-import'],
+    api: ['queries/customers', 'queries/customer-addresses', 'queries/segments', 'queries/segment-suggest'],
   },
   promotions: {
     description: 'Cupones, promociones, campañas VIP, tarjetas de regalo, saldo a favor y fidelización',

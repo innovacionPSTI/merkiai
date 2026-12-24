@@ -1625,7 +1625,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** capa de IA (HU-135/137 patrones de compra) → propone segmentos
-**Estado:** 🟡 (v342–v344) — cubierta en gran parte por **HU-141** (segmentos por afinidad guardables como tipo `cluster` y usables en campañas VIP y newsletter). Pendiente: proponer automáticamente qué segmento invitar a cada campaña VIP.
+**Estado:** ✅ Hecho (v342–v344 + v381) — **HU-141** cubre los segmentos por afinidad. **v381 (sin migración):** en Ventas VIP → Nueva campaña, «Sugerir audiencia» usa el alcance de la campaña (productos, categorías y sus subcategorías) para puntuar los segmentos existentes y proponer nuevos —por reglas calculadas con la distribución real de compras («Recurrentes de alto ticket», «Mejores clientes», «Compradores recientes») y por afinidad con las categorías de la campaña («Interesados en …»)— con tamaño, puntaje (70 % afinidad con el alcance + 30 % activos en 90 días) y motivo. AC-2: el comerciante elige «Usar» o edita el nombre y «Crear y usar» (la audiencia se recalcula en el servidor, auditado); nada se envía solo y la respuesta no lista clientes. Grupos de menos de 5 clientes no se proponen.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
