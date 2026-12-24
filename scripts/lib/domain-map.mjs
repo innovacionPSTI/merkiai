@@ -133,10 +133,10 @@ export const DOMAINS = {
   },
   messaging: {
     description: 'Correo transaccional, plantillas, bitácora de envíos y boletín',
-    tables: ['email_log', 'email_templates', 'newsletter_subscribers'],
-    modules: ['queries/email-log', 'queries/email-templates', 'queries/newsletter', 'queries/marketing', 'lib/email', 'lib/email-config',
+    tables: ['email_log', 'email_templates', 'newsletter_subscribers', 'email_suppressions'],
+    modules: ['queries/email-log', 'queries/email-templates', 'queries/newsletter', 'queries/marketing', 'queries/email-suppressions', 'lib/email', 'lib/email-config', 'lib/email-suppression', 'lib/email-webhook',
       'lib/storefront-email', 'providers/email/*'],
-    api: ['queries/email-log', 'queries/email-templates', 'lib/email', 'lib/email-config', 'lib/storefront-email', 'providers/email/*', 'queries/newsletter'],
+    api: ['queries/email-log', 'queries/email-templates', 'lib/email', 'lib/email-config', 'lib/storefront-email', 'providers/email/*', 'queries/newsletter', 'queries/email-suppressions', 'lib/email-suppression', 'lib/email-webhook'],
   },
   intelligence: {
     description: 'IA, embeddings, eventos de comportamiento y métricas de experiencia',
