@@ -5,6 +5,7 @@ import { Icon } from '@merkiai/ui'
 import { formatMoney, formatDateTime } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import SegmentSuggester from './SegmentSuggester'
 
 interface SegmentRules { min_orders?: number; min_total?: number; within_days?: number }
 interface Segment { id: number; name: string; type: 'manual' | 'rules' | 'cluster'; rules: SegmentRules; member_count?: number }
@@ -243,6 +244,8 @@ function Campanas({ initial, segments, products, categories, recurrenceSupported
 }) {
   const tx = useTx()
   const [rows, setRows] = useState<Campaign[]>(initial)
+  // HU-295 · los segmentos creados desde una sugerencia se suman a la lista.
+  const [segs, setSegs] = useState<Segment[]>(segments)
   const emptyForm = { name: '', segment_id: '', starts_at: '', ends_at: '', offer_percent: '', quota: '', product_ids: [] as number[], category_ids: [] as number[], recurrence: 'none', recurrence_until: '' }
   const [form, setForm] = useState(emptyForm)
   // HU-296 · plantillas de campaña.
@@ -383,8 +386,11 @@ function Campanas({ initial, segments, products, categories, recurrenceSupported
             <select value={form.segment_id} onChange={(e) => setForm({ ...form, segment_id: e.target.value })}
               className="mt-1 w-full rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm">
               <option value="">— Elige un segmento —</option>
-              {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {segs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select></label>
+          <SegmentSuggester productIds={form.product_ids} categoryIds={form.category_ids}
+            onUse={(id) => setForm((f) => ({ ...f, segment_id: String(id) }))}
+            onCreated={(sg) => { setSegs((l) => [{ id: sg.id, name: sg.name, type: 'rules', rules: {}, member_count: sg.size }, ...l]); setForm((f) => ({ ...f, segment_id: String(sg.id) })) }} />
           <label className="block"><span className="font-brand text-xs text-brand-primary/50"><T>Inicio</T></span>
             <input type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} required
               className="mt-1 w-full rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm" /></label>

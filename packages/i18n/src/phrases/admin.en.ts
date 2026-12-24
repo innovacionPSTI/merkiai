@@ -3073,6 +3073,19 @@ const adminEn: Record<string, string> = {
   "Suprimir dirección": "Suppress address",
   "No hay direcciones suprimidas.": "No suppressed addresses.",
   "Permitir de nuevo": "Allow again",
+  "No se pudieron calcular las sugerencias.": "Could not compute suggestions.",
+  "No se pudo crear el segmento.": "Could not create the segment.",
+  "Segmento «{n}» creado con {c} cliente(s) y elegido para la campaña.": "Segment “{n}” created with {c} customer(s) and selected for the campaign.",
+  "Calculando…": "Calculating…",
+  "Sugerir audiencia": "Suggest audience",
+  "Según lo que incluye la campaña y cómo compran tus clientes. Tú decides; no se envía nada.": "Based on what the campaign includes and how your customers buy. You decide; nothing is sent.",
+  "Aún no hay suficientes compras para sugerir audiencias (mínimo 5 clientes por grupo).": "Not enough purchases yet to suggest audiences (at least 5 customers per group).",
+  "Segmento existente": "Existing segment",
+  "Propuesta por reglas": "Rule-based proposal",
+  "Propuesta por afinidad": "Affinity proposal",
+  "{n} cliente(s)": "{n} customer(s)",
+  "puntaje {p}/100": "score {p}/100",
+  "Crear y usar": "Create and use",
 }
 
 export default adminEn
