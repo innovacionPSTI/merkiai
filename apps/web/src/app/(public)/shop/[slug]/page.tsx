@@ -93,11 +93,11 @@ export default async function ProductPage({ params }: Props) {
   const firstPage = await getApprovedReviewsPage(db, product.id, REVIEWS_PAGE_SIZE, 0).catch(() => ({ reviews: [], total: 0 }))
 
   const trustBadges = (storeConfig?.trust_badges ?? []).filter((b) => b.enabled)
-  const pdpVariant = getTemplateVariant(ctx?.template, 'product_detail')
+  const pdpVariant = getTemplateVariant(ctx?.template, 'product_detail', ctx?.layoutVariants)
   // HU-283/284: ampliación de galería y tipo de CTA resueltos por la plantilla
   // activa (se "visten" por tienda; cero lógica específica de nicho).
-  const galleryVariant = getTemplateVariant(ctx?.template, 'product_gallery')
-  const ctaVariant = getTemplateVariant(ctx?.template, 'product_cta')
+  const galleryVariant = getTemplateVariant(ctx?.template, 'product_gallery', ctx?.layoutVariants)
+  const ctaVariant = getTemplateVariant(ctx?.template, 'product_cta', ctx?.layoutVariants)
   // HU-264: mapa de colores de swatch de la tienda.
   const colorMap = buildSwatchColorMap(await getVariantTypes(true, db).catch(() => []))
 

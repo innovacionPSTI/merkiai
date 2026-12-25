@@ -45,6 +45,8 @@ export type StoreConfig = {
   nav_show_cart: boolean
   nav_show_auth: boolean
   nav_show_wishlist: boolean
+  /** HU-122a · variantes de disposición elegidas por la tienda (migración 135). */
+  layout_variants?: Record<string, string> | null
   /** Proveedor de email activo ('resend' por defecto). */
   email_provider: string
   /** Ola PDP (HU-285/286/287): flags por tienda de la página de producto. */

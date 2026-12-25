@@ -52,7 +52,7 @@ export default async function HomePage() {
     return (
       <div key={keyStr} className={cellResponsiveClasses(section?.settings) || undefined} style={hidden ? HIDDEN : undefined}>
         <SectionShell settings={section?.settings}>
-          <Block section={section} data={data} template={template} />
+          <Block section={section} data={data} template={template} layoutVariants={ctx.layoutVariants} />
         </SectionShell>
       </div>
     )
@@ -88,7 +88,7 @@ export default async function HomePage() {
                   return (
                     <div key={`${s.section_type}-${s.id}`} className={`${cellSpanClass(span)} ${cellResponsiveClasses(s.settings)}`.trim()} style={hidden ? HIDDEN : undefined}>
                       <SectionShell settings={s.settings}>
-                        <Block section={s} data={data} template={template} />
+                        <Block section={s} data={data} template={template} layoutVariants={ctx.layoutVariants} />
                       </SectionShell>
                     </div>
                   )

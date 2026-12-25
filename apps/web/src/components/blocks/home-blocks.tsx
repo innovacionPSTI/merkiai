@@ -42,6 +42,8 @@ export interface BlockProps {
   data: HomeData
   /** Template activo (para defaults por bloque). */
   template?: string
+  /** HU-122a · variantes elegidas por la tienda. */
+  layoutVariants?: Record<string, string>
 }
 
 export type HomeBlock = ComponentType<BlockProps>
@@ -52,9 +54,9 @@ function HeroBlock({ section }: BlockProps) {
   return <HeroCarousel items={section?.items ?? []} />
 }
 
-function FeaturedBlock({ section, data, template }: BlockProps) {
+function FeaturedBlock({ section, data, template, layoutVariants }: BlockProps) {
   const f = resolveBlockFields('featured_products', section, template)
-  const density = getTemplateVariant(template, 'product_grid')
+  const density = getTemplateVariant(template, 'product_grid', layoutVariants)
   return <FeaturedProducts products={data.featuredProducts} title={f.title as string | undefined} density={density} />
 }
 

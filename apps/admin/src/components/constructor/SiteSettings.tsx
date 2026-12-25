@@ -11,6 +11,7 @@ import { Icon } from '@merkiai/ui'
 import ImageUpload from '../ImageUpload'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import { SURFACE_VARIANTS } from '@merkiai/database/blocks'
 
 export interface SiteConfig {
   store_name: string
@@ -22,6 +23,8 @@ export interface SiteConfig {
   tiktok_url: string | null; tiktok_enabled: boolean
   footer_show_store: boolean; footer_show_blog: boolean; footer_show_legal: boolean
   nav_show_cart: boolean; nav_show_auth: boolean; nav_show_wishlist: boolean
+  /** HU-122a · variantes de disposición elegidas por la tienda ({} = según la plantilla). */
+  layout_variants?: Record<string, string>
 }
 
 export default function SiteSettings({ initial, onClose }: { initial: SiteConfig; onClose: () => void }) {
@@ -97,6 +100,25 @@ export default function SiteSettings({ initial, onClose }: { initial: SiteConfig
             <label className="flex items-center gap-2 text-sm text-slate-600 mb-1"><input type="checkbox" checked={cfg.nav_show_cart} onChange={toggle('nav_show_cart')} /> <T>Carrito</T></label>
             <label className="flex items-center gap-2 text-sm text-slate-600 mb-1"><input type="checkbox" checked={cfg.nav_show_auth} onChange={toggle('nav_show_auth')} /> <T>Cuenta / acceso</T></label>
             <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={cfg.nav_show_wishlist} onChange={toggle('nav_show_wishlist')} /> <T>Favoritos</T></label>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1"><T>Disposición</T></p>
+            <p className="text-[11px] text-slate-400 mb-2"><T>Cómo se organiza cada parte del sitio. «Según la plantilla» usa la de la plantilla activa.</T></p>
+            {Object.values(SURFACE_VARIANTS).map((sv) => (
+              <label key={sv.surface} className="block text-xs text-slate-600 mb-2">{tx(sv.label)}
+                <select value={cfg.layout_variants?.[sv.surface] ?? ''}
+                  onChange={(e) => {
+                    const next = { ...(cfg.layout_variants ?? {}) }
+                    if (e.target.value) next[sv.surface] = e.target.value; else delete next[sv.surface]
+                    void save({ layout_variants: next })
+                  }}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                  <option value="">{tx('Según la plantilla')}</option>
+                  {sv.options.map((o) => <option key={o.value} value={o.value}>{tx(o.label)}</option>)}
+                </select>
+              </label>
+            ))}
           </div>
 
           <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100"><T>Dominios, pagos, envíos y correos siguen en Configuración.</T></p>

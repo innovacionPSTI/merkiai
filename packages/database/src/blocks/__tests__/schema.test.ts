@@ -233,3 +233,19 @@ describe('HU-340 · vistas del listado de colección', () => {
     expect(itemsInMonth(2026, 11, items).map((i) => i.id)).toEqual([1, 2])
   })
 })
+
+describe('HU-122a · variantes elegidas por la tienda', () => {
+  const { getTemplateVariant: gv, normalizeLayoutVariants: norm } = jest.requireActual('../schema') as typeof import('../schema')
+  it('la tienda manda sobre la plantilla; valores inválidos se ignoran', () => {
+    expect(gv('esencial', 'cart')).toBe('compact')
+    expect(gv('esencial', 'cart', { cart: 'comfortable' })).toBe('comfortable')
+    expect(gv('esencial', 'cart', { cart: 'gigante' })).toBe('compact')
+    expect(gv(undefined, 'navbar')).toBe('classic')
+    expect(gv('default', 'navbar', { navbar: 'centered' })).toBe('centered')
+  })
+  it('normaliza la elección (solo superficies y valores del catálogo)', () => {
+    expect(norm({ navbar: 'centered', cart: 'x', nada: 'compact', product_grid: 'compact' })).toEqual({ navbar: 'centered', product_grid: 'compact' })
+    expect(norm(null)).toEqual({})
+    expect(norm(['navbar'])).toEqual({})
+  })
+})

@@ -683,6 +683,16 @@ export const SURFACE_VARIANTS: Record<string, SurfaceVariant> = {
     ],
     default: 'lightbox',
   },
+  // HU-122a · barra de navegación
+  navbar: {
+    surface: 'navbar',
+    label: 'Barra de navegación',
+    options: [
+      { value: 'classic', label: 'Clásica (logo a la izquierda, menú en línea)' },
+      { value: 'centered', label: 'Centrada (logo al centro, menú debajo)' },
+    ],
+    default: 'classic',
+  },
   // HU-284 · botón de compra de la página de producto
   product_cta: {
     surface: 'product_cta',
@@ -695,13 +705,27 @@ export const SURFACE_VARIANTS: Record<string, SurfaceVariant> = {
   },
 }
 
-/** Variante de disposición resuelta para una superficie (fallback al default). */
-export function getTemplateVariant(template: string | undefined, surface: string): string {
+const isVariant = (surface: string, v: unknown): v is string => typeof v === 'string' && !!SURFACE_VARIANTS[surface]?.options.some((o) => o.value === v)
+
+/**
+ * Variante de disposición resuelta para una superficie. Orden (HU-122a):
+ * elección de la TIENDA (`overrides`, Ajustes de sitio) → la de la plantilla →
+ * el default del catálogo. Valores desconocidos se ignoran.
+ */
+export function getTemplateVariant(template: string | undefined, surface: string, overrides?: Record<string, unknown> | null): string {
   const def = SURFACE_VARIANTS[surface]?.default ?? ''
-  const chosen = (template ? templates[template]?.variants?.[surface] : undefined) ?? def
-  // Valida que la variante exista en el catálogo; si no, cae al default.
-  const valid = SURFACE_VARIANTS[surface]?.options.some((o) => o.value === chosen)
-  return valid ? chosen : def
+  const own = overrides?.[surface]
+  if (isVariant(surface, own)) return own
+  const fromTemplate = template ? templates[template]?.variants?.[surface] : undefined
+  return isVariant(surface, fromTemplate) ? fromTemplate : def
+}
+
+/** Limpia las variantes elegidas por la tienda (solo superficies y valores del catálogo). PURA. */
+export function normalizeLayoutVariants(input: unknown): Record<string, string> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) if (isVariant(k, v)) out[k] = v
+  return out
 }
 
 /** Presets de layout por template (derivado de `templates`; compat). */

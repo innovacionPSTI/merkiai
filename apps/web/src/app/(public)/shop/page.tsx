@@ -53,7 +53,7 @@ export default async function TiendaPage({
     getVariantTypes(true, db).catch(() => []),
   ])
 
-  const gridVariant = getTemplateVariant(ctx?.template, 'product_grid')
+  const gridVariant = getTemplateVariant(ctx?.template, 'product_grid', ctx?.layoutVariants)
   const colorMap = buildSwatchColorMap(variantTypes)
 
   return (
