@@ -5,6 +5,7 @@ const mockResolve = jest.fn()
 const mockAudit = jest.fn()
 const mockApply = jest.fn()
 const mockRestore = jest.fn()
+const mockSendMsg = jest.fn()
 jest.mock('@merkiai/database', () => ({
   logAudit: (...a: unknown[]) => mockAudit(...a),
   findOrderByNumber: (...a: unknown[]) => mockFind(...a),
@@ -13,11 +14,14 @@ jest.mock('@merkiai/database', () => ({
   sendOrderConfirmation: jest.fn(),
   applyStockForOrder: (...a: unknown[]) => mockApply(...a),
   restoreStockForOrder: (...a: unknown[]) => mockRestore(...a),
+  sendOrderMessage: (...a: unknown[]) => mockSendMsg(...a),
+  orderMessageKindFor: jest.requireActual('../../../../../packages/database/src/providers/messaging').orderMessageKindFor,
+  getStoreConfig: async () => ({ store_name: 'Café Sur' }),
 }))
 jest.mock('../admin-db', () => ({ getAdminDb: () => ({}) }))
 jest.mock('../ai-index', () => ({ syncProductIndexNow: jest.fn(), embeddingsProvider: () => null }))
 
-import { orderConfirmationEmail, orderLifecycleAudit, orderStockReconciliation } from '../domain-consumers'
+import { orderConfirmationEmail, orderLifecycleAudit, orderStockReconciliation, orderMessaging } from '../domain-consumers'
 
 const ev = (over: Record<string, unknown> = {}) => ({ id: 1, tenant_id: 't1', type: 'order.paid', aggregate_type: 'order', aggregate_id: 'MK-1', payload: { channel: 'web' }, correlation_id: null, attempts: 0, created_at: new Date(Date.now() - 600_000).toISOString(), ...over })
 const ctx = { tenantId: 't1', correlationId: null }
@@ -75,5 +79,25 @@ describe('inventory.order_stock (HU-196 F3)', () => {
     expect(mockRestore).not.toHaveBeenCalled()
     await orderStockReconciliation.handle(ev({ type: 'order.status_changed', payload: { channel: 'web', status: 'cancelled' } }) as never, ctx)
     expect(mockRestore).toHaveBeenCalledWith('MK-1')
+  })
+})
+
+describe('messaging.order_updates (HU-153)', () => {
+  it('pago aprobado → aviso «paid» con el código del país del pedido', async () => {
+    mockFind.mockResolvedValueOnce({ data: { order_number: 'MK-1', customer_phone: '5512345678', messaging_opt_in: true, shipping_addr: { country: 'MX' } } })
+    await orderMessaging.handle(ev() as never, ctx)
+    expect(mockSendMsg).toHaveBeenCalledWith({}, 't1', 'paid', expect.objectContaining({ order_number: 'MK-1' }), expect.objectContaining({ storeName: 'Café Sur', callingCode: '52' }))
+  })
+  it('enviado/entregado sí; otros estados y la caja no', async () => {
+    await orderMessaging.handle(ev({ type: 'order.status_changed', payload: { status: 'shipped' } }) as never, ctx)
+    expect(mockSendMsg).toHaveBeenLastCalledWith({}, 't1', 'shipped', expect.anything(), expect.anything())
+    mockSendMsg.mockClear()
+    await orderMessaging.handle(ev({ type: 'order.status_changed', payload: { status: 'processing' } }) as never, ctx)
+    await orderMessaging.handle(ev({ payload: { channel: 'pos' } }) as never, ctx)
+    expect(mockSendMsg).not.toHaveBeenCalled()
+  })
+  it('si el proveedor falla, el consumidor falla (se reintenta)', async () => {
+    mockSendMsg.mockRejectedValueOnce(new Error('whatsapp 500'))
+    await expect(orderMessaging.handle(ev() as never, ctx)).rejects.toThrow(/whatsapp/)
   })
 })

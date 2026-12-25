@@ -438,6 +438,11 @@ export async function setOrderAttribution(db: Db, orderNumber: string, utm: Reco
   await (db as any).from('orders').update({ utm }).eq('order_number', orderNumber)
 }
 
+/** HU-153 · el comprador aceptó avisos del pedido por WhatsApp/SMS. Best-effort (sin la migración 136 no hace nada). */
+export async function setOrderMessagingOptIn(db: Db, orderNumber: string): Promise<void> {
+  await (db as any).from('orders').update({ messaging_opt_in: true }).eq('order_number', orderNumber).then(() => undefined, () => undefined)
+}
+
 /** HU-197 · crea un pedido con la fila completa (la caja arma la fila; ventas la escribe). */
 export async function insertOrderRow(db: Db, row: Record<string, unknown>): Promise<{ data: { id: number; order_number: string } | null; error: { message: string; code?: string } | null }> {
   const { data, error } = await (db as any).from('orders').insert(row).select('id, order_number').single()

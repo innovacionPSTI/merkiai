@@ -189,6 +189,7 @@ const es = {
       subtotal: 'Subtotal', shipping: 'Envío', total: 'Total',
     },
     checkout: {
+      messaging_opt_in_whatsapp: 'Avísame por WhatsApp cuando se pague, se envíe y se entregue mi pedido', messaging_opt_in_sms: 'Avísame por SMS cuando se pague, se envíe y se entregue mi pedido',
       billing_toggle: 'Necesito factura electrónica con mis datos', billing_doc_type: 'Tipo de documento', billing_doc_number: 'Número de documento', billing_name: 'Nombre o razón social', billing_email: 'Correo para recibir la factura', billing_hint: 'Si no lo marcas, la factura se emite a consumidor final.', doc_CC: 'Cédula', doc_NIT: 'NIT', doc_CE: 'Cédula de extranjería', doc_PP: 'Pasaporte', doc_TI: 'Tarjeta de identidad', doc_DIE: 'Doc. extranjero',
       empty: 'Tu carrito está vacío', back_to_shop: 'Volver a la tienda',
       step_contact: '1. Información de contacto', email: 'Correo electrónico', email_placeholder: 'tu@correo.com',

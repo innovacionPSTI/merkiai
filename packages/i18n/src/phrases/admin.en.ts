@@ -3093,6 +3093,10 @@ const adminEn: Record<string, string> = {
   "Según la plantilla": "Per template",
   "Clásica (logo a la izquierda, menú en línea)": "Classic (logo left, inline menu)",
   "Centrada (logo al centro, menú debajo)": "Centered (logo in the middle, menu below)",
+  "WhatsApp y SMS": "WhatsApp & SMS",
+  "Avisos del pedido (pago recibido, enviado y entregado) por WhatsApp o SMS, solo a quien los autoriza en el checkout. El correo se sigue enviando igual.": "Order updates (payment received, shipped and delivered) by WhatsApp or SMS, only to customers who opt in at checkout. Email is still sent as usual.",
+  "Agregar canal de mensajería": "Add messaging channel",
+  "Aún no has conectado WhatsApp ni SMS.": "You have not connected WhatsApp or SMS yet.",
 }
 
 export default adminEn

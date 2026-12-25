@@ -1344,7 +1344,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** proveedor de mensajería intercambiable (patrón swappable), plantillas, config admin
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ Hecho (v385) · migración `e17/136_messaging` — AC-1: avisos de **pago recibido**, **pedido enviado** y **entregado** por un consumidor de eventos de dominio (`messaging.order_updates`, idempotente por evento; reintenta si el proveedor falla; nunca para ventas de la caja). AC-2: Configuración → **WhatsApp y SMS** con el mismo patrón de instancias: **WhatsApp Cloud API** (Meta; plantillas aprobadas con {{1}} nombre, {{2}} pedido, {{3}} tienda, {{4}} total o guía) y **SMS por Twilio**; sin SDK. AC-3: casilla explícita en el checkout (desmarcada; solo aparece si la tienda tiene un canal activo) que guarda `orders.messaging_opt_in`; sin esa marca no se escribe. Teléfono normalizado a E.164 con el país del pedido. El correo sigue saliendo igual.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
