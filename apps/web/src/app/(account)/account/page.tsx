@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { stackServerApp } from '@/stack'
-import { ensureCustomer, findCustomerIdForUser, listCustomerAddresses } from '@merkiai/database'
+import { ensureCustomer, findCustomerIdForUser, listCustomerAddresses, resolveEmailConfig, deliverStorefrontEmail } from '@merkiai/database'
+import { sendWelcomeEmail, buildEmailConfig } from '@/lib/email'
+import { getRequestLocale } from '@/lib/request-locale'
 import { getRequestUserDb } from '@/lib/tenant-db'
 import { resolveTenant } from '@/lib/tenant-context'
 import { getMachineDb } from '@/lib/machine-db'
@@ -58,7 +60,18 @@ export default async function MiCuentaPage() {
   let memberships: Awaited<ReturnType<typeof membershipsForAccount>> = []
   if (user?.id && email) {
     const { tenantId } = await resolveTenant()
-    await ensureCustomer({ stackUserId: user.id, email, name: displayName, tenantId }, getMachineDb(tenantId)).catch(() => null)
+    const customer = await ensureCustomer({ stackUserId: user.id, email, name: displayName, tenantId }, getMachineDb(tenantId)).catch(() => null)
+    // HU-111 · primera entrada con Google/Apple (no pasó por el registro): bienvenida
+    // una sola vez (registro de correos por tipo + cliente evita duplicados).
+    if (customer?.created) {
+      const db = getMachineDb(tenantId)
+      const ec = await resolveEmailConfig(db, tenantId).catch(() => null)
+      if (ec) {
+        const locale = await getRequestLocale().then((r) => r.locale ?? r.defaultLocale).catch(() => undefined)
+        await deliverStorefrontEmail(db, { tenantId, type: 'customer.welcome', to: email, entity: customer.id, provider: ec.provider },
+          () => sendWelcomeEmail(email, displayName, buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials), locale)).catch(() => null)
+      }
+    }
     const h = await headers()
     const site = trustedOrigin((n) => h.get(n)) || (process.env.NEXT_PUBLIC_SITE_URL ?? '')
     memberships = await membershipsForAccount(tenantId, email, site).catch(() => [])

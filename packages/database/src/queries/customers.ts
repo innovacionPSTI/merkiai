@@ -27,7 +27,7 @@ export interface EnsureCustomerInput {
 export async function ensureCustomer(
   input: EnsureCustomerInput,
   db: Db,
-): Promise<{ id: string }> {
+): Promise<{ id: string; created?: boolean }> {
   const { stackUserId, email, name = null, tenantId } = input
   if (!stackUserId) throw new Error('[customers] stackUserId requerido')
   if (!email) throw new Error('[customers] email requerido')
@@ -77,7 +77,8 @@ export async function ensureCustomer(
   }
 
   await assignGuestOrdersToCustomer(db, tenantId, email, created.data.id)
-  return { id: created.data.id }
+  // HU-111 · `created` = primera vez que esta cuenta entra a la tienda (p. ej. con Google/Apple).
+  return { id: created.data.id, created: true }
 }
 
 // ── HU-439 · búsquedas del cliente sin provisioning ──────────────────────────

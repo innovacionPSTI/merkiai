@@ -206,7 +206,7 @@
 
 **Estimación:** S (3 puntos)
 **Módulo:** `apps/web/src/stack.ts` + páginas de auth (Stack Auth OAuth)
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** ✅ Hecho (v387) — AC-1: botones de **Google** y **Apple** en `/login` y `/register` (`SocialLoginButtons`, OAuth de Stack Auth); los visibles salen de `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS` (default `google`, como antes). AC-2: la primera entrada con proveedor social crea el cliente al llegar a Mi cuenta (`ensureCustomer` devuelve `created`) y envía la bienvenida una sola vez (registro de correos por tipo + cliente, compartido con el registro por contraseña). AC-3: si ya existía un cliente con ese correo, se vincula (`stack_id`) sin duplicarlo. Requiere habilitar el proveedor en el proyecto de Stack Auth (Apple exige su Service ID y llave).
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

@@ -1,5 +1,6 @@
 # Merkiai — Estado del Proyecto
-> **Última actualización:** Diciembre 2026 (v386) · **Stack:** Next.js 16 · Supabase · Stack Auth · Tailwind · Turborepo
+> **Última actualización:** Diciembre 2026 (v387) · **Stack:** Next.js 16 · Supabase · Stack Auth · Tailwind · Turborepo
+> **🔑 Login con Google y Apple (v387 · HU-111):** botones en /login y /register (configurables con `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS`); la primera entrada social crea o vincula el cliente y envía la bienvenida una sola vez. Sin migración.
 > **🔭 Trazas distribuidas W3C/OpenTelemetry (v386 · cierre HU-199):** web, panel y consola propagan `traceparent`; las rutas internas, el barrido diario y cada evento de dominio generan spans que aparecen en los logs (`trace_id`) y, si defines `OTEL_EXPORTER_OTLP_ENDPOINT`, se envían a cualquier colector OpenTelemetry. Sin dependencias nuevas ni migración.
 > **💬 Avisos por WhatsApp y SMS (v385 · HU-153):** Configuración → WhatsApp y SMS conecta WhatsApp Cloud API (Meta) o Twilio. Quien marca la casilla en el checkout recibe avisos de pago, envío y entrega (además del correo). Migración `e17/136_messaging`.
 > **🧭 Disposición por tienda (v384 · cierre HU-122):** en Constructor → Ajustes de sitio → «Disposición» cada tienda elige cómo se ve la barra de navegación (nueva variante centrada), la grilla, la ficha de producto, la galería, el botón de compra y el carrito, sin depender de la plantilla. Migración `e17/135_layout_variants`.
