@@ -61,6 +61,7 @@
 | `MAINTENANCE_MODE` | Cierra la tienda si `true` | `false` | `false` | `false` |
 | `CDN_HTML_TTL` · `CDN_API_TTL` · `CDN_CRAWL_TTL` *(opcionales, HU-515)* | Segundos de caché en el borde de Cloudflare (`CDN-Cache-Control`): HTML público y anónimo (default `0` = apagado, máx. 600), APIs públicas de lectura (default 60) y robots/sitemap (default 3600). Sin Cloudflare delante no tienen efecto | `120` (tras activar Cloudflare) | `0` | `0` |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | Observabilidad opcional (guarded) | opcional | omitir | omitir |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` · `OTEL_EXPORTER_OTLP_HEADERS` · `OTEL_SERVICE_NAME` *(opcionales, HU-199 F2)* | Trazas W3C/OpenTelemetry: base del colector OTLP/HTTP (se envía a `/v1/traces`), cabeceras «k=v,k2=v2» (p. ej. la llave del APM) y nombre del servicio. Sin endpoint solo se propagan `traceparent` y los ids en los logs | recomendado | opcional | omitir |
 | ~~`DRAFT_SECRET`~~ | **Muerta** (reemplazada por preview por-tenant HU-128) | borrar | borrar | borrar |
 | ~~`DEFAULT_TENANT_ID`~~ | Fallback single-tenant; no se usa en modo estricto | omitir | omitir | omitir |
 
@@ -98,6 +99,7 @@
 | `STORAGE_S3_ACCESS_KEY_ID` · `STORAGE_S3_SECRET_ACCESS_KEY` *(solo r2/s3)* | **Llaves** del bucket (permiso de escritura solo sobre ese bucket). Con celdas (HU-430) pasan a kms-vault por celda | propio | propio | — |
 | `STORAGE_PUBLIC_BASE_URL` *(solo r2/s3)* | Dominio público del bucket (URL de los archivos). Mismo valor en web | media prod | media dev | — |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` · `OTEL_EXPORTER_OTLP_HEADERS` · `OTEL_SERVICE_NAME` *(opcionales, HU-199 F2)* | Trazas W3C/OpenTelemetry: base del colector OTLP/HTTP (se envía a `/v1/traces`), cabeceras «k=v,k2=v2» (p. ej. la llave del APM) y nombre del servicio. Sin endpoint solo se propagan `traceparent` y los ids en los logs | recomendado | opcional | omitir |
 | `RETENTION_AUDIT_DAYS` · `RETENTION_EMAIL_DAYS` *(opcionales, HU-185)* | Días que se conservan la auditoría (mín. 365, default 400) y el registro de correos (mín. 30, default 180) | vacío | vacío | vacío |
 | `CLOUDFLARE_CDN_ZONE_ID` · `CLOUDFLARE_CDN_API_TOKEN` *(opcionales, HU-515)* | Zona de Cloudflare delante del storefront y token con permiso **Zone → Cache Purge** solo sobre esa zona. Al publicar en el panel se purga el caché de los hosts del comercio. Sin ellas no se purga (no-op) | zona prod | zona staging | omitir |
 
@@ -134,6 +136,7 @@
 | `HOSTING_A_RECORD` · `HOSTING_CNAME_TARGET` | Destinos DNS mostrados al comerciante. Con `cloudflare`, `HOSTING_CNAME_TARGET` = CNAME al que apuntan los comerciantes (p. ej. `customers.merkiai.com`); `HOSTING_A_RECORD` no aplica | defaults | igual | igual |
 | ~~`DOMAIN_A_RECORD` / `DOMAIN_CNAME_TARGET`~~ | **Muertas** (sustituidas por `HOSTING_*`) | borrar | borrar | borrar |
 | `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` (+ `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` y sus `NEXT_PUBLIC_*`) | HU-170b · errores del panel en Sentry (guarded; tag `tenant_id`) | recomendado | opcional | omitir |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` · `OTEL_EXPORTER_OTLP_HEADERS` · `OTEL_SERVICE_NAME` *(opcionales, HU-199 F2)* | Trazas W3C/OpenTelemetry: base del colector OTLP/HTTP (se envía a `/v1/traces`), cabeceras «k=v,k2=v2» (p. ej. la llave del APM) y nombre del servicio. Sin endpoint solo se propagan `traceparent` y los ids en los logs | recomendado | opcional | omitir |
 
 ## merkiai-pos (cajas · pos.merkiai.com, E25 / ADR-015)
 
@@ -148,6 +151,7 @@ Proyecto Vercel propio con *root directory* `apps/pos`. Sin Stack Auth ni servic
 | `CONSOLE_URL` | Consola del ambiente (plan del tenant: `pos`, `pos_sala`, `receivables`; BD de tenants dedicados) | console prod | console dev | console test |
 | `INTERNAL_API_SECRET` | **Server-to-server** | compartido-prod | compartido-dev | compartido-test |
 | `SENTRY_DSN` *(opcional)* | Errores de la caja | recomendado | opcional | omitir |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` · `OTEL_EXPORTER_OTLP_HEADERS` · `OTEL_SERVICE_NAME` *(opcionales, HU-199 F2)* | Trazas W3C/OpenTelemetry: base del colector OTLP/HTTP (se envía a `/v1/traces`), cabeceras «k=v,k2=v2» (p. ej. la llave del APM) y nombre del servicio. Sin endpoint solo se propagan `traceparent` y los ids en los logs | recomendado | opcional | omitir |
 | `SUPABASE_SERVICE_ROLE_KEY`, `PLATFORM_EMAIL_*`, `AI_*` | Las leen packages compartidos en rutas que la caja no usa | omitir | omitir | omitir |
 
 ## Destino de cada variable (env · Vault · retiro)

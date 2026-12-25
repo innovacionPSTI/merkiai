@@ -14,7 +14,8 @@
     "./edge-cache": "./src/edge-cache.ts",
     "./request-id": "./src/request-id.ts",
     "./tenant-context": "./src/tenant-context-token.ts",
-    "./trusted-host": "./src/trusted-host.ts"
+    "./trusted-host": "./src/trusted-host.ts",
+    "./trace-context": "./src/trace-context.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.0",

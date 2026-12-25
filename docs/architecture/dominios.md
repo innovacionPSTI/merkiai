@@ -24,7 +24,7 @@ Cada tabla tiene **un dueño**: solo los módulos de ese dominio la escriben. Ot
 
 ## Kernel compartido
 
-`client`, `types`, `index`, `testing`, `attribution`, `lib/redact`, `lib/error-reporter`, `lib/secret-box`, `lib/csv`, `lib/slug`, `lib/contract`, `lib/event-contracts`, `queries/index`, `providers/registry`
+`client`, `types`, `index`, `testing`, `attribution`, `lib/redact`, `lib/tracing`, `lib/error-reporter`, `lib/secret-box`, `lib/csv`, `lib/slug`, `lib/contract`, `lib/event-contracts`, `queries/index`, `providers/registry`
 
 ## Orquestadores (cruzan dominios a propósito)
 
