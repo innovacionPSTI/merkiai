@@ -43,7 +43,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6">
-      <PageHeader title={tx("Correos")} description="Registro de correos transaccionales enviados y sus fallos (trazabilidad y soporte)." />
+      <PageHeader title={tx("Correos enviados")} description="Registro de correos transaccionales enviados y sus fallos (trazabilidad y soporte)." />
 
       <Suppressions />
 

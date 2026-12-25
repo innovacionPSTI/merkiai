@@ -10,7 +10,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const adminUser = await getAdminUser()
   if (!adminUser) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
-  if (!userCanAccess(adminUser, 'ventas_vip')) return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
+  if (!userCanAccess(adminUser, 'ventas_vip') && !userCanAccess(adminUser, 'clientes')) return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
   try {
     const count = await recalcSegment(Number(id), getAdminDb(adminUser.tenantId), adminUser.tenantId)
     return NextResponse.json({ count })

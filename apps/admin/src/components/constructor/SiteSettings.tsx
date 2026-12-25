@@ -25,6 +25,8 @@ export interface SiteConfig {
   nav_show_cart: boolean; nav_show_auth: boolean; nav_show_wishlist: boolean
   /** HU-122a · variantes de disposición elegidas por la tienda ({} = según la plantilla). */
   layout_variants?: Record<string, string>
+  /** false si el plan no incluye «Disposición del sitio». */
+  layout_variants_enabled?: boolean
 }
 
 export default function SiteSettings({ initial, onClose }: { initial: SiteConfig; onClose: () => void }) {
@@ -102,7 +104,7 @@ export default function SiteSettings({ initial, onClose }: { initial: SiteConfig
             <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={cfg.nav_show_wishlist} onChange={toggle('nav_show_wishlist')} /> <T>Favoritos</T></label>
           </div>
 
-          <div className="pt-3 border-t border-slate-100">
+          {cfg.layout_variants_enabled !== false && <div className="pt-3 border-t border-slate-100">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1"><T>Disposición</T></p>
             <p className="text-[11px] text-slate-400 mb-2"><T>Cómo se organiza cada parte del sitio. «Según la plantilla» usa la de la plantilla activa.</T></p>
             {Object.values(SURFACE_VARIANTS).map((sv) => (
@@ -119,7 +121,7 @@ export default function SiteSettings({ initial, onClose }: { initial: SiteConfig
                 </select>
               </label>
             ))}
-          </div>
+          </div>}
 
           <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100"><T>Dominios, pagos, envíos y correos siguen en Configuración.</T></p>
         </div>

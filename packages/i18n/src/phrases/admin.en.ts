@@ -3097,6 +3097,19 @@ const adminEn: Record<string, string> = {
   "Avisos del pedido (pago recibido, enviado y entregado) por WhatsApp o SMS, solo a quien los autoriza en el checkout. El correo se sigue enviando igual.": "Order updates (payment received, shipped and delivered) by WhatsApp or SMS, only to customers who opt in at checkout. Email is still sent as usual.",
   "Agregar canal de mensajería": "Add messaging channel",
   "Aún no has conectado WhatsApp ni SMS.": "You have not connected WhatsApp or SMS yet.",
+  "Correo de la tienda": "Store email",
+  "Factura electrónica (DIAN)": "E-invoicing (tax authority)",
+  "Tu plan no incluye avisos por WhatsApp y SMS. Los correos del pedido se siguen enviando.": "Your plan does not include WhatsApp and SMS updates. Order emails are still sent.",
+  "Ver Mi plan Merkiai": "See My Merkiai plan",
+  "Correos enviados": "Sent emails",
+  "Mi plan Merkiai": "My Merkiai plan",
+  "Campañas y atribución": "Campaigns & attribution",
+  "Mis segmentos": "My segments",
+  "Propuestos por afinidad": "Suggested by affinity",
+  "Grupos de clientes para campañas, boletín y ventas VIP: créalos a mano, por reglas de compra o deja que el sistema proponga grupos por afinidad.": "Customer groups for campaigns, newsletter and VIP sales: build them by hand, with purchase rules, or let the system suggest groups by affinity.",
+  "Las audiencias de las campañas son tus segmentos de clientes.": "Campaign audiences are your customer segments.",
+  "Gestionar segmentos": "Manage segments",
+  "Aún no tienes segmentos: créalos o usa «Sugerir audiencia» al crear la campaña.": "You have no segments yet: create them or use “Suggest audience” when creating the campaign.",
 }
 
 export default adminEn

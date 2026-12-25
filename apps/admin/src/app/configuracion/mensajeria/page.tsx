@@ -8,6 +8,9 @@ import { userCanAccess } from '@/lib/roles'
 import { maskInstance, publicProviders } from '@/lib/mask-instance'
 import IntegrationInstancesForm from '../IntegrationInstancesForm'
 import { getAdminTx } from '@/lib/ui-locale'
+import { getTenantEntitlements } from '@/lib/entitlements'
+import { featureAllowed, FEATURES } from '@merkiai/tenancy'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'WhatsApp y SMS · Configuración' }
 export const dynamic = 'force-dynamic'
@@ -18,6 +21,19 @@ export default async function ConfigMessagingPage() {
   const adminUser = await getAdminUser()
   if (!adminUser || !userCanAccess(adminUser, 'configuracion')) redirect('/no-autorizado')
   if (adminUser.role !== 'super_admin' && adminUser.role !== 'admin') redirect('/configuracion/general')
+
+  const { entitlements } = await getTenantEntitlements(adminUser.tenantId).catch(() => ({ entitlements: null }))
+  if (!featureAllowed(entitlements, FEATURES.MESSAGING)) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={tx('WhatsApp y SMS')} />
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+          <p>{tx('Tu plan no incluye avisos por WhatsApp y SMS. Los correos del pedido se siguen enviando.')}</p>
+          <Link href="/facturacion" className="mt-3 inline-block font-medium text-brand-primary hover:underline">{tx('Ver Mi plan Merkiai')}</Link>
+        </div>
+      </div>
+    )
+  }
 
   const db = getAdminDb(adminUser.tenantId)
   const raw = await listInstances(db, adminUser.tenantId, 'messaging').catch(() => [])

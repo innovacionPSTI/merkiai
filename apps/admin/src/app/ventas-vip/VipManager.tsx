@@ -45,30 +45,22 @@ export default function VipManager({
   recurrenceSupported?: boolean; initialTemplates?: Template[]
 }) {
   const tx = useTx()
-  const [tab, setTab] = useState<'segmentos' | 'campanas'>('segmentos')
+  // Los segmentos se gestionan en Clientes → Segmentos (una sola pantalla para
+  // los manuales, por reglas y por afinidad); aquí se usan como audiencia.
   return (
     <div className="space-y-6">
-      <div className="flex gap-2 border-b border-gray-100">
-        {(['segmentos', 'campanas'] as const).map((t) => (
-          <button
-            key={t} onClick={() => setTab(t)}
-            className={`font-brand text-sm px-4 py-2 -mb-px border-b-2 transition-colors ${
-              tab === t ? 'border-brand-primary text-brand-primary font-semibold' : 'border-transparent text-brand-primary/50'
-            }`}
-          >
-            {t === 'segmentos' ? tx("Segmentos") : tx("Campañas")}
-          </button>
-        ))}
-      </div>
-      {tab === 'segmentos'
-        ? <Segmentos initial={initialSegments} />
-        : <Campanas initial={initialCampaigns} segments={initialSegments} products={products} categories={categories} recurrenceSupported={recurrenceSupported} initialTemplates={initialTemplates} />}
+      <p className="font-brand text-xs text-brand-primary/60">
+        {tx('Las audiencias de las campañas son tus segmentos de clientes.')}{' '}
+        <a href="/segmentos" className="underline text-brand-primary">{tx('Gestionar segmentos')}</a>
+        {initialSegments.length === 0 ? ` · ${tx('Aún no tienes segmentos: créalos o usa «Sugerir audiencia» al crear la campaña.')}` : ''}
+      </p>
+      <Campanas initial={initialCampaigns} segments={initialSegments} products={products} categories={categories} recurrenceSupported={recurrenceSupported} initialTemplates={initialTemplates} />
     </div>
   )
 }
 
 // ── Segmentos ─────────────────────────────────────────────────────────────────
-function Segmentos({ initial }: { initial: Segment[] }) {
+export function Segmentos({ initial }: { initial: Segment[] }) {
   const tx = useTx()
   const [rows, setRows] = useState<Segment[]>(initial)
   const [name, setName] = useState('')

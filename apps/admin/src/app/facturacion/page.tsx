@@ -8,7 +8,7 @@ import { formatMoney, formatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
 
-export const metadata: Metadata = { title: 'Plan y facturación' }
+export const metadata: Metadata = { title: 'Mi plan Merkiai' }
 export const dynamic = 'force-dynamic'
 
 const TONE: Record<BillingTone, string> = {
@@ -34,7 +34,7 @@ export default async function FacturacionPage({ searchParams }: { searchParams: 
   return (
     <div className="max-w-3xl">
       <div className="mb-8">
-        <PageHeader title={tx("Plan y facturación")} description="Tu plan de Merkiai, el estado del cobro y tu medio de pago." />
+        <PageHeader title={tx("Mi plan Merkiai")} description="Tu plan de Merkiai, el estado del cobro y tu medio de pago." />
       </div>
 
       {!summary ? (

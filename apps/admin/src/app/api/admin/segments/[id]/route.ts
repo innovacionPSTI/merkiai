@@ -8,7 +8,7 @@ import { userCanAccess } from '@/lib/roles'
 async function guard() {
   const adminUser = await getAdminUser()
   if (!adminUser) return { error: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) }
-  if (!userCanAccess(adminUser, 'ventas_vip')) return { error: NextResponse.json({ error: 'Sin permiso' }, { status: 403 }) }
+  if (!userCanAccess(adminUser, 'ventas_vip') && !userCanAccess(adminUser, 'clientes')) return { error: NextResponse.json({ error: 'Sin permiso' }, { status: 403 }) }
   return { adminUser, db: getAdminDb(adminUser.tenantId) }
 }
 

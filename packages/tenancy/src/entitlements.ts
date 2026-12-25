@@ -171,6 +171,10 @@ export const FEATURES = {
   POS_DINEIN: 'pos_sala',
   /** E23 · HU-341 · sub-portales con ruta, menú, encabezado/pie, tema y editores propios. */
   SUBPORTALS: 'subportales',
+  /** E8 · HU-153 · avisos del pedido por WhatsApp/SMS (requiere un proveedor conectado). */
+  MESSAGING: 'mensajeria',
+  /** HU-122 · elegir la disposición de cada parte del sitio (navbar, tienda, ficha, carrito). */
+  LAYOUT_VARIANTS: 'disposicion',
 } as const
 
 /** Claves de límite (cuantitativas; null = ilimitado). */
@@ -234,6 +238,9 @@ export const ENTITLEMENTS_CATALOG: EntitlementDef[] = [
   { key: FEATURES.MARKETS,           kind: 'feature', label: 'Mercados',              description: 'Vender en varios mercados (países) con su propia configuración de idiomas, precios y dominio.', default: false },
   { key: FEATURES.MULTI_CURRENCY,    kind: 'feature', label: 'Multimoneda',           description: 'Vender cada mercado en su moneda: precios locales (lista o tasa fija), IVA por país y reportes por moneda. Requiere mercados.', default: false },
   { key: FEATURES.SUBPORTALS,        kind: 'feature', label: 'Sub-portales',          description: 'Portales dentro del sitio (p. ej. facultades) con su ruta, menú, encabezado/pie, tema, editores y analítica propios.', default: false },
+  // Default true + gating con `featureAllowed`: solo se apagan si el plan lo dice explícitamente.
+  { key: FEATURES.MESSAGING,         kind: 'feature', label: 'WhatsApp y SMS',        description: 'Avisos del pedido (pago, envío y entrega) por WhatsApp o SMS a quien los autoriza en el checkout.', default: true },
+  { key: FEATURES.LAYOUT_VARIANTS,   kind: 'feature', label: 'Disposición del sitio', description: 'Elegir cómo se organiza cada parte del sitio (barra de navegación, tienda, ficha y carrito) por encima de la plantilla.', default: true },
   { key: LIMITS.PRODUCTS,             kind: 'limit', label: 'Productos',            description: 'Máximo de productos publicables.',        default: null },
   { key: LIMITS.USERS,                kind: 'limit', label: 'Usuarios del panel',   description: 'Máximo de usuarios del admin.',           default: null },
   { key: LIMITS.CATEGORIES,           kind: 'limit', label: 'Categorías',           description: 'Máximo de categorías.',                   default: null },

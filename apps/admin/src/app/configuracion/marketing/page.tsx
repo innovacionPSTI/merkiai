@@ -29,7 +29,7 @@ export default async function ConfigMarketingPage() {
 
   return (
     <div className="space-y-10">
-      <PageHeader title={tx('Marketing')} description={tx('Píxeles de medición y email-marketing. Los píxeles solo se cargan cuando el visitante acepta las cookies de su categoría.')} />
+      <PageHeader title={tx('Píxeles y email-marketing')} description={tx('Píxeles de medición y email-marketing. Los píxeles solo se cargan cuando el visitante acepta las cookies de su categoría.')} />
       <TrackingForm initial={tracking} />
       <section>
         <h2 className="font-brand text-base font-semibold text-brand-primary mb-1">{tx('Email-marketing')}</h2>

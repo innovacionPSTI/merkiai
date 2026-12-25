@@ -25,7 +25,7 @@ export default async function UbicacionesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={tx("Ubicaciones")} description="Bodegas, tiendas físicas y puntos de retiro. La ubicación es la dimensión del inventario: el disponible por ubicación se proyecta del libro de movimientos." />
+      <PageHeader title={tx("Sedes")} description="Bodegas, tiendas físicas y puntos de retiro. La ubicación es la dimensión del inventario: el disponible por ubicación se proyecta del libro de movimientos." />
       <LocationsManager locations={locations.map((l) => ({ id: l.id, code: l.code, name: l.name, kind: l.kind, city: l.city, is_default: l.is_default, active: l.active }))} />
     </div>
   )

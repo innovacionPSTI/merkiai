@@ -55,27 +55,39 @@ describe('AdminSidebar', () => {
 
   it('HU-350/HU-368 · sin pageBuilder: "Páginas" (fallback) y sin "Constructor"', () => {
     render(<AdminSidebar role="super_admin" pageBuilder={false} />)
-    fireEvent.click(screen.getByRole('button', { name: /Contenido/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Sitio web/ }))
     expect(screen.getByText('Páginas')).toBeInTheDocument()
     expect(screen.queryByText('Constructor')).not.toBeInTheDocument()
   })
 
   it('HU-350/HU-368 · con pageBuilder: "Constructor" y SIN "Páginas" (retirada)', () => {
     render(<AdminSidebar role="super_admin" pageBuilder={true} />)
-    fireEvent.click(screen.getByRole('button', { name: /Contenido/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Sitio web/ }))
     expect(screen.getByText('Constructor')).toBeInTheDocument()
     expect(screen.queryByText('Páginas')).not.toBeInTheDocument()
   })
 
-  it('E24 · sin inventory: no aparece el grupo "Operaciones"', () => {
-    render(<AdminSidebar role="super_admin" inventory={false} />)
-    expect(screen.queryByText('Operaciones')).not.toBeInTheDocument()
+  it('menú por intención: Segmentos en Clientes; WhatsApp y SMS se oculta si el plan lo apaga', () => {
+    const { unmount } = render(<AdminSidebar role="super_admin" />)
+    fireEvent.click(screen.getByRole('button', { name: /^Clientes/ }))
+    expect(screen.getByText('Segmentos')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Configuración/ }))
+    expect(screen.getByText('WhatsApp y SMS')).toBeInTheDocument()
+    unmount()
+    render(<AdminSidebar role="super_admin" messaging={false} />)
+    fireEvent.click(screen.getByRole('button', { name: /Configuración/ }))
+    expect(screen.queryByText('WhatsApp y SMS')).not.toBeInTheDocument()
   })
 
-  it('E24 · con inventory: aparece "Operaciones" → "Inventario"', () => {
+  it('E24 · sin inventory: no aparece el grupo "Inventario"', () => {
+    render(<AdminSidebar role="super_admin" inventory={false} />)
+    expect(screen.queryByText('Inventario')).not.toBeInTheDocument()
+  })
+
+  it('E24 · con inventory: aparece "Inventario" → "Existencias"', () => {
     render(<AdminSidebar role="super_admin" inventory={true} />)
-    fireEvent.click(screen.getByRole('button', { name: /Operaciones/ }))
-    expect(screen.getByText('Inventario')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Inventario/ }))
+    expect(screen.getByText('Existencias')).toBeInTheDocument()
   })
 
   it('oculta secciones sin permiso según el rol (vendedor no ve Configuración)', () => {

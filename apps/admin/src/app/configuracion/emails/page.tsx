@@ -10,7 +10,7 @@ import IntegrationInstancesForm from '../IntegrationInstancesForm'
 import EmailDomainCard from './EmailDomainCard'
 import { getAdminTx } from '@/lib/ui-locale'
 
-export const metadata: Metadata = { title: 'Emails · Configuración' }
+export const metadata: Metadata = { title: 'Correo de la tienda · Configuración' }
 export const dynamic = 'force-dynamic'
 
 export default async function ConfigEmailsPage() {
@@ -28,7 +28,7 @@ export default async function ConfigEmailsPage() {
   return (
     <div>
       <div className="mb-8">
-        <PageHeader title={tx("Emails")} description={tx("Tu cuenta de correo (Resend) o tu propio servidor SMTP para confirmaciones de pedido, newsletters y notificaciones. Solo uno activo a la vez.")} />
+        <PageHeader title={tx("Correo de la tienda")} description={tx("Tu cuenta de correo (Resend) o tu propio servidor SMTP para confirmaciones de pedido, newsletters y notificaciones. Solo uno activo a la vez.")} />
       </div>
       <IntegrationInstancesForm
         kind="email"
