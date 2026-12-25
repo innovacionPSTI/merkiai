@@ -1,4 +1,4 @@
-import { redirect, notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { getAdminUser } from '@/lib/auth'
 import { requireAdminDb } from '@/lib/admin-context'
 import { listCollections, PORTAL_COLLECTION_TEMPLATES } from '@merkiai/database'
@@ -7,6 +7,7 @@ import { getTenantEntitlements } from '@/lib/entitlements'
 import { resolveFeature, featureAllowed, FEATURES } from '@merkiai/tenancy'
 import ColeccionesClient from '@/components/colecciones/ColeccionesClient'
 import { T } from '@merkiai/ui'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,8 @@ export default async function ColeccionesPage() {
 
   const { entitlements } = await getTenantEntitlements().catch(() => ({ entitlements: null }))
   const enabled = FLAGS.collections || resolveFeature(entitlements, FEATURES.COLLECTIONS)
-  if (!enabled) notFound()
+  // HU-529 · sin la función en el plan: aviso con el plan que la incluye (no 404).
+  if (!enabled) return <FeatureLocked feature={FEATURES.COLLECTIONS} />
 
   const { db } = await requireAdminDb()
   const collections = await listCollections(db).catch(() => [])

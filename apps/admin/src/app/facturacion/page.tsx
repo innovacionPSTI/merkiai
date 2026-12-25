@@ -4,6 +4,7 @@ import { PageHeader } from '@merkiai/ui'
 import { getAdminUser } from '@/lib/auth'
 import { billingView, canManageBilling, getBillingSummary, FEE_STATUS_LABEL, type BillingTone } from '@/lib/billing'
 import PayzenCheckout from './PayzenCheckout'
+import PlanFeatures from './PlanFeatures'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
@@ -103,6 +104,9 @@ export default async function FacturacionPage({ searchParams }: { searchParams: 
           </div>
         )
       })()}
+
+      {/* HU-529 · funciones que el plan no incluye y dónde están disponibles. */}
+      <div className="mt-6"><PlanFeatures tenantId={adminUser.tenantId} /></div>
     </div>
   )
 }

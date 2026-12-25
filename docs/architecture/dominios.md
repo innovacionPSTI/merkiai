@@ -42,6 +42,7 @@ Cada tabla tiene **un dueño**: solo los módulos de ese dominio la escriben. Ot
 | `queries/dashboard` | tablero del panel (lectura transversal) |
 | `queries/reports` | reportes (lectura transversal) |
 | `queries/admin-lookups` | listas de selección del panel (lectura transversal) |
+| `queries/admin-search` | buscador de comandos del panel: pedidos, clientes y productos (lectura transversal, HU-530) |
 
 ## Deuda registrada
 

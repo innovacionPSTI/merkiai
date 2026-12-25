@@ -5,8 +5,9 @@ import { PageHeader } from '@merkiai/ui'
 import { getCampaignReport, getTracking, hasActiveMarketing } from '@merkiai/database'
 import { FEATURES } from '@merkiai/tenancy'
 import { formatMoney, formatNumber } from '@merkiai/i18n'
-import { verticalAccess } from '@/lib/vertical-gate'
+import { verticalAccess, lockedByPlan } from '@/lib/vertical-gate'
 import { getAdminTx } from '@/lib/ui-locale'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Campañas' }
 export const dynamic = 'force-dynamic'
@@ -17,7 +18,10 @@ const RANGES = [7, 30, 90, 365]
 export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
   const tx = await getAdminTx()
   const g = await verticalAccess('pedidos', FEATURES.MARKETING)
-  if (!g) redirect('/no-autorizado')
+  if (!g) {
+    if (await lockedByPlan(FEATURES.MARKETING)) return <FeatureLocked feature={FEATURES.MARKETING} />
+    redirect('/no-autorizado')
+  }
   const days = RANGES.includes(Number((await searchParams).dias)) ? Number((await searchParams).dias) : 30
   const [report, tracking, esp] = await Promise.all([
     getCampaignReport(g.db, days),

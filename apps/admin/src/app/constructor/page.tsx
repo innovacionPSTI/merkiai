@@ -1,6 +1,6 @@
 import { getAdminUser } from '@/lib/auth'
 import PreviewButton from './PreviewButton'
-import { redirect, notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { requireAdminDb } from '@/lib/admin-context'
 import { FEATURES as FLAGS } from '@/lib/features'
 import { getTenantEntitlements } from '@/lib/entitlements'
@@ -9,6 +9,7 @@ import { resolveFeature, resolveLimit, featureAllowed, FEATURES, LIMITS } from '
 import ConstructorClient from '@/components/constructor/ConstructorClient'
 import { T } from '@merkiai/ui'
 import { listPagesForBuilder, getStoreConfigRow, listSubportals, subportalScopeFor } from '@merkiai/database'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +29,8 @@ export default async function ConstructorPage({ searchParams }: { searchParams?:
   // HU-359 · entitlements del plan (fail-open: sin control-plane → defaults del catálogo).
   const { entitlements } = await getTenantEntitlements().catch(() => ({ entitlements: null }))
   const pageBuilderEnabled = FLAGS.pageBuilder || resolveFeature(entitlements, FEATURES.PAGE_BUILDER)
-  if (!pageBuilderEnabled) notFound()
+  // HU-529 · sin la función en el plan: aviso con el plan que la incluye (no 404).
+  if (!pageBuilderEnabled) return <FeatureLocked feature={FEATURES.PAGE_BUILDER} />
 
   const constructorFeatures = {
     layoutAdvanced: resolveFeature(entitlements, FEATURES.LAYOUT_ADVANCED),

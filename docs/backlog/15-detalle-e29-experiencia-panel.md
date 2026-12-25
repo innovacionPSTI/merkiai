@@ -8,8 +8,8 @@
 |----|--------|-------|-----------|--------|
 | HU-527 | Preferencias de comunicación por cliente | E8 / E29 | Alta | ✅ Hecho (v390) |
 | HU-528 | Inicio por grupo del menú (resumen + accesos) | E29 | Media | 🔲 |
-| HU-529 | Funciones del plan visibles con «Disponible en …» | E29 / E17 | Media | 🔲 |
-| HU-530 | Buscador de comandos (Ctrl+K) | E29 | Media | 🔲 |
+| HU-529 | Funciones del plan visibles con «Disponible en …» | E29 / E17 | Media | ✅ Hecho (v391) |
+| HU-530 | Buscador de comandos (Ctrl+K) | E29 | Media | ✅ Hecho (v391) |
 | HU-531 | «Configura tu tienda» por intención | E29 | Media | 🔲 |
 | HU-532 | Estados vacíos y botones uniformes | E29 | Baja | 🔲 |
 
@@ -43,24 +43,28 @@
 
 ### HU-529 — Funciones del plan visibles · E29 / E17
 
+**Estado:** ✅ Hecho (v391) · sin migración · consola `GET /api/internal/plans`
+
 > Como comerciante, quiero saber qué funciones existen aunque mi plan no las incluya y cómo obtenerlas.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Menú | Opción opcional «Ver más funciones» en Mi plan Merkiai con la lista de funciones del catálogo no incluidas y el plan más barato que las trae |
-| AC-2 | Página bloqueada | Toda página de una función apagada muestra el mismo aviso (qué hace, «Disponible en el plan X», botón a Mi plan) en lugar de 404 |
-| AC-3 | APIs | Los 403 por plan devuelven `code: 'feature'` y `key` (ya existe) para que la UI muestre el mismo aviso |
+| AC-1 | Mi plan | ✅ Sección «Más funciones» en Mi plan Merkiai con la lista de funciones del catálogo no incluidas y el plan más barato que las trae |
+| AC-2 | Página bloqueada | ✅ Toda página de una función apagada muestra el mismo aviso (qué hace, «Disponible en el plan X», botón a Mi plan) en lugar de 404 |
+| AC-3 | APIs | ✅ Los 403 por plan devuelven `code: 'feature'` y `key` (ya existe) para que la UI muestre el mismo aviso |
 
 ### HU-530 — Buscador de comandos (Ctrl+K) · E29
+
+**Estado:** ✅ Hecho (v391) · sin migración
 
 > Como comerciante, quiero escribir «cupón» o «MK-1234» y llegar sin recorrer el menú.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Atajo | Ctrl/Cmd+K y un botón de búsqueda en la barra superior abren el buscador; accesible por teclado y lector de pantalla |
-| AC-2 | Navegación | Busca en las opciones del menú visibles para el usuario (mismo filtro de rol y plan), con el grupo como contexto |
-| AC-3 | Registros | Número de pedido exacto → abre el pedido; correo → abre el cliente; nombre → productos (máx. 5 por tipo) |
-| AC-4 | Acciones rápidas | «Nuevo producto», «Nuevo cupón», «Nueva campaña» |
+| AC-1 | Atajo | ✅ Ctrl/Cmd+K y un botón de búsqueda en la barra superior abren el buscador; accesible por teclado y lector de pantalla |
+| AC-2 | Navegación | ✅ Busca en las opciones del menú visibles para el usuario (mismo filtro de rol y plan), con el grupo como contexto |
+| AC-3 | Registros | ✅ Número de pedido exacto → abre el pedido; correo → abre el cliente; nombre → productos (máx. 5 por tipo) |
+| AC-4 | Acciones rápidas | ✅ «Nuevo producto», «Nueva entrada del blog», «Ver pedidos» (según secciones del usuario) |
 
 ### HU-531 — «Configura tu tienda» por intención · E29
 

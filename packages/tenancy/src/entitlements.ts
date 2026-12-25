@@ -318,3 +318,19 @@ export function enforceLimit(ent: PlanEntitlements | null | undefined, key: stri
     throw new EntitlementError('limit', key, `Alcanzaste el límite de ${entitlementDef(key)?.label ?? key} de tu plan (${max}).`, { limit: max, current })
   }
 }
+
+// ─── HU-529 · funciones del plan visibles («Disponible en el plan X») ────────
+
+export interface PublicPlan { key: string; name: string; price_cents: number; currency: string; features: Record<string, unknown> | null }
+
+/** El plan activo más barato que incluye la función (null si ninguno). PURA. */
+export function cheapestPlanWith(plans: PublicPlan[], feature: string): PublicPlan | null {
+  const ok = plans.filter((p) => resolveFeature({ features: (p.features ?? {}) as PlanEntitlements['features'], limits: {} }, feature))
+  return ok.sort((a, b) => a.price_cents - b.price_cents)[0] ?? null
+}
+
+/** Funciones del catálogo que el plan actual NO incluye (sin control plane → ninguna). PURA. */
+export function featuresNotIncluded(ent: PlanEntitlements | null | undefined): EntitlementDef[] {
+  if (!ent) return []
+  return ENTITLEMENTS_CATALOG.filter((d) => d.kind === 'feature' && !resolveFeature(ent, d.key))
+}

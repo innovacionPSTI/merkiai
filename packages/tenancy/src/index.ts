@@ -67,14 +67,14 @@ export type { IdentityProvider, IdentityUser } from './identity'
 
 export {
   hasFeature, withinLimit, limitOf,
-  resolveFeature, resolveLimit, featureAllowed,
+  resolveFeature, resolveLimit, featureAllowed, cheapestPlanWith, featuresNotIncluded,
   requireFeature, enforceLimit,
   EntitlementError,
   entitlementDef,
   ENTITLEMENTS_CATALOG, FEATURES, LIMITS,
   ADMIN_SECTIONS, STAFF_ROLES, effectiveSectionsForRole,
 } from './entitlements'
-export type { PlanEntitlements, EntitlementDef, EntitlementKind, AdminSectionDef } from './entitlements'
+export type { PlanEntitlements, EntitlementDef, EntitlementKind, AdminSectionDef, PublicPlan } from './entitlements'
 
 export { applyBillingEvent, nextPeriodEnd, shouldSuspend, DEFAULT_DUNNING } from './billing'
 export type {

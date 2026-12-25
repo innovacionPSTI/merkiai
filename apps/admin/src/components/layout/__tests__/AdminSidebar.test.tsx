@@ -9,7 +9,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import AdminSidebar from '../AdminSidebar'
 
-jest.mock('next/navigation', () => ({ usePathname: () => '/dashboard' }))
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({ usePathname: () => '/dashboard', useRouter: () => ({ push: mockPush }) }))
 jest.mock('@stackframe/stack', () => ({ useStackApp: () => ({ signOut: jest.fn() }) }))
 // HU-466 · el selector de idioma usa una server action (no aplica en jsdom).
 jest.mock('../PanelLocaleSelect', () => function PanelLocaleSelect() { return null })
@@ -77,6 +78,20 @@ describe('AdminSidebar', () => {
     render(<AdminSidebar role="super_admin" messaging={false} />)
     fireEvent.click(screen.getByRole('button', { name: /Configuración/ }))
     expect(screen.queryByText('WhatsApp y SMS')).not.toBeInTheDocument()
+  })
+
+  it('HU-530 · Ctrl+K abre el buscador; filtra el menú visible y navega con Enter', () => {
+    render(<AdminSidebar role="super_admin" messaging={false} />)
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const input = screen.getByRole('combobox')
+    fireEvent.change(input, { target: { value: 'cupon' } })
+    expect(screen.getByRole('option', { name: /Cupones/ })).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'whatsapp' } })
+    expect(screen.queryByRole('option', { name: /WhatsApp/ })).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'segmen' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(mockPush).toHaveBeenCalledWith('/segmentos')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('E24 · sin inventory: no aparece el grupo "Inventario"', () => {
