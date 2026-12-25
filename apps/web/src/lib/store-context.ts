@@ -12,7 +12,7 @@
  */
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
-import { MissingTenantContextError, resolveFeature, FEATURES } from '@merkiai/tenancy'
+import { MissingTenantContextError, resolveFeature, featureAllowed, FEATURES } from '@merkiai/tenancy'
 import { headers } from 'next/headers'
 import { getStoreConfig, getFooterPages, getNavTree, getActiveTheme, listSubportals, subportalForPath, normalizeLayoutVariants, type Subportal } from '@merkiai/database'
 import { getRequestCatalogDb } from './tenant-db'
@@ -36,8 +36,11 @@ export const getStoreContext = cache(async () => {
   // server-side). El render del catálogo nunca se afecta.
   const ecommerceEnabled = resolveFeature(entitlements, FEATURES.ECOMMERCE)
   // HU-122a · variantes de disposición elegidas por la tienda (mandan sobre la plantilla).
-  const layoutVariants = normalizeLayoutVariants(config?.layout_variants)
-  return { tenantId, db, config, navItems, footerPages, theme, template, layoutVariants, entitlements, ecommerceEnabled }
+  // Si el plan apaga «Disposición del sitio», manda la plantilla (lo guardado no se borra).
+  const layoutVariants = featureAllowed(entitlements, FEATURES.LAYOUT_VARIANTS) ? normalizeLayoutVariants(config?.layout_variants) : {}
+  // HU-153 · avisos por WhatsApp/SMS habilitados por el plan (fail-open).
+  const messagingEnabled = featureAllowed(entitlements, FEATURES.MESSAGING)
+  return { tenantId, db, config, navItems, footerPages, theme, template, layoutVariants, entitlements, ecommerceEnabled, messagingEnabled }
 })
 
 export type StoreContext = Awaited<ReturnType<typeof getStoreContext>>

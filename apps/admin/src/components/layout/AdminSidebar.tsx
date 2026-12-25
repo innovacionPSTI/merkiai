@@ -61,19 +61,53 @@ type NavNode = NavLeaf | NavGroup | NavLeafWithSubs
 // ── Estructura de navegación ─────────────────────────────────────────────────
 
 const NAV: NavNode[] = [
+  // Menú organizado por intención del comerciante: vender, atender clientes, hacer
+  // marketing, gestionar catálogo e inventario, publicar contenido y configurar.
+  { kind: 'leaf', href: '/dashboard', icon: <Icon name="dashboard" />, label: 'Dashboard', section: 'dashboard' },
+  { kind: 'leaf', href: '/onboarding', icon: <Icon name="rocket" />, label: 'Configura tu tienda', section: 'configuracion' },
   {
-    kind: 'leaf',
-    href: '/dashboard',
-    icon: <Icon name="dashboard" />,
-    label: 'Dashboard',
-    section: 'dashboard',
+    kind: 'group',
+    icon: <Icon name="sales" />,
+    label: 'Ventas',
+    sections: ['pedidos', 'productos'],
+    children: [
+      { kind: 'leaf', href: '/pedidos',  icon: <Icon name="order" />,    label: 'Pedidos',  section: 'pedidos' },
+      // E25 · «Punto de venta» se gatea por la feature `pos`.
+      { kind: 'leaf', href: '/pos', icon: <Icon name="register" />, label: 'Punto de venta', section: 'pedidos' },
+      { kind: 'leaf', href: '/cotizaciones', icon: <Icon name="clipboard" />, label: 'Cotizaciones', section: 'productos' },
+      { kind: 'leaf', href: '/cartera',      icon: <Icon name="wallet" />,    label: 'Cartera',      section: 'productos' },
+      { kind: 'leaf', href: '/reportes', icon: <Icon name="chart" />,    label: 'Reportes', section: 'pedidos' },
+      { kind: 'leaf', href: '/reportes/patrones', icon: <Icon name="trend" />, label: 'Patrones de compra', section: 'pedidos' },
+    ],
   },
   {
-    kind: 'leaf',
-    href: '/onboarding',
-    icon: <Icon name="rocket" />,
-    label: 'Configura tu tienda',
-    section: 'configuracion',
+    kind: 'group',
+    icon: <Icon name="customer" />,
+    label: 'Clientes',
+    sections: ['clientes', 'ventas_vip'],
+    children: [
+      { kind: 'leaf', href: '/clientes', icon: <Icon name="users" />, label: 'Clientes', section: 'clientes' },
+      // Una sola pantalla para segmentos manuales, por reglas y por afinidad.
+      { kind: 'leaf', href: '/segmentos', icon: <Icon name="target" />, label: 'Segmentos', section: 'clientes' },
+      { kind: 'leaf', href: '/fidelizacion', icon: <Icon name="heart" />,  label: 'Fidelización', section: 'clientes' },
+      { kind: 'leaf', href: '/membresias',  icon: <Icon name="refresh" />, label: 'Membresías', section: 'clientes' },
+      { kind: 'leaf', href: '/tramites',    icon: <Icon name="inbox" />,  label: 'Trámites',    section: 'clientes' },
+      { kind: 'leaf', href: '/formularios', icon: <Icon name="form" />,   label: 'Formularios', section: 'clientes' },
+    ],
+  },
+  {
+    kind: 'group',
+    icon: <Icon name="sparkles" />,
+    label: 'Marketing',
+    sections: ['pedidos', 'cupones', 'ventas_vip', 'newsletter'],
+    children: [
+      { kind: 'leaf', href: '/marketing', icon: <Icon name="megaphone" />,   label: 'Campañas y atribución', section: 'pedidos' },
+      { kind: 'leaf', href: '/ventas-vip',  icon: <Icon name="crown" />,   label: 'Ventas VIP',  section: 'ventas_vip' },
+      { kind: 'leaf', href: '/cupones',     icon: <Icon name="coupon" />, label: 'Cupones',     section: 'cupones' },
+      { kind: 'leaf', href: '/promociones', icon: <Icon name="percent" />,  label: 'Promociones', section: 'cupones' },
+      { kind: 'leaf', href: '/gift-cards',  icon: <Icon name="gift" />,   label: 'Gift cards',  section: 'cupones' },
+      { kind: 'leaf', href: '/newsletter', icon: <Icon name="send" />, label: 'Newsletter', section: 'newsletter' },
+    ],
   },
   {
     kind: 'group',
@@ -84,92 +118,46 @@ const NAV: NavNode[] = [
       { kind: 'leaf', href: '/productos',  icon: <Icon name="product" />,  label: 'Productos',   section: 'productos' },
       { kind: 'leaf', href: '/categorias', icon: <Icon name="category" />, label: 'Categorías',  section: 'categorias' },
       { kind: 'leaf', href: '/variantes',  icon: <Icon name="variant" />,  label: 'Variantes',   section: 'variantes' },
+      { kind: 'leaf', href: '/modificadores', icon: <Icon name="sliders" />,  label: 'Modificadores', section: 'productos' },
       { kind: 'leaf', href: '/bundles',    icon: <Icon name="layers" />,   label: 'Bundles',     section: 'productos' },
+      { kind: 'leaf', href: '/listas-precio', icon: <Icon name="tag" />, label: 'Listas de precio', section: 'productos' },
       { kind: 'leaf', href: '/resenas',    icon: <Icon name="star" />,     label: 'Reseñas',     section: 'productos' },
     ],
   },
   {
+    // E24 · se filtra en runtime según `inventory` (flag/entitlement).
     kind: 'group',
-    icon: <Icon name="sales" />,
-    label: 'Ventas',
-    sections: ['pedidos', 'clientes', 'cupones', 'ventas_vip'],
-    children: [
-      { kind: 'leaf', href: '/pedidos',  icon: <Icon name="order" />,    label: 'Pedidos',  section: 'pedidos' },
-      { kind: 'leaf', href: '/reportes', icon: <Icon name="chart" />,    label: 'Reportes', section: 'pedidos' },
-      { kind: 'leaf', href: '/reportes/patrones', icon: <Icon name="trend" />, label: 'Patrones de compra', section: 'pedidos' },
-      { kind: 'leaf', href: '/marketing', icon: <Icon name="megaphone" />,   label: 'Campañas', section: 'pedidos' },
-      { kind: 'leaf', href: '/clientes', icon: <Icon name="customer" />, label: 'Clientes', section: 'clientes' },
-      { kind: 'leaf', href: '/clientes/afinidad', icon: <Icon name="target" />, label: 'Segmentos por afinidad', section: 'clientes' },
-      { kind: 'leaf', href: '/formularios', icon: <Icon name="form" />,   label: 'Formularios', section: 'clientes' },
-      { kind: 'leaf', href: '/tramites',    icon: <Icon name="inbox" />,  label: 'Trámites',    section: 'clientes' },
-      { kind: 'leaf', href: '/membresias',  icon: <Icon name="refresh" />, label: 'Membresías', section: 'clientes' },
-      { kind: 'leaf', href: '/fidelizacion', icon: <Icon name="heart" />,  label: 'Fidelización', section: 'clientes' },
-      { kind: 'leaf', href: '/cupones',     icon: <Icon name="coupon" />, label: 'Cupones',     section: 'cupones' },
-      { kind: 'leaf', href: '/promociones', icon: <Icon name="percent" />,  label: 'Promociones', section: 'cupones' },
-      { kind: 'leaf', href: '/gift-cards',  icon: <Icon name="gift" />,   label: 'Gift cards',  section: 'cupones' },
-      { kind: 'leaf', href: '/ventas-vip',  icon: <Icon name="crown" />,   label: 'Ventas VIP',  section: 'ventas_vip' },
-    ],
-  },
-  {
-    // E24 · "Operaciones" se filtra en runtime según `inventory` (flag/entitlement).
-    kind: 'group',
-    icon: <Icon name="grid" />,
-    label: 'Operaciones',
+    icon: <Icon name="box" />,
+    label: 'Inventario',
     sections: ['productos'],
     children: [
       { kind: 'leaf', href: '/operaciones', icon: <Icon name="activity" />,   label: 'Tablero',    section: 'productos' },
-      { kind: 'leaf', href: '/inventario', icon: <Icon name="box" />,  label: 'Inventario', section: 'productos' },
+      { kind: 'leaf', href: '/inventario', icon: <Icon name="grid" />,  label: 'Existencias', section: 'productos' },
       { kind: 'leaf', href: '/compras',    icon: <Icon name="basket" />,    label: 'Compras',    section: 'productos' },
       { kind: 'leaf', href: '/produccion', icon: <Icon name="factory" />,  label: 'Producción', section: 'productos' },
-      { kind: 'leaf', href: '/modificadores', icon: <Icon name="sliders" />,  label: 'Modificadores', section: 'productos' },
-      { kind: 'leaf', href: '/listas-precio', icon: <Icon name="tag" />, label: 'Listas de precio', section: 'productos' },
-      { kind: 'leaf', href: '/cotizaciones', icon: <Icon name="clipboard" />,   label: 'Cotizaciones', section: 'productos' },
-      { kind: 'leaf', href: '/cartera',      icon: <Icon name="wallet" />,  label: 'Cartera',      section: 'productos' },
-    ],
-  },
-  {
-    kind: 'group',
-    label: 'Punto de venta',
-    icon: <Icon name="register" />,
-    sections: ['pedidos'],
-    children: [
-      { kind: 'leaf', href: '/pos', icon: <Icon name="receipt" />, label: 'Cajas y ventas', section: 'pedidos' },
     ],
   },
   {
     kind: 'group',
     icon: <Icon name="content" />,
-    label: 'Contenido',
-    sections: ['contenido', 'blog', 'newsletter'],
+    label: 'Sitio web',
+    sections: ['contenido', 'blog', 'apariencia', 'media'],
     children: [
       { kind: 'leaf', href: '/contenido',  icon: <Icon name="file" />, label: 'Páginas',    section: 'contenido' },
-      // HU-350/HU-359 · "Constructor" se filtra en runtime según `pageBuilder`
-      // (flag legacy o entitlement page_builder); ver `navFor()` abajo.
+      // HU-350/HU-359 · "Constructor" se filtra en runtime según `pageBuilder`.
       { kind: 'leaf', href: '/constructor', icon: <Icon name="builder" />, label: 'Constructor', section: 'contenido' },
-      // HU-353 · "Colecciones" se filtra en runtime según `collections` (flag/entitlement).
-      { kind: 'leaf', href: '/colecciones', icon: <Icon name="list" />, label: 'Colecciones', section: 'contenido' },
-      { kind: 'leaf', href: '/blog',       icon: <Icon name="blog" />,       label: 'Blog',       section: 'blog' },
-      // E28 · HU-464 · editor de traducciones (la página explica si hay un solo idioma).
-      // E23 · HU-343 · intranet: grupos de acceso y archivos privados.
-      // E23 · HU-341 · sub-portales (facultades…), gated por la función `subportales`.
-      { kind: 'leaf', href: '/subportales', icon: <Icon name="sitemap" />, label: 'Sub-portales', section: 'contenido' },
-      { kind: 'leaf', href: '/intranet', icon: <Icon name="lock" />, label: 'Intranet', section: 'contenido' },
-      { kind: 'leaf', href: '/traducciones', icon: <Icon name="translate" />, label: 'Traducciones', section: 'contenido' },
-      { kind: 'leaf', href: '/newsletter', icon: <Icon name="send" />, label: 'Newsletter', section: 'newsletter' },
-    ],
-  },
-  {
-    kind: 'group',
-    icon: <Icon name="appearance" />,
-    label: 'Apariencia',
-    sections: ['apariencia', 'media'],
-    children: [
       { kind: 'leaf', href: '/plantillas',          icon: <Icon name="template" />,    label: 'Plantillas', section: 'apariencia' },
       { kind: 'leaf', href: '/configuracion/temas', icon: <Icon name="palette" />, label: 'Temas',    section: 'apariencia' },
+      { kind: 'leaf', href: '/colecciones', icon: <Icon name="list" />, label: 'Colecciones', section: 'contenido' },
+      { kind: 'leaf', href: '/blog',       icon: <Icon name="blog" />,       label: 'Blog',       section: 'blog' },
       { kind: 'leaf', href: '/media',               icon: <Icon name="media" />,   label: 'Archivos', section: 'media' },
+      { kind: 'leaf', href: '/traducciones', icon: <Icon name="translate" />, label: 'Traducciones', section: 'contenido' },
+      // E23 · HU-341/343 · sub-portales (gated) e intranet.
+      { kind: 'leaf', href: '/subportales', icon: <Icon name="sitemap" />, label: 'Sub-portales', section: 'contenido' },
+      { kind: 'leaf', href: '/intranet', icon: <Icon name="lock" />, label: 'Intranet', section: 'contenido' },
     ],
   },
-  // Configuración como nodo raíz expandible — evita el doble nivel "Configuración > Configuración"
+  // Configuración como nodo raíz expandible: tienda → cobros y envíos → comunicaciones → integraciones → cuenta.
   {
     kind: 'leaf-group',
     href: '/configuracion',
@@ -180,18 +168,18 @@ const NAV: NavNode[] = [
       { href: '/configuracion/general', label: 'General', icon: <Icon name="store" /> },
       { href: '/configuracion/dominio', label: 'Dominio', icon: <Icon name="domain" /> },
       { href: '/configuracion/idiomas', label: 'Idiomas y mercados', icon: <Icon name="flag" />, fullAccessOnly: true },
-      { href: '/configuracion/envios',  label: 'Envíos',  icon: <Icon name="truck" />, fullAccessOnly: true },
       { href: '/configuracion/pagos',   label: 'Pagos',   icon: <Icon name="card" />, fullAccessOnly: true },
-      { href: '/configuracion/emails',  label: 'Emails',  icon: <Icon name="at" />, fullAccessOnly: true },
-      { href: '/configuracion/marketing', label: 'Marketing', icon: <Icon name="sparkles" />, fullAccessOnly: true },
-      { href: '/configuracion/mensajeria', label: 'WhatsApp y SMS', icon: <Icon name="message" />, fullAccessOnly: true },
-      { href: '/configuracion/integraciones', label: 'Integraciones y API', icon: <Icon name="key" />, fullAccessOnly: true },
-      { href: '/configuracion/facturacion', label: 'Facturación electrónica', icon: <Icon name="invoice" />, fullAccessOnly: true },
+      { href: '/configuracion/envios',  label: 'Envíos',  icon: <Icon name="truck" />, fullAccessOnly: true },
       { href: '/configuracion/impuestos', label: 'Impuestos', icon: <Icon name="scale" />, fullAccessOnly: true },
+      { href: '/configuracion/facturacion', label: 'Factura electrónica (DIAN)', icon: <Icon name="invoice" />, fullAccessOnly: true },
+      { href: '/configuracion/emails',  label: 'Correo de la tienda',  icon: <Icon name="at" />, fullAccessOnly: true },
       { href: '/configuracion/plantillas-correo', label: 'Plantillas de correo', icon: <Icon name="newsletter" /> },
+      { href: '/configuracion/mensajeria', label: 'WhatsApp y SMS', icon: <Icon name="message" />, fullAccessOnly: true },
+      { href: '/configuracion/marketing', label: 'Píxeles y email-marketing', icon: <Icon name="eye" />, fullAccessOnly: true },
+      { href: '/configuracion/integraciones', label: 'Integraciones y API', icon: <Icon name="key" />, fullAccessOnly: true },
       { href: '/redirects',             label: 'Redirecciones', icon: <Icon name="link" /> },
       { href: '/configuracion/legal',   label: 'Legal', icon: <Icon name="shield" /> },
-      { href: '/facturacion',           label: 'Plan y facturación', icon: <Icon name="plan" />, fullAccessOnly: true },
+      { href: '/facturacion',           label: 'Mi plan Merkiai', icon: <Icon name="plan" />, fullAccessOnly: true },
     ],
   },
   {
@@ -200,12 +188,12 @@ const NAV: NavNode[] = [
     label: 'Sistema',
     sections: ['usuarios', 'sistema'],
     children: [
-      { kind: 'leaf', href: '/usuarios',          icon: <Icon name="users" />,    label: 'Usuarios',   section: 'usuarios' },
-      { kind: 'leaf', href: '/ubicaciones',       icon: <Icon name="map-pin" />,   label: 'Ubicaciones', section: 'sistema' },
+      { kind: 'leaf', href: '/usuarios',          icon: <Icon name="badge" />,    label: 'Usuarios del panel',   section: 'usuarios' },
+      { kind: 'leaf', href: '/ubicaciones',       icon: <Icon name="map-pin" />,   label: 'Sedes', section: 'sistema' },
+      { kind: 'leaf', href: '/emails',            icon: <Icon name="mail" />,     label: 'Correos enviados',    section: 'sistema' },
       { kind: 'leaf', href: '/auditoria',         icon: <Icon name="audit" />,    label: 'Auditoría',  section: 'sistema' },
       { kind: 'leaf', href: '/rendimiento',       icon: <Icon name="gauge" />,   label: 'Rendimiento', section: 'sistema' },
-      { kind: 'leaf', href: '/emails',            icon: <Icon name="mail" />,     label: 'Correos',    section: 'sistema' },
-      { kind: 'leaf', href: '/sistema/apariencia', icon: <Icon name="monitor" />, label: 'Apariencia', section: 'sistema' },
+      { kind: 'leaf', href: '/sistema/apariencia', icon: <Icon name="monitor" />, label: 'Apariencia del panel', section: 'sistema' },
     ],
   },
 ]
@@ -216,15 +204,15 @@ const NAV: NavNode[] = [
  *  (filtra el leaf `/constructor` cuando el plan/flag no lo habilita). */
 // ── E28 · HU-466 · etiquetas del menú por idioma (clave derivada del href) ─────
 const GROUP_KEYS: Record<string, string> = {
-  'Catálogo': 'group_catalog', 'Ventas': 'group_sales', 'Operaciones': 'group_operations',
-  'Contenido': 'group_content', 'Apariencia': 'group_appearance', 'Sistema': 'group_system',
+  'Ventas': 'group_sales', 'Clientes': 'group_customers', 'Marketing': 'group_marketing', 'Catálogo': 'group_catalog',
+  'Inventario': 'group_inventory', 'Sitio web': 'group_site', 'Sistema': 'group_system',
 }
 function navKey(node: { label: string; href?: string }): string {
   if (node.href) return node.href.replace(/^\//, '').replace(/[/-]/g, '_') || 'dashboard'
   return GROUP_KEYS[node.label] ?? node.label
 }
 
-function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, priceLists: boolean, quotes: boolean, multiLocation: boolean, receivables = false, pos = false, subportals = false): NavNode[] {
+function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, priceLists: boolean, quotes: boolean, multiLocation: boolean, receivables = false, pos = false, subportals = false, messaging = true): NavNode[] {
   const hidden = new Set<string>()
   // HU-368 · con el Constructor disponible, "Páginas" (/contenido) se retira; sin
   // él, se conserva "Páginas" como editor de respaldo (cero regresión por plan).
@@ -245,6 +233,7 @@ function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, 
   // E25 · «Punto de venta» se gatea por la feature `pos`.
   if (!pos) hidden.add('/pos')
   if (!subportals) hidden.add('/subportales')
+  if (!messaging) hidden.add('/configuracion/mensajeria')
   if (hidden.size === 0) return NAV
   return NAV.map((node) => {
     if (node.kind === 'group') {
@@ -285,9 +274,9 @@ function getActiveGroupId(nodes: NavNode[], pathname: string): string | null {
 
 // ── Componente principal ─────────────────────────────────────────────────────
 
-interface Props { role: AdminRole; allowedSections?: AdminSection[]; pageBuilder?: boolean; collections?: boolean; inventory?: boolean; priceLists?: boolean; quotes?: boolean; multiLocation?: boolean; receivables?: boolean; pos?: boolean; subportals?: boolean }
+interface Props { role: AdminRole; allowedSections?: AdminSection[]; pageBuilder?: boolean; collections?: boolean; inventory?: boolean; priceLists?: boolean; quotes?: boolean; multiLocation?: boolean; receivables?: boolean; pos?: boolean; subportals?: boolean; messaging?: boolean }
 
-export default function AdminSidebar({ role, allowedSections: allowedSectionsProp, pageBuilder, collections, inventory, priceLists, quotes, multiLocation, receivables, pos, subportals }: Props) {
+export default function AdminSidebar({ role, allowedSections: allowedSectionsProp, pageBuilder, collections, inventory, priceLists, quotes, multiLocation, receivables, pos, subportals, messaging }: Props) {
   const tx = useTx()
   const pathname = usePathname()
   const app = useStackApp()
@@ -306,7 +295,8 @@ export default function AdminSidebar({ role, allowedSections: allowedSectionsPro
   const rcEnabled = receivables ?? false
   const posEnabled = pos ?? false
   const spEnabled = subportals ?? false
-  const nav = useMemo(() => navFor(pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled, spEnabled), [pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled, spEnabled])
+  const msgEnabled = messaging ?? true
+  const nav = useMemo(() => navFor(pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled, spEnabled, msgEnabled), [pbEnabled, collEnabled, invEnabled, plEnabled, quEnabled, mlEnabled, rcEnabled, posEnabled, spEnabled, msgEnabled])
 
   // Drawer móvil
   const [drawerOpen, setDrawerOpen] = useState(false)

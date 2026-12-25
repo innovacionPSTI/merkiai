@@ -7,6 +7,7 @@ import { logAudit, findOrderByNumber, resolveEmailConfig, deliverStorefrontEmail
 import { getRegion, formatMoney } from '@merkiai/i18n'
 import { getAdminDb } from './admin-db'
 import { syncProductIndexNow, embeddingsProvider } from './ai-index'
+import { getTenantEntitlements, featureAllowed, FEATURES } from './entitlements'
 
 const ORDER_EVENTS: Record<string, string> = {
   'order.paid': 'Pago aprobado', 'order.refunded': 'Pedido reembolsado', 'order.status_changed': 'Cambio de estado',
@@ -104,6 +105,9 @@ export const orderMessaging: DomainEventConsumer = {
   async handle(ev, ctx) {
     const kind = orderMessageKindFor(ev.type, ev.payload as { status?: string; channel?: string })
     if (!kind) return
+    // El plan puede apagar los avisos por WhatsApp/SMS (fail-open sin control-plane).
+    const { entitlements } = await getTenantEntitlements(ctx.tenantId).catch(() => ({ entitlements: null }))
+    if (!featureAllowed(entitlements, FEATURES.MESSAGING)) return
     const db = getAdminDb(ctx.tenantId, 'domain-events')
     const { data } = await findOrderByNumber(ev.aggregate_id, db)
     const o = data as (Order & { messaging_opt_in?: boolean | null; shipping_addr?: { country?: string } | null }) | null

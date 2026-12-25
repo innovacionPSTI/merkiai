@@ -16,7 +16,7 @@ export default async function FacturacionPage() {
   if (!user || !userCanAccess(user, 'configuracion') || !userCanManageData(user)) redirect('/no-autorizado')
   return (
     <div className="space-y-6">
-      <PageHeader title={tx('Facturación electrónica')} description={tx('Tus datos fiscales, la numeración autorizada y el proveedor tecnológico que emite las facturas de los pedidos pagados.')} />
+      <PageHeader title={tx('Factura electrónica (DIAN)')} description={tx('Tus datos fiscales, la numeración autorizada y el proveedor tecnológico que emite las facturas de los pedidos pagados.')} />
       <FacturacionClient />
     </div>
   )

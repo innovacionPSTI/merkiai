@@ -67,7 +67,7 @@ export default async function CheckoutPage() {
     stackServerApp.getUser().catch(() => null),
     getStoreCountries(),
     // HU-153 · canal de avisos activo (la casilla solo aparece si la tienda lo configuró).
-    ctx ? getActiveMessagingChannel(getMachineDb(ctx.tenantId), ctx.tenantId).catch(() => null) : Promise.resolve(null),
+    ctx && ctx.messagingEnabled !== false ? getActiveMessagingChannel(getMachineDb(ctx.tenantId), ctx.tenantId).catch(() => null) : Promise.resolve(null),
   ])
 
   return (

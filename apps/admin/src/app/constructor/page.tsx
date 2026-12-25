@@ -75,6 +75,8 @@ export default async function ConstructorPage({ searchParams }: { searchParams?:
     nav_show_auth: (cfg?.nav_show_auth as boolean) ?? true,
     nav_show_wishlist: (cfg?.nav_show_wishlist as boolean) ?? true,
     layout_variants: (cfg?.layout_variants as Record<string, string> | null) ?? {},
+    // HU-122 · el plan puede apagar «Disposición del sitio» (oculta la sección).
+    layout_variants_enabled: featureAllowed(entitlements, FEATURES.LAYOUT_VARIANTS),
   }
   // E23 · HU-341 · sub-portales: el editor de sub-portal solo ve y crea páginas de
   // su ámbito; `?subportal=` acota la lista (atajo desde Contenido → Sub-portales).

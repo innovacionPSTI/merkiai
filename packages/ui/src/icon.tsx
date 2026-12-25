@@ -23,6 +23,7 @@ export type IconName =
   | 'activity' | 'box' | 'basket' | 'factory' | 'sliders' | 'tag' | 'clipboard' | 'wallet' | 'register' | 'receipt'
   | 'file' | 'sitemap' | 'translate' | 'send' | 'template' | 'store' | 'flag' | 'card' | 'at' | 'mail'
   | 'message' | 'key' | 'invoice' | 'link' | 'shield' | 'map-pin' | 'gauge' | 'target' | 'monitor' | 'scale'
+  | 'eye' | 'badge'
 
 const P: Record<IconName, ReactNode> = {
   dashboard: (<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),
@@ -114,6 +115,8 @@ const P: Record<IconName, ReactNode> = {
   gauge: (<><path d="M3.5 18a10 10 0 1117 0" /><path d="M12 13l4-4" /><circle cx="12" cy="13" r="1.2" /></>),
   target: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>),
   monitor: (<><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>),
+  eye: (<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>),
+  badge: (<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M6 16a3 3 0 016 0M14 10h4M14 14h3" /></>),
   scale: (<><path d="M12 3v18M7 21h10" /><path d="M5 7h14" /><path d="M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z" /></>),
 }
 

@@ -30,7 +30,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <PageHeader title={tx('Campañas')} description={tx('De dónde vienen tus ventas y contactos según la campaña de su primera visita (utm_source, utm_medium, utm_campaign).')} />
+      <PageHeader title={tx('Campañas y atribución')} description={tx('De dónde vienen tus ventas y contactos según la campaña de su primera visita (utm_source, utm_medium, utm_campaign).')} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label={tx('Periodo')} className="flex gap-1">

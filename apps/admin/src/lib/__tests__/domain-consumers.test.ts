@@ -19,6 +19,12 @@ jest.mock('@merkiai/database', () => ({
   getStoreConfig: async () => ({ store_name: 'Café Sur' }),
 }))
 jest.mock('../admin-db', () => ({ getAdminDb: () => ({}) }))
+const planFeatures: Record<string, boolean> = {}
+jest.mock('../entitlements', () => ({
+  getTenantEntitlements: async () => ({ entitlements: { features: planFeatures, limits: {} } }),
+  featureAllowed: (e: { features?: Record<string, unknown> } | null, k: string) => e?.features?.[k] !== false,
+  FEATURES: { MESSAGING: 'mensajeria' },
+}))
 jest.mock('../ai-index', () => ({ syncProductIndexNow: jest.fn(), embeddingsProvider: () => null }))
 
 import { orderConfirmationEmail, orderLifecycleAudit, orderStockReconciliation, orderMessaging } from '../domain-consumers'
@@ -99,5 +105,13 @@ describe('messaging.order_updates (HU-153)', () => {
   it('si el proveedor falla, el consumidor falla (se reintenta)', async () => {
     mockSendMsg.mockRejectedValueOnce(new Error('whatsapp 500'))
     await expect(orderMessaging.handle(ev() as never, ctx)).rejects.toThrow(/whatsapp/)
+  })
+  it('si el plan apaga «WhatsApp y SMS», no se envía nada', async () => {
+    mockSendMsg.mockClear()
+    planFeatures.mensajeria = false
+    try {
+      await orderMessaging.handle(ev() as never, ctx)
+      expect(mockSendMsg).not.toHaveBeenCalled()
+    } finally { delete planFeatures.mensajeria }
   })
 })

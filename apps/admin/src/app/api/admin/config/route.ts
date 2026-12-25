@@ -5,6 +5,7 @@ import type { UpdateStoreConfigInput } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
 import { withStorefrontPurge } from '@/lib/cdn'
+import { featureDeniedMessage, FEATURES } from '@/lib/entitlements'
 
 function maskSecret(value: string | null): string | null {
   if (!value) return null
@@ -48,7 +49,11 @@ async function handlePATCH(req: NextRequest) {
     }
 
     // HU-122a · solo superficies y variantes del catálogo.
-    if (body.layout_variants !== undefined) body.layout_variants = normalizeLayoutVariants(body.layout_variants)
+    if (body.layout_variants !== undefined) {
+      const denied = await featureDeniedMessage(adminUser.tenantId, FEATURES.LAYOUT_VARIANTS)
+      if (denied) return NextResponse.json({ error: denied, code: 'feature', key: FEATURES.LAYOUT_VARIANTS }, { status: 403 })
+      body.layout_variants = normalizeLayoutVariants(body.layout_variants)
+    }
     const db = getAdminDb(adminUser.tenantId)
     const updated = await updateStoreConfig(body, db, adminUser.tenantId)
     // HU-121: si se cambia el template desde el Constructor, propágalo al tema
