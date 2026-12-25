@@ -102,7 +102,8 @@ export default async function OperacionesPage() {
       {/* Existencias por clase */}
       <section className="bg-white rounded-2xl p-5 shadow-sm">
         <h2 className="font-display text-brand-primary text-lg mb-3"><T>Existencias por clase</T></h2>
-        <table className="w-full text-sm font-brand">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm font-brand">
           <thead className="text-brand-primary/50 text-xs uppercase">
             <tr><th className="text-left py-1"><T>Clase</T></th><th className="text-right py-1"><T>Ítems</T></th><th className="text-right py-1"><T>Valor a costo</T></th></tr>
           </thead>
@@ -117,12 +118,14 @@ export default async function OperacionesPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       {/* Movimientos últimos 30 días */}
       <section className="bg-white rounded-2xl p-5 shadow-sm">
         <h2 className="font-display text-brand-primary text-lg mb-3"><T>Movimientos · últimos 30 días</T></h2>
-        <table className="w-full text-sm font-brand">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm font-brand">
           <thead className="text-brand-primary/50 text-xs uppercase">
             <tr>
               <th className="text-left py-1"><T>Tipo</T></th>
@@ -145,6 +148,7 @@ export default async function OperacionesPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </div>
   )

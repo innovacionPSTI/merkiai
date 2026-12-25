@@ -124,7 +124,7 @@ export default function Navbar({
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className={`flex items-center justify-between h-16 lg:h-20 ${centered ? 'lg:grid lg:grid-cols-3' : ''}`}>
+          <div className={`flex items-center justify-between h-16 ${centered ? 'lg:h-12 lg:grid lg:grid-cols-3' : 'lg:h-20'}`}>
             {/* HU-122a · en la variante centrada el buscador ocupa la columna izquierda en escritorio. */}
             {centered && <div className="hidden lg:flex items-center"><SearchBox onSearch={handleSearch} /></div>}
 
@@ -210,9 +210,9 @@ export default function Navbar({
               </button>
             </div>
           </div>
-          {/* HU-122a · variante centrada: menú en una segunda fila, centrado (escritorio). */}
+          {/* HU-122a · variante centrada: menú en una segunda fila, centrado (escritorio). Misma altura total que la clásica (48 + 32 = 80 px) para no tapar el contenido. */}
           {centered && navItems.length > 0 && (
-            <nav className="hidden lg:flex items-center justify-center gap-8 pb-3">
+            <nav className="hidden lg:flex items-center justify-center gap-8 h-8 pb-1">
               {navItems.map((item) =>
                 item.children.length > 0 ? (
                   <NavDropdown key={item.id} item={item} />

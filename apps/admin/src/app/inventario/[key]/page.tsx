@@ -66,7 +66,8 @@ export default async function KardexPage({ params }: { params: Promise<{ key: st
       {showByLocation && (
         <div className="bg-white rounded-2xl p-5 shadow-sm">
           <h2 className="font-display text-brand-primary text-lg mb-3"><T>Disponible por ubicación</T></h2>
-          <table className="w-full text-sm font-brand max-w-md">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm font-brand max-w-md">
             <tbody>
               {byLocation.map((b) => (
                 <tr key={String(b.location_id)} className="border-t border-gray-100 first:border-t-0">
@@ -76,6 +77,7 @@ export default async function KardexPage({ params }: { params: Promise<{ key: st
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
       <AdjustForm itemId={item.id} uoms={uoms.map((u) => ({ id: u.id, code: u.code }))} />
@@ -90,7 +92,8 @@ export default async function KardexPage({ params }: { params: Promise<{ key: st
         />
       )}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-        <table className="w-full text-sm font-brand">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm font-brand">
           <thead className="bg-slate-50 text-brand-primary/60 text-xs uppercase">
             <tr>
               <th className="text-left px-4 py-3"><T>Fecha</T></th>
@@ -119,6 +122,7 @@ export default async function KardexPage({ params }: { params: Promise<{ key: st
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   )

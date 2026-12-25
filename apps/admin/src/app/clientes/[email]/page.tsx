@@ -153,7 +153,8 @@ export default async function ClienteDetailPage({
                 <T>Sin pedidos registrados</T>
               </div>
             ) : (
-              <table className="w-full">
+              <div className="overflow-x-auto">
+                <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50">
                     {['Pedido', 'Fecha', 'Productos', 'Total', 'Estado', ''].map((h) => (
@@ -204,6 +205,7 @@ export default async function ClienteDetailPage({
                   })}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         </div>

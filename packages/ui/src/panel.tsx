@@ -53,7 +53,19 @@ export const PANEL_CSS = `
   .mk-btn svg { stroke:var(--ui-primary-contrast); }
   .mk-btn-ghost { display:inline-flex; align-items:center; gap:7px; padding:7px 12px; border-radius:var(--ui-radius); border:1px solid var(--ui-border); background:var(--ui-surface); color:var(--ui-text); font-size:13px; cursor:pointer; }
   .mk-btn-sm { padding:5px 10px; font-size:12.5px; box-shadow:none; }
-  @media (max-width:820px){ .mk-shell{grid-template-columns:1fr} .mk-side{display:none} }
+  /* Móvil (≤820px): el menú lateral pasa a ser un cajón que se abre con el botón ☰ de la barra superior
+     (sin JavaScript: casilla oculta + <label>), y la barra superior/contenido se compactan. */
+  .mk-navtoggle { position:absolute; opacity:0; pointer-events:none; }
+  .mk-burger, .mk-scrim { display:none; }
+  @media (max-width:820px){
+    .mk-shell{grid-template-columns:1fr}
+    .mk-side{position:fixed; inset:0 auto 0 0; width:min(280px,85vw); z-index:40; overflow-y:auto; transform:translateX(-100%); transition:transform .2s ease; box-shadow:var(--ui-shadow-lg)}
+    .mk-navtoggle:checked ~ .mk-side{transform:none}
+    .mk-navtoggle:checked ~ .mk-scrim{display:block; position:fixed; inset:0; z-index:30; background:rgba(15,23,42,.45)}
+    .mk-burger{display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; margin-right:8px; border-radius:var(--ui-radius); border:1px solid var(--ui-border); cursor:pointer; flex:0 0 auto}
+    .mk-topbar{padding:10px 14px; flex-wrap:wrap; gap:8px}
+    .mk-content{padding:14px}
+  }
 `
 
 export function PanelStyles() {
@@ -65,9 +77,17 @@ export function PanelShell({ sidebar, topbar, children }: { sidebar: ReactNode; 
   return (
     <div className="mk-shell">
       <PanelStyles />
+      {/* Cajón del menú en móvil (CSS puro, sin estado de cliente). */}
+      <input type="checkbox" id="mk-navtoggle" className="mk-navtoggle" aria-hidden="true" tabIndex={-1} />
       <aside className="mk-side">{sidebar}</aside>
+      <label htmlFor="mk-navtoggle" className="mk-scrim" aria-hidden="true" />
       <div className="mk-main">
-        <div className="mk-topbar">{topbar}</div>
+        <div className="mk-topbar">
+          <label htmlFor="mk-navtoggle" className="mk-burger" role="button" aria-label="Abrir menú" title="Menú">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </label>
+          <div style={{ display: 'flex', flex: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>{topbar}</div>
+        </div>
         <div className="mk-content">{children}</div>
       </div>
     </div>

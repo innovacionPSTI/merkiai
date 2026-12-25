@@ -143,7 +143,8 @@ export default function ProductionManager({ items, uoms, boms, orders }: { items
 
       {/* Órdenes */}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-        <table className="w-full text-sm font-brand">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm font-brand">
           <thead className="bg-slate-50 text-brand-primary/60 text-xs uppercase">
             <tr>
               <th className="text-left px-4 py-3"><T>Producto</T></th>
@@ -170,6 +171,7 @@ export default function ProductionManager({ items, uoms, boms, orders }: { items
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   )

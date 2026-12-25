@@ -104,7 +104,8 @@ export default async function MerkiaiPagosPage() {
         {invoices.length === 0 ? (
           <p style={{ fontSize: 13, color: 'var(--ui-muted)' }}><T>Aún no hay cobros.</T></p>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <div className="overflow-x-auto">
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead><tr>{['Tienda', 'Mes', 'Valor', 'Estado', 'Intentos', 'Detalle'].map((h) => <th key={h} style={{ textAlign: 'left', padding: 8, fontSize: 12, color: '#666', borderBottom: '1px solid var(--ui-border)' }}>{h}</th>)}</tr></thead>
             <tbody>
               {invoices.map((i) => (
@@ -119,6 +120,7 @@ export default async function MerkiaiPagosPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </PanelCard>
     </>

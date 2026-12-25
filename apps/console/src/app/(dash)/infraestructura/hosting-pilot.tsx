@@ -52,10 +52,12 @@ export default function HostingPilot({ rows, globalProvider, stats }: { rows: Pi
         <Msg s={s} />
       </form>
       {rows.length === 0 ? <p style={{ fontSize: 13, color: 'var(--ui-muted)' }}><T>Ningún comercio tiene dominios propios todavía.</T></p> : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <div className="overflow-x-auto">
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ textAlign: 'left', color: 'var(--ui-muted)', fontSize: 12 }}><th style={{ padding: 6 }}><T>Comercio</T></th><th style={{ padding: 6 }}><T>Dominios</T></th><th style={{ padding: 6 }}><T>Piloto</T></th></tr></thead>
           <tbody>{rows.map((r) => <TenantRow key={r.tenantId} r={r} globalProvider={globalProvider} />)}</tbody>
         </table>
+        </div>
       )}
     </div>
   )

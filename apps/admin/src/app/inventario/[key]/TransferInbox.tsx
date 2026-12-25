@@ -33,7 +33,8 @@ export default function TransferInbox({ transfers }: { transfers: Row[] }) {
   return (
     <div className="bg-white rounded-2xl p-5 shadow-sm">
       <h2 className="font-display text-brand-primary text-lg mb-3"><T>Transferencias en tránsito</T></h2>
-      <table className="w-full text-sm font-brand">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm font-brand">
         <thead className="text-brand-primary/50 text-xs uppercase">
           <tr><th className="text-left py-1"><T>Origen → Destino</T></th><th className="text-right py-1"><T>Cantidad</T></th><th className="text-left py-1"><T>Despachada</T></th><th className="text-right py-1"><T>Acciones</T></th></tr>
         </thead>
@@ -53,6 +54,7 @@ export default function TransferInbox({ transfers }: { transfers: Row[] }) {
           ))}
         </tbody>
       </table>
+      </div>
       {error && <p className="font-brand text-sm text-red-600 mt-2">{error}</p>}
     </div>
   )

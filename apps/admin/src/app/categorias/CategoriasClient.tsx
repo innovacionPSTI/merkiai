@@ -134,7 +134,8 @@ export default function CategoriasClient({ categories: initial }: { categories: 
               </button>
             </div>
           ) : (
-            <table className="w-full min-w-[560px]">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px]">
               <thead>
                 <tr className="border-b border-gray-100">
                   <th className="w-8 px-4 py-4" />
@@ -224,6 +225,7 @@ export default function CategoriasClient({ categories: initial }: { categories: 
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>

@@ -69,19 +69,23 @@ export default function PatronesClient({ aiEnabled }: { aiEnabled: boolean }) {
           <section className="rounded-2xl bg-white p-5 shadow-sm">
             <h2 className="mb-3 font-semibold text-slate-800"><T>Productos que se compran juntos</T></h2>
             {data.coPurchases.length === 0 ? <p className="text-sm text-slate-500"><T>Aún no hay pares que se repitan en al menos 2 pedidos.</T></p> : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
                 <thead><tr className="text-left text-xs text-slate-500"><th className="py-1"><T>Producto</T></th><th><T>Se compra con</T></th><th className="text-right"><T>Pedidos</T></th><th className="text-right" title={tx('Del total de pedidos con el primero, cuántos llevan también el segundo')}><T>Confianza</T></th><th className="text-right" title={tx('Más de 1 = se compran juntos más de lo esperado por azar')}>Lift</th></tr></thead>
                 <tbody>{data.coPurchases.map((c) => <tr key={`${c.a}-${c.b}`} className="border-t border-slate-100"><td className="py-1.5">{c.nameA}</td><td>{c.nameB}</td><td className="text-right tabular-nums">{c.orders}</td><td className="text-right tabular-nums">{pct(c.confidenceAB)}</td><td className="text-right tabular-nums">{c.lift}</td></tr>)}</tbody>
               </table>
+              </div>
             )}
           </section>
           <section className="rounded-2xl bg-white p-5 shadow-sm">
             <h2 className="mb-3 font-semibold text-slate-800"><T>Embudo por producto</T></h2>
             {data.funnel.length === 0 ? <p className="text-sm text-slate-500"><T>Sin eventos de navegación en el período (requiere visitantes que acepten analítica).</T></p> : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
                 <thead><tr className="text-left text-xs text-slate-500"><th className="py-1"><T>Producto</T></th><th className="text-right"><T>Vistas</T></th><th className="text-right"><T>Al carrito</T></th><th className="text-right"><T>Compras</T></th><th className="text-right"><T>Vista → carrito</T></th><th className="text-right"><T>Carrito → compra</T></th></tr></thead>
                 <tbody>{data.funnel.map((f) => <tr key={f.productId} className="border-t border-slate-100"><td className="py-1.5">{f.name}</td><td className="text-right tabular-nums">{f.views}</td><td className="text-right tabular-nums">{f.carts}</td><td className="text-right tabular-nums">{f.purchases}</td><td className="text-right tabular-nums">{pct(f.viewToCart)}</td><td className="text-right tabular-nums">{pct(f.cartToPurchase)}</td></tr>)}</tbody>
               </table>
+              </div>
             )}
           </section>
           {data.recLift && (data.recLift.personal.sessions + data.recLift.popular.sessions) > 0 && (

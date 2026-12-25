@@ -163,7 +163,8 @@ function GroupCard({ group, items, uoms, itemName, uomCode, onChanged }: {
         <span className="font-brand text-xs text-brand-primary/50">{rule} <T>· selecciona</T> {range}</span>
       </div>
 
-      <table className="w-full text-sm font-brand">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm font-brand">
         <thead className="text-brand-primary/50 text-xs uppercase">
           <tr>
             <th className="text-left py-1"><T>Opción</T></th>
@@ -186,6 +187,7 @@ function GroupCard({ group, items, uoms, itemName, uomCode, onChanged }: {
           ))}
         </tbody>
       </table>
+      </div>
 
       <div className="flex flex-wrap items-end gap-2 border-t border-gray-100 pt-3">
         <label className="flex-1 min-w-[140px]">

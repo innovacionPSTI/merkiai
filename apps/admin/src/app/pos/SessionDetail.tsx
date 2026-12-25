@@ -50,19 +50,22 @@ export default function SessionDetail({ id, methods, onClose, canFixSalesperson 
               <div className="rounded-xl bg-gray-50 p-3"><p className="text-xs text-gray-500"><T>Diferencia</T></p><p className={`font-semibold ${d.session.difference ? 'text-red-700' : 'text-green-700'}`}>{d.session.difference == null ? '—' : money(d.session.difference)}</p></div>
             </div>
             {d.session.expected && (
-              <table className="w-full text-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
                 <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Medio</T></th><th className="text-right"><T>Esperado</T></th><th className="text-right"><T>Contado</T></th><th className="text-right"><T>Diferencia</T></th></tr></thead>
                 <tbody>{Object.keys({ ...d.session.expected, ...(d.session.counted ?? {}) }).map((m) => {
                   const e = d.session.expected?.[m] ?? 0, c = d.session.counted?.[m]
                   return <tr key={m} className="border-t border-gray-100"><td className="py-1.5">{tx(methods[m] ?? m)}</td><td className="text-right tabular-nums">{money(e)}</td><td className="text-right tabular-nums">{c == null ? '—' : money(c)}</td><td className={`text-right tabular-nums ${c != null && c !== e ? 'text-red-700' : ''}`}>{c == null ? '—' : money(c - e)}</td></tr>
                 })}</tbody>
               </table>
+              </div>
             )}
             {d.session.note && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{tx('Nota del cierre: {n}', { n: d.session.note })}</p>}
             <div>
               <h3 className="mb-1 font-semibold text-gray-800"><T>Ventas</T></h3>
               <div className="max-h-80 overflow-y-auto">
-                <table className="w-full text-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
                   <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Hora</T></th><th><T>Tiquete</T></th><th><T>Cajero</T></th><th><T>Asesor</T></th><th><T>Medios</T></th><th className="text-right"><T>Total</T></th></tr></thead>
                   <tbody>{d.sales.map((s) => (<Fragment key={s.id}>
                     <tr key={s.id} className="border-t border-gray-100 align-top">
@@ -99,17 +102,20 @@ export default function SessionDetail({ id, methods, onClose, canFixSalesperson 
                     )}
                   </Fragment>))}</tbody>
                 </table>
+                </div>
                 {!d.sales.length && <p className="text-xs text-gray-500"><T>Sin ventas.</T></p>}
               </div>
             </div>
             <div>
               <h3 className="mb-1 font-semibold text-gray-800"><T>Movimientos de caja</T></h3>
-              <table className="w-full text-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
                 <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Hora</T></th><th><T>Motivo</T></th><th><T>Medio</T></th><th><T>Cajero</T></th><th className="text-right"><T>Monto</T></th></tr></thead>
                 <tbody>{d.movements.map((m) => (
                   <tr key={m.id} className="border-t border-gray-100"><td className="py-1.5">{time(m.created_at)}</td><td>{m.reason}</td><td>{tx(methods[m.method] ?? m.method)}</td><td>{m.operator ?? '—'}</td><td className={`text-right tabular-nums ${m.kind === 'out' ? 'text-red-700' : 'text-green-700'}`}>{m.kind === 'out' ? '−' : '+'}{money(m.amount)}</td></tr>
                 ))}</tbody>
               </table>
+              </div>
               {!d.movements.length && <p className="text-xs text-gray-500"><T>Sin movimientos.</T></p>}
             </div>
           </>

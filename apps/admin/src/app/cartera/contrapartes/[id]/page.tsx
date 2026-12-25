@@ -47,7 +47,8 @@ export default async function EstadoDeCuentaPage({ params }: { params: Promise<{
       <section className="rounded-2xl border border-gray-200 bg-white p-5">
         <h2 className="font-brand text-sm font-semibold text-brand-primary mb-3"><T>Documentos</T></h2>
         {documents.length === 0 ? <p className="font-brand text-sm text-brand-primary/60"><T>Sin documentos.</T></p> : (
-          <table className="w-full font-brand text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full font-brand text-sm">
             <thead className="text-left text-xs text-brand-primary/50"><tr><th className="py-1"><T>Número</T></th><th className="py-1"><T>Tipo</T></th><th className="py-1"><T>Estado</T></th><th className="py-1"><T>Vence</T></th><th className="py-1 text-right"><T>Total</T></th><th className="py-1 text-right"><T>Saldo</T></th></tr></thead>
             <tbody>
               {documents.map((d) => (
@@ -62,13 +63,15 @@ export default async function EstadoDeCuentaPage({ params }: { params: Promise<{
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
       <section className="rounded-2xl border border-gray-200 bg-white p-5">
         <h2 className="font-brand text-sm font-semibold text-brand-primary mb-3"><T>Movimientos</T></h2>
         {movements.length === 0 ? <p className="font-brand text-sm text-brand-primary/60"><T>Sin movimientos.</T></p> : (
-          <table className="w-full font-brand text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full font-brand text-sm">
             <thead className="text-left text-xs text-brand-primary/50"><tr><th className="py-1"><T>Fecha</T></th><th className="py-1"><T>Tipo</T></th><th className="py-1"><T>Detalle</T></th><th className="py-1 text-right"><T>Cargo</T></th><th className="py-1 text-right"><T>Abono</T></th><th className="py-1 text-right"><T>Saldo</T></th></tr></thead>
             <tbody>
               {movements.map((m) => (
@@ -83,6 +86,7 @@ export default async function EstadoDeCuentaPage({ params }: { params: Promise<{
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>
