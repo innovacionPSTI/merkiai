@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { stackServerApp } from '@/stack'
 import ConfiguracionForm from '@/components/account/ConfiguracionForm'
 import PrivacyPanel from '@/components/account/PrivacyPanel'
+import CommunicationPrefs from '@/components/account/CommunicationPrefs'
 
 export const metadata: Metadata = { title: 'Configuración de cuenta' }
 
@@ -30,6 +31,9 @@ export default async function ConfiguracionPage() {
       }>
         <ConfiguracionForm initialName={displayName} initialEmail={email} />
       </Suspense>
+
+      {/* HU-527 · qué le envía la tienda (boletín, WhatsApp/SMS) con historial de consentimiento. */}
+      <CommunicationPrefs />
 
       {/* HU-151 · derechos del titular: copia de los datos y eliminación de la cuenta. */}
       <PrivacyPanel />

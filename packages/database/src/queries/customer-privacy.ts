@@ -60,12 +60,14 @@ export interface PrivacyExport {
   store_credit: Row[]
   /** HU-167 · movimientos de puntos. */
   loyalty: Row[]
+  /** HU-527 · historial de consentimiento de comunicación (vacío sin la migración 137). */
+  communication_consents: Row[]
 }
 
 /** Copia legible por máquina (JSON) de los datos del cliente. */
 export async function exportCustomerData(db: Db, customerId: string, email: string, now = new Date()): Promise<PrivacyExport> {
   const mail = email.trim().toLowerCase()
-  const [customer, addresses, orders, wishlist, cart, reviews, stock, newsletter, carts, credit, loyalty] = await Promise.all([
+  const [customer, addresses, orders, wishlist, cart, reviews, stock, newsletter, carts, credit, loyalty, consents] = await Promise.all([
     rows(t(db).from('customers').select('id, email, name, phone, created_at').eq('id', customerId).limit(1)),
     rows(t(db).from('customer_addresses').select('*').eq('customer_id', customerId)),
     rows(t(db).from('orders').select('order_number, created_at, status, payment_status, payment_method, total, currency, items, customer_name, customer_email, customer_phone, shipping_addr, fulfillment_method').eq('customer_id', customerId).order('created_at', { ascending: false })),
@@ -77,11 +79,13 @@ export async function exportCustomerData(db: Db, customerId: string, email: stri
     rows(t(db).from('abandoned_carts').select('items, subtotal, currency, status, last_activity_at').eq('email', mail)),
     rows(t(db).from('store_credit_ledger').select('delta, reason, created_at').eq('customer_id', customerId)),
     rows(t(db).from('loyalty_ledger').select('delta, reason, note, created_at').eq('customer_id', customerId)),
+    rows(t(db).from('customer_consents').select('channel, granted, source, created_at').eq('email', mail).order('created_at', { ascending: false })),
   ])
   return {
     kind: 'merkiai.customer-data', version: PRIVACY_EXPORT_VERSION, generated_at: now.toISOString(),
     customer: customer[0] ?? null, addresses, orders, wishlist, cart, reviews,
     stock_notifications: stock, newsletter, abandoned_carts: carts, store_credit: credit, loyalty,
+    communication_consents: consents,
   }
 }
 
@@ -104,6 +108,8 @@ export async function eraseCustomerData(db: Db, customerId: string, email: strin
   await run('stock_notifications', () => t(db).from('stock_notifications').delete().eq('email', mail))
   await run('newsletter', () => t(db).from('newsletter_subscribers').delete().eq('email', mail))
   await run('abandoned_carts', () => t(db).from('abandoned_carts').delete().eq('email', mail))
+  // HU-527 · historial de consentimiento (sin la migración 137 el paso queda con error y no bloquea).
+  await run('communication_consents', () => t(db).from('customer_consents').delete().eq('email', mail))
   await run('reviews', () => t(db).from('product_reviews').update({ author_name: 'Cliente' }).eq('customer_id', customerId))
   await run('customer', () => t(db).from('customers')
     .update({ email: anonymizedEmail(customerId), name: null, phone: null, stack_id: null, updated_at: new Date().toISOString() })

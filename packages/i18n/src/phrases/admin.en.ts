@@ -3110,6 +3110,20 @@ const adminEn: Record<string, string> = {
   "Las audiencias de las campañas son tus segmentos de clientes.": "Campaign audiences are your customer segments.",
   "Gestionar segmentos": "Manage segments",
   "Aún no tienes segmentos: créalos o usa «Sugerir audiencia» al crear la campaña.": "You have no segments yet: create them or use “Suggest audience” when creating the campaign.",
+  "Comunicaciones": "Communications",
+  "Autorizado": "Opted in",
+  "Para ver el historial aplica la migración e17/137_customer_consents.": "To see the history, apply migration e17/137_customer_consents.",
+  "Sin cambios registrados todavía.": "No changes recorded yet.",
+  "Historial de consentimiento": "Consent history",
+  "Autorizó": "Opted in",
+  "Retiró": "Opted out",
+  "Boletín": "Newsletter",
+  "Checkout": "Checkout",
+  "Mi cuenta": "My account",
+  "Formulario del sitio": "Site form",
+  "Enlace de baja": "Unsubscribe link",
+  "Panel": "Panel",
+  "Plataforma de email-marketing": "Email marketing platform",
 }
 
 export default adminEn

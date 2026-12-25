@@ -1,5 +1,7 @@
 /** HU-439 · Suscripción al newsletter de la tienda · HU-163 · baja y sincronización. */
 import type { Db } from '../client'
+import { recordConsent } from './customer-consents'
+import { consentSourceForUnsubscribe, type ConsentSource } from '../lib/consents'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const t = (db: Db) => db as any
@@ -8,7 +10,7 @@ const t = (db: Db) => db as any
  * Suscribe (o reactiva) un email en el tenant. `wasAlreadyActive` permite no
  * reenviar la confirmación a quien ya estaba suscrito. Lanza si falla el upsert.
  */
-export async function subscribeNewsletter(tenantId: string, email: string, db: Db): Promise<{ wasAlreadyActive: boolean }> {
+export async function subscribeNewsletter(tenantId: string, email: string, db: Db, source: ConsentSource = 'sitio'): Promise<{ wasAlreadyActive: boolean }> {
   const { data: existing } = await db
     .from('newsletter_subscribers')
     .select('active')
@@ -23,6 +25,8 @@ export async function subscribeNewsletter(tenantId: string, email: string, db: D
   if (existing && existing.active === false) {
     await t(db).from('newsletter_subscribers').update({ unsubscribed_at: null, unsubscribe_source: null }).eq('tenant_id', tenantId).eq('email', email).then(() => undefined, () => undefined)
   }
+  // HU-527 · historial de consentimiento (best-effort; sin la migración 137 se omite).
+  await recordConsent(db, tenantId, { email, channel: 'newsletter', granted: true, source })
   return { wasAlreadyActive: existing?.active === true }
 }
 
@@ -38,7 +42,7 @@ export async function findSubscriberByToken(db: Db, tenantId: string, token: str
 }
 
 /** Da de baja (idempotente). Devuelve el correo afectado o null si no existe. */
-export async function unsubscribeNewsletter(db: Db, tenantId: string, by: { token: string } | { email: string }, source: 'site' | 'provider' | 'admin'): Promise<string | null> {
+export async function unsubscribeNewsletter(db: Db, tenantId: string, by: { token: string } | { email: string }, source: 'site' | 'provider' | 'admin', consentSource?: ConsentSource): Promise<string | null> {
   let q = t(db).from('newsletter_subscribers').select('email, active').eq('tenant_id', tenantId)
   if ('token' in by) { if (!isUnsubscribeToken(by.token)) return null; q = q.eq('unsubscribe_token', by.token) }
   else q = q.eq('email', by.email.trim().toLowerCase())
@@ -53,6 +57,7 @@ export async function unsubscribeNewsletter(db: Db, tenantId: string, by: { toke
       if (e3) throw new Error('No se pudo procesar la baja.')
     }
   }
+  await recordConsent(db, tenantId, { email: row.email, channel: 'newsletter', granted: false, source: consentSource ?? consentSourceForUnsubscribe(source) })
   return row.email
 }
 
@@ -96,4 +101,10 @@ export function parseNewsletterUnsubscribe(contentType: string, body: string): s
     return norm(d.email ?? j.email)
   }
   return null
+}
+
+/** HU-527 · ¿El correo está suscrito al boletín? (false ante error). */
+export async function isNewsletterActive(db: Db, tenantId: string, email: string): Promise<boolean> {
+  const { data, error } = await t(db).from('newsletter_subscribers').select('active').eq('tenant_id', tenantId).eq('email', email.trim().toLowerCase()).maybeSingle()
+  return !error && (data as { active?: boolean } | null)?.active === true
 }

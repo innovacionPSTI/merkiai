@@ -25,6 +25,7 @@ El backlog de Merkiai (antes un único `PRODUCT_BACKLOG.md` de ~5000 líneas) se
 12. `12-detalle-e26-infra-celdas.md` — E26 · infraestructura multi-celda, agnosticismo y dominios a escala.
 13. `13-detalle-e27-cartera.md` — E27 · cartera operativa (crédito, encargos, apartados, consignación).
 14. `14-detalle-e28-i18n.md` — **E28 · internacionalización y mercados** (idiomas, regiones, moneda; ADR-011).
+15. `15-detalle-e29-experiencia-panel.md` — **E29 · experiencia del panel por intención** (HU-527…532).
 
 `JIRA-MIGRATION.md` — plan turnkey para migrar todo a un proyecto Jira cuando salga la versión operativa.
 

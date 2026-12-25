@@ -147,6 +147,12 @@ const en = {
       consent: 'I authorize the processing of my personal data under the', privacy: 'Privacy policy',
       marketing_opt_in: 'I want to receive news and offers by email (optional).',
     },
+    communications: {
+      title: 'Communications',
+      intro: 'Choose what we send you. Order emails (confirmation, shipping, invoices) are always sent.',
+      newsletter: 'Newsletter and promotions by email', whatsapp: 'Order updates by WhatsApp', sms: 'Order updates by SMS',
+      on: 'On', off: 'Off', since: 'Since {date}', saved: 'Preference saved', error: 'Could not save. Please try again.', loading: 'Loading…',
+    },
     privacy: {
       title: 'Your personal data',
       intro: 'You can download a copy of all your information or ask us to delete it.',
