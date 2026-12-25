@@ -1,4 +1,4 @@
-import { redirect, notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
 import { listStockItems, listUoms, listBoms, listProductionOrders } from '@merkiai/database'
@@ -9,6 +9,7 @@ import { getTenantEntitlements } from '@/lib/entitlements'
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import ProductionManager from './ProductionManager'
 import { getAdminTx } from '@/lib/ui-locale'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Producción' }
 export const dynamic = 'force-dynamic'
@@ -20,7 +21,8 @@ export default async function ProduccionPage() {
   const { adminUser, db } = await requireAdminDb()
   if (!userCanAccess(adminUser, 'productos')) redirect('/no-autorizado')
   const { entitlements } = await getTenantEntitlements().catch(() => ({ entitlements: null }))
-  if (!(FLAGS.inventory || resolveFeature(entitlements, FEATURES.INVENTORY))) notFound()
+  // HU-529 · sin la función en el plan: aviso con el plan que la incluye (no 404).
+  if (!(FLAGS.inventory || resolveFeature(entitlements, FEATURES.INVENTORY))) return <FeatureLocked feature={FEATURES.INVENTORY} />
 
   const [items, uoms, boms, orders] = await Promise.all([
     listStockItems(db, { activeOnly: true }), listUoms(db), listBoms(db), listProductionOrders(db, { limit: 100 }),

@@ -1,4 +1,4 @@
-import { redirect, notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
 import { listStockItems, listUoms, getAvailableMap, getItemCostMap } from '@merkiai/database'
@@ -9,6 +9,7 @@ import { getTenantEntitlements } from '@/lib/entitlements'
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import InventoryManager from './InventoryManager'
 import { getAdminTx } from '@/lib/ui-locale'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Inventario' }
 export const dynamic = 'force-dynamic'
@@ -26,7 +27,8 @@ export default async function InventarioPage() {
 
   const { entitlements } = await getTenantEntitlements().catch(() => ({ entitlements: null }))
   const enabled = FLAGS.inventory || resolveFeature(entitlements, FEATURES.INVENTORY)
-  if (!enabled) notFound()
+  // HU-529 · sin la función en el plan: aviso con el plan que la incluye (no 404).
+  if (!enabled) return <FeatureLocked feature={FEATURES.INVENTORY} />
 
   const [items, uoms] = await Promise.all([listStockItems(db), listUoms(db)])
   const ids = items.map((i) => i.id)

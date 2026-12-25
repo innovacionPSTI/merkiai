@@ -4,11 +4,12 @@ import { PageHeader } from '@merkiai/ui'
 import { getAdminUser } from '@/lib/auth'
 import { userCanAccess, userCanManageData } from '@/lib/roles'
 import { getAdminTx } from '@/lib/ui-locale'
-import { verticalAccess } from '@/lib/vertical-gate'
+import { verticalAccess, lockedByPlan } from '@/lib/vertical-gate'
 import { FEATURES } from '@merkiai/tenancy'
 import { getPanelSupervisorScope } from '@merkiai/database'
 import { getAdminDb } from '@/lib/admin-db'
 import PosAdmin from './PosAdmin'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Punto de venta' }
 export const dynamic = 'force-dynamic'
@@ -18,7 +19,10 @@ export default async function PosPage() {
   const tx = await getAdminTx()
   const user = await getAdminUser()
   if (!user || !userCanAccess(user, 'pedidos')) redirect('/no-autorizado')
-  if (!(await verticalAccess('pedidos', FEATURES.POS))) redirect('/no-autorizado')
+  if (!(await verticalAccess('pedidos', FEATURES.POS))) {
+    if (await lockedByPlan(FEATURES.POS)) return <FeatureLocked feature={FEATURES.POS} />
+    redirect('/no-autorizado')
+  }
   const canEdit = userCanManageData(user)
   // HU-524 · un supervisor de sede corrige asesores y fija metas de sus sedes.
   const canEditGoals = canEdit || !!(await getPanelSupervisorScope(getAdminDb(user.tenantId), user.tenantId, user.email).catch(() => null))

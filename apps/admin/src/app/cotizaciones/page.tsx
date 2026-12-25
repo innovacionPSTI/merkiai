@@ -1,4 +1,4 @@
-import { redirect, notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
 import { listQuotes, getProducts } from '@merkiai/database'
@@ -8,6 +8,7 @@ import { getTenantEntitlements } from '@/lib/entitlements'
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import QuotesManager from './QuotesManager'
 import { getAdminTx } from '@/lib/ui-locale'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Cotizaciones' }
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,8 @@ export default async function CotizacionesPage() {
   const { adminUser, db } = await requireAdminDb()
   if (!userCanAccess(adminUser, 'productos')) redirect('/no-autorizado')
   const { entitlements } = await getTenantEntitlements().catch(() => ({ entitlements: null }))
-  if (!resolveFeature(entitlements, FEATURES.QUOTES)) notFound()
+  // HU-529 · sin la función en el plan: aviso con el plan que la incluye (no 404).
+  if (!resolveFeature(entitlements, FEATURES.QUOTES)) return <FeatureLocked feature={FEATURES.QUOTES} />
 
   const [quotes, products] = await Promise.all([
     listQuotes(db, { limit: 200 }), getProducts({}, db),

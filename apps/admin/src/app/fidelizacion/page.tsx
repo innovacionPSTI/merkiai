@@ -3,10 +3,11 @@ import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
 import { FEATURES } from '@merkiai/tenancy'
 import { getLoyaltyProgram, getLoyaltySummary } from '@merkiai/database'
-import { verticalAccess } from '@/lib/vertical-gate'
+import { verticalAccess, lockedByPlan } from '@/lib/vertical-gate'
 import { userCanManageData } from '@/lib/roles'
 import { getAdminTx } from '@/lib/ui-locale'
 import LoyaltyClient from './LoyaltyClient'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Fidelización' }
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,10 @@ export const dynamic = 'force-dynamic'
 export default async function FidelizacionPage() {
   const tx = await getAdminTx()
   const g = await verticalAccess('clientes', FEATURES.LOYALTY)
-  if (!g) redirect('/no-autorizado')
+  if (!g) {
+    if (await lockedByPlan(FEATURES.LOYALTY)) return <FeatureLocked feature={FEATURES.LOYALTY} />
+    redirect('/no-autorizado')
+  }
   const program = await getLoyaltyProgram(g.db, g.user.tenantId)
   const summary = await getLoyaltySummary(g.db, g.user.tenantId, program).catch(() => null)
   return (

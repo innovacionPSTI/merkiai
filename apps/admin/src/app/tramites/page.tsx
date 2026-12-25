@@ -3,9 +3,10 @@ import type { Metadata } from 'next'
 import { PageHeader } from '@merkiai/ui'
 import { listRequestTypes, listRequests, listCertificates, REQUEST_TEMPLATES } from '@merkiai/database'
 import { FEATURES } from '@merkiai/tenancy'
-import { verticalAccess } from '@/lib/vertical-gate'
+import { verticalAccess, lockedByPlan } from '@/lib/vertical-gate'
 import { getAdminTx } from '@/lib/ui-locale'
 import TramitesHub from './TramitesHub'
+import FeatureLocked from '@/components/FeatureLocked'
 
 export const metadata: Metadata = { title: 'Trámites' }
 export const dynamic = 'force-dynamic'
@@ -14,7 +15,10 @@ export const dynamic = 'force-dynamic'
 export default async function TramitesPage({ searchParams }: { searchParams: Promise<{ vista?: string; tipo?: string; estado?: string; q?: string }> }) {
   const tx = await getAdminTx()
   const g = await verticalAccess('clientes', FEATURES.REQUESTS)
-  if (!g) redirect('/no-autorizado')
+  if (!g) {
+    if (await lockedByPlan(FEATURES.REQUESTS)) return <FeatureLocked feature={FEATURES.REQUESTS} />
+    redirect('/no-autorizado')
+  }
   const sp = await searchParams
   const vista = sp.vista === 'tipos' || sp.vista === 'certificados' ? sp.vista : 'solicitudes'
   const { types, supported } = await listRequestTypes(g.db)

@@ -16,3 +16,11 @@ export async function verticalAccess(section: AdminSection, feature: string) {
   if (entitlements != null && !resolveFeature(entitlements, feature)) return null
   return { user, db: getAdminDb(user.tenantId) }
 }
+
+/** HU-529 · ¿El plan apaga explícitamente la función? (sin control plane → false). */
+export async function lockedByPlan(feature: string): Promise<boolean> {
+  const user = await getAdminUser().catch(() => null)
+  if (!user) return false
+  const { entitlements } = await getTenantEntitlements(user.tenantId).catch(() => ({ entitlements: null }))
+  return entitlements != null && !resolveFeature(entitlements, feature)
+}

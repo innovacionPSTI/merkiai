@@ -36,6 +36,7 @@ export const ORCHESTRATORS = {
   'queries/dashboard': 'tablero del panel (lectura transversal)',
   'queries/reports': 'reportes (lectura transversal)',
   'queries/admin-lookups': 'listas de selección del panel (lectura transversal)',
+  'queries/admin-search': 'buscador de comandos del panel: pedidos, clientes y productos (lectura transversal, HU-530)',
 }
 
 /** @type {Record<string, { description: string, tables: string[], modules: string[], api: string[] }>} */

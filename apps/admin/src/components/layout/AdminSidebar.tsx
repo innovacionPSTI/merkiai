@@ -10,6 +10,8 @@ import { ROLE_CONFIG } from '@/lib/roles'
 import { FEATURES } from '@/lib/features'
 import { useT } from '@merkiai/ui'
 import PanelLocaleSelect from './PanelLocaleSelect'
+import CommandPalette from './CommandPalette'
+import type { CommandEntry } from '@/lib/command-search'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -337,6 +339,31 @@ export default function AdminSidebar({ role, allowedSections: allowedSectionsPro
     return node.sections.some((s) => allowedSections.includes(s))
   })
 
+  // HU-530 · entradas del buscador Ctrl+K: lo mismo que el menú muestra + acciones rápidas.
+  const commandEntries = useMemo<CommandEntry[]>(() => {
+    const out: CommandEntry[] = []
+    const add = (href: string, label: string, group: string) => { if (!out.some((e) => e.href === href)) out.push({ id: href, href, label, group, kind: 'nav' }) }
+    for (const node of visibleNodes) {
+      if (node.kind === 'leaf') add(node.href, L(node), '')
+      else if (node.kind === 'leaf-group') {
+        add(node.href, L(node), '')
+        for (const sub of node.children) if (!sub.fullAccessOnly || fullAccess) add(sub.href, L(sub), L(node))
+      } else {
+        for (const child of node.children) {
+          if (!allowedSections.includes(child.section)) continue
+          add(child.href, L(child), L(node))
+          if (child.kind === 'leaf-group') for (const sub of child.children) if (!sub.fullAccessOnly || fullAccess) add(sub.href, L(sub), L(child))
+        }
+      }
+    }
+    const action = (href: string, label: string, section: AdminSection) => { if (allowedSections.includes(section)) out.push({ id: `a:${href}`, href, label, group: tx('Acción'), kind: 'action' }) }
+    action('/productos/nuevo', tx('Nuevo producto'), 'productos')
+    action('/blog/nuevo', tx('Nueva entrada del blog'), 'blog')
+    action('/pedidos', tx('Ver pedidos'), 'pedidos')
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav, allowedSections, fullAccess, tn, tx])
+
   return (
     <>
       {/* Hamburger — solo móvil */}
@@ -374,6 +401,9 @@ export default function AdminSidebar({ role, allowedSections: allowedSectionsPro
           <span className="font-display text-brand-cream text-base"><T>Admin</T></span>
         </Link>
       </div>
+
+      {/* HU-530 · buscador de comandos (Ctrl/Cmd+K) */}
+      <div className="px-3 pt-3"><CommandPalette entries={commandEntries} /></div>
 
       {/* Nav */}
       <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
