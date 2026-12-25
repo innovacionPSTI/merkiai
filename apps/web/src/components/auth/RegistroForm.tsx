@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useStackApp } from '@stackframe/stack'
+import SocialLoginButtons from './SocialLoginButtons'
 
 export default function RegistroForm() {
   const app = useStackApp()
@@ -181,6 +182,14 @@ export default function RegistroForm() {
             {loading ? 'Creando cuenta…' : 'Crear cuenta'}
           </button>
         </form>
+
+        {/* HU-111 · registro con Google / Apple */}
+        <div className="flex items-center gap-3 my-5">
+          <div className="flex-1 h-px bg-brand-primary/10" />
+          <span className="font-brand text-xs text-brand-primary/30">o</span>
+          <div className="flex-1 h-px bg-brand-primary/10" />
+        </div>
+        <SocialLoginButtons disabled={loading} />
 
         {/* Separador */}
         <div className="flex items-center gap-3 my-6">

@@ -1,7 +1,7 @@
 import { getRequestLocale } from '@/lib/request-locale'
 import { NextRequest, NextResponse } from 'next/server'
 import { stackServerApp } from '@/stack'
-import { resolveEmailConfig, ensureCustomer, upsertCustomerByEmail } from '@merkiai/database'
+import { resolveEmailConfig, ensureCustomer, upsertCustomerByEmail, deliverStorefrontEmail } from '@merkiai/database'
 import { sendWelcomeEmail, buildEmailConfig } from '@/lib/email'
 import { resolveTenant } from '@/lib/tenant-context';
 import { getMachineDb } from '@/lib/machine-db'
@@ -80,12 +80,11 @@ export async function POST(request: NextRequest) {
     if (sessionUser) {
       const ec = await resolveEmailConfig(getMachineDb(tenantId), tenantId).catch(() => null)
       if (ec) {
-        await sendWelcomeEmail(
-          email,
-          displayName,
-          buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials),
-          await getRequestLocale().then((r) => r.locale ?? r.defaultLocale).catch(() => undefined),
-        )
+        const locale = await getRequestLocale().then((r) => r.locale ?? r.defaultLocale).catch(() => undefined)
+        const send = () => sendWelcomeEmail(email, displayName, buildEmailConfig(ec.apiKey, ec.fromEmail, ec.storeName, ec.provider, ec.credentials), locale)
+        // HU-111 · una sola bienvenida por cliente (también si entró con Google/Apple).
+        if (customer?.id) await deliverStorefrontEmail(getMachineDb(tenantId), { tenantId, type: 'customer.welcome', to: email, entity: customer.id, provider: ec.provider }, send)
+        else await send()
       }
     }
 

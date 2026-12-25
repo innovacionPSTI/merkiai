@@ -59,7 +59,7 @@ describe('ensureCustomer', () => {
       { data: { id: 'c3' } },        // insert().single()
     ])
     const res = await ensureCustomer({ stackUserId: 'sub-3', email: 'new@x.com', name: 'Beto', tenantId: TID }, db)
-    expect(res).toEqual({ id: 'c3' })
+    expect(res).toEqual({ id: 'c3', created: true }) // HU-111 · primera entrada → bienvenida
     expect(inserts).toHaveLength(1)
     expect(inserts[0]).toMatchObject({ stack_id: 'sub-3', email: 'new@x.com', tenant_id: TID })
   })
