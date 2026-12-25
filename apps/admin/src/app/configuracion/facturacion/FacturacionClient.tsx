@@ -162,7 +162,8 @@ export default function FacturacionClient() {
       <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
         <h2 className="font-semibold text-gray-800"><T>Documentos</T></h2>
         {!docs.length ? <p className="text-sm text-gray-500"><T>Aún no hay documentos. Se crean solos cuando un pedido queda pagado y la facturación está activa.</T></p> : (
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
             <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Pedido</T></th><th><T>Documento</T></th><th><T>Estado</T></th><th><T>Detalle</T></th><th><T>Fecha</T></th><th /></tr></thead>
             <tbody>
               {docs.map((x) => (
@@ -177,6 +178,7 @@ export default function FacturacionClient() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>

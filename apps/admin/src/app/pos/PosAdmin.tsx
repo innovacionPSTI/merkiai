@@ -271,7 +271,8 @@ export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { 
 
       {tab === 'sesiones' && (
         <section className="rounded-2xl bg-white p-6 shadow-sm">
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
             <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Caja</T></th><th><T>Apertura</T></th><th><T>Cierre</T></th><th><T>Base</T></th><th><T>Esperado</T></th><th><T>Contado</T></th><th><T>Diferencia</T></th><th><span className="sr-only"><T>Detalle</T></span></th></tr></thead>
             <tbody>
               {sessions.map((s) => (
@@ -288,6 +289,7 @@ export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { 
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
 

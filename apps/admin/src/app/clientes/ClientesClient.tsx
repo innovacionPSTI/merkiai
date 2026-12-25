@@ -79,7 +79,7 @@ export default function ClientesClient({ clients }: Props) {
       />
 
       {/* Contadores */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="bg-white rounded-2xl p-5 shadow-sm">
           <p className="font-brand text-xs text-brand-primary/40 uppercase tracking-wide mb-1"><T>Total</T></p>
           <p className="font-brand font-bold text-brand-primary text-3xl">{total}</p>

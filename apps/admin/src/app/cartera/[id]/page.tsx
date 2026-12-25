@@ -41,7 +41,7 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="font-brand text-xs text-brand-primary/60"><T>Total cargado</T></p><p className="font-display text-xl text-brand-primary">{money(balance.charged)}</p></div>
         <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="font-brand text-xs text-brand-primary/60"><T>Abonado y descontado</T></p><p className="font-display text-xl text-brand-primary">{money(balance.credited)}</p></div>
         <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="font-brand text-xs text-brand-primary/60"><T>Saldo</T></p><p className={`font-display text-xl ${balance.balance > 0 ? 'text-red-600' : 'text-green-700'}`}>{money(balance.balance)}</p></div>
@@ -49,7 +49,8 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
 
       <section className="rounded-2xl border border-gray-200 bg-white p-5">
         <h2 className="font-brand text-sm font-semibold text-brand-primary mb-3"><T>Detalle</T></h2>
-        <table className="w-full font-brand text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full font-brand text-sm">
           <thead className="text-left text-xs text-brand-primary/50"><tr>
             <th className="py-1"><T>Descripción</T></th><th className="py-1 text-right"><T>Cant.</T></th><th className="py-1 text-right"><T>Precio</T></th><th className="py-1 text-right"><T>Total</T></th>
             {consign ? <><th className="py-1 text-right"><T>Vendido</T></th><th className="py-1 text-right"><T>Devuelto</T></th><th className="py-1 text-right"><T>En poder del aliado</T></th></> : <th className="py-1 text-right"><T>Entregado</T></th>}
@@ -67,6 +68,7 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
             ))}
           </tbody>
         </table>
+        </div>
         {!closed && (
           <DocumentActions
             documentId={doc.id}
@@ -82,7 +84,8 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
       {installments.length > 0 && (
         <section className="rounded-2xl border border-gray-200 bg-white p-5">
           <h2 className="font-brand text-sm font-semibold text-brand-primary mb-3"><T>Cuotas</T></h2>
-          <table className="w-full font-brand text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full font-brand text-sm">
             <thead className="text-left text-xs text-brand-primary/50"><tr><th className="py-1">#</th><th className="py-1"><T>Vence</T></th><th className="py-1 text-right"><T>Valor</T></th><th className="py-1 text-right"><T>Pagado</T></th><th className="py-1 text-right"><T>Pendiente</T></th><th className="py-1"><T>Estado</T></th></tr></thead>
             <tbody>
               {installments.map((i) => (
@@ -94,6 +97,7 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
 
@@ -107,7 +111,8 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
       <section className="rounded-2xl border border-gray-200 bg-white p-5">
         <h2 className="font-brand text-sm font-semibold text-brand-primary mb-3"><T>Movimientos</T></h2>
         {movements.length === 0 ? <p className="font-brand text-sm text-brand-primary/60"><T>Sin movimientos.</T></p> : (
-          <table className="w-full font-brand text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full font-brand text-sm">
             <thead className="text-left text-xs text-brand-primary/50"><tr><th className="py-1"><T>Fecha</T></th><th className="py-1"><T>Tipo</T></th><th className="py-1"><T>Medio / detalle</T></th><th className="py-1 text-right"><T>Valor</T></th></tr></thead>
             <tbody>
               {movements.map((m) => (
@@ -120,6 +125,7 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
               ))}
             </tbody>
           </table>
+          </div>
         )}
         {doc.notes && <p className="mt-3 font-brand text-xs text-brand-primary/60"><T>Notas:</T> {doc.notes}</p>}
       </section>

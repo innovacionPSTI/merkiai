@@ -179,7 +179,8 @@ async function AdminDashboard() {
             {d.recentOrders.length === 0 ? (
               <p className="font-brand text-brand-primary/40 text-center py-10 text-sm"><T>Sin pedidos aún</T></p>
             ) : (
-              <table className="w-full">
+              <div className="overflow-x-auto">
+                <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
                     {['#', 'Cliente', 'Total', 'Estado'].map((h) => (
@@ -206,6 +207,7 @@ async function AdminDashboard() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </Card>
         </div>
@@ -305,7 +307,8 @@ async function VendedorDashboard() {
             {d.urgentOrders.length === 0 ? (
               <p className="font-brand text-brand-primary/40 text-center py-10 text-sm"><T>¡Todo al día! Sin pedidos pendientes.</T></p>
             ) : (
-              <table className="w-full">
+              <div className="overflow-x-auto">
+                <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
                     {['#', 'Cliente', 'Fecha', 'Estado'].map((h) => (
@@ -339,6 +342,7 @@ async function VendedorDashboard() {
                   })}
                 </tbody>
               </table>
+              </div>
             )}
           </Card>
         </div>

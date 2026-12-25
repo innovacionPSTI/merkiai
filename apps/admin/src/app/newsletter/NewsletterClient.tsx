@@ -91,7 +91,7 @@ export default function NewsletterClient({ initialSubscribers, segments = [], ex
   return (
     <div className="space-y-6">
       {/* Stats bar */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-brand-primary/5">
           <p className="font-brand text-xs text-brand-primary/40 uppercase tracking-wide mb-1"><T>Total</T></p>
           <p className="font-display text-brand-primary text-3xl">{subscribers.length}</p>

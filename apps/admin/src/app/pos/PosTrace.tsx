@@ -37,7 +37,8 @@ export default function PosTrace() {
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {hits && !hits.length && <p className="text-sm text-gray-500"><T>No hay registros con ese código.</T></p>}
         {hits && hits.length > 0 && (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="text-left text-xs text-gray-500"><tr><th className="p-2"><T>Tipo</T></th><th className="p-2"><T>Producto</T></th><th className="p-2"><T>Pedido</T></th><th className="p-2"><T>Cliente</T></th><th className="p-2"><T>Fecha</T></th><th className="p-2"><T>Vence</T></th><th className="p-2"><T>Estado</T></th></tr></thead>
             <tbody>{hits.map((h, i) => (
               <tr key={i} className="border-t border-gray-100">
@@ -51,6 +52,7 @@ export default function PosTrace() {
               </tr>
             ))}</tbody>
           </table>
+          </div>
         )}
       </div>
       <div className="rounded-2xl bg-white p-4 shadow-sm space-y-3">
@@ -62,7 +64,8 @@ export default function PosTrace() {
         </div>
         {lots && !lots.length && <p className="text-sm text-gray-500"><T>No hay lotes por vencer.</T></p>}
         {lots && lots.length > 0 && (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="text-left text-xs text-gray-500"><tr><th className="p-2"><T>Lote</T></th><th className="p-2"><T>Producto</T></th><th className="p-2"><T>Sede</T></th><th className="p-2"><T>Recibido</T></th><th className="p-2"><T>Vence</T></th></tr></thead>
             <tbody>{lots.map((l, i) => (
               <tr key={i} className="border-t border-gray-100">
@@ -71,6 +74,7 @@ export default function PosTrace() {
               </tr>
             ))}</tbody>
           </table>
+          </div>
         )}
       </div>
     </section>

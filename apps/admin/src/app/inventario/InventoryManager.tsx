@@ -118,7 +118,8 @@ export default function InventoryManager({ initial, uoms }: { initial: Row[]; uo
 
       {/* Listado */}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-        <table className="w-full text-sm font-brand">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm font-brand">
           <thead className="bg-slate-50 text-brand-primary/60 text-xs uppercase">
             <tr>
               <th className="text-left px-4 py-3"><T>Ítem</T></th>
@@ -148,6 +149,7 @@ export default function InventoryManager({ initial, uoms }: { initial: Row[]; uo
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   )

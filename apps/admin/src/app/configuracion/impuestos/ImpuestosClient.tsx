@@ -78,7 +78,8 @@ export default function ImpuestosClient() {
           <div className="sm:col-span-6"><button type="submit" disabled={busy || !classes.length} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Agregar tarifa</T></button></div>
         </form>
         <p className="text-xs text-gray-500"><T>Deja el país vacío para una tarifa que aplique a cualquier destino. Gana la regla más específica: país y región, luego país, luego cualquier destino.</T></p>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-gray-500"><th className="py-1"><T>Clase</T></th><th><T>Destino</T></th><th><T>Impuesto</T></th><th><T>Tarifa</T></th><th /></tr></thead>
           <tbody>
             {rules.map((r) => (
@@ -92,6 +93,7 @@ export default function ImpuestosClient() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </div>
   )

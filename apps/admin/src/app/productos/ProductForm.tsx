@@ -782,7 +782,7 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
                             <p className="font-brand text-[10px] text-brand-primary/30 mb-2">
                               <T>Peso y medidas del paquete. Se usan para calcular el costo de envío.</T>
                             </p>
-                            <div className="grid grid-cols-4 gap-2">
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                               {[
                                 { field: 'weight_kg', label: 'Peso (kg)', placeholder: 'Ej. 0.5' },
                                 { field: 'length_cm', label: 'Largo (cm)', placeholder: 'Ej. 20' },

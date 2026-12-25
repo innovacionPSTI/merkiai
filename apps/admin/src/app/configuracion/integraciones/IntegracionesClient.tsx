@@ -106,7 +106,8 @@ export default function IntegracionesClient() {
         {deliveries.length > 0 && (
           <div>
             <h3 className="mb-2 text-xs font-semibold text-gray-500"><T>Últimas entregas</T></h3>
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
               <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Evento</T></th><th><T>Estado</T></th><th><T>Intentos</T></th><th><T>Respuesta</T></th><th><T>Fecha</T></th><th /></tr></thead>
               <tbody>{deliveries.map((d) => (
                 <tr key={d.id} className="border-t border-gray-100">
@@ -119,6 +120,7 @@ export default function IntegracionesClient() {
                 </tr>
               ))}</tbody>
             </table>
+            </div>
           </div>
         )}
       </section>

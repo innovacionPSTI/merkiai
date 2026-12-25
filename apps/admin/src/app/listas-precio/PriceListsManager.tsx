@@ -160,7 +160,8 @@ function ListCard({ list, products, onToggle }: { list: PriceList; products: Pro
 
       {open && (
         <div className="space-y-3 border-t border-gray-100 pt-3">
-          <table className="w-full text-sm font-brand">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm font-brand">
             <thead className="text-brand-primary/50 text-xs uppercase">
               <tr><th className="text-left py-1"><T>Producto</T></th><th className="text-right py-1"><T>Precio</T></th><th /></tr>
             </thead>
@@ -176,6 +177,7 @@ function ListCard({ list, products, onToggle }: { list: PriceList; products: Pro
               ))}
             </tbody>
           </table>
+          </div>
 
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex-1 min-w-[180px]">
