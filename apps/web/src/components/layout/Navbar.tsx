@@ -18,6 +18,8 @@ interface NavbarProps {
   showCart?: boolean
   showAuth?: boolean
   showWishlist?: boolean
+  /** HU-122a · disposición: clásica (logo a la izquierda) o centrada (logo al centro, menú debajo). */
+  variant?: 'classic' | 'centered'
 }
 
 // ── Dropdown (desktop) ────────────────────────────────────────────────────────
@@ -91,7 +93,9 @@ export default function Navbar({
   showCart = true,
   showAuth = true,
   showWishlist = true,
+  variant = 'classic',
 }: NavbarProps) {
+  const centered = variant === 'centered'
   const t = useT('web.nav')
   const [scrolled, setScrolled]   = useState(false)
   const [menuOpen, setMenuOpen]   = useState(false)
@@ -120,10 +124,12 @@ export default function Navbar({
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 lg:h-20">
+          <div className={`flex items-center justify-between h-16 lg:h-20 ${centered ? 'lg:grid lg:grid-cols-3' : ''}`}>
+            {/* HU-122a · en la variante centrada el buscador ocupa la columna izquierda en escritorio. */}
+            {centered && <div className="hidden lg:flex items-center"><SearchBox onSearch={handleSearch} /></div>}
 
             {/* Logo — siempre lleva a / */}
-            <Link href="/" className="flex items-center gap-2 flex-shrink-0">
+            <Link href="/" className={`flex items-center gap-2 flex-shrink-0 ${centered ? 'lg:justify-self-center' : ''}`}>
               {logoUrl ? (
                 <img src={logoUrl} alt="Logo" className="h-10 w-auto object-contain" />
               ) : (
@@ -138,8 +144,8 @@ export default function Navbar({
               )}
             </Link>
 
-            {/* Links desktop */}
-            <nav className="hidden lg:flex items-center gap-8">
+            {/* Links desktop (en la variante centrada van en una segunda fila) */}
+            <nav className={`hidden items-center gap-8 ${centered ? '' : 'lg:flex'}`}>
               {navItems.map((item) =>
                 item.children.length > 0 ? (
                   <NavDropdown key={item.id} item={item} />
@@ -157,9 +163,9 @@ export default function Navbar({
             </nav>
 
             {/* Íconos */}
-            <div className="flex items-center gap-3">
+            <div className={`flex items-center gap-3 ${centered ? 'lg:justify-self-end' : ''}`}>
               {/* HU-102 · buscador global (desktop) */}
-              <div className="hidden md:block">
+              <div className={`hidden md:block ${centered ? 'lg:hidden' : ''}`}>
                 <SearchBox onSearch={handleSearch} />
               </div>
 
@@ -204,6 +210,21 @@ export default function Navbar({
               </button>
             </div>
           </div>
+          {/* HU-122a · variante centrada: menú en una segunda fila, centrado (escritorio). */}
+          {centered && navItems.length > 0 && (
+            <nav className="hidden lg:flex items-center justify-center gap-8 pb-3">
+              {navItems.map((item) =>
+                item.children.length > 0 ? (
+                  <NavDropdown key={item.id} item={item} />
+                ) : (
+                  <Link key={item.id} href={item.href ?? '#'} className="font-brand text-sm text-brand-primary hover:text-brand-dark transition-colors relative group">
+                    {item.label}
+                    <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-primary transition-all group-hover:w-full" />
+                  </Link>
+                )
+              )}
+            </nav>
+          )}
         </div>
 
         {/* Mobile drawer */}

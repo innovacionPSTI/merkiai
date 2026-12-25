@@ -74,6 +74,7 @@ export default async function ConstructorPage({ searchParams }: { searchParams?:
     nav_show_cart: (cfg?.nav_show_cart as boolean) ?? true,
     nav_show_auth: (cfg?.nav_show_auth as boolean) ?? true,
     nav_show_wishlist: (cfg?.nav_show_wishlist as boolean) ?? true,
+    layout_variants: (cfg?.layout_variants as Record<string, string> | null) ?? {},
   }
   // E23 · HU-341 · sub-portales: el editor de sub-portal solo ve y crea páginas de
   // su ámbito; `?subportal=` acota la lista (atajo desde Contenido → Sub-portales).

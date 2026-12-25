@@ -445,7 +445,7 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `apps/web` (registro de variantes por superficie), `packages/ui`, render por plantilla activa
-**Estado:** 🔶 **Parcial (POC)** — **hecho:** framework de variantes por superficie en el registro `templates` (`Template.variants`, catálogo `SURFACE_VARIANTS`, resolver `getTemplateVariant` con fallback + validación, 5 tests) y **1 superficie cableada end-to-end**: densidad de la grilla de tienda (`product_grid`: comfortable 3-col / compact 4-col), resuelta por la plantilla activa en `/shop` (`esencial` → compacta). **Pendiente:** más superficies (navbar, PDP, carrito), selección de variante **independiente del template** (campo por tenant) y el selector dedicado en Apariencia. Depende de HU-121.
+**Estado:** ✅ Hecho (v384) · migración `e17/135_layout_variants` — framework de variantes por superficie (`SURFACE_VARIANTS`, `getTemplateVariant`) con 6 superficies cableadas: grilla de tienda, ficha de producto, galería, botón de compra, carrito y **barra de navegación** (clásica / centrada con menú en segunda fila). La tienda elige cada una en Constructor → Ajustes de sitio → «Disposición» (`store_config.layout_variants`); orden: elección de la tienda → plantilla → default; valores fuera del catálogo se ignoran. La home se compone con bloques del Constructor (HU-219/250), que cubre AC-2 para la portada.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|

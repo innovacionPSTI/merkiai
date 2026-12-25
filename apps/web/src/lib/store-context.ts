@@ -14,7 +14,7 @@ import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { MissingTenantContextError, resolveFeature, FEATURES } from '@merkiai/tenancy'
 import { headers } from 'next/headers'
-import { getStoreConfig, getFooterPages, getNavTree, getActiveTheme, listSubportals, subportalForPath, type Subportal } from '@merkiai/database'
+import { getStoreConfig, getFooterPages, getNavTree, getActiveTheme, listSubportals, subportalForPath, normalizeLayoutVariants, type Subportal } from '@merkiai/database'
 import { getRequestCatalogDb } from './tenant-db'
 import { resolveTenant } from './tenant-context'
 
@@ -35,7 +35,9 @@ export const getStoreContext = cache(async () => {
   // lo pone en false y la UI oculta carrito/compra (el checkout ya se bloquea
   // server-side). El render del catálogo nunca se afecta.
   const ecommerceEnabled = resolveFeature(entitlements, FEATURES.ECOMMERCE)
-  return { tenantId, db, config, navItems, footerPages, theme, template, entitlements, ecommerceEnabled }
+  // HU-122a · variantes de disposición elegidas por la tienda (mandan sobre la plantilla).
+  const layoutVariants = normalizeLayoutVariants(config?.layout_variants)
+  return { tenantId, db, config, navItems, footerPages, theme, template, layoutVariants, entitlements, ecommerceEnabled }
 })
 
 export type StoreContext = Awaited<ReturnType<typeof getStoreContext>>

@@ -16,7 +16,7 @@ import { requireStoreContext, getSubportalContext } from '@/lib/store-context'
 import { pageStyleVars } from '@/lib/page-style'
 import PageViewBeacon from '@/components/analytics/PageViewBeacon'
 import Link from 'next/link'
-import { getSectionsWithItems, subportalRegionKey } from '@merkiai/database'
+import { getSectionsWithItems, subportalRegionKey, getTemplateVariant } from '@merkiai/database'
 import { resolveFeature, FEATURES } from '@merkiai/tenancy'
 import { LOCALE_INFO, type Locale } from '@merkiai/i18n'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
@@ -36,7 +36,7 @@ const FOOTER_REGION = 'region_footer'
 
 export default async function StoreShell({ children }: { children: React.ReactNode }) {
   // HU-229: si el host no resuelve a un tenant (modo estricto), 404 limpio.
-  const { config, navItems: rootNav, footerPages, db, entitlements, ecommerceEnabled } = await requireStoreContext()
+  const { config, navItems: rootNav, footerPages, db, entitlements, ecommerceEnabled, template, layoutVariants } = await requireStoreContext()
   // E23 · HU-341 · dentro de un sub-portal: su menú, sus regiones (si tienen
   // bloques), su color de acento y su logo; lo demás se hereda del portal.
   const sp = await getSubportalContext().catch(() => null)
@@ -98,6 +98,7 @@ export default async function StoreShell({ children }: { children: React.ReactNo
         showCart={ecommerceEnabled && (config?.nav_show_cart ?? true)}
         showAuth={config?.nav_show_auth ?? true}
         showWishlist={config?.nav_show_wishlist ?? true}
+        variant={getTemplateVariant(template, 'navbar', layoutVariants) === 'centered' ? 'centered' : 'classic'}
       />
       )}
       {children}

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from '@/lib/api-response'
-import { getStoreConfig, updateStoreConfig, setActiveThemeTemplate } from '@merkiai/database'
+import { getStoreConfig, updateStoreConfig, setActiveThemeTemplate, normalizeLayoutVariants } from '@merkiai/database'
 import type { UpdateStoreConfigInput } from '@merkiai/database'
 import { getAdminUser } from '@/lib/auth'
 import { getAdminDb } from '@/lib/admin-db'
@@ -47,6 +47,8 @@ async function handlePATCH(req: NextRequest) {
       body.whatsapp_number = digits
     }
 
+    // HU-122a · solo superficies y variantes del catálogo.
+    if (body.layout_variants !== undefined) body.layout_variants = normalizeLayoutVariants(body.layout_variants)
     const db = getAdminDb(adminUser.tenantId)
     const updated = await updateStoreConfig(body, db, adminUser.tenantId)
     // HU-121: si se cambia el template desde el Constructor, propágalo al tema
