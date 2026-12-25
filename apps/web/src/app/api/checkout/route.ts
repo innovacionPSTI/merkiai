@@ -3,7 +3,7 @@ import { UTM_COOKIE } from '@merkiai/database/attribution'
 import { hydrateManagedPayment, gatewayMethod } from '@/lib/merkiai-pagos'
 import { priceIn, amountIn, computeTax, providerSupportsCurrency, promotionsForCurrency, couponForCurrency, storedValueUsable, preTaxTotals, finalizeTotals, pricingBreakdown } from '@merkiai/database'
 import { getApiPricing } from '@/lib/request-pricing'
-import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie, normalizeOrderBilling, setOrderMessagingOptIn, getTaxSetup, getVariantTaxClasses, computeOrderTaxes, type TaxBreakdownEntry } from '@merkiai/database'
+import { createOrder, resolveActivePayment, gatewayFromInstance, getStockForVariants, TuCompraGateway, ensureCustomer, listActivePromotions, computePromotions, getGiftCardByCode, getStoreCreditBalance, computeRedemption, redeemStoreValue, refundStoreValue, applyStockForOrder, getBundlesByIds, expandBundleLines, getCouponByCode, validateCoupon, getShippingConfig, reportError, findCustomerIdForUser, findCustomerIdByStackId, safeLog, markCartRecovered, getStoreConfig, listPickupPoints, pickupAvailability, saveCheckoutAddressIfNew, getVariantPrices, getVariantPricesWithCategory, patchOrderById, clearRedemptionIdempotency, setOrderAttribution, resolveAttribution, parseUtmCookie, normalizeOrderBilling, setOrderMessagingOptIn, getActiveMessagingChannel, recordConsent, getTaxSetup, getVariantTaxClasses, computeOrderTaxes, type TaxBreakdownEntry } from '@merkiai/database'
 import { storeCountries } from '@/lib/store-countries'
 import { getLocaleConfig } from '@/lib/request-locale'
 import { normalizeLocale, currencyDecimals } from '@merkiai/i18n'
@@ -527,7 +527,13 @@ export async function POST(req: NextRequest) {
     const autoSaveAddress = async (orderNumber?: string) => {
       if (orderNumber) await markCartRecovered(getMachineDb(tenantId), tenantId, email, orderNumber).catch(() => { /* mejor esfuerzo */ })
       // HU-153 · consentimiento para avisos por WhatsApp/SMS (best-effort; sin migración 136 no hace nada).
-      if (orderNumber && messaging_opt_in === true) await setOrderMessagingOptIn(getMachineDb(tenantId), orderNumber)
+      if (orderNumber && messaging_opt_in === true) {
+        const mdb = getMachineDb(tenantId)
+        await setOrderMessagingOptIn(mdb, orderNumber)
+        // HU-527 · queda en el historial de consentimiento del cliente (best-effort; sin la 137 se omite).
+        const channel = await getActiveMessagingChannel(mdb, tenantId)
+        if (channel) await recordConsent(mdb, tenantId, { email, channel, granted: true, source: 'checkout' })
+      }
       // E22 · HU-331 · campaña de origen (primer toque) del pedido; best-effort.
       if (orderNumber) {
         const utm = resolveAttribution(null, parseUtmCookie(req.cookies.get(UTM_COOKIE)?.value))

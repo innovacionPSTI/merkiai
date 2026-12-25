@@ -7,6 +7,7 @@ import { sumByCurrency, getCustomerDetailByEmail, listOrdersByCustomerEmail } fr
 import { formatTotals, moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import CustomerPrivacy from './CustomerPrivacy'
+import CustomerCommunications from './CustomerCommunications'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +36,7 @@ export default async function ClienteDetailPage({
   const { email: encodedEmail } = await params
   const email = decodeURIComponent(encodedEmail).toLowerCase()
 
-  const { db: supabase } = await requireAdminDb()
+  const { adminUser, db: supabase } = await requireAdminDb()
 
   // Perfil registrado (puede no existir si compró como invitado)
   const customer = await getCustomerDetailByEmail(email, supabase)
@@ -94,6 +95,7 @@ export default async function ClienteDetailPage({
         {/* Sidebar info */}
         <div className="space-y-5">
           {customer && <CustomerPrivacy email={email} />}
+          <CustomerCommunications db={supabase} tenantId={adminUser.tenantId} email={email} />
           {/* Datos de contacto */}
           <div className="bg-white rounded-2xl p-5 shadow-sm">
             <h3 className="font-brand font-semibold text-brand-primary mb-3"><T>Contacto</T></h3>

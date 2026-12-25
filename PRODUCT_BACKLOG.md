@@ -20,6 +20,7 @@
 | [`docs/backlog/12-detalle-e26-infra-celdas.md`](docs/backlog/12-detalle-e26-infra-celdas.md) | **E26 Infra multi-celda** (ADR-008) | HU-430…437 |
 | [`docs/backlog/13-detalle-e27-cartera.md`](docs/backlog/13-detalle-e27-cartera.md) | **E27 Cartera operativa** (ADR-010) | HU-450…457 |
 | [`docs/backlog/14-detalle-e28-i18n.md`](docs/backlog/14-detalle-e28-i18n.md) | **E28 Idiomas y mercados** (ADR-011) | HU-460…468 |
+| [`docs/backlog/15-detalle-e29-experiencia-panel.md`](docs/backlog/15-detalle-e29-experiencia-panel.md) | **E29 Experiencia del panel por intención** (preferencias de comunicación, inicio por grupo, funciones del plan, Ctrl+K, configura tu tienda, estados vacíos) | HU-527…532 |
 | [`docs/backlog/JIRA-MIGRATION.md`](docs/backlog/JIRA-MIGRATION.md) | Plan de migración a Jira (HU→issue, épica→epic, ola→fixVersion, estado→status) | — |
 
 ## Estado actual (verificado contra el código · v291 · nov-2026)
@@ -38,6 +39,7 @@
 | E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga 🟡 v324 (k6 + guard de índices; falta medir en staging); HU-446 JWT Signing Keys 🟡 v324 (código listo; falta runbook en staging)). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
 | E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
 | E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
+| E29 · Experiencia del panel | 🟡 | Menú por intención ✅ v389; preferencias de comunicación HU-527 ✅ v390; HU-528…532 |
 | Seguridad transversal | 🟡 | logging seguro HU-185 ✅ v314, evidencia PCI SAQ A HU-186 ✅ v318; integridad de scripts HU-187 ✅ (no aplica en redirect, con guarda en CI) |
 | Servicios / arquitectura | 🔲 | Bounded contexts, eventos/outbox, observabilidad distribuida (HU-195…199) |
 

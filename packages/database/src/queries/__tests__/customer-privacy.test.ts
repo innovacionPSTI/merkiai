@@ -48,13 +48,13 @@ describe('HU-151 · derechos del titular', () => {
     const touched = calls.map((c) => `${c.op}:${c.table}`)
     expect(touched).toEqual(expect.arrayContaining([
       'delete:customer_addresses', 'delete:wishlist_items', 'delete:cart_items', 'delete:stock_notifications',
-      'delete:newsletter_subscribers', 'delete:abandoned_carts', 'update:product_reviews', 'update:customers',
+      'delete:newsletter_subscribers', 'delete:abandoned_carts', 'delete:customer_consents', 'update:product_reviews', 'update:customers',
     ]))
     expect(touched.some((x) => x.endsWith(':orders') || x.endsWith(':store_credit_ledger'))).toBe(false)
     expect(calls.find((c) => c.table === 'stock_notifications')?.filters).toEqual(['email=ana@example.com'])
     expect(calls.find((c) => c.table === 'customers')?.arg).toMatchObject({ email: 'borrado+c1@anonimo.invalid', name: null, phone: null, stack_id: null })
     expect(res.find((r) => r.step === 'newsletter')).toMatchObject({ ok: false })
-    expect(res.filter((r) => r.ok).length).toBe(9)
+    expect(res.filter((r) => r.ok).length).toBe(10)
     expect(res.find((r) => r.step === 'behavior_events')).toMatchObject({ ok: true })
   })
 })

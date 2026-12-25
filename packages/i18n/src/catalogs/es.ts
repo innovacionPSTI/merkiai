@@ -151,6 +151,12 @@ const es = {
       consent: 'Autorizo el tratamiento de mis datos personales según la', privacy: 'Política de privacidad',
       marketing_opt_in: 'Quiero recibir novedades y promociones por correo (opcional).',
     },
+    communications: {
+      title: 'Comunicaciones',
+      intro: 'Elige qué te enviamos. Los correos de tus pedidos (confirmación, envío, facturas) llegan siempre.',
+      newsletter: 'Boletín y promociones por correo', whatsapp: 'Avisos de mis pedidos por WhatsApp', sms: 'Avisos de mis pedidos por SMS',
+      on: 'Activado', off: 'Desactivado', since: 'Desde {date}', saved: 'Preferencia guardada', error: 'No se pudo guardar. Inténtalo de nuevo.', loading: 'Cargando…',
+    },
     privacy: {
       title: 'Tus datos personales',
       intro: 'Puedes descargar una copia de toda tu información o pedirnos que la eliminemos (Ley 1581 de 2012).',
