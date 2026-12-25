@@ -7,7 +7,8 @@ import { getRequestUserDb } from '@/lib/tenant-db'
 import { getStoreContext } from '@/lib/store-context'
 import { resolveTenant } from '@/lib/tenant-context'
 import { storeCountries } from '@/lib/store-countries'
-import { findCustomerIdForUser, listCustomerAddresses } from '@merkiai/database'
+import { findCustomerIdForUser, listCustomerAddresses, getActiveMessagingChannel } from '@merkiai/database'
+import { getMachineDb } from '@/lib/machine-db'
 
 export const metadata: Metadata = { title: 'Checkout' }
 
@@ -61,10 +62,12 @@ export default async function CheckoutPage() {
   const ctx = await getStoreContext().catch(() => null)
   if (ctx && ctx.ecommerceEnabled === false) redirect('/')
 
-  const [defaultAddress, user, countries] = await Promise.all([
+  const [defaultAddress, user, countries, messagingChannel] = await Promise.all([
     getDefaultAddress(),
     stackServerApp.getUser().catch(() => null),
     getStoreCountries(),
+    // HU-153 · canal de avisos activo (la casilla solo aparece si la tienda lo configuró).
+    ctx ? getActiveMessagingChannel(getMachineDb(ctx.tenantId), ctx.tenantId).catch(() => null) : Promise.resolve(null),
   ])
 
   return (
@@ -73,6 +76,7 @@ export default async function CheckoutPage() {
         initialEmail={user?.primaryEmail ?? ''}
         defaultAddress={defaultAddress}
         countries={countries}
+        messagingChannel={messagingChannel}
       />
     </Suspense>
   )

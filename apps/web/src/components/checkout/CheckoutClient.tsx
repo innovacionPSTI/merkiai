@@ -48,6 +48,8 @@ interface Props {
   defaultAddress?: SavedAddress | null
   /** HU-468 · países a los que vende la tienda (el primero es el predeterminado). */
   countries?: string[]
+  /** HU-153 · canal de avisos activo de la tienda (null = no ofrece la casilla). */
+  messagingChannel?: 'whatsapp' | 'sms' | null
 }
 
 
@@ -77,7 +79,9 @@ function addressToShipping(addr: SavedAddress, countries: string[]): ShippingInf
   }
 }
 
-export default function CheckoutClient({ initialEmail = '', defaultAddress = null, countries = ['CO'] }: Props) {
+export default function CheckoutClient({ initialEmail = '', defaultAddress = null, countries = ['CO'], messagingChannel = null }: Props) {
+  // HU-153 · consentimiento explícito para avisos por WhatsApp/SMS (desmarcado por defecto).
+  const [messagingOptIn, setMessagingOptIn] = useState(false)
   const { items, subtotal, clearCart, currency: cartCurrency } = useCartStore()
   // E28 · HU-465 · textos y formatos en el idioma de la petición.
   const t = useT('web.checkout')
@@ -465,6 +469,8 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
           billing: billing.wants_invoice ? { ...billing, email: billing.email || contact.email } : null,
           // HU-465 · idioma del pedido (correos y comunicaciones).
           locale,
+          // HU-153 · avisos por WhatsApp/SMS solo con la casilla marcada.
+          messaging_opt_in: !!messagingChannel && messagingOptIn,
           // HU-110/181 · retiro en tienda.
           fulfillment: isPickup && pickupId ? { method: 'pickup', location_id: pickupId } : { method: 'shipping' },
           shipping_rate: !isPickup && selectedRate
@@ -768,6 +774,12 @@ export default function CheckoutClient({ initialEmail = '', defaultAddress = nul
                       onChange={(e) => setShipping({ ...shipping, phone: e.target.value })}
                       placeholder={`+${getRegion(shipping.country).callingCode} ${getRegion(shipping.country).phoneExample}`}
                       className="w-full border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
+                    {messagingChannel && (
+                      <label className="mt-2 flex items-start gap-2 font-brand text-xs text-brand-primary/70">
+                        <input type="checkbox" className="mt-0.5" checked={messagingOptIn} onChange={(e) => setMessagingOptIn(e.target.checked)} />
+                        <span>{t(messagingChannel === 'whatsapp' ? 'messaging_opt_in_whatsapp' : 'messaging_opt_in_sms')}</span>
+                      </label>
+                    )}
                   </div>
 
                   {/* Selector de transportadora (Skydropx) */}

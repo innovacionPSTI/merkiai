@@ -184,6 +184,7 @@ const NAV: NavNode[] = [
       { href: '/configuracion/pagos',   label: 'Pagos',   icon: <Icon name="money" />, fullAccessOnly: true },
       { href: '/configuracion/emails',  label: 'Emails',  icon: <Icon name="bell" />, fullAccessOnly: true },
       { href: '/configuracion/marketing', label: 'Marketing', icon: <Icon name="chart" />, fullAccessOnly: true },
+      { href: '/configuracion/mensajeria', label: 'WhatsApp y SMS', icon: <Icon name="chart" />, fullAccessOnly: true },
       { href: '/configuracion/integraciones', label: 'Integraciones y API', icon: <Icon name="external" />, fullAccessOnly: true },
       { href: '/configuracion/facturacion', label: 'Facturación electrónica', icon: <Icon name="audit" />, fullAccessOnly: true },
       { href: '/configuracion/impuestos', label: 'Impuestos', icon: <Icon name="money" />, fullAccessOnly: true },

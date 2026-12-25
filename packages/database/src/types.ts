@@ -1785,7 +1785,7 @@ export type Database = {
         Row: {
           id: string
           tenant_id: string
-          kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing'
+          kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing' | 'messaging'
           provider: string
           label: string | null
           environment: 'test' | 'production'
@@ -1799,7 +1799,7 @@ export type Database = {
         Insert: {
           id?: string
           tenant_id?: string
-          kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing'
+          kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing' | 'messaging'
           provider: string
           label?: string | null
           environment?: 'test' | 'production'

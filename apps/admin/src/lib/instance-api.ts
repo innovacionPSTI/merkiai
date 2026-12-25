@@ -15,7 +15,7 @@ import { blocksActivation } from '@merkiai/database'
 
 const isFullAccess = (role: string) => role === 'super_admin' || role === 'admin'
 
-type Kind = 'payment' | 'shipping' | 'email' | 'marketing'
+type Kind = 'payment' | 'shipping' | 'email' | 'marketing' | 'messaging'
 
 function cleanCreds(creds?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}

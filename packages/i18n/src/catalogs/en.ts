@@ -185,6 +185,7 @@ const en = {
       subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total',
     },
     checkout: {
+      messaging_opt_in_whatsapp: 'Notify me on WhatsApp when my order is paid, shipped and delivered', messaging_opt_in_sms: 'Notify me by SMS when my order is paid, shipped and delivered',
       billing_toggle: 'I need an electronic invoice with my details', billing_doc_type: 'Document type', billing_doc_number: 'Document number', billing_name: 'Name or company name', billing_email: 'Email to receive the invoice', billing_hint: 'If you leave this unchecked, the invoice is issued to a final consumer.', doc_CC: 'ID card', doc_NIT: 'Tax ID (NIT)', doc_CE: 'Foreign ID card', doc_PP: 'Passport', doc_TI: 'Minor ID card', doc_DIE: 'Foreign document',
       empty: 'Your cart is empty', back_to_shop: 'Back to the shop',
       step_contact: '1. Contact information', email: 'Email', email_placeholder: 'you@email.com',

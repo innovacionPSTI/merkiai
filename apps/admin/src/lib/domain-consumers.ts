@@ -3,7 +3,8 @@
  * idempotente por (evento, consumidor) gracias al registro de entregas; si uno
  * falla, solo él se reintenta.
  */
-import { logAudit, findOrderByNumber, resolveEmailConfig, deliverStorefrontEmail, sendOrderConfirmation, applyStockForOrder, restoreStockForOrder, type DomainEventConsumer, type Order } from '@merkiai/database'
+import { logAudit, findOrderByNumber, resolveEmailConfig, deliverStorefrontEmail, sendOrderConfirmation, applyStockForOrder, restoreStockForOrder, sendOrderMessage, orderMessageKindFor, getStoreConfig, type DomainEventConsumer, type Order } from '@merkiai/database'
+import { getRegion, formatMoney } from '@merkiai/i18n'
 import { getAdminDb } from './admin-db'
 import { syncProductIndexNow, embeddingsProvider } from './ai-index'
 
@@ -92,4 +93,28 @@ export const orderStockReconciliation: DomainEventConsumer = {
   },
 }
 
-export const ADMIN_CONSUMERS: DomainEventConsumer[] = [orderLifecycleAudit, productSearchIndex, orderConfirmationEmail, orderStockReconciliation]
+/**
+ * E8 · HU-153 · avisos del pedido por WhatsApp / SMS (pago, envío, entrega) a
+ * quien lo autorizó en el checkout. Idempotente por (evento, consumidor): un
+ * aviso no se repite; si el proveedor falla, se reintenta.
+ */
+export const orderMessaging: DomainEventConsumer = {
+  name: 'messaging.order_updates',
+  handles: ['order.paid', 'order.status_changed'],
+  async handle(ev, ctx) {
+    const kind = orderMessageKindFor(ev.type, ev.payload as { status?: string; channel?: string })
+    if (!kind) return
+    const db = getAdminDb(ctx.tenantId, 'domain-events')
+    const { data } = await findOrderByNumber(ev.aggregate_id, db)
+    const o = data as (Order & { messaging_opt_in?: boolean | null; shipping_addr?: { country?: string } | null }) | null
+    if (!o) return
+    const store = await getStoreConfig(db, ctx.tenantId).catch(() => null)
+    const country = (o.shipping_addr as { country?: string } | null)?.country ?? 'CO'
+    await sendOrderMessage(db, ctx.tenantId, kind, o, {
+      storeName: store?.store_name ?? 'Tienda', callingCode: getRegion(country).callingCode,
+      money: (n, currency) => formatMoney(n, { currency: currency ?? undefined }),
+    })
+  },
+}
+
+export const ADMIN_CONSUMERS: DomainEventConsumer[] = [orderLifecycleAudit, productSearchIndex, orderConfirmationEmail, orderStockReconciliation, orderMessaging]

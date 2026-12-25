@@ -22,7 +22,7 @@ export interface ProviderField {
 }
 
 export interface ProviderDef {
-  kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing'
+  kind: 'payment' | 'shipping' | 'email' | 'marketing' | 'invoicing' | 'messaging'
   provider: string
   label: string
   description: string
@@ -254,12 +254,46 @@ export const INVOICING_PROVIDERS: ProviderDef[] = [
   },
 ]
 
+/** E8 · HU-153 · avisos del pedido por WhatsApp / SMS (solo a quien lo autorizó en el checkout). */
+export const MESSAGING_PROVIDERS: ProviderDef[] = [
+  {
+    kind: 'messaging',
+    provider: 'whatsapp_cloud',
+    label: 'WhatsApp (Cloud API de Meta)',
+    description: 'Avisos de pago, envío y entrega por WhatsApp con plantillas aprobadas por Meta. Cada plantilla recibe {{1}} nombre, {{2}} pedido, {{3}} tienda y {{4}} total o guía.',
+    fields: [
+      { key: 'access_token',       label: 'Token de acceso (permanente)', type: 'secret', placeholder: 'EAAG…', hint: 'Meta Business → Usuarios del sistema → Generar token con whatsapp_business_messaging.', required: true },
+      { key: 'phone_number_id',    label: 'ID del número de teléfono', type: 'text', placeholder: '123456789012345', hint: 'WhatsApp Manager → Números de teléfono → ID.', required: true },
+      { key: 'template_language',  label: 'Idioma de las plantillas', type: 'text', placeholder: 'es', hint: 'Código del idioma con que aprobaste las plantillas (es, es_MX, en_US…).' },
+      { key: 'template_paid',      label: 'Plantilla · pago recibido', type: 'text', placeholder: 'pedido_pagado' },
+      { key: 'template_shipped',   label: 'Plantilla · pedido enviado', type: 'text', placeholder: 'pedido_enviado' },
+      { key: 'template_delivered', label: 'Plantilla · pedido entregado', type: 'text', placeholder: 'pedido_entregado' },
+    ],
+    detectEnv: () => 'production',
+    requiredKeys: ['access_token', 'phone_number_id'],
+  },
+  {
+    kind: 'messaging',
+    provider: 'twilio_sms',
+    label: 'SMS (Twilio)',
+    description: 'Avisos de pago, envío y entrega por SMS.',
+    fields: [
+      { key: 'account_sid', label: 'Account SID', type: 'text', placeholder: 'AC…', required: true },
+      { key: 'auth_token',  label: 'Auth Token', type: 'secret', placeholder: 'Token de Twilio', required: true },
+      { key: 'from_number', label: 'Número remitente (E.164)', type: 'text', placeholder: '+15005550006', hint: 'Número o remitente habilitado en tu cuenta de Twilio.', required: true },
+    ],
+    detectEnv: (c) => byPrefix(c.account_sid, ['AC'], ['test']),
+    requiredKeys: ['account_sid', 'auth_token', 'from_number'],
+  },
+]
+
 const ALL_PROVIDERS: Record<ProviderDef['kind'], ProviderDef[]> = {
   payment: PAYMENT_PROVIDERS,
   shipping: SHIPPING_PROVIDERS,
   email: EMAIL_PROVIDERS,
   marketing: MARKETING_PROVIDERS,
   invoicing: INVOICING_PROVIDERS,
+  messaging: MESSAGING_PROVIDERS,
 }
 
 export function providersFor(kind: ProviderDef['kind']): ProviderDef[] {
