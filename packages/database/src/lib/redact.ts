@@ -44,7 +44,7 @@ export function redactForLog(value: unknown, depth = 0): unknown {
 /** Log estructurado y redactado. `level` error/warn → stderr; info → stdout. */
 // ── HU-199 · contexto de logs (request_id, tenant_id, correlación) ──────────
 
-export interface LogContext { requestId?: string | null; tenantId?: string | null; correlationId?: string | null; domain?: string | null }
+export interface LogContext { requestId?: string | null; tenantId?: string | null; correlationId?: string | null; domain?: string | null; traceId?: string | null; spanId?: string | null }
 interface Als<T> { getStore(): T | undefined; run<R>(store: T, fn: () => R): R }
 // AsyncLocalStorage existe en Node y en el runtime edge de Next (global); sin él, no-op.
 const AlsCtor = (globalThis as unknown as { AsyncLocalStorage?: new <T>() => Als<T> }).AsyncLocalStorage
@@ -62,7 +62,7 @@ export function getLogContext(): LogContext {
 export function safeLog(level: 'info' | 'warn' | 'error', scope: string, message: string, data?: unknown): void {
   try {
     const c = getLogContext()
-    const ctx = { ...(c.requestId ? { request_id: c.requestId } : {}), ...(c.tenantId ? { tenant_id: c.tenantId } : {}), ...(c.correlationId ? { correlation_id: c.correlationId } : {}), ...(c.domain ? { domain: c.domain } : {}) }
+    const ctx = { ...(c.requestId ? { request_id: c.requestId } : {}), ...(c.tenantId ? { tenant_id: c.tenantId } : {}), ...(c.correlationId ? { correlation_id: c.correlationId } : {}), ...(c.domain ? { domain: c.domain } : {}), ...(c.traceId ? { trace_id: c.traceId } : {}), ...(c.spanId ? { span_id: c.spanId } : {}) }
     const line = JSON.stringify({ level, scope, ...ctx, message: redactString(message), ...(data !== undefined ? { data: redactForLog(data) } : {}), at: new Date().toISOString() })
     // eslint-disable-next-line no-console
     if (level === 'info') console.info(line)

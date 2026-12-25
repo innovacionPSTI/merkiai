@@ -10,6 +10,7 @@ import { hasCronSecret, hasInternalSecret } from '@/lib/auth'
 import { platformDb } from '@/lib/platform-db'
 import { listDedicatedTenantIds } from '@merkiai/database/platform/tenants'
 import { internalHeaders, internalTenantBody } from '@/lib/internal-tenants'
+import { withSpan } from '@merkiai/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,12 +48,15 @@ async function run() {
   }
 }
 
+// HU-199 F2 · el barrido es la raíz de la traza; sus llamadas al panel la continúan.
+const traced = () => withSpan('cron retention/sweep', { 'merkiai.app': 'console' }, run, { kind: 'server' })
+
 export async function GET(req: NextRequest) {
   if (!hasCronSecret(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-  return run()
+  return traced()
 }
 
 export async function POST(req: NextRequest) {
   if (!hasInternalSecret(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-  return run()
+  return traced()
 }

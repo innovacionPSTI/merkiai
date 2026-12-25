@@ -13,7 +13,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { hasInternalSecret, internalSecretConfigured } from './internal-auth'
 import { rateLimit } from './rate-limit'
-import { withLogContext } from '@merkiai/database'
+import { withLogContext, withSpan } from '@merkiai/database'
 
 export function clientIp(req: NextRequest): string {
   return (
@@ -61,6 +61,9 @@ export function withInternalAuth(
     // HU-199 · los logs de la ruta interna llevan el id de correlación de quien llamó.
     // (Defensivo: algunas pruebas simulan @merkiai/database sin esta función.)
     if (typeof withLogContext !== 'function') return handler(req)
-    return withLogContext({ requestId: req.headers.get('x-request-id'), domain: path }, () => handler(req))
+    // HU-199 F2 · la ruta interna es un span (servidor) que continúa la traza W3C de quien llamó.
+    if (typeof withSpan !== 'function') return withLogContext({ requestId: req.headers.get('x-request-id'), domain: path }, () => handler(req))
+    return withLogContext({ requestId: req.headers.get('x-request-id'), domain: path }, () =>
+      withSpan(`${req.method ?? "POST"} ${path}`, { 'http.route': path, 'merkiai.app': 'admin' }, () => handler(req), { kind: 'server', parent: req.headers.get('traceparent') }))
   }
 }

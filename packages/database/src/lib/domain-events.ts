@@ -18,6 +18,7 @@
 import type { Db } from '../client'
 import { validateEventPayload } from './event-contracts'
 import { safeLog, withLogContext } from './redact'
+import { withSpan } from './tracing'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const t = (db: Db) => db as any
@@ -93,7 +94,10 @@ export async function dispatchDomainEvents(transport: EventTransport, tenantId: 
       if (!consumerHandles(c, ev.type) || already.has(c.name)) continue
       try {
         // HU-199 · los logs del consumidor llevan la tienda y la correlación del evento.
-        await withLogContext({ tenantId: ev.tenant_id, correlationId: ev.correlation_id ?? `evt-${ev.id}`, domain: c.name }, () => c.handle(ev, { tenantId: ev.tenant_id, correlationId: ev.correlation_id }))
+        // HU-199 F2 · cada entrega es un span (consumidor) dentro de la traza del despacho.
+        await withLogContext({ tenantId: ev.tenant_id, correlationId: ev.correlation_id ?? `evt-${ev.id}`, domain: c.name }, () =>
+          withSpan(`event ${ev.type} → ${c.name}`, { 'merkiai.event_id': ev.id, 'merkiai.event_type': ev.type, 'merkiai.consumer': c.name, 'merkiai.tenant_id': ev.tenant_id, 'merkiai.attempt': ev.attempts + 1 },
+            () => c.handle(ev, { tenantId: ev.tenant_id, correlationId: ev.correlation_id }), { kind: 'consumer' }))
         await transport.recordDelivery(ev, c.name, true)
         out.deliveries++
       } catch (e) {
