@@ -521,16 +521,16 @@
 
 **Estimación:** XL (13+ puntos)
 **Módulo:** `tenants.db_ref` + connection factory (`@merkiai/tenancy`), herramientas de provisioning/migración en el control plane, orquestación de migraciones multi-destino
-**Estado:** 🟡 **(verificado v291: base: `tenant_infra_config` + `data_isolation` y destino dedicado por tenant (HU-362); falta routing automático por plan)** — (roadmap) — depende de HU-156; se acopla a HU-172/173
+**Estado:** 🟡 **v394: AC-1/AC-4/AC-5/AC-6 hechos y AC-3 parcial** — routing por `db_ref` (HU-438), promoción compartido→dedicada con `scripts/promote-tenant.mjs` (plan/copia idempotente/verificación/purga confirmada; runbook `docs/PROMOCION-BD-DEDICADA.md`; probado en Postgres 17 con dos bases), migraciones multi-destino (`DEDICATED_DATABASE_URLS`) y aviso en la consola cuando el plan pide más aislamiento. **Falta:** nivel `schema` (AC-2), promoción automática al cambiar de plan (AC-3) y costos por destino (AC-7)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Routing por tenant | El connection factory resuelve el cliente de datos por tenant desde `tenants.db_ref`; **default = BD compartida** (pooled + RLS) |
+| AC-1 | Routing por tenant | ✅ El connection factory resuelve el cliente de datos por tenant desde `tenants.db_ref`; **default = BD compartida** (pooled + RLS) |
 | AC-2 | Tres niveles | Soporta **compartido** (tablas + RLS), **schema dedicado** (un `schema` por tenant) y **BD/proyecto dedicado** (proyecto Supabase propio o **Neon** a escala) tras el mismo factory |
-| AC-3 | Ligado al plan | El nivel es un *entitlement* del plan (HU-173), asignable y observable desde el control plane; residencia de datos por región cuando aplique |
-| AC-4 | Promoción sin reescritura | Migrar un tenant `compartido → dedicado` = exportar sus filas (por `tenant_id`) + cambiar `db_ref`, **auditado** (HU-146) y sin downtime perceptible; reversible |
-| AC-5 | Migraciones multi-destino | El esquema se versiona y se aplica de forma consistente a **todos** los destinos (BD compartida + schemas + BDs dedicadas) |
-| AC-6 | RLS defensa en profundidad | Con BD dedicada la RLS se mantiene igualmente como segunda barrera |
+| AC-3 | Ligado al plan | 🟡 El nivel es un *entitlement* del plan (HU-173), asignable y observable desde el control plane; residencia de datos por región cuando aplique |
+| AC-4 | Promoción sin reescritura | ✅ Migrar un tenant `compartido → dedicado` = exportar sus filas (por `tenant_id`) + cambiar `db_ref`, **auditado** (HU-146) y sin downtime perceptible; reversible |
+| AC-5 | Migraciones multi-destino | ✅ El esquema se versiona y se aplica de forma consistente a **todos** los destinos (BD compartida + schemas + BDs dedicadas) |
+| AC-6 | RLS defensa en profundidad | ✅ Con BD dedicada la RLS se mantiene igualmente como segunda barrera |
 | AC-7 | Observabilidad/costos | Métricas y costo por destino visibles en el control plane (base para pricing del nivel) |
 
 ---

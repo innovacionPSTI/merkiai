@@ -11,6 +11,7 @@ name: Migraciones
 #
 # Secretos por Environment: `STORE_DATABASE_URL` (o `TEST_DATABASE_URL` en test/
 # staging) y `PLATFORM_DATABASE_URL` (si es single-DB, el mismo valor).
+# Opcional: `DEDICATED_DATABASE_URLS` (BDs dedicadas de tiendas promovidas, HU-200).
 on:
   workflow_dispatch:
     inputs:
@@ -54,6 +55,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.STORE_DATABASE_URL || secrets.TEST_DATABASE_URL }}
           PLATFORM_DATABASE_URL: ${{ secrets.PLATFORM_DATABASE_URL }}
+          # HU-200 AC-5 · BDs dedicadas (opcional; lista separada por comas o líneas).
+          DEDICATED_DATABASE_URLS: ${{ secrets.DEDICATED_DATABASE_URLS }}
           MIGRATE_ENV: ${{ inputs.environment }}
         run: |
           FLAGS="--plane ${{ inputs.plane }}"

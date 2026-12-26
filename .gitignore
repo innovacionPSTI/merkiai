@@ -43,3 +43,5 @@ next-env.d.ts
 
 # docs
 INSTRUCCIONES_PROYECTO.md
+# HU-200 · informes locales de promoción a BD dedicada
+promocion-*.json

@@ -116,3 +116,8 @@ export function summaryMarkdown(label, plan, applied = false) {
   const list = (title, xs) => (xs.length ? ['', `**${title}:**`, ...xs.map((f) => `- \`${f.plane}/${f.file}\``)] : [])
   return [...rows, ...list(applied ? 'Aplicadas' : 'Pendientes', plan.pending), ...list('Modificadas', plan.changed)].join('\n') + '\n'
 }
+
+/** HU-200 AC-5 · Lista de DSN de BDs dedicadas (comas o saltos de línea; sin vacíos ni duplicados). */
+export function parseTargetList(raw) {
+  return [...new Set(String(raw ?? '').split(/[\n,]/).map((s) => s.trim()).filter((s) => /^postgres(ql)?:\/\//.test(s)))]
+}
