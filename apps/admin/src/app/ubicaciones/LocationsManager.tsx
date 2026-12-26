@@ -6,7 +6,7 @@
  */
 import { Fragment, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Row { id: number; code: string; name: string; kind: string; city: string | null; is_default: boolean; active: boolean; address?: string | null; allows_pickup?: boolean; pickup_hours?: string | null; pickup_instructions?: string | null; department?: string | null; ships_orders?: boolean; postal_code?: string | null; phone?: string | null }
@@ -84,7 +84,7 @@ export default function LocationsManager({ locations: initial }: { locations: Ro
           <label className="flex items-center gap-2 font-brand text-sm text-brand-primary">
             <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> <T>Predeterminada</T>
           </label>
-          <button onClick={create} disabled={busy} className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50">{busy ? tx("Creando…") : tx("Agregar")}</button>
+          <button onClick={create} disabled={busy} className={buttonClass('primary', 'sm')}>{busy ? tx("Creando…") : tx("Agregar")}</button>
         </div>
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}
       </div>

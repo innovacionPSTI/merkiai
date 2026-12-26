@@ -5,7 +5,7 @@
  * proveedor: hoy solo existe el «simulado» para pruebas.
  */
 import { useEffect, useState } from 'react'
-import { T, useTx, EmptyList } from '@merkiai/ui'
+import { T, useTx, EmptyList, buttonClass } from '@merkiai/ui'
 import { formatDate } from '@merkiai/i18n'
 
 type DocType = 'invoice' | 'pos_ticket' | 'credit_note'
@@ -111,7 +111,7 @@ export default function FacturacionClient() {
           <label className="block text-xs font-medium text-gray-600"><T>Tope del tiquete POS (UVT)</T><input type="number" min={0.01} step="0.01" className={input} value={s.posMaxUvt} onChange={(e) => set('posMaxUvt', Number(e.target.value))} /></label>
         </div>
         <p className="text-xs text-gray-500"><T>Mientras no exista el impuesto por producto, todas las líneas usan la tarifa por defecto. Confirma estos datos con tu contador.</T></p>
-        <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar</T></button>
+        <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Guardar</T></button>
       </form>
 
       <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
@@ -143,7 +143,7 @@ export default function FacturacionClient() {
           <label className="block text-xs font-medium text-gray-600"><T>Hasta</T><input type="number" min={1} className={input} required value={range.rangeTo} onChange={(e) => setRange({ ...range, rangeTo: e.target.value })} /></label>
           <label className="block text-xs font-medium text-gray-600"><T>Vigente desde</T><input type="date" className={input} value={range.validFrom} onChange={(e) => setRange({ ...range, validFrom: e.target.value })} /></label>
           <label className="block text-xs font-medium text-gray-600"><T>Vigente hasta</T><input type="date" className={input} value={range.validTo} onChange={(e) => setRange({ ...range, validTo: e.target.value })} /></label>
-          <div className="sm:col-span-4"><button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Registrar numeración</T></button></div>
+          <div className="sm:col-span-4"><button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Registrar numeración</T></button></div>
         </form>
         <ul className="divide-y divide-gray-100 text-sm">
           {d.ranges.map((r) => (

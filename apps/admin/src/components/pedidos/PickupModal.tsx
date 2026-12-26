@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Order {
@@ -133,7 +133,7 @@ export default function PickupModal({ shippedOrders }: Props) {
                 </p>
                 <button
                   onClick={handleClose}
-                  className="bg-brand-primary text-brand-cream rounded-full px-6 py-2.5 font-brand text-sm hover:bg-brand-dark transition-colors"
+                  className={buttonClass('primary', 'sm')}
                 >
                   <T>Cerrar</T>
                 </button>
@@ -236,8 +236,7 @@ export default function PickupModal({ shippedOrders }: Props) {
                   <button
                     type="submit"
                     disabled={!selected.size || status === 'saving'}
-                    className="flex-1 bg-brand-primary text-brand-cream rounded-full py-2.5 font-brand text-sm
-                               hover:bg-brand-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className={buttonClass('primary', 'sm', 'flex-1')}
                   >
                     {status === 'saving' ? 'Programando...' : `Programar (${selected.size} guía${selected.size !== 1 ? 's' : ''})`}
                   </button>

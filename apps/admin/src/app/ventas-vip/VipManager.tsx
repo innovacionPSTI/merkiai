@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon, EmptyList } from '@merkiai/ui'
+import { Icon, EmptyList, buttonClass } from '@merkiai/ui'
 import { formatMoney, formatDateTime } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -105,7 +105,7 @@ export function Segmentos({ initial }: { initial: Segment[] }) {
           </select>
         </label>
         <button type="submit" disabled={busy}
-          className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50 inline-flex items-center gap-2">
+          className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}>
           <Icon name="plus" size={16} /> <T>Crear</T>
         </button>
         {error && <p className="font-brand text-sm text-red-600 w-full">{error}</p>}
@@ -199,7 +199,7 @@ function SegmentDetail({ segment, onCount }: { segment: Segment; onCount: (n: nu
           </div>
           <div className="flex gap-2">
             <button onClick={saveRules} className="font-brand text-xs bg-brand-primary/10 text-brand-primary rounded-full px-4 py-2 hover:bg-brand-primary/20"><T>Guardar reglas</T></button>
-            <button onClick={recalc} className="font-brand text-xs bg-brand-primary text-brand-cream rounded-full px-4 py-2 hover:bg-brand-dark"><T>Recalcular miembros</T></button>
+            <button onClick={recalc} className={buttonClass('primary', 'sm')}><T>Recalcular miembros</T></button>
           </div>
         </div>
       ) : (
@@ -207,7 +207,7 @@ function SegmentDetail({ segment, onCount }: { segment: Segment; onCount: (n: nu
           <label className="block flex-1 min-w-[200px]"><span className="font-brand text-xs text-brand-primary/50"><T>Agregar cliente por email</T></span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="cliente@correo.com"
               className="mt-1 w-full rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm" /></label>
-          <button type="submit" className="font-brand text-xs bg-brand-primary text-brand-cream rounded-full px-4 py-2 hover:bg-brand-dark"><T>Agregar</T></button>
+          <button type="submit" className={buttonClass('primary', 'sm')}><T>Agregar</T></button>
         </form>
       )}
 
@@ -361,7 +361,7 @@ function Campanas({ initial, segments, products, categories, recurrenceSupported
               <label className="block"><span className="font-brand text-xs text-brand-primary/50"><T>Inicio</T></span>
                 <input type="datetime-local" value={tplStart} onChange={(e) => setTplStart(e.target.value)} className="mt-1 rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm" /></label>
               <button type="button" onClick={useTemplate} disabled={!tplId || !tplStart}
-                className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50"><T>Crear campaña</T></button>
+                className={buttonClass('primary', 'sm')}><T>Crear campaña</T></button>
               {tplId && <button type="button" onClick={() => removeTemplate(Number(tplId))} className="font-brand text-xs text-red-600 underline"><T>Eliminar plantilla</T></button>}
             </div>
           )}
@@ -414,7 +414,7 @@ function Campanas({ initial, segments, products, categories, recurrenceSupported
           <p className="font-brand text-xs text-brand-primary/50"><T>Las próximas ocurrencias se programan solas (hasta un año por delante) con el mismo segmento, oferta, cupo y alcance.</T></p>
         )}
         <button type="submit" disabled={busy}
-          className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50 inline-flex items-center gap-2">
+          className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}>
           <Icon name="plus" size={16} /> <T>Crear campaña</T>
         </button>
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}

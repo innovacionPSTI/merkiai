@@ -4,7 +4,7 @@ import { appendThumbnail } from '@/lib/thumbnail'
 import { useState, useRef, useCallback } from 'react'
 import type { MediaAsset } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 // ── Tipos ────────────────────────────────────────────────────────────────────
@@ -315,7 +315,7 @@ export default function MediaClient({ initialAssets, pickerMode = false, onSelec
               />
               <button
                 onClick={saveAlt}
-                className="mt-2 w-full text-xs font-brand font-semibold bg-brand-primary text-brand-cream rounded-lg py-1.5 hover:bg-brand-dark transition-colors"
+                className={buttonClass('primary', 'sm', 'mt-2 w-full')}
               >
                 <T>Guardar alt</T>
               </button>

@@ -1,7 +1,7 @@
 'use client'
 /** HU-161 · Lista de supresión: direcciones a las que la tienda ya no envía (rebote duro, queja o manual). */
 import { useCallback, useEffect, useState } from 'react'
-import { T, useTx, EmptyList } from '@merkiai/ui'
+import { T, useTx, EmptyList, buttonClass } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 
 interface Row { id: number; email: string; reason: 'bounce' | 'complaint' | 'manual'; source: string; detail: string | null; created_at: string }
@@ -53,7 +53,7 @@ export default function Suppressions() {
           <label className="block text-xs text-gray-600"><T>Suprimir dirección</T>
             <input type="email" required className="mt-1 block rounded-lg border border-gray-200 px-3 py-2 text-sm" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-3 py-2 text-sm text-white disabled:opacity-50"><T>Agregar</T></button>
+          <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Agregar</T></button>
         </form>
       </div>
       {rows.length === 0 ? <EmptyList title={<T>No hay direcciones suprimidas.</T>} /> : (

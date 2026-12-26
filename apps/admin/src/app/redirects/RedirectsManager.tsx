@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -90,7 +90,7 @@ export default function RedirectsManager({ initial }: { initial: Redirect[] }) {
           </label>
           <button
             type="submit" disabled={busy}
-            className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-50 inline-flex items-center gap-2"
+            className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}
           >
             <Icon name="plus" size={16} /> <T>Agregar</T>
           </button>

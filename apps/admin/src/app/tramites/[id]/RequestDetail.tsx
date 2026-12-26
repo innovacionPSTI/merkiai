@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 import type { RequestRecord, RequestType, RequestEvent, RequestAttachmentMeta } from '@merkiai/database'
 
@@ -98,7 +98,7 @@ export default function RequestDetail({ detail }: { detail: { request: RequestRe
             <label className="flex items-center gap-2 font-brand text-xs text-brand-primary/70">
               <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> <T>Visible para el solicitante (y se le avisa por correo)</T>
             </label>
-            <button type="button" onClick={submit} disabled={busy || (!to && !comment.trim())} className="w-full rounded-full bg-brand-primary px-4 py-2 font-brand text-sm text-brand-cream disabled:opacity-40">
+            <button type="button" onClick={submit} disabled={busy || (!to && !comment.trim())} className={buttonClass('primary', 'sm', 'w-full')}>
               {busy ? tx('Guardando…') : tx('Guardar')}
             </button>
             {msg && <p role="status" className={`font-brand text-xs ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}

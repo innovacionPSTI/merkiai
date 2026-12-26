@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Coupon } from '@merkiai/database'
 import CsvImportModal from '@/components/CsvImportModal'
 import { formatMoney, formatDate } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 import { EmptyList } from '@merkiai/ui'
 
@@ -117,7 +117,7 @@ export default function CuponesClient({ initialCoupons }: Props) {
         />
         <button
           onClick={openNew}
-          className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors"
+          className={buttonClass('primary', 'sm')}
         >
           <T>+ Nuevo cupón</T>
         </button>
@@ -239,7 +239,7 @@ export default function CuponesClient({ initialCoupons }: Props) {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 bg-brand-primary text-brand-cream rounded-full py-2.5 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-50"
+                className={buttonClass('primary', 'sm', 'flex-1')}
               >
                 {saving ? 'Guardando...' : tx("Guardar")}
               </button>

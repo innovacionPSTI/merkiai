@@ -5,7 +5,7 @@
  * arqueo (HU-420) y mesas (HU-424).
  */
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatMoney, formatDate, formatDateTime } from '@merkiai/i18n'
 import PosConfig from './PosConfig'
 import PosLabels from './PosLabels'
@@ -162,7 +162,7 @@ export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { 
                   <option value="">—</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
               </label>
-              <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Crear caja</T></button>
+              <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Crear caja</T></button>
             </form>
           )}
           {!locations.length && <p className="text-sm text-amber-700"><T>Primero crea al menos una sede en Ubicaciones.</T></p>}
@@ -235,7 +235,7 @@ export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { 
                 )}
               </div>
               <p className="text-xs text-gray-500"><T>La caja toma esta configuración en su siguiente sincronización y desde ahí puedes probar la impresora, el cajón y el lector.</T></p>
-              <div className="flex gap-2"><button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar</T></button><button type="button" className={btn} onClick={() => setEditing(null)}><T>Cancelar</T></button></div>
+              <div className="flex gap-2"><button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Guardar</T></button><button type="button" className={btn} onClick={() => setEditing(null)}><T>Cancelar</T></button></div>
             </form>
           )}
         </section>
@@ -250,7 +250,7 @@ export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { 
                 <select className={input} value={newOp.role} onChange={(e) => setNewOp({ ...newOp, role: e.target.value })}><option value="cashier">{tx('Cajero')}</option><option value="supervisor">{tx('Supervisor')}</option><option value="seller">{tx('Asesor (sin acceso a la caja)')}</option></select>
               </label>
               <label className="block text-xs font-medium text-gray-600"><T>PIN (4 a 8 dígitos)</T><input className={input} type="password" inputMode="numeric" autoComplete="off" maxLength={8} required={newOp.role !== 'seller'} disabled={newOp.role === 'seller'} pattern="\d{4,8}" value={newOp.role === 'seller' ? '' : newOp.pin} onChange={(e) => setNewOp({ ...newOp, pin: pinDigits(e.target.value) })} /></label>
-              <button type="submit" disabled={busy || !newOp.name.trim() || (newOp.role !== 'seller' && !PIN_RE.test(newOp.pin))} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Crear</T></button>
+              <button type="submit" disabled={busy || !newOp.name.trim() || (newOp.role !== 'seller' && !PIN_RE.test(newOp.pin))} className={buttonClass('primary', 'sm')}><T>Crear</T></button>
             </form>
           )}
           <p className="text-xs text-gray-500"><T>El supervisor autoriza descuentos altos, precios distintos, anulaciones, devoluciones y abrir el cajón sin venta. Las cajas reciben los cambios en su siguiente sincronización.</T></p>
@@ -311,7 +311,7 @@ export default function PosAdmin({ canEdit, posUrl, canEditGoals = canEdit }: { 
               </label>
               <label className="block text-xs font-medium text-gray-600"><T>Mesa</T><input className={input} required value={newTable.label} placeholder="Mesa 1" onChange={(e) => setNewTable({ ...newTable, label: e.target.value })} /></label>
               <label className="block w-24 text-xs font-medium text-gray-600"><T>Puestos</T><input className={input} type="number" min={1} value={newTable.seats} onChange={(e) => setNewTable({ ...newTable, seats: e.target.value })} /></label>
-              <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Agregar</T></button>
+              <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Agregar</T></button>
             </form>
           )}
           <ul className="grid gap-2 sm:grid-cols-4">
@@ -356,7 +356,7 @@ function PinResetModal({ name, busy, onClose, onSave }: { name: string; busy: bo
         <p className="text-xs text-gray-500"><T>Comunícale el nuevo PIN en persona. Las cajas lo reciben en su siguiente sincronización.</T></p>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className={btn} onClick={onClose}><T>Cancelar</T></button>
-          <button type="submit" disabled={!valid || !match || busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar PIN</T></button>
+          <button type="submit" disabled={!valid || !match || busy} className={buttonClass('primary', 'sm')}><T>Guardar PIN</T></button>
         </div>
       </form>
     </div>
@@ -424,7 +424,7 @@ function OperatorEditModal({ op, locations, busy, onClose, onSave }: { op: Opera
         <p className="text-xs text-gray-500"><T>Las cajas reciben los cambios en su siguiente sincronización.</T></p>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className={btn} onClick={onClose}><T>Cancelar</T></button>
-          <button type="submit" disabled={!valid || busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar</T></button>
+          <button type="submit" disabled={!valid || busy} className={buttonClass('primary', 'sm')}><T>Guardar</T></button>
         </div>
       </form>
     </div>

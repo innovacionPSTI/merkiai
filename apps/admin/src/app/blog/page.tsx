@@ -31,7 +31,7 @@ export default async function BlogAdminPage() {
               <CsvImportModal endpoint="/api/admin/blog/import" entityLabel="artículos" />
               <Link
                 href="/blog/nuevo"
-                className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors inline-flex items-center gap-2"
+                className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}
               >
                 <Icon name="plus" size={16} /> <T>Nuevo artículo</T>
               </Link>

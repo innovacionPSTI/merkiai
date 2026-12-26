@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Icon, contrastRatio, contrastLevel, type ContrastLevel, EmptyList } from '@merkiai/ui'
+import { Icon, contrastRatio, contrastLevel, type ContrastLevel, EmptyList, buttonClass } from '@merkiai/ui'
 import { listTemplates } from '@merkiai/database/blocks'
 import type { Theme } from '@merkiai/database'
 import { T } from '@merkiai/ui'
@@ -558,7 +558,7 @@ function ThemeModal({
           <button
             onClick={onSave}
             disabled={isSaving || !form.name.trim()}
-            className="px-5 py-2 text-sm font-medium text-white bg-brand-primary rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50"
+            className={buttonClass('primary', 'sm')}
           >
             {isSaving ? tx("Guardando…") : editing ? tx("Guardar cambios") : tx("Crear tema")}
           </button>
@@ -728,7 +728,7 @@ export default function TemasClient({ initialThemes }: { initialThemes: Theme[] 
           </label>
           <button
             onClick={openCreate}
-            className="flex items-center gap-2 bg-brand-primary text-white rounded-xl px-4 py-2 text-sm font-medium hover:bg-brand-dark transition-colors"
+            className={buttonClass('primary', 'sm', 'flex items-center gap-2')}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />

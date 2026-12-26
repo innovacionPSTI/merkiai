@@ -1,7 +1,7 @@
 'use client'
 /** E25 · HU-511 · Trazabilidad: buscar un serial o lote (garantías) y lotes por vencer. */
 import { useEffect, useState } from 'react'
-import { T, useTx, EmptyList } from '@merkiai/ui'
+import { T, useTx, EmptyList, buttonClass } from '@merkiai/ui'
 
 interface Hit { kind: 'serial' | 'lot'; code: string; variantId: number; productName: string | null; orderNumber: string | null; orderDate: string | null; customerName: string | null; expiresOn: string | null; qty: number; status?: string | null; location?: string | null }
 interface Lot { lotCode: string; variantId: number; productName: string | null; expiresOn: string; location: string | null; receivedQty: number }
@@ -32,7 +32,7 @@ export default function PosTrace() {
         <h2 className="font-semibold text-gray-800"><T>Buscar serial o lote</T></h2>
         <div className="flex flex-wrap gap-2">
           <input className={`${input} flex-1`} aria-label={tx('Serial o lote')} placeholder={tx('Serial o lote')} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void search() }} />
-          <button type="button" className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white" onClick={() => void search()}><T>Buscar</T></button>
+          <button type="button" className={buttonClass('primary', 'sm')} onClick={() => void search()}><T>Buscar</T></button>
         </div>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {hits && !hits.length && <EmptyList title={<T>No hay registros con ese código.</T>} />}

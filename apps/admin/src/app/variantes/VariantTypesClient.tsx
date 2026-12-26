@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { PageHeader, Icon, EmptyList } from '@merkiai/ui'
+import { PageHeader, Icon, EmptyList, buttonClass } from '@merkiai/ui'
 import type { VariantType } from '@merkiai/database'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -139,7 +139,7 @@ export default function VariantTypesClient({ variantTypes: initial }: Props) {
         action={
           <button
             onClick={openNew}
-            className="font-brand text-sm bg-brand-primary text-brand-cream px-4 py-2 rounded-xl hover:bg-brand-dark transition-colors inline-flex items-center gap-2"
+            className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}
           >
             <Icon name="plus" size={16} /> <T>Nuevo tipo</T>
           </button>
@@ -338,7 +338,7 @@ export default function VariantTypesClient({ variantTypes: initial }: Props) {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 font-brand text-sm bg-brand-primary text-brand-cream px-4 py-2.5 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-50"
+                className={buttonClass('primary', 'sm', 'flex-1')}
               >
                 {saving ? 'Guardando...' : tx("Guardar")}
               </button>

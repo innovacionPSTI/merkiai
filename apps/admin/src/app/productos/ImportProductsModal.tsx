@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -209,7 +209,7 @@ export default function ImportProductsModal() {
                 <button
                   onClick={confirmImport}
                   disabled={busy || !preview || (preview.toCreate + preview.toUpdate) === 0}
-                  className="flex-1 font-brand text-sm bg-brand-primary text-brand-cream px-4 py-2.5 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-50"
+                  className={buttonClass('primary', 'sm', 'flex-1')}
                 >
                   {busy ? tx("Importando…") : preview ? `Importar ${preview.toCreate + preview.toUpdate}` : tx("Importar")}
                 </button>

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { OrderReturn } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -96,7 +96,7 @@ export default function ReturnsManager({
           </div>
           <div className="flex gap-2">
             <button type="submit" disabled={busy}
-              className="font-brand text-sm bg-brand-primary text-brand-cream rounded-full px-4 py-2 hover:bg-brand-dark transition-colors disabled:opacity-50">
+              className={buttonClass('primary', 'sm')}>
               {busy ? tx("Guardando…") : tx("Registrar")}
             </button>
             <button type="button" onClick={() => setShowForm(false)}

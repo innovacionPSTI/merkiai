@@ -5,7 +5,7 @@
  * se muestran UNA sola vez.
  */
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatDate } from '@merkiai/i18n'
 
 interface Endpoint { id: number; url: string; description: string | null; events: string[]; active: boolean; api_version: string; created_at: string }
@@ -87,7 +87,7 @@ export default function IntegracionesClient() {
               </label>
             ))}
           </fieldset>
-          <button type="submit" disabled={!url || !picked.length} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Agregar webhook</T></button>
+          <button type="submit" disabled={!url || !picked.length} className={buttonClass('primary', 'sm')}><T>Agregar webhook</T></button>
         </form>
         <ul className="divide-y divide-gray-100">
           {endpoints.map((ep) => (
@@ -143,7 +143,7 @@ export default function IntegracionesClient() {
               </label>
             ))}
           </fieldset>
-          <button type="submit" disabled={!keyName || !keyScopes.length} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Crear llave</T></button>
+          <button type="submit" disabled={!keyName || !keyScopes.length} className={buttonClass('primary', 'sm')}><T>Crear llave</T></button>
         </form>
         <ul className="divide-y divide-gray-100">
           {keys.map((k) => (

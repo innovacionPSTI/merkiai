@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { T, useTx, EmptyList } from '@merkiai/ui'
+import { T, useTx, EmptyList, buttonClass } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 import type { FormSubmission } from '@merkiai/database'
 
@@ -78,7 +78,7 @@ export default function SubmissionsInbox({ initial, total, supported, forms, sta
                     {r.pageKey ? `${tx('Página')}: ${r.pageKey}` : ''}{Object.keys(r.utm).length ? ` · UTM: ${Object.entries(r.utm).map(([k, v]) => `${k.replace('utm_', '')}=${v}`).join(', ')}` : ''}
                   </p>
                   <div className="flex gap-2">
-                    {r.email && <a href={`mailto:${r.email}`} className="rounded-full bg-brand-primary px-3 py-1.5 font-brand text-xs text-brand-cream"><T>Responder por correo</T></a>}
+                    {r.email && <a href={`mailto:${r.email}`} className={buttonClass('primary', 'sm')}><T>Responder por correo</T></a>}
                     {r.status !== 'archived'
                       ? <button type="button" onClick={() => setStatus([r.id], 'archived')} className="rounded-full border border-gray-200 px-3 py-1.5 font-brand text-xs text-brand-primary/70"><T>Archivar</T></button>
                       : <button type="button" onClick={() => setStatus([r.id], 'read')} className="rounded-full border border-gray-200 px-3 py-1.5 font-brand text-xs text-brand-primary/70"><T>Restaurar</T></button>}

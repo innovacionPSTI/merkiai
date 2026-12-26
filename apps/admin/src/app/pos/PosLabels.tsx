@@ -5,7 +5,7 @@
  * lee con el lector (el código es el SKU de la variante).
  */
 import { useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import { code128Svg, expandLabels, isCode128Text, type LabelItem } from '@merkiai/database/pos'
 
@@ -93,7 +93,7 @@ export default function PosLabels() {
               <select className={input} value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
             </label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showPrice} onChange={(e) => setShowPrice(e.target.checked)} /> <T>Mostrar precio</T></label>
-            <button type="button" onClick={print} className="rounded-full bg-brand-primary px-5 py-2 text-sm text-white">{tx('Imprimir {n} etiquetas', { n: total })}</button>
+            <button type="button" onClick={print} className={buttonClass('primary', 'sm')}>{tx('Imprimir {n} etiquetas', { n: total })}</button>
           </div>
         </div>
       )}

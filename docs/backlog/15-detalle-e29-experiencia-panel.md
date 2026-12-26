@@ -85,4 +85,4 @@
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
 | AC-1 | Componente | ✅ `EmptyList` en `@merkiai/ui` (icono, para qué sirve, acción principal) usado en todos los listados del panel |
-| AC-2 | Botones | ✅ `buttonClass` (primario, secundario, peligro, enlace) para botones y enlaces; guard `node scripts/check-ui-consistency.mjs` en CI que no deja crecer la deuda por archivo (línea base: 95 botones y 8 estados vacíos sueltos, a reducir). Primario, secundario, peligro y enlace con las mismas clases en panel y consola; guard que avise de botones con estilos sueltos |
+| AC-2 | Botones | ✅ `buttonClass` (primario, secundario, peligro, enlace) para botones y enlaces; guard `node scripts/check-ui-consistency.mjs` en CI que no deja crecer la deuda por archivo (línea base v395: 20 botones —pestañas y filtros con estado activo— y 8 estados vacíos; 101 botones migrados a `buttonClass` en v395). Primario, secundario, peligro y enlace con las mismas clases en panel y consola; guard que avise de botones con estilos sueltos |

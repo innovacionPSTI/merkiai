@@ -7,7 +7,7 @@
  * No expone acciones de gestión; solo informa y remite a soporte. El cierre de
  * sesión sigue disponible por la ruta estándar del proveedor de auth.
  */
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 export default function TenantSuspended({ canPay = false }: { canPay?: boolean }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
@@ -22,7 +22,7 @@ export default function TenantSuspended({ canPay = false }: { canPay?: boolean }
         {canPay ? (
           <a
             href="/facturacion"
-            className="inline-block mt-5 font-brand text-sm bg-brand-primary text-white rounded-full px-5 py-2.5 hover:bg-brand-dark"
+            className={buttonClass('primary', 'sm', 'inline-block mt-5')}
           >
             <T>Pagar y reactivar</T>
           </a>

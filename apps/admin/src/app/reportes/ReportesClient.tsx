@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface SalesReport {
@@ -92,7 +92,7 @@ export default function ReportesClient() {
           {loading ? tx("Cargando…") : tx("Aplicar")}
         </button>
         <button onClick={exportCsv} disabled={!report || report.orders === 0}
-          className="font-brand text-sm border border-brand-primary text-brand-primary rounded-full px-5 py-2.5 hover:bg-brand-primary hover:text-brand-cream transition-colors disabled:opacity-40">
+          className={buttonClass('secondary', 'sm')}>
           <T>Exportar CSV</T>
         </button>
       </div>

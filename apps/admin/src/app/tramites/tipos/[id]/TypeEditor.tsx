@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import type { RequestType, RequestState, RequestFieldDef } from '@merkiai/database'
 
 const FIELD_TYPES: Array<[RequestFieldDef['type'], string]> = [
@@ -124,7 +124,7 @@ export default function TypeEditor({ initial }: { initial: RequestType }) {
       </section>
 
       <div className="flex items-center gap-3">
-        <button type="button" onClick={save} disabled={busy} className="rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-brand-cream disabled:opacity-40">{busy ? tx('Guardando…') : tx('Guardar cambios')}</button>
+        <button type="button" onClick={save} disabled={busy} className={buttonClass('primary', 'sm')}>{busy ? tx('Guardando…') : tx('Guardar cambios')}</button>
         {msg && <p role="status" className={`font-brand text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}
       </div>
     </div>

@@ -8,7 +8,7 @@
  */
 import { useState } from 'react'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Option { id: number; name: string; price_delta: number; consume_stock_item_id: number | null; consume_qty: number | null; consume_uom_id: number | null }
@@ -105,7 +105,7 @@ export default function ModifiersManager({ products, items, uoms }: {
               <label className="flex items-center gap-2 font-brand text-sm text-brand-primary">
                 <input type="checkbox" checked={gReq} onChange={(e) => setGReq(e.target.checked)} /> <T>Obligatorio</T>
               </label>
-              <button onClick={addGroup} disabled={gBusy} className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50">{gBusy ? tx("Agregando…") : tx("Agregar grupo")}</button>
+              <button onClick={addGroup} disabled={gBusy} className={buttonClass('primary', 'sm')}>{gBusy ? tx("Agregando…") : tx("Agregar grupo")}</button>
             </div>
           </div>
 
@@ -216,7 +216,7 @@ function GroupCard({ group, items, uoms, itemName, uomCode, onChanged }: {
             {uoms.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
           </select>
         </label>
-        <button onClick={addOption} disabled={busy} className="rounded-full border border-brand-primary text-brand-primary px-4 py-2 font-brand text-sm hover:bg-brand-primary hover:text-brand-cream disabled:opacity-50">{busy ? '…' : tx("Agregar opción")}</button>
+        <button onClick={addOption} disabled={busy} className={buttonClass('secondary', 'sm')}>{busy ? '…' : tx("Agregar opción")}</button>
       </div>
       {err && <p className="font-brand text-sm text-red-600">{err}</p>}
     </div>

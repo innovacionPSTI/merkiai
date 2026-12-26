@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface PurchaseRow { id: number; reference: string | null; status: string; supplier: string; lines: number; total: number }
@@ -76,7 +76,7 @@ export default function PurchasesManager({ initial, suppliers, items, uoms }: { 
           <input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} placeholder={tx("Nombre del proveedor")}
             className="w-full border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm focus:outline-none focus:border-brand-primary" />
         </label>
-        <button onClick={addSupplier} disabled={busy} className="rounded-full border border-brand-primary text-brand-primary px-4 py-2 font-brand text-sm hover:bg-brand-primary hover:text-brand-cream disabled:opacity-50"><T>+ Proveedor</T></button>
+        <button onClick={addSupplier} disabled={busy} className={buttonClass('secondary', 'sm')}><T>+ Proveedor</T></button>
       </div>
 
       {/* Nueva compra */}
@@ -113,7 +113,7 @@ export default function PurchasesManager({ initial, suppliers, items, uoms }: { 
           ))}
           <button onClick={() => setLines((ls) => [...ls, { stock_item_id: '', qty: '', uom_id: '', unit_cost: '' }])} className="font-brand text-sm text-brand-primary underline"><T>+ Línea</T></button>
         </div>
-        <button onClick={createPurchase} disabled={busy} className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50">{busy ? tx("Guardando…") : tx("Crear compra")}</button>
+        <button onClick={createPurchase} disabled={busy} className={buttonClass('primary', 'sm')}>{busy ? tx("Guardando…") : tx("Crear compra")}</button>
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}
       </div>
 

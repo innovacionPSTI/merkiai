@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect } from 'react'
 import type { StoreConfig, TrustBadge } from '@merkiai/database'
 import ImageUpload from '@/components/ImageUpload'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
@@ -751,7 +751,7 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
             type="button"
             onClick={addBadge}
             disabled={!newBadgeText.trim()}
-            className="font-brand text-sm bg-brand-primary text-brand-cream px-4 py-2 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-40"
+            className={buttonClass('primary', 'sm')}
           >
             <T>+ Agregar</T>
           </button>
@@ -763,7 +763,7 @@ export default function StoreConfigForm({ initialConfig, editorialInConstructor 
         <button
           onClick={handleSave}
           disabled={status === 'saving'}
-          className="bg-brand-primary text-brand-cream rounded-xl px-6 py-2.5 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {status === 'saving' ? 'Guardando...' : tx("Guardar cambios")}
         </button>

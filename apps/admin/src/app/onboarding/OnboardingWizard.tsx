@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { applyPresetAction, setOnboardingDoneAction, type OnboardingActionState } from './actions'
 import type { OnboardingOptions, OnboardingProgress } from '@/lib/onboarding'
 import { T } from '@merkiai/ui'
@@ -80,7 +80,7 @@ export default function OnboardingWizard({ options, progress }: { options: Onboa
           <div className="mt-4 flex gap-3">
             <form action={setOnboardingDoneAction}>
               <input type="hidden" name="intent" value="complete" />
-              <button type="submit" className="rounded-xl bg-brand-primary text-white px-4 py-2 font-brand text-sm"><T>Marcar como completado</T></button>
+              <button type="submit" className={buttonClass('primary', 'sm')}><T>Marcar como completado</T></button>
             </form>
             <form action={setOnboardingDoneAction}>
               <input type="hidden" name="intent" value="dismiss" />
@@ -168,7 +168,7 @@ export default function OnboardingWizard({ options, progress }: { options: Onboa
         <button
           type="submit"
           disabled={pending || !selected}
-          className="rounded-xl bg-brand-primary text-white px-5 py-2.5 font-brand text-sm disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {pending ? tx("Aplicando…") : presetApplied ? tx("Reaplicar preset") : tx("Aplicar preset a mi tienda")}
         </button>

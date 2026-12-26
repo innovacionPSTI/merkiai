@@ -4,7 +4,7 @@
  * usa la tarifa única del mercado (Idiomas y mercados).
  */
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 
 interface TaxClass { id: number; name: string; is_default: boolean }
 interface TaxRule { id: number; tax_class_id: number; country: string | null; region: string | null; rate: number; tax_name: string }
@@ -48,7 +48,7 @@ export default function ImpuestosClient() {
         <form onSubmit={async (e) => { e.preventDefault(); if (await call('/api/admin/taxes/classes', 'POST', cls, tx('Clase creada.'))) setCls({ name: '', isDefault: false }) }} className="flex flex-wrap items-end gap-3">
           <label className="block flex-1 text-xs font-medium text-gray-600"><T>Nombre</T><input className={input} required placeholder={tx('Ej.: General, Reducido, Excluido')} value={cls.name} onChange={(e) => setCls({ ...cls, name: e.target.value })} /></label>
           <label className="flex items-center gap-2 text-xs text-gray-700"><input type="checkbox" checked={cls.isDefault} onChange={(e) => setCls({ ...cls, isDefault: e.target.checked })} /> <T>Por defecto</T></label>
-          <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Agregar</T></button>
+          <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Agregar</T></button>
         </form>
         <ul className="divide-y divide-gray-100 text-sm">
           {classes.map((c) => (
@@ -75,7 +75,7 @@ export default function ImpuestosClient() {
           <label className="block text-xs font-medium text-gray-600"><T>Región (opcional)</T><input className={input} placeholder={tx('Ej.: San Andrés')} value={rule.region} onChange={(e) => setRule({ ...rule, region: e.target.value })} /></label>
           <label className="block text-xs font-medium text-gray-600"><T>Impuesto</T><input className={input} value={rule.tax_name} onChange={(e) => setRule({ ...rule, tax_name: e.target.value })} /></label>
           <label className="block text-xs font-medium text-gray-600"><T>Tarifa (%)</T><input type="number" min={0} max={100} step="0.001" className={input} required value={rule.rate} onChange={(e) => setRule({ ...rule, rate: e.target.value })} /></label>
-          <div className="sm:col-span-6"><button type="submit" disabled={busy || !classes.length} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Agregar tarifa</T></button></div>
+          <div className="sm:col-span-6"><button type="submit" disabled={busy || !classes.length} className={buttonClass('primary', 'sm')}><T>Agregar tarifa</T></button></div>
         </form>
         <p className="text-xs text-gray-500"><T>Deja el país vacío para una tarifa que aplique a cualquier destino. Gana la regla más específica: país y región, luego país, luego cualquier destino.</T></p>
         <div className="overflow-x-auto">

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import type { ShippingConfig } from '@merkiai/database'
-import { SearchableSelect, DEPARTMENTS, getCitiesForDepartment } from '@merkiai/ui'
+import { SearchableSelect, DEPARTMENTS, getCitiesForDepartment, buttonClass } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -200,7 +200,7 @@ export default function ShippingConfigForm({ initialConfig }: Props) {
       {/* ── Acciones ─────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-4 pt-2">
         <button onClick={handleSave} disabled={status === 'saving'}
-          className="bg-brand-primary text-brand-cream rounded-full px-6 py-2.5 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          className={buttonClass('primary', 'sm')}>
           {status === 'saving' ? 'Guardando...' : tx("Guardar ajustes")}
         </button>
         {status === 'saved' && <span className="font-brand text-sm text-green-600"><T>Guardado ✓</T></span>}

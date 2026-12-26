@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatNumber } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface ItemOpt { id: number; name: string; uom_id: number | null }
@@ -111,7 +111,7 @@ export default function ProductionManager({ items, uoms, boms, orders }: { items
           ))}
           <button onClick={() => setComps((cs) => [...cs, { component_stock_item_id: '', qty: '', uom_id: '' }])} className="font-brand text-sm text-brand-primary underline"><T>+ Componente</T></button>
         </div>
-        <button onClick={createBom} disabled={busy} className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50"><T>Guardar receta</T></button>
+        <button onClick={createBom} disabled={busy} className={buttonClass('primary', 'sm')}><T>Guardar receta</T></button>
       </div>
 
       {/* Recetas existentes */}
@@ -137,7 +137,7 @@ export default function ProductionManager({ items, uoms, boms, orders }: { items
           <span className="font-brand text-xs font-semibold text-brand-primary block mb-1"><T>Cantidad</T></span>
           <input value={plannedQty} onChange={(e) => setPlannedQty(e.target.value)} type="number" min={0} step="any" className="w-28 border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm" />
         </label>
-        <button onClick={createOrder} disabled={busy} className="rounded-full border border-brand-primary text-brand-primary px-4 py-2 font-brand text-sm hover:bg-brand-primary hover:text-brand-cream disabled:opacity-50"><T>Crear orden</T></button>
+        <button onClick={createOrder} disabled={busy} className={buttonClass('secondary', 'sm')}><T>Crear orden</T></button>
         {error && <p className="font-brand text-sm text-red-600 w-full">{error}</p>}
       </div>
 

@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPartyAction, updatePartyAction, createConsigneeLocationAction, type ActionResult } from '../actions'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface PartyRow {
@@ -51,7 +51,7 @@ export default function PartiesManager({ parties, consignmentEnabled, documentTy
           </select>
           <input className={input} placeholder={tx("Cupo de crédito (vacío = sin cupo)")} value={form.credit} onChange={(e) => setForm({ ...form, credit: e.target.value })} />
           <input className={input} placeholder={tx("Plazo en días (opcional)")} value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} />
-          <button type="button" disabled={pending || !form.name.trim()} className="rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-white disabled:opacity-50"
+          <button type="button" disabled={pending || !form.name.trim()} className={buttonClass('primary', 'sm')}
             onClick={() => start(async () => {
               const r = await createPartyAction({ name: form.name, email: form.email || undefined, phone: form.phone || undefined, party_role: form.role, credit_limit: num(form.credit), default_terms_days: num(form.terms), document_id: form.doc || undefined, document_type: form.doc ? form.docType || undefined : undefined })
               done(r); if (r.ok) setForm({ name: '', email: '', phone: '', role: form.role, credit: '', terms: '', doc: '', docType: form.docType })

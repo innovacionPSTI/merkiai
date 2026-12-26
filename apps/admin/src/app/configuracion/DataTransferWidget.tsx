@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 type ImportResult = {
@@ -51,7 +51,7 @@ export default function DataTransferWidget() {
         <a
           href="/api/admin/export"
           download
-          className="px-4 py-2 rounded-xl bg-brand-primary text-brand-cream text-sm font-brand font-semibold hover:bg-brand-dark transition-colors"
+          className={buttonClass('primary', 'sm')}
         >
           <T>↓ Exportar contenido</T>
         </a>

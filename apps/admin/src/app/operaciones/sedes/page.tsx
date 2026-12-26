@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { PageHeader, T } from '@merkiai/ui'
+import { PageHeader, T, buttonClass } from '@merkiai/ui'
 import { inventoryByLocation, listLocations } from '@merkiai/database'
 import { requireAdminDb } from '@/lib/admin-context'
 import { userCanAccess } from '@/lib/roles'
@@ -48,7 +48,7 @@ export default async function InventarioPorSedePage({ searchParams }: { searchPa
         <PageHeader title={tx('Inventario por sede')} description={tx('Disponible de cada ítem en cada sede según el libro de inventario. Rojo: agotado o bajo el punto de reorden.')} />
         <div className="flex gap-2 pt-1">
           <a href="/operaciones" className="rounded-full border border-gray-200 text-brand-primary px-4 py-2 font-brand text-sm hover:bg-slate-50"><T>Volver a operaciones</T></a>
-          <a href={`/api/admin/operations/export?type=by_location&${qs}`} className="rounded-full bg-brand-primary text-white px-4 py-2 font-brand text-sm"><T>Exportar CSV</T></a>
+          <a href={`/api/admin/operations/export?type=by_location&${qs}`} className={buttonClass('primary', 'sm')}><T>Exportar CSV</T></a>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ export default async function InventarioPorSedePage({ searchParams }: { searchPa
           <input name="q" defaultValue={filter.q ?? ''} placeholder={tx('Nombre o clave')} className={`${field} block mt-1`} />
         </label>
         <label className="flex items-center gap-2 font-brand text-sm text-brand-primary/70 pb-2"><input type="checkbox" name="low" value="1" defaultChecked={filter.onlyLow} /> <T>Solo bajos o agotados</T></label>
-        <button type="submit" className="rounded-lg bg-brand-primary px-4 py-2 font-brand text-sm text-white"><T>Filtrar</T></button>
+        <button type="submit" className={buttonClass('primary', 'sm')}><T>Filtrar</T></button>
       </form>
 
       <section className="bg-white rounded-2xl shadow-sm overflow-x-auto">

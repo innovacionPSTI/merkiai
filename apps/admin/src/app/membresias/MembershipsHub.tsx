@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 import type { Membership, MembershipPlan, MembershipStatus, RecurringCapability } from '@merkiai/database'
 
@@ -155,7 +155,7 @@ export default function MembershipsHub({ vista, supported, plans, memberships, c
                 <p className="md:col-span-2 font-brand text-xs text-amber-800">{tx('Tu pasarela activa no admite cobro automático: se cobrará por enlace en cada cuota.')}</p>
               )}
               <div className="md:col-span-2 flex gap-2">
-                <button type="submit" disabled={saving} className="rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-white disabled:opacity-50">{saving ? tx('Guardando…') : tx('Guardar plan')}</button>
+                <button type="submit" disabled={saving} className={buttonClass('primary', 'sm')}>{saving ? tx('Guardando…') : tx('Guardar plan')}</button>
                 <button type="button" onClick={() => setDraft(null)} className="rounded-full border border-gray-200 px-5 py-2 font-brand text-sm text-brand-primary">{tx('Cancelar')}</button>
               </div>
             </form>

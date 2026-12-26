@@ -2,7 +2,7 @@
 /** E25 · HU-488 · Detalle de un arqueo: ventas con sus medios, movimientos de caja y abonos. */
 import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 
 interface Detail {
@@ -92,7 +92,7 @@ export default function SessionDetail({ id, methods, onClose, canFixSalesperson 
                             <label className="flex-1 text-xs text-gray-600"><T>Motivo</T>
                               <input className="ml-1 w-full rounded-lg border border-gray-300 px-2 py-1" maxLength={200} value={editing.reason} onChange={(e) => setEditing({ ...editing, reason: e.target.value })} placeholder={tx('Ej.: lo atendió otra asesora')} />
                             </label>
-                            <button type="button" className="rounded-lg bg-brand-primary px-3 py-1.5 text-white disabled:opacity-50" disabled={!editing.operatorId || editing.reason.trim().length < 3} onClick={() => void saveSalesperson()}><T>Guardar</T></button>
+                            <button type="button" className={buttonClass('primary', 'sm')} disabled={!editing.operatorId || editing.reason.trim().length < 3} onClick={() => void saveSalesperson()}><T>Guardar</T></button>
                             <button type="button" className="rounded-lg border border-gray-300 px-3 py-1.5" onClick={() => setEditing(null)}><T>Cancelar</T></button>
                           </div>
                           {editing.error && <p role="alert" className="mt-1 text-red-600">{editing.error}</p>}

@@ -9,7 +9,7 @@ import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createDocumentAction, createPartyAction, suggestPricesAction } from '../actions'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 type Modality = 'credit_sale' | 'special_order' | 'layaway' | 'consignment'
@@ -139,7 +139,7 @@ export default function NewDocumentForm(props: {
             <input className={input} placeholder={tx("Correo (opcional)")} value={newParty.email} onChange={(e) => setNewParty({ ...newParty, email: e.target.value })} />
             <input className={input} placeholder={tx("Teléfono (opcional)")} value={newParty.phone} onChange={(e) => setNewParty({ ...newParty, phone: e.target.value })} />
             <div className="flex gap-2">
-              <button type="button" onClick={addParty} disabled={pending} className="rounded-full bg-brand-primary px-4 py-2 font-brand text-sm text-white"><T>Guardar</T></button>
+              <button type="button" onClick={addParty} disabled={pending} className={buttonClass('primary', 'sm')}><T>Guardar</T></button>
               <button type="button" onClick={() => setNewParty(null)} className="font-brand text-sm text-brand-primary/60"><T>Cancelar</T></button>
             </div>
           </div>
@@ -261,7 +261,7 @@ export default function NewDocumentForm(props: {
       {error && <p role="alert" className="font-brand text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-3">
         <button type="button" onClick={() => router.push('/cartera')} className="font-brand text-sm text-brand-primary/60"><T>Cancelar</T></button>
-        <button type="button" onClick={submit} disabled={pending} className="rounded-full bg-brand-primary px-6 py-2.5 font-brand text-sm text-white hover:bg-brand-dark disabled:opacity-60">
+        <button type="button" onClick={submit} disabled={pending} className={buttonClass('primary', 'sm')}>
           {pending ? tx("Guardando…") : tx("Crear documento")}
         </button>
       </div>

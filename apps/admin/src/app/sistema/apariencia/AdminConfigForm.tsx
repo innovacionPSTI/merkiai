@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { AdminConfig } from '@merkiai/database'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
@@ -163,7 +163,7 @@ export default function AdminConfigForm({ initialConfig }: Props) {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="font-brand text-sm font-semibold bg-brand-primary text-white px-5 py-2.5 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {saving ? tx("Guardando…") : tx("Guardar cambios")}
         </button>

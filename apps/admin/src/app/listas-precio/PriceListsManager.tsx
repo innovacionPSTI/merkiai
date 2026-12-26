@@ -8,7 +8,7 @@
  */
 import { useState } from 'react'
 import { formatMoney } from '@merkiai/i18n'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface PriceList { id: number; key: string; name: string; scope_type: string; scope_value: string | null; priority: number; active: boolean; currency?: string | null }
@@ -94,7 +94,7 @@ export default function PriceListsManager({ lists: initialLists, products }: { l
             <span className="font-brand text-xs font-semibold text-brand-primary block mb-1"><T>Moneda (opcional)</T></span>
             <input value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} placeholder="USD" title={tx("Vacío = moneda de la tienda. Úsala para el mercado que vende en esa moneda.")} className="w-24 border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm uppercase" />
           </label>
-          <button onClick={addList} disabled={busy} className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50">{busy ? tx("Creando…") : tx("Crear lista")}</button>
+          <button onClick={addList} disabled={busy} className={buttonClass('primary', 'sm')}>{busy ? tx("Creando…") : tx("Crear lista")}</button>
         </div>
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}
       </div>
@@ -191,7 +191,7 @@ function ListCard({ list, products, onToggle }: { list: PriceList; products: Pro
               <span className="font-brand text-xs font-semibold text-brand-primary block mb-1"><T>Precio</T></span>
               <input type="number" value={price} onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))} className="w-32 border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm" />
             </label>
-            <button onClick={setItem} disabled={busy} className="rounded-full border border-brand-primary text-brand-primary px-4 py-2 font-brand text-sm hover:bg-brand-primary hover:text-brand-cream disabled:opacity-50">{busy ? '…' : tx("Guardar precio")}</button>
+            <button onClick={setItem} disabled={busy} className={buttonClass('secondary', 'sm')}>{busy ? '…' : tx("Guardar precio")}</button>
           </div>
           {err && <p className="font-brand text-sm text-red-600">{err}</p>}
         </div>
