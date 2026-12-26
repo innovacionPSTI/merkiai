@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { NewsletterSubscriber } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
@@ -143,7 +143,7 @@ export default function NewsletterClient({ initialSubscribers, segments = [], ex
 
           {subscribers.length === 0 ? (
             <div className="py-20 text-center">
-              <p className="font-brand text-brand-primary/30 text-sm"><T>No hay suscriptores aún</T></p>
+              <EmptyList title={<T>No hay suscriptores aún</T>} />
             </div>
           ) : (
             <div className="overflow-x-auto">

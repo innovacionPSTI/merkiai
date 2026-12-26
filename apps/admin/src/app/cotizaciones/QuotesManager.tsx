@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatMoney, formatDate } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface QuoteRow { id: number; quote_number: string; customer_name: string; status: string; total: number; valid_until: string | null; created_at: string | null }
@@ -162,7 +162,7 @@ export default function QuotesManager({ quotes: initial, products }: { quotes: Q
             </tr>
           </thead>
           <tbody>
-            {quotes.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-brand-primary/40"><T>Aún no hay cotizaciones.</T></td></tr>}
+            {quotes.length === 0 && <tr><td colSpan={6}><EmptyList title={<T>Aún no hay cotizaciones.</T>} /></td></tr>}
             {quotes.map((q) => (
               <tr key={q.id} className="border-t border-gray-100">
                 <td className="px-4 py-3 text-brand-primary font-medium">{q.quote_number}</td>

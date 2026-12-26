@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { PageHeader } from '@merkiai/ui'
+import { PageHeader, EmptyList } from '@merkiai/ui'
 import { getReceivablesSettings, listInvoiceEvents } from '@merkiai/database'
 import { requireCartera, money } from '@/lib/cartera'
 import SettingsForm from './SettingsForm'
@@ -20,7 +20,7 @@ export default async function AjustesCarteraPage() {
       <section className="rounded-2xl border border-gray-200 bg-white p-5">
         <h2 className="font-brand text-sm font-semibold text-brand-primary mb-1"><T>Eventos de facturación recientes</T></h2>
         <p className="font-brand text-xs text-brand-primary/60 mb-3"><T>La plataforma no factura: registra aquí cada evento para tu proveedor de facturación electrónica (integración) o para tu contador.</T></p>
-        {events.length === 0 ? <p className="font-brand text-sm text-brand-primary/60"><T>Aún no hay eventos.</T></p> : (
+        {events.length === 0 ? <EmptyList title={<T>Aún no hay eventos.</T>} /> : (
           <div className="overflow-x-auto">
             <table className="w-full font-brand text-sm">
             <thead className="text-left text-xs text-brand-primary/50"><tr><th className="py-1"><T>Fecha</T></th><th className="py-1"><T>Documento</T></th><th className="py-1"><T>Evento</T></th><th className="py-1 text-right"><T>Valor</T></th><th className="py-1"><T>Estado</T></th></tr></thead>

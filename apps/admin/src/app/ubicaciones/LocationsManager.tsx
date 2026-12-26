@@ -6,7 +6,7 @@
  */
 import { Fragment, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Row { id: number; code: string; name: string; kind: string; city: string | null; is_default: boolean; active: boolean; address?: string | null; allows_pickup?: boolean; pickup_hours?: string | null; pickup_instructions?: string | null; department?: string | null; ships_orders?: boolean; postal_code?: string | null; phone?: string | null }
@@ -104,7 +104,7 @@ export default function LocationsManager({ locations: initial }: { locations: Ro
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-brand-primary/40"><T>Aún no hay ubicaciones.</T></td></tr>}
+            {rows.length === 0 && <tr><td colSpan={5}><EmptyList title={<T>Aún no hay ubicaciones.</T>} /></td></tr>}
             {rows.map((r) => (<Fragment key={r.id}>
               <tr key={r.id} className="border-t border-gray-100">
                 <td className="px-4 py-3 text-brand-primary font-medium">{r.name} {r.is_default && <span className="text-xs text-green-700"><T>· predeterminada</T></span>} {!r.active && <span className="text-xs text-red-500"><T>· inactiva</T></span>}</td>

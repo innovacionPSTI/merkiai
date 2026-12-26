@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 import type { FormSubmission } from '@merkiai/database'
 
@@ -52,7 +52,7 @@ export default function SubmissionsInbox({ initial, total, supported, forms, sta
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-100">
-        {rows.length === 0 && <p className="p-8 text-center font-brand text-sm text-brand-primary/40"><T>No hay envíos en esta vista.</T></p>}
+        {rows.length === 0 && <EmptyList title={<T>No hay envíos en esta vista.</T>} />}
         {rows.map((r) => {
           const preview = r.data.slice(0, 2).map((e) => e.value).join(' · ')
           return (

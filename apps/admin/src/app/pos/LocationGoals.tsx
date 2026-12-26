@@ -1,7 +1,7 @@
 'use client'
 /** E25 · HU-523 · Metas por sede: meta del mes, avance con las ventas de sus cajas y cuadre con las metas de sus asesores. */
 import { useCallback, useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 
 interface Row { locationId: number; locationName: string; target: number | null; goalId: number | null; net: number; tickets: number; progressPct: number; achieved: boolean; advisorTargets: number; advisors: number; gap: number | null }
@@ -44,7 +44,7 @@ export default function LocationGoals({ period, canEdit }: { period: string; can
         <p className="text-xs text-gray-500"><T>Ventas netas de las cajas de cada sede en el mes. «Metas de asesores» suma las metas de quienes tienen solo esa sede asignada; la diferencia muestra si la meta de la sede está repartida.</T></p>
       </div>
       {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
-      {rows && !rows.length && !msg && <p className="text-sm text-gray-500"><T>No hay sedes activas.</T></p>}
+      {rows && !rows.length && !msg && <EmptyList title={<T>No hay sedes activas.</T>} />}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
           <table className="w-full text-sm">

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 
 interface Revision {
@@ -79,9 +79,7 @@ export default function HistoryManager({ pages, pageKey, initial }: {
 
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
         {rows.length === 0 ? (
-          <p className="p-6 font-brand text-sm text-brand-primary/50">
-            <T>Aún no hay versiones de esta página. Se registran automáticamente al guardar cambios.</T>
-          </p>
+          <EmptyList title={<T>Aún no hay versiones de esta página. Se registran automáticamente al guardar cambios.</T>} />
         ) : (
           <ul className="divide-y divide-brand-primary/5">
             {rows.map((r, i) => (

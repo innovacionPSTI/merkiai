@@ -5,7 +5,7 @@
  * retención, respaldo manual, descarga y restauración con previsualización.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { T, useTx, useFormat } from '@merkiai/ui'
+import { T, useTx, useFormat, EmptyList } from '@merkiai/ui'
 
 type Schedule = 'off' | 'daily' | 'weekly'
 interface Backup { id: number; created_at: string; size_bytes: number; trigger: 'manual' | 'scheduled'; summary: Record<string, number> }
@@ -135,7 +135,7 @@ export default function SiteBackupsWidget() {
       )}
 
       {backups.length === 0
-        ? <p className="font-brand text-sm text-brand-primary/50"><T>Aún no hay respaldos guardados.</T></p>
+        ? <EmptyList title={<T>Aún no hay respaldos guardados.</T>} />
         : (
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100">
             {backups.map((b) => (

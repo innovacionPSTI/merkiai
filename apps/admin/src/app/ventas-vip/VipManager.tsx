@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, EmptyList } from '@merkiai/ui'
 import { formatMoney, formatDateTime } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -112,7 +112,7 @@ export function Segmentos({ initial }: { initial: Segment[] }) {
       </form>
 
       <div className="space-y-3">
-        {rows.length === 0 && <p className="font-brand text-brand-primary/40 text-center py-8"><T>Aún no tienes segmentos.</T></p>}
+        {rows.length === 0 && <EmptyList title={<T>Aún no tienes segmentos.</T>} />}
         {rows.map((s) => (
           <div key={s.id} className="bg-white rounded-2xl shadow-sm">
             <div className="flex items-center gap-3 px-5 py-4">
@@ -215,7 +215,7 @@ function SegmentDetail({ segment, onCount }: { segment: Segment; onCount: (n: nu
 
       <div>
         <p className="font-brand text-xs text-brand-primary/50 mb-2"><T>Miembros (</T>{members.length})</p>
-        {members.length === 0 ? <p className="font-brand text-xs text-brand-primary/40"><T>Sin miembros.</T></p> : (
+        {members.length === 0 ? <EmptyList title={<T>Sin miembros.</T>} /> : (
           <ul className="divide-y divide-gray-50">
             {members.map((m) => (
               <li key={m.customer_id} className="flex items-center justify-between py-2">
@@ -350,7 +350,7 @@ function Campanas({ initial, segments, products, categories, recurrenceSupported
         <div className="bg-white rounded-2xl p-5 shadow-sm space-y-3">
           <p className="font-brand text-sm font-semibold text-brand-primary"><T>Crear desde plantilla</T></p>
           {templates.length === 0 ? (
-            <p className="font-brand text-xs text-brand-primary/50"><T>Aún no tienes plantillas. Guarda una campaña como plantilla desde la lista para reutilizarla.</T></p>
+            <EmptyList title={<T>Aún no tienes plantillas. Guarda una campaña como plantilla desde la lista para reutilizarla.</T>} />
           ) : (
             <div className="flex flex-wrap items-end gap-3">
               <label className="block min-w-[200px] flex-1"><span className="font-brand text-xs text-brand-primary/50"><T>Plantilla</T></span>
@@ -421,7 +421,7 @@ function Campanas({ initial, segments, products, categories, recurrenceSupported
       </form>
 
       <div className="space-y-3">
-        {rows.length === 0 && <p className="font-brand text-brand-primary/40 text-center py-8"><T>Aún no tienes campañas.</T></p>}
+        {rows.length === 0 && <EmptyList title={<T>Aún no tienes campañas.</T>} />}
         {rows.map((c) => {
           const eff = effectiveStatus(c)
           const pct = (n: number) => `${Math.round(n * 100)}%`

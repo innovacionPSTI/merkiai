@@ -1,7 +1,7 @@
 'use client'
 /** E25 · HU-512 · Metas y comisiones por asesor: meta del mes, % de comisión, bono al cumplir, avance y CSV. */
 import { useCallback, useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import LocationGoals from './LocationGoals'
 import PanelSupervisors from './PanelSupervisors'
@@ -82,7 +82,7 @@ export default function PosGoals({ canEdit, locations = [] }: { canEdit: boolean
       <LocationGoals period={period} canEdit={canEdit} />
       <h3 className="font-semibold text-gray-800"><T>Metas por asesor</T></h3>
       {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
-      {rows && !rows.length && !msg && <p className="text-sm text-gray-500"><T>No hay asesores activos.</T></p>}
+      {rows && !rows.length && !msg && <EmptyList title={<T>No hay asesores activos.</T>} />}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
           <table className="w-full text-sm">

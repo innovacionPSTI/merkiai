@@ -1,7 +1,7 @@
 'use client'
 /** E25 · HU-511 · Trazabilidad: buscar un serial o lote (garantías) y lotes por vencer. */
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 
 interface Hit { kind: 'serial' | 'lot'; code: string; variantId: number; productName: string | null; orderNumber: string | null; orderDate: string | null; customerName: string | null; expiresOn: string | null; qty: number; status?: string | null; location?: string | null }
 interface Lot { lotCode: string; variantId: number; productName: string | null; expiresOn: string; location: string | null; receivedQty: number }
@@ -35,7 +35,7 @@ export default function PosTrace() {
           <button type="button" className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white" onClick={() => void search()}><T>Buscar</T></button>
         </div>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {hits && !hits.length && <p className="text-sm text-gray-500"><T>No hay registros con ese código.</T></p>}
+        {hits && !hits.length && <EmptyList title={<T>No hay registros con ese código.</T>} />}
         {hits && hits.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -62,7 +62,7 @@ export default function PosTrace() {
             <select className={`${input} ml-2`} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 15, 30, 60, 90].map((n) => <option key={n} value={n}>{n}</option>)}</select>
           </label>
         </div>
-        {lots && !lots.length && <p className="text-sm text-gray-500"><T>No hay lotes por vencer.</T></p>}
+        {lots && !lots.length && <EmptyList title={<T>No hay lotes por vencer.</T>} />}
         {lots && lots.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

@@ -5,7 +5,7 @@
  * proveedor: hoy solo existe el «simulado» para pruebas.
  */
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatDate } from '@merkiai/i18n'
 
 type DocType = 'invoice' | 'pos_ticket' | 'credit_note'
@@ -161,7 +161,7 @@ export default function FacturacionClient() {
 
       <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
         <h2 className="font-semibold text-gray-800"><T>Documentos</T></h2>
-        {!docs.length ? <p className="text-sm text-gray-500"><T>Aún no hay documentos. Se crean solos cuando un pedido queda pagado y la facturación está activa.</T></p> : (
+        {!docs.length ? <EmptyList title={<T>Aún no hay documentos. Se crean solos cuando un pedido queda pagado y la facturación está activa.</T>} /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
             <thead><tr className="text-left text-gray-500"><th className="py-1"><T>Pedido</T></th><th><T>Documento</T></th><th><T>Estado</T></th><th><T>Detalle</T></th><th><T>Fecha</T></th><th /></tr></thead>

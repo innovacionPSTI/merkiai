@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatNumber } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Row {
@@ -132,7 +132,7 @@ export default function InventoryManager({ initial, uoms }: { initial: Row[]; uo
           </thead>
           <tbody>
             {initial.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-brand-primary/40"><T>Aún no hay ítems de inventario. Crea el primero arriba.</T></td></tr>
+              <tr><td colSpan={6}><EmptyList title={<T>Aún no hay ítems de inventario. Crea el primero arriba.</T>} /></td></tr>
             )}
             {initial.map((r) => (
               <tr key={r.id} className="border-t border-gray-100">

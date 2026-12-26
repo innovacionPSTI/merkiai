@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { PageHeader, Icon } from '@merkiai/ui'
+import { PageHeader, Icon, EmptyList } from '@merkiai/ui'
 import type { VariantType } from '@merkiai/database'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -149,9 +149,7 @@ export default function VariantTypesClient({ variantTypes: initial }: Props) {
       {/* Lista */}
       {items.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 text-center shadow-sm">
-          <p className="font-brand text-brand-primary/40 text-sm">
-            <T>No hay tipos de variante. Crea uno para empezar.</T>
-          </p>
+          <EmptyList title={<T>No hay tipos de variante. Crea uno para empezar.</T>} />
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden overflow-x-auto">

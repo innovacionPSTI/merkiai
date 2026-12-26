@@ -8,7 +8,7 @@
  */
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 
 interface Sp { key: string; label: string; slug: string; publish_mode: 'direct' | 'approval'; style: { accent?: string; logo_url?: string }; enabled: boolean; editors: string[] }
@@ -80,7 +80,7 @@ export default function SubportalsAdmin({ isAdmin, siteUrl }: { isAdmin: boolean
               <button type="submit" disabled={busy || form.label.trim().length < 2} className={primary}><T>Crear</T></button>
             </form>
           )}
-          {!list.length && <p className="text-sm text-gray-500"><T>Aún no hay sub-portales.</T></p>}
+          {!list.length && <EmptyList title={<T>Aún no hay sub-portales.</T>} />}
           <ul className="divide-y divide-gray-100 text-sm">
             {list.map((s) => (
               <li key={s.key} className="flex flex-wrap items-center gap-2 py-3">
@@ -103,7 +103,7 @@ export default function SubportalsAdmin({ isAdmin, siteUrl }: { isAdmin: boolean
       {tab === 'aprobar' && (
         <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
           <p className="text-sm text-gray-600"><T>Páginas que los editores enviaron a aprobación. Al aprobar, la página se publica; al rechazar, queda en borrador.</T></p>
-          {!reviews.length && <p className="text-sm text-gray-500"><T>No hay páginas por aprobar.</T></p>}
+          {!reviews.length && <EmptyList title={<T>No hay páginas por aprobar.</T>} />}
           <ul className="divide-y divide-gray-100 text-sm">
             {reviews.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-2 py-2">
@@ -125,7 +125,7 @@ export default function SubportalsAdmin({ isAdmin, siteUrl }: { isAdmin: boolean
             {[7, 30, 90].map((d) => <button key={d} type="button" className={`${btn} ${days === d ? 'border-brand-primary text-brand-primary' : ''}`} onClick={() => setDays(d)}>{tx('{n} días', { n: d })}</button>)}
             <p className="text-xs text-gray-500"><T>Visitas a páginas, contadas sin datos personales ni cookies.</T></p>
           </div>
-          {!traffic.length && <p className="text-sm text-gray-500"><T>Aún no hay visitas registradas.</T></p>}
+          {!traffic.length && <EmptyList title={<T>Aún no hay visitas registradas.</T>} />}
           <div className="grid gap-4 md:grid-cols-2">
             {traffic.map((r) => (
               <div key={r.key || 'root'} className="rounded-xl border border-gray-100 p-4">

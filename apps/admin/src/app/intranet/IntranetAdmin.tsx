@@ -5,7 +5,7 @@
  * enlazan como `/archivos/<id>` y se sirven solo a quien tiene acceso.
  */
 import { useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatDate } from '@merkiai/i18n'
 
 interface Group { id: number; name: string; members: number }
@@ -69,7 +69,7 @@ export default function IntranetAdmin({ canEdit }: { canEdit: boolean }) {
               <button type="submit" disabled={busy || newGroup.trim().length < 2} className={primary}><T>Crear</T></button>
             </form>
           )}
-          {!groups.length && <p className="text-sm text-gray-500"><T>Aún no hay grupos.</T></p>}
+          {!groups.length && <EmptyList title={<T>Aún no hay grupos.</T>} />}
           <ul className="divide-y divide-gray-100 text-sm">
             {groups.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center gap-2 py-2">
@@ -103,7 +103,7 @@ export default function IntranetAdmin({ canEdit }: { canEdit: boolean }) {
               {upAccess === 'groups' && <GroupChecks groups={groups} value={upGroups} onChange={setUpGroups} />}
             </form>
           )}
-          {!files.length && <p className="text-sm text-gray-500"><T>Aún no hay archivos privados.</T></p>}
+          {!files.length && <EmptyList title={<T>Aún no hay archivos privados.</T>} />}
           <ul className="divide-y divide-gray-100 text-sm">
             {files.map((f) => <FileRow key={f.id} f={f} groups={groups} canEdit={canEdit} busy={busy} label={accessLabel(f)} size={kb(f.size_bytes)}
               onCopy={() => { void navigator.clipboard?.writeText(`/archivos/${f.id}`); setMsg({ ok: true, text: tx('Enlace copiado: /archivos/{id}', { id: f.id }) }) }}
