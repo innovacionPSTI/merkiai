@@ -55,7 +55,7 @@ jobs:
         run: python scripts/ai-redteam/run.py ${{ github.event.inputs.case }}
       - name: Guardar reportes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-redteam-${{ github.run_number }}
           path: ${{ runner.temp }}/ai-redteam
@@ -87,7 +87,7 @@ jobs:
         run: python scripts/ai-redteam/assistant_eval.py
       - name: Guardar reportes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-assistant-${{ github.run_number }}
           path: ${{ runner.temp }}/ai-assistant
