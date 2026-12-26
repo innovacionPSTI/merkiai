@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatMoney, formatDate } from '@merkiai/i18n'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface QuoteRow { id: number; quote_number: string; customer_name: string; status: string; total: number; valid_until: string | null; created_at: string | null }
@@ -142,7 +142,7 @@ export default function QuotesManager({ quotes: initial, products }: { quotes: Q
               <input type="number" min={0} value={discount} onChange={(e) => setDiscount(Number(e.target.value))} className="w-28 border border-gray-200 rounded-xl px-3 py-2 font-brand text-sm" />
             </label>
             <div className="font-brand text-sm text-brand-primary/70"><T>Subtotal</T> {money(subtotal)} · <strong className="text-brand-primary"><T>Total</T> {money(total)}</strong></div>
-            <button onClick={create} disabled={busy} className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50">{busy ? tx("Creando…") : tx("Crear cotización")}</button>
+            <button onClick={create} disabled={busy} className={buttonClass('primary', 'sm')}>{busy ? tx("Creando…") : tx("Crear cotización")}</button>
           </div>
           {error && <p className="font-brand text-sm text-red-600">{error}</p>}
         </div>

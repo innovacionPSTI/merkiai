@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { PageHeader, EmptyList } from '@merkiai/ui'
+import { PageHeader, EmptyList, buttonClass } from '@merkiai/ui'
 import { getAgingReport, getCollectionsReport, listReceivableDocuments, MODALITY_LABEL, AGING_BUCKETS, AGING_LABEL, isModality, type Modality } from '@merkiai/database'
 import { requireCartera, money, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_STYLE, DELIVERY_STATUS_LABEL } from '@/lib/cartera'
 import { T } from '@merkiai/ui'
@@ -45,7 +45,7 @@ export default async function CarteraPage({ searchParams }: { searchParams: Prom
           <Link href="/cartera/contrapartes" className="rounded-full border border-gray-200 px-4 py-2 hover:border-brand-primary"><T>Clientes y aliados</T></Link>
           <Link href="/cartera/ajustes" className="rounded-full border border-gray-200 px-4 py-2 hover:border-brand-primary"><T>Ajustes</T></Link>
           <a href="/api/admin/receivables/export" className="rounded-full border border-gray-200 px-4 py-2 hover:border-brand-primary">Exportar (CSV)</a>
-          <Link href="/cartera/nuevo" className="rounded-full bg-brand-primary px-4 py-2 text-white hover:bg-brand-dark"><T>Nuevo documento</T></Link>
+          <Link href="/cartera/nuevo" className={buttonClass('primary', 'sm')}><T>Nuevo documento</T></Link>
         </div>
       </div>
 

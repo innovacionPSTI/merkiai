@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import type { NavItem } from '@merkiai/database'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -377,7 +377,7 @@ export default function NavClient({ initialItems, subportalKey = null }: Props) 
               type="button"
               onClick={addItem}
               disabled={adding || !newLabel.trim()}
-              className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-40"
+              className={buttonClass('primary', 'sm')}
             >
               {adding ? tx("Agregando…") : tx("Agregar")}
             </button>

@@ -6,7 +6,7 @@
  * con { toCreate, toUpdate, skipped[], parseErrors[], created, updated, errors[] }.
  */
 import { useRef, useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -154,7 +154,7 @@ export default function CsvImportModal({ endpoint, entityLabel, idLabel = 'slug'
               <button onClick={close} className="flex-1 font-brand text-sm border border-gray-200 text-brand-primary px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors">{result ? tx("Cerrar") : tx("Cancelar")}</button>
               {!result && (
                 <button onClick={confirm} disabled={busy || !preview || total === 0}
-                  className="flex-1 font-brand text-sm bg-brand-primary text-brand-cream px-4 py-2.5 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-50">
+                  className={buttonClass('primary', 'sm', 'flex-1')}>
                   {busy ? tx("Importando…") : preview ? `Importar ${total}` : tx("Importar")}
                 </button>
               )}

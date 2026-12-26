@@ -1,173 +1,45 @@
 {
-  "apps/admin/src/app/blog/BlogPostForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/app/blog/page.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/bundles/BundlesManager.tsx": {
     "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/cartera/contrapartes/PartiesManager.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/cartera/nuevo/NewDocumentForm.tsx": {
-    "loose-primary-button": 2,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/cartera/page.tsx": {
-    "loose-primary-button": 2,
+    "loose-primary-button": 1,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/clientes/[email]/page.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/compras/PurchasesManager.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/DataTransferWidget.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/LegalConfigForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/ShippingConfigForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/ShippingMethodsForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/StoreConfigForm.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/idiomas/MarketsManager.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/marketing/TrackingForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/configuracion/temas/TemasClient.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/constructor/PreviewButton.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/app/contenido/ContenidoClient.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/cotizaciones/QuotesManager.tsx": {
     "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/cupones/CuponesClient.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/formularios/SubmissionsInbox.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/gift-cards/GiftCardsManager.tsx": {
-    "loose-primary-button": 2,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/inicio/[grupo]/page.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/inventario/InventoryManager.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/inventario/[key]/AdjustForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/inventario/[key]/EditItemForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/inventario/[key]/TransferForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/listas-precio/PriceListsManager.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/app/marketing/page.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/membresias/MembershipsHub.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/modificadores/ModifiersManager.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/app/nav/NavClient.tsx": {
-    "loose-primary-button": 2,
+    "loose-primary-button": 1,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/nav/page.tsx": {
     "loose-primary-button": 2,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/newsletter/NewsletterClient.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/app/no-autorizado/page.tsx": {
-    "loose-primary-button": 2,
+    "loose-primary-button": 1,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/onboarding/OnboardingWizard.tsx": {
-    "loose-primary-button": 2,
+    "loose-primary-button": 0,
     "loose-empty-state": 1
   },
-  "apps/admin/src/app/operaciones/sedes/page.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/pedidos/[id]/OrderNotes.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/pedidos/[id]/OrderStatusUpdater.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/app/pedidos/[id]/ReconcileBoldButton.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/pedidos/[id]/RefundsPanel.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/pedidos/[id]/ReturnsManager.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/pedidos/[id]/page.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
@@ -176,20 +48,8 @@
     "loose-empty-state": 0
   },
   "apps/admin/src/app/plantillas/PlantillasGallery.tsx": {
-    "loose-primary-button": 1,
+    "loose-primary-button": 0,
     "loose-empty-state": 1
-  },
-  "apps/admin/src/app/pos/PosLabels.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/produccion/ProductionManager.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/productos/ImportProductsModal.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
   },
   "apps/admin/src/app/productos/ProductForm.tsx": {
     "loose-primary-button": 1,
@@ -200,66 +60,22 @@
     "loose-empty-state": 0
   },
   "apps/admin/src/app/productos/page.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/promociones/PromotionsManager.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/redirects/RedirectsManager.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/reportes/ReportesClient.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/seguridad-2fa/page.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/sistema/apariencia/AdminConfigForm.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/traducciones/TranslationsWorkspace.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/tramites/[id]/RequestDetail.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/tramites/tipos/[id]/TypeEditor.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/app/ubicaciones/LocationsManager.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
   "apps/admin/src/app/usuarios/UsuariosClient.tsx": {
-    "loose-primary-button": 1,
+    "loose-primary-button": 0,
     "loose-empty-state": 1
-  },
-  "apps/admin/src/app/variantes/VariantTypesClient.tsx": {
-    "loose-primary-button": 2,
-    "loose-empty-state": 0
   },
   "apps/admin/src/app/ventas-vip/SegmentSuggester.tsx": {
     "loose-primary-button": 0,
     "loose-empty-state": 1
   },
   "apps/admin/src/app/ventas-vip/VipManager.tsx": {
-    "loose-primary-button": 6,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/components/CsvImportModal.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
-  "apps/admin/src/components/FeatureLocked.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
@@ -267,12 +83,8 @@
     "loose-primary-button": 0,
     "loose-empty-state": 1
   },
-  "apps/admin/src/components/TenantSuspended.tsx": {
-    "loose-primary-button": 1,
-    "loose-empty-state": 0
-  },
   "apps/admin/src/components/pedidos/PickupModal.tsx": {
-    "loose-primary-button": 2,
+    "loose-primary-button": 0,
     "loose-empty-state": 1
   },
   "apps/console/src/app/(dash)/merkiai-pagos/page.tsx": {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { NewsletterSubscriber } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
@@ -260,7 +260,7 @@ export default function NewsletterClient({ initialSubscribers, segments = [], ex
               <button
                 type="submit"
                 disabled={sending || activeCount === 0}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-brand text-sm font-semibold bg-brand-primary text-brand-cream hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className={buttonClass('primary', 'sm', 'flex items-center gap-2')}
               >
                 {sending ? (
                   <>

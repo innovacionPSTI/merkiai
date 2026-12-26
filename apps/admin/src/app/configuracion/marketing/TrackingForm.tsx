@@ -2,7 +2,7 @@
 
 /** E22 · HU-330 · IDs de píxeles (se validan por formato en el servidor). */
 import { useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 
 interface Tracking { ga4_id?: string; meta_pixel_id?: string; clarity_id?: string; linkedin_partner_id?: string }
 
@@ -53,7 +53,7 @@ export default function TrackingForm({ initial }: { initial: Tracking }) {
       </div>
       {error && <p role="alert" className="font-brand text-sm text-red-600">{error}</p>}
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={state === 'saving'} className="rounded-full bg-brand-primary px-5 py-2 font-brand text-sm text-white disabled:opacity-50">
+        <button type="submit" disabled={state === 'saving'} className={buttonClass('primary', 'sm')}>
           {state === 'saving' ? tx('Guardando…') : tx('Guardar píxeles')}
         </button>
         {state === 'saved' && <span role="status" className="font-brand text-sm text-green-700"><T>Guardado</T></span>}

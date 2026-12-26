@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ImageUpload from '@/components/ImageUpload'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 const CATEGORIES = [
@@ -296,7 +296,7 @@ export default function BlogPostForm({ post }: Props) {
         <button
           type="submit"
           disabled={saving || !form.title || !form.slug}
-          className="font-brand text-sm bg-brand-primary text-brand-cream px-6 py-2.5 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {saving ? 'Guardando...' : isEdit ? tx("Guardar cambios") : tx("Crear artículo")}
         </button>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { getPreviewUrlAction } from './preview-action'
 import { useTx } from '@merkiai/ui'
 
@@ -25,7 +25,7 @@ export default function PreviewButton({ path = '/' }: { path?: string }) {
       <button
         onClick={open}
         disabled={loading}
-        className="font-brand text-sm border border-brand-primary text-brand-primary rounded-xl px-4 py-2 hover:bg-brand-primary hover:text-brand-cream transition-colors inline-flex items-center gap-2 disabled:opacity-50"
+        className={buttonClass('secondary', 'sm', 'inline-flex items-center gap-2')}
       >
         <Icon name="external" size={16} /> {loading ? tx("Generando…") : tx("Vista previa")}
       </button>

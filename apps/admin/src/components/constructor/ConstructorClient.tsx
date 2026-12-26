@@ -12,7 +12,7 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getBlockSchema, listTemplates, getTemplateHomeLayout } from '@merkiai/database/blocks'
 import ImageUpload from '@/components/ImageUpload'
-import { Icon, ConfirmDialog, PromptModal, WizardModal } from '@merkiai/ui'
+import { Icon, ConfirmDialog, PromptModal, WizardModal, buttonClass } from '@merkiai/ui'
 import SectionEditor from './SectionEditor'
 import AddBlockCatalog from './AddBlockCatalog'
 import NavEditor from './NavEditor'
@@ -742,7 +742,7 @@ export default function ConstructorClient({
                   </span>
                   {published
                     ? <button onClick={unpublishPage} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><T>Pasar a borrador</T></button>
-                    : <button onClick={publishPage} className="rounded-lg bg-brand-primary text-brand-cream px-3 py-2 text-sm hover:bg-brand-dark"><T>Publicar</T></button>}
+                    : <button onClick={publishPage} className={buttonClass('primary', 'sm')}><T>Publicar</T></button>}
                 </span>
               )
             })()}

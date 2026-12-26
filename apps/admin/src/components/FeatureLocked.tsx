@@ -3,7 +3,7 @@
  * en qué plan está disponible y cómo obtenerla (en lugar de un 404).
  */
 import Link from 'next/link'
-import { PageHeader, T } from '@merkiai/ui'
+import { PageHeader, T, buttonClass } from '@merkiai/ui'
 import { entitlementDef, cheapestPlanWith } from '@merkiai/tenancy'
 import { formatMoney } from '@merkiai/i18n'
 import { getAdminUser } from '@/lib/auth'
@@ -32,7 +32,7 @@ export default async function FeatureLocked({ feature }: { feature: string }) {
         </p>
         <div className="mt-5">
           {canUpgrade
-            ? <Link href="/facturacion" className="inline-flex rounded-full bg-brand-primary px-4 py-2 font-brand text-sm text-brand-cream hover:opacity-90"><T>Ver Mi plan Merkiai</T></Link>
+            ? <Link href="/facturacion" className={buttonClass('primary', 'sm', 'inline-flex')}><T>Ver Mi plan Merkiai</T></Link>
             : <p className="font-brand text-xs text-brand-primary/60"><T>Pídele al administrador de la tienda que mejore el plan.</T></p>}
         </div>
       </section>

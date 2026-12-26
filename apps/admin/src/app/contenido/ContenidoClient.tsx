@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -794,7 +794,7 @@ export default function ContenidoClient({
                 <button
                   onClick={createNavItem}
                   disabled={creatingNav || !newNavItem.label}
-                  className="flex-1 bg-brand-primary text-brand-cream rounded-lg py-1.5 font-brand text-xs hover:bg-brand-dark transition-colors disabled:opacity-40"
+                  className={buttonClass('primary', 'sm', 'flex-1')}
                 >
                   {creatingNav ? tx("Creando…") : tx("Crear")}
                 </button>
@@ -874,7 +874,7 @@ export default function ContenidoClient({
                 <button
                   onClick={createPage}
                   disabled={creatingPage || !newPage.key || !newPage.label || !newPage.slug}
-                  className="flex-1 bg-brand-primary text-brand-cream rounded-lg py-1.5 font-brand text-xs hover:bg-brand-dark transition-colors disabled:opacity-40"
+                  className={buttonClass('primary', 'sm', 'flex-1')}
                 >
                   {creatingPage ? tx("Creando…") : tx("Crear")}
                 </button>
@@ -1047,7 +1047,7 @@ export default function ContenidoClient({
                     <button
                       onClick={createSection}
                       disabled={addingSection}
-                      className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-40"
+                      className={buttonClass('primary', 'sm')}
                     >
                       {addingSection ? tx("Creando…") : tx("Crear sección")}
                     </button>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -111,7 +111,7 @@ export default function PromotionsManager({ initial, categories }: { initial: Pr
           <span className="font-brand text-sm text-brand-primary"><T>Combinable con otras promociones (si no, es exclusiva: gana la de mayor descuento)</T></span>
         </label>
         <button type="submit" disabled={busy}
-          className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50 inline-flex items-center gap-2">
+          className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}>
           <Icon name="plus" size={16} /> <T>Crear promoción</T>
         </button>
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}

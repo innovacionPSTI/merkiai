@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useActionState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { applyPresetAction, type OnboardingActionState } from '../onboarding/actions'
 import type { OnboardingOptions, OnboardingPreset } from '@/lib/onboarding'
 import { T } from '@merkiai/ui'
@@ -110,7 +110,7 @@ export default function PlantillasGallery({ options }: { options: OnboardingOpti
                 <button
                   type="submit"
                   disabled={pending}
-                  className="w-full rounded-xl bg-brand-primary text-white px-4 py-2 font-brand text-sm disabled:opacity-50"
+                  className={buttonClass('primary', 'sm', 'w-full')}
                   onClick={(e) => { if (!confirm(tx("¿Aplicar la plantilla «{pName}» a tu tienda? No se duplica lo que ya tengas.", { pName: p.name }))) e.preventDefault() }}
                 >
                   {pending ? tx("Aplicando…") : tx("Aplicar a mi tienda")}

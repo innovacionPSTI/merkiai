@@ -5,7 +5,7 @@
  * formulario cuando el comerciante pulsa «Usar», y se guarda con el producto.
  */
 import { useState } from 'react'
-import { Icon, T, useTx } from '@merkiai/ui'
+import { Icon, T, useTx, buttonClass } from '@merkiai/ui'
 
 export interface ProductCopySuggestion { description: string; seo_title: string; meta_description: string }
 
@@ -59,7 +59,7 @@ export default function AIProductCopyPanel({ getFacts, onApply }: Props) {
         <select id="ai-tone" value={tone} onChange={(e) => setTone(e.target.value)} className="ml-auto font-brand text-xs border border-gray-200 rounded-lg px-2 py-1.5">
           {TONES.map((t) => <option key={t.value} value={t.value}>{tx(t.label)}</option>)}
         </select>
-        <button type="button" onClick={generate} disabled={loading} className="font-brand text-xs bg-brand-primary text-brand-cream rounded-lg px-3 py-1.5 disabled:opacity-50">
+        <button type="button" onClick={generate} disabled={loading} className={buttonClass('primary', 'sm')}>
           {loading ? tx('Generando...') : suggestion ? tx('Generar otra') : tx('Generar')}
         </button>
       </div>

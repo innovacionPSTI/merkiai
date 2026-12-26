@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -77,7 +77,7 @@ export default function GiftCardsManager({ initial }: { initial: GiftCard[] }) {
           <input value={note} onChange={(e) => setNote(e.target.value)}
             className="mt-1 w-full rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm" /></label>
         <button type="submit" disabled={busy}
-          className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50 inline-flex items-center gap-2">
+          className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}>
           <Icon name="plus" size={16} /> <T>Emitir</T>
         </button>
         {error && <p className="font-brand text-sm text-red-600 w-full">{error}</p>}
@@ -129,7 +129,7 @@ export default function GiftCardsManager({ initial }: { initial: GiftCard[] }) {
           <label className="block flex-1 min-w-[180px]"><span className="font-brand text-xs text-brand-primary/50"><T>Motivo</T></span>
             <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tx("ajuste manual")}
               className="mt-1 w-full rounded-lg border border-brand-primary/15 px-3 py-2 font-brand text-sm" /></label>
-          <button type="submit" className="font-brand text-sm bg-brand-primary text-brand-cream rounded-full px-4 py-2 hover:bg-brand-dark"><T>Aplicar</T></button>
+          <button type="submit" className={buttonClass('primary', 'sm')}><T>Aplicar</T></button>
         </form>
         {creditMsg && <p className="font-brand text-xs text-brand-primary/60">{creditMsg}</p>}
       </div>

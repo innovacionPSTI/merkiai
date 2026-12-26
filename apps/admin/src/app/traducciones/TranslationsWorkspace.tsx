@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveTranslationAction, importTranslationsAction } from './actions'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Item {
@@ -204,7 +204,7 @@ export default function TranslationsWorkspace({ locale, locales, tab, coverage, 
               ))}
               <p className="font-brand text-xs text-brand-primary/50"><T>Deja un campo vacío para mostrar el texto original en ese idioma.</T></p>
               <div className="flex gap-3">
-                <button type="button" disabled={pending} onClick={save} className="rounded-full bg-brand-primary px-6 py-2.5 font-brand text-sm text-white disabled:opacity-60">{pending ? tx("Guardando…") : tx("Guardar traducción")}</button>
+                <button type="button" disabled={pending} onClick={save} className={buttonClass('primary', 'sm')}>{pending ? tx("Guardando…") : tx("Guardar traducción")}</button>
                 <button type="button" disabled={pending} onClick={() => setEditing(null)} className="rounded-full border border-brand-primary/30 px-6 py-2.5 font-brand text-sm text-brand-primary"><T>Cancelar</T></button>
               </div>
             </div>

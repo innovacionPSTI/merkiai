@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 
 type Method = 'gateway' | 'store_credit' | 'manual'
@@ -101,7 +101,7 @@ export default function RefundsPanel({ orderId, returns }: { orderId: number; re
           {form.method === 'manual' && <p className="font-brand text-[11px] text-brand-primary/50"><T>Queda pendiente hasta que confirmes que devolviste el dinero por fuera de la plataforma.</T></p>}
           {form.method === 'store_credit' && <p className="font-brand text-[11px] text-brand-primary/50"><T>El cliente podrá usar el saldo en su próxima compra.</T></p>}
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="rounded-full bg-brand-primary px-4 py-1.5 font-brand text-sm text-white disabled:opacity-60">{busy ? tx('Procesando…') : tx('Confirmar reembolso')}</button>
+            <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}>{busy ? tx('Procesando…') : tx('Confirmar reembolso')}</button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-full border border-brand-primary/30 px-4 py-1.5 font-brand text-sm text-brand-primary"><T>Cancelar</T></button>
           </div>
         </form>

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { PageHeader, Icon } from '@merkiai/ui'
+import { PageHeader, Icon, buttonClass } from '@merkiai/ui'
 import ProductosSearch from './ProductosSearch'
 import ImportProductsModal from './ImportProductsModal'
 import ProductsTable from './ProductsTable'
@@ -66,7 +66,7 @@ export default async function ProductosPage({
               )}
               <Link
                 href="/productos/nuevo"
-                className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors inline-flex items-center gap-2"
+                className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}
               >
                 <Icon name="plus" size={16} /> <T>Nuevo producto</T>
               </Link>

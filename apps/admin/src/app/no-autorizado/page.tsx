@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Sin acceso' }
 
@@ -20,7 +20,7 @@ export default function NoAutorizadoPage() {
         <div className="flex flex-col gap-2">
           <Link
             href="/handler/sign-out"
-            className="w-full bg-brand-primary text-brand-cream rounded-full py-2.5 font-brand text-sm font-medium hover:bg-brand-dark transition-colors"
+            className={buttonClass('primary', 'sm', 'w-full')}
           >
             <T>Cerrar sesión</T>
           </Link>

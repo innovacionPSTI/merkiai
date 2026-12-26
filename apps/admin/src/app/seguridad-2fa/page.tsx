@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Activa la verificación en dos pasos' }
 export const dynamic = 'force-dynamic'
@@ -24,7 +24,7 @@ export default function Seguridad2faPage() {
           <li><T>Ingresa el código de 6 dígitos y vuelve al panel.</T></li>
         </ol>
         <div className="flex flex-col gap-2">
-          <Link href="/handler/account-settings" className="w-full text-center bg-brand-primary text-brand-cream rounded-full py-2.5 font-brand text-sm font-medium hover:bg-brand-dark transition-colors">
+          <Link href="/handler/account-settings" className={buttonClass('primary', 'sm', 'w-full')}>
             <T>Configurar mi cuenta</T>
           </Link>
           <Link href="/dashboard" className="w-full text-center border border-brand-primary/20 text-brand-primary rounded-full py-2.5 font-brand text-sm hover:bg-brand-primary/5 transition-colors">

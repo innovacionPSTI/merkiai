@@ -1,7 +1,7 @@
 'use client'
 /** E25 · HU-524 · Supervisores de sede: usuarios del panel que fijan metas y corrigen asesores solo en sus sedes. */
 import { useCallback, useEffect, useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, buttonClass } from '@merkiai/ui'
 
 interface Row { id: number; email: string; locationIds: number[] }
 
@@ -60,7 +60,7 @@ export default function PanelSupervisors({ locations }: { locations: Array<{ id:
             <label key={l.id} className="flex items-center gap-1"><input type="checkbox" checked={form.locationIds.includes(l.id)} onChange={() => toggle(l.id)} />{l.name}</label>
           ))}
         </fieldset>
-        <button type="submit" disabled={busy || !form.locationIds.length} className="rounded-lg bg-brand-primary px-3 py-2 text-sm text-white disabled:opacity-50"><T>Guardar supervisor</T></button>
+        <button type="submit" disabled={busy || !form.locationIds.length} className={buttonClass('primary', 'sm')}><T>Guardar supervisor</T></button>
       </form>
     </section>
   )

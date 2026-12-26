@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation'
 import IntegrationInstancesForm from './IntegrationInstancesForm'
 import type { MaskedInstance, PublicProviderDef } from '@/lib/mask-instance'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
@@ -93,7 +93,7 @@ export default function ShippingMethodsForm({ provider, fixedRate, instances, pr
             <input type="number" min={0} step={500} value={rate} onChange={(e) => setRate(e.target.value)}
               className="w-48 border border-brand-primary/20 rounded-xl px-4 py-2.5 font-brand text-sm focus:outline-none focus:border-brand-primary" />
             <button type="button" onClick={saveRate} disabled={busy}
-              className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-50">
+              className={buttonClass('primary', 'sm')}>
               {busy ? tx("Guardando…") : tx("Guardar monto")}
             </button>
             <button type="button" onClick={() => { setRate(String(fixedRate)); setEditing(false) }} className="font-brand text-sm text-brand-primary/60 hover:text-brand-primary"><T>Cancelar</T></button>

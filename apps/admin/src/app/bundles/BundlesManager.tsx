@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, buttonClass } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
@@ -80,7 +80,7 @@ export default function BundlesManager({ initial, variants }: { initial: Bundle[
             className="font-brand text-xs text-brand-primary hover:underline"><T>+ Agregar componente</T></button>
         </div>
         <button type="submit" disabled={busy}
-          className="bg-brand-primary text-brand-cream rounded-full px-5 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50 inline-flex items-center gap-2">
+          className={buttonClass('primary', 'sm', 'inline-flex items-center gap-2')}>
           <Icon name="plus" size={16} /> <T>Crear bundle</T>
         </button>
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}

@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatNumber } from '@merkiai/i18n'
-import { T, EmptyList } from '@merkiai/ui'
+import { T, EmptyList, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Row {
@@ -76,7 +76,7 @@ export default function InventoryManager({ initial, uoms }: { initial: Row[]; uo
         {backfillConfirm ? (
           <div className="flex items-center gap-2">
             <span className="font-brand text-xs text-brand-primary/60"><T>Inicializa saldos de apertura desde el stock actual de las variantes enlazadas (idempotente). ¿Confirmar?</T></span>
-            <button onClick={backfill} disabled={backfillBusy} className="rounded-full bg-brand-primary text-brand-cream px-4 py-2 font-brand text-sm hover:bg-brand-dark disabled:opacity-50">{backfillBusy ? tx("Inicializando…") : tx("Confirmar")}</button>
+            <button onClick={backfill} disabled={backfillBusy} className={buttonClass('primary', 'sm')}>{backfillBusy ? tx("Inicializando…") : tx("Confirmar")}</button>
             <button onClick={() => setBackfillConfirm(false)} className="rounded-full border border-gray-200 text-brand-primary/60 px-4 py-2 font-brand text-sm"><T>Cancelar</T></button>
           </div>
         ) : (
@@ -109,7 +109,7 @@ export default function InventoryManager({ initial, uoms }: { initial: Row[]; uo
             </select>
           </label>
           <button onClick={create} disabled={saving}
-            className="rounded-full bg-brand-primary text-brand-cream px-5 py-2 font-brand text-sm font-medium hover:bg-brand-dark disabled:opacity-50">
+            className={buttonClass('primary', 'sm')}>
             {saving ? tx("Creando…") : tx("Agregar")}
           </button>
         </div>

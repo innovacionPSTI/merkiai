@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Props {
@@ -62,7 +62,7 @@ export default function OrderNotes({ orderId, initialNotes }: Props) {
         <button
           onClick={save}
           disabled={saving}
-          className="font-brand text-sm bg-brand-primary text-brand-cream rounded-full px-4 py-1.5 hover:bg-brand-dark transition-colors disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {saving ? tx("Guardando…") : tx("Guardar nota")}
         </button>

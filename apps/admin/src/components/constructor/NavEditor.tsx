@@ -7,7 +7,7 @@
  * Sin diálogos nativos (ConfirmDialog de marca).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Icon, ConfirmDialog } from '@merkiai/ui'
+import { Icon, ConfirmDialog, buttonClass } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -99,7 +99,7 @@ export default function NavEditor({ pages, maxDepth = null }: { pages: PageOpt[]
             {tops.map((t) => <option key={t.id} value={t.id}>↳ {t.label}</option>)}
           </select>
         )}
-        <button onClick={create} disabled={!newLabel.trim()} className="rounded-lg bg-brand-primary text-brand-cream px-3 py-1.5 text-sm hover:bg-brand-dark disabled:opacity-40">
+        <button onClick={create} disabled={!newLabel.trim()} className={buttonClass('primary', 'sm')}>
           <Icon name="plus" size={14} />
         </button>
       </div>

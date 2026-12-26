@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 const STATUSES = [
@@ -71,7 +71,7 @@ export default function OrderStatusUpdater({ orderId, currentStatus, pickup = fa
       <button
         onClick={updateStatus}
         disabled={loading || status === currentStatus}
-        className="bg-brand-primary text-brand-cream rounded-full px-4 py-2 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-40"
+        className={buttonClass('primary', 'sm')}
       >
         {loading ? tx("Guardando…") : tx("Actualizar estado")}
       </button>

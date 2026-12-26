@@ -13,7 +13,7 @@ import RefundsPanel from './RefundsPanel'
 import FulfillmentLocation from './FulfillmentLocation'
 import OrderRiskPanel from './OrderRiskPanel'
 import { formatMoney, formatAddress, formatPhone } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, buttonClass } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Detalle de pedido' }
 
@@ -154,7 +154,7 @@ export default async function PedidoDetailPage({ params }: { params: Promise<{ i
                   href={order.label_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block mt-4 border border-brand-primary text-brand-primary rounded-full px-4 py-2 font-brand text-sm hover:bg-brand-primary hover:text-brand-cream transition-colors"
+                  className={buttonClass('secondary', 'sm', 'inline-block mt-4')}
                 >
                   <T>🖨 Descargar guía PDF</T>
                 </a>

@@ -4,7 +4,7 @@
  * clientes con más puntos y consulta/ajuste por cliente.
  */
 import { useState } from 'react'
-import { T, useTx, EmptyList } from '@merkiai/ui'
+import { T, useTx, EmptyList, buttonClass } from '@merkiai/ui'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 
 interface Program { enabled: boolean; spendPerPoint: number; pointValue: number; minRedeemPoints: number }
@@ -94,7 +94,7 @@ export default function LoyaltyClient({ initialProgram, initialSummary, canEdit 
           {tx('Por cada {a} pagados (sin envío) el cliente gana 1 punto; cada punto vale {b} en saldo a favor. Retorno: {r} %.', { a: formatMoney(p.spendPerPoint), b: formatMoney(p.pointValue), r: rate.toFixed(2) })}
           {' '}<T>Los puntos se suman al aprobarse el pago y se descuentan si el pedido se cancela o reembolsa. El cliente los canjea en Mi cuenta y el saldo se aplica en el checkout.</T>
         </p>
-        {canEdit && <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-4 py-2 text-sm text-white disabled:opacity-50"><T>Guardar</T></button>}
+        {canEdit && <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Guardar</T></button>}
       </form>
 
       {summary && (
@@ -144,7 +144,7 @@ export default function LoyaltyClient({ initialProgram, initialSummary, canEdit 
                   <input id="loy-delta" type="number" step={1} className={input} placeholder="+50 / -20" value={delta} onChange={(e) => setDelta(e.target.value)} required />
                   <label className="sr-only" htmlFor="loy-note"><T>Motivo del ajuste</T></label>
                   <input id="loy-note" className={input} placeholder={tx('Motivo del ajuste')} value={note} onChange={(e) => setNote(e.target.value)} required minLength={3} />
-                  <button type="submit" disabled={busy} className="rounded-lg bg-brand-primary px-3 py-2 text-sm text-white disabled:opacity-50"><T>Ajustar</T></button>
+                  <button type="submit" disabled={busy} className={buttonClass('primary', 'sm')}><T>Ajustar</T></button>
                 </form>
               )}
               <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto text-xs">

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { PageHeader, Icon } from '@merkiai/ui'
+import { PageHeader, Icon, buttonClass } from '@merkiai/ui'
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from '@/lib/roles'
 import type { AssignableRole } from '@/lib/roles'
 import { formatDate } from '@merkiai/i18n'
@@ -194,7 +194,7 @@ export default function UsuariosClient({ users: initialUsers, currentUserEmail }
                 <button
                   onClick={handleInvite}
                   disabled={inviteLoading || !invite.email}
-                  className="flex-1 bg-brand-primary text-brand-cream rounded-full py-2.5 font-brand text-sm hover:bg-brand-dark transition-colors disabled:opacity-50"
+                  className={buttonClass('primary', 'sm', 'flex-1')}
                 >
                   {inviteLoading ? tx("Enviando invitación...") : tx("Invitar usuario")}
                 </button>
