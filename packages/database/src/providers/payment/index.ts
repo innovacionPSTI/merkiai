@@ -25,6 +25,7 @@ import { MercadoPagoGateway } from './MercadoPagoGateway'
 import { TuCompraGateway } from './TuCompraGateway'
 import { BoldGateway } from './BoldGateway'
 import { PayzenGateway } from './PayzenGateway'
+import { StripeGateway } from './StripeGateway'
 import type { PaymentGateway } from './types'
 
 export type { PaymentGateway, CreatePaymentParams, PaymentStatus, WebhookPaymentData } from './types'
@@ -38,6 +39,8 @@ export { BoldGateway } from './BoldGateway'
 export type { BoldConfig } from './BoldGateway'
 export { PayzenGateway, payzenEnvFromPassword, parsePayzenIpn } from './PayzenGateway'
 export type { PayzenConfig } from './PayzenGateway'
+export { StripeGateway, verifyStripeSignature, stripeMinorUnits, stripeMajorUnits } from './StripeGateway'
+export type { StripeConfig } from './StripeGateway'
 
 /**
  * Returns the PaymentGateway implementation for the given method.
@@ -135,6 +138,9 @@ export function gatewayFromInstance(
     case 'bold':
       if (!creds.api_key) throw new Error('Bold: falta la API key.')
       return new BoldGateway({ apiKey: creds.api_key, secretKey: creds.secret_key ?? '', sandbox: (settings.sandbox as boolean | undefined) ?? true })
+    case 'stripe': // E6 · HU-108 · pasarela internacional
+      if (!creds.secret_key) throw new Error('Stripe: falta la llave secreta.')
+      return new StripeGateway({ secretKey: creds.secret_key, webhookSecret: creds.webhook_secret })
     case 'payzen':
     case 'merkiai_pagos': // HU-441: mismas credenciales PayZen, hidratadas desde la consola
       if (!creds.shop_id || !creds.password) throw new Error('PayZen: faltan credenciales (id de tienda o contraseña).')

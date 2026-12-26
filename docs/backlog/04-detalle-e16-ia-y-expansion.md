@@ -156,14 +156,14 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database/src/providers/payment/StripeGateway.ts` (o PayPal), factory, webhook, config admin
-**Estado:** 🔲 Pendiente (roadmap v17)
+**Estado:** 🟡 **Stripe ✅ (v398)** — `StripeGateway` (Stripe Checkout por `fetch`, sin SDK), proveedor `stripe` en el registry de pasarelas (llave secreta + secreto del webhook, entorno por prefijo), webhook `/api/webhooks/stripe` con verificación `Stripe-Signature` (tolerancia 5 min), reembolsos con idempotencia, verificación de llaves en Configuración → Pagos y monedas USD/EUR/COP/MXN/GBP/CAD/BRL/CLP/PEN/ARS. Migración `e17/138_stripe_payment_method`. **Pendiente: PayPal.**
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Nueva clase que implementa `PaymentGateway` | Se registra en el factory y en `active_provider` sin tocar el checkout |
-| AC-2 | Configuración en `/configuracion/pagos` | Nueva pestaña con credenciales + URL de webhook (patrón existente) |
-| AC-3 | Webhook con verificación de firma | Actualiza la orden y aplica stock igual que las demás pasarelas |
-| AC-4 | Seguridad | La pasarela se deriva del servidor (consistente con HU-092) |
+| AC-1 | Nueva clase que implementa `PaymentGateway` | ✅ (Stripe) Se registra en el factory y en `active_provider` sin tocar el checkout |
+| AC-2 | Configuración en `/configuracion/pagos` | ✅ (Stripe) Nueva pestaña con credenciales + URL de webhook (patrón existente) |
+| AC-3 | Webhook con verificación de firma | ✅ (Stripe) Actualiza la orden y aplica stock igual que las demás pasarelas |
+| AC-4 | Seguridad | ✅ (Stripe) La pasarela se deriva del servidor (consistente con HU-092) |
 
 ---
 

@@ -29,8 +29,16 @@ describe('registry · requeridos', () => {
     expect(missingRequired(w, { public_key: 'x' })).toEqual(['integrity_secret'])
     expect(missingRequired(w, { public_key: 'x', integrity_secret: 'y' })).toEqual([])
   })
-  it('hay 6 pasarelas registradas', () => {
-    expect(PAYMENT_PROVIDERS.map((p) => p.provider).sort()).toEqual(['bold', 'mercadopago', 'merkiai_pagos', 'payzen', 'tucompra', 'wompi'])
+  it('hay 7 pasarelas registradas', () => {
+    expect(PAYMENT_PROVIDERS.map((p) => p.provider).sort()).toEqual(['bold', 'mercadopago', 'merkiai_pagos', 'payzen', 'stripe', 'tucompra', 'wompi'])
+  })
+  it('HU-108 · Stripe: llave + secreto del webhook, entorno por prefijo y gateway', () => {
+    const s = PAYMENT_PROVIDERS.find((p) => p.provider === 'stripe')!
+    expect(missingRequired(s, { secret_key: 'sk_test_x' })).toEqual(['webhook_secret'])
+    expect(s.detectEnv({ secret_key: 'sk_live_x' }, {})).toBe('production')
+    expect(s.detectEnv({ secret_key: 'sk_test_x' }, {})).toBe('test')
+    expect(gatewayFromInstance('stripe', { secret_key: 'sk_test_x', webhook_secret: 'whsec_x' }).name).toBe('stripe')
+    expect(() => gatewayFromInstance('stripe', {})).toThrow(/llave secreta/)
   })
 })
 

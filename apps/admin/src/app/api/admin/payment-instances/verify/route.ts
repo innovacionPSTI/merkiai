@@ -37,6 +37,14 @@ export async function POST(req: NextRequest) {
       const r = await fetch('https://api.mercadopago.com/users/me', { headers: { Authorization: `Bearer ${c.access_token}` } })
       return NextResponse.json(r.ok ? { ok: true, supported: true } : { ok: false, supported: true, detail: 'el access token no es válido' })
     }
+    if (inst.provider === 'stripe') {
+      // HU-108 · GET /v1/balance responde 401 con una llave inválida (no mueve dinero).
+      if (!c.secret_key) return NextResponse.json({ ok: false, supported: true, detail: 'falta la llave secreta' })
+      const r = await fetch('https://api.stripe.com/v1/balance', { headers: { Authorization: `Bearer ${c.secret_key}` } })
+      if (r.status === 401) return NextResponse.json({ ok: false, supported: true, detail: 'la llave secreta no es válida' })
+      if (!c.webhook_secret?.startsWith('whsec_')) return NextResponse.json({ ok: false, supported: true, detail: 'falta el secreto del webhook (whsec_…)' })
+      return NextResponse.json({ ok: true, supported: true, detail: r.ok ? 'llave válida' : 'llave válida (sin permiso de saldo: revisa que tenga Checkout y Refunds)' })
+    }
     if (inst.provider === 'payzen') {
       // Charge/SDKTest: eco autenticado (Basic shopId:password) → valida usuario y contraseña.
       if (!c.shop_id || !c.password) return NextResponse.json({ ok: false, supported: true, detail: 'faltan el identificador de tienda o la contraseña' })
