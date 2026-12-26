@@ -52,3 +52,27 @@ describe('parseInfraForm', () => {
     expect(r.ok && r.value).toMatchObject({ base_url: 'https://acme.co', region: 'us-east-1', status: 'active' })
   })
 })
+
+describe('HU-200 AC-7 · costo por destino', () => {
+  const { costSummary } = jest.requireActual('../tenant-infra') as typeof import('../tenant-infra')
+  it('acepta costo opcional con coma o punto y valida la moneda', () => {
+    const ok = parseInfraForm({ ...raw(), monthly_cost: '45,50', cost_currency: 'usd' })
+    expect(ok.ok && ok.value).toMatchObject({ monthly_cost_cents: 4550, cost_currency: 'USD' })
+    const none = parseInfraForm(raw())
+    expect(none.ok && 'monthly_cost_cents' in none.value).toBe(false)
+    expect(parseInfraForm({ ...raw(), monthly_cost: 'diez' }).ok).toBe(false)
+    expect(parseInfraForm({ ...raw(), monthly_cost: '10', cost_currency: 'pesos' }).ok).toBe(false)
+  })
+  it('margen = precio del plan − costo (misma moneda); cuenta las compartidas', () => {
+    const r = costSummary(
+      [{ tenant_id: 't1', tenant_name: 'Uno', db_ref: 'uno', region: null, status: 'active', monthly_cost_cents: 2500, cost_currency: 'USD' },
+       { tenant_id: 't2', tenant_name: 'Dos', db_ref: 'dos', region: null, status: 'active', monthly_cost_cents: 3000, cost_currency: 'USD' }],
+      [{ id: 't1', plan: 'pro' }, { id: 't2', plan: 'co' }, { id: 't3', plan: 'pro' }],
+      [{ key: 'pro', name: 'Pro', price_cents: 9900, currency: 'USD' }, { key: 'co', name: 'CO', price_cents: 10000000, currency: 'COP' }],
+    )
+    expect(r.shared).toBe(1)
+    expect(r.dedicated[0].marginCents).toBe(7400)
+    expect(r.dedicated[1].marginCents).toBeNull()
+    expect(r.totalByCurrency).toEqual({ USD: 5500 })
+  })
+})

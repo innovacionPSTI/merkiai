@@ -521,7 +521,7 @@
 
 **Estimación:** XL (13+ puntos)
 **Módulo:** `tenants.db_ref` + connection factory (`@merkiai/tenancy`), herramientas de provisioning/migración en el control plane, orquestación de migraciones multi-destino
-**Estado:** 🟡 **v394: AC-1/AC-4/AC-5/AC-6 hechos y AC-3 parcial** — routing por `db_ref` (HU-438), promoción compartido→dedicada con `scripts/promote-tenant.mjs` (plan/copia idempotente/verificación/purga confirmada; runbook `docs/PROMOCION-BD-DEDICADA.md`; probado en Postgres 17 con dos bases), migraciones multi-destino (`DEDICATED_DATABASE_URLS`) y aviso en la consola cuando el plan pide más aislamiento. **Falta:** nivel `schema` (AC-2), promoción automática al cambiar de plan (AC-3) y costos por destino (AC-7)
+**Estado:** 🟡 **v394: AC-1/AC-4/AC-5/AC-6 hechos y AC-3 parcial** — routing por `db_ref` (HU-438), promoción compartido→dedicada con `scripts/promote-tenant.mjs` (plan/copia idempotente/verificación/purga confirmada; runbook `docs/PROMOCION-BD-DEDICADA.md`; probado en Postgres 17 con dos bases), migraciones multi-destino (`DEDICATED_DATABASE_URLS`) y aviso en la consola cuando el plan pide más aislamiento. **v397:** costos por destino (AC-7) — costo mensual por BD dedicada en Infraestructura y margen frente al precio del plan (plataforma/18). **Falta:** nivel `schema` (AC-2) y promoción automática al cambiar de plan (AC-3)
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
@@ -531,7 +531,7 @@
 | AC-4 | Promoción sin reescritura | ✅ Migrar un tenant `compartido → dedicado` = exportar sus filas (por `tenant_id`) + cambiar `db_ref`, **auditado** (HU-146) y sin downtime perceptible; reversible |
 | AC-5 | Migraciones multi-destino | ✅ El esquema se versiona y se aplica de forma consistente a **todos** los destinos (BD compartida + schemas + BDs dedicadas) |
 | AC-6 | RLS defensa en profundidad | ✅ Con BD dedicada la RLS se mantiene igualmente como segunda barrera |
-| AC-7 | Observabilidad/costos | Métricas y costo por destino visibles en el control plane (base para pricing del nivel) |
+| AC-7 | Observabilidad/costos | 🟡 Costos ✅ v397 (métricas de uso por destino pendientes) · Métricas y costo por destino visibles en el control plane (base para pricing del nivel) |
 
 ---
 

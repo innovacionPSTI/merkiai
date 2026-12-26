@@ -10,6 +10,9 @@ const LIST_COLS = 'tenant_id, db_ref, db_url, base_url, sentry_dsn, region, stat
 const FULL_COLS = 'tenant_id, db_ref, db_url, base_url, sentry_dsn, region, secret_ref_anon_key, secret_ref_service_key, secret_ref_jwt_secret, status'
 
 export async function listInfraConfigRows(db: PDb): Promise<Row[]> {
+  // HU-200 AC-7 · con costos (plataforma/18); sin la migración, sin ellos.
+  const withCost = await db.from('tenant_infra_config').select(`${LIST_COLS}, monthly_cost_cents, cost_currency`).order('updated_at', { ascending: false })
+  if (!withCost.error) return withCost.data ?? []
   const { data } = await db.from('tenant_infra_config').select(LIST_COLS).order('updated_at', { ascending: false })
   return data ?? []
 }
@@ -32,6 +35,7 @@ export async function patchInfraConfig(db: PDb, tenantId: string, patch: Row): P
 
 export async function upsertInfraConfig(db: PDb, value: Row): Promise<{ error?: string }> {
   const { error } = await db.from('tenant_infra_config').upsert({ ...value, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id' })
+  if (error && /monthly_cost_cents|cost_currency/.test(error.message)) return { error: 'Para guardar el costo aplica la migración de plataforma 18_infra_costs.' }
   return { error: error?.message }
 }
 

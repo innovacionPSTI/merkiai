@@ -3199,6 +3199,15 @@ const adminEn: Record<string, string> = {
   "Más aislada que su plan": "More isolated than its plan",
   "Cartera vencida": "Overdue receivables",
   "Clientes recurrentes": "Repeat customers",
+  "Costo mensual (opcional)": "Monthly cost (optional)",
+  "ej. 25.00": "e.g. 25.00",
+  "Costos por destino de datos": "Costs per data destination",
+  "Tiendas en el clúster compartido:": "Stores on the shared cluster:",
+  "Costo mensual dedicado:": "Dedicated monthly cost:",
+  "Ninguna tienda tiene BD dedicada todavía.": "No store has a dedicated DB yet.",
+  "Costo / mes": "Cost / month",
+  "Margen": "Margin",
+  "Monedas distintas": "Different currencies",
 }
 
 export default adminEn

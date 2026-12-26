@@ -349,6 +349,8 @@ async function saveTenantInfraConfig__impl(
     sentry_dsn: String(formData.get('sentry_dsn') ?? ''),
     region:     String(formData.get('region') ?? ''),
     status:     String(formData.get('status') ?? 'draft'),
+    monthly_cost:  String(formData.get('monthly_cost') ?? ''),
+    cost_currency: String(formData.get('cost_currency') ?? 'USD'),
   })
   if (!parsed.ok) return { ok: false, error: parsed.error }
 
