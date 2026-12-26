@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { PageHeader } from '@merkiai/ui'
+import { PageHeader, EmptyList } from '@merkiai/ui'
 import { getAgingReport, getCollectionsReport, listReceivableDocuments, MODALITY_LABEL, AGING_BUCKETS, AGING_LABEL, isModality, type Modality } from '@merkiai/database'
 import { requireCartera, money, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_STYLE, DELIVERY_STATUS_LABEL } from '@/lib/cartera'
 import { T } from '@merkiai/ui'
@@ -89,7 +89,7 @@ export default async function CarteraPage({ searchParams }: { searchParams: Prom
           ))}
         </div>
         {docs.length === 0 ? (
-          <p className="p-6 font-brand text-sm text-brand-primary/60"><T>No hay documentos con este filtro. Crea uno con “Nuevo documento”.</T></p>
+          <EmptyList title={<T>No hay documentos con este filtro. Crea uno con “Nuevo documento”.</T>} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full font-brand text-sm">

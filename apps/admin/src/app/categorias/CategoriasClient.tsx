@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { PageHeader, Icon } from '@merkiai/ui'
+import { PageHeader, Icon, EmptyList } from '@merkiai/ui'
 import CategoryFormModal, { type SavedCategory } from './CategoryFormModal'
 import CsvImportModal from '@/components/CsvImportModal'
 import { T } from '@merkiai/ui'
@@ -125,7 +125,7 @@ export default function CategoriasClient({ categories: initial }: { categories: 
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden overflow-x-auto">
           {categories.length === 0 ? (
             <div className="px-6 py-16 text-center">
-              <p className="font-brand text-sm text-brand-primary/30 mb-3"><T>No hay categorías.</T></p>
+              <EmptyList title={<T>No hay categorías.</T>} />
               <button
                 onClick={() => setModal({ open: true })}
                 className="font-brand text-sm text-brand-primary underline"

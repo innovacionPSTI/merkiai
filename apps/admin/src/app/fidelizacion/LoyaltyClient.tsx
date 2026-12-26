@@ -4,7 +4,7 @@
  * clientes con más puntos y consulta/ajuste por cliente.
  */
 import { useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 
 interface Program { enabled: boolean; spendPerPoint: number; pointValue: number; minRedeemPoints: number }
@@ -116,7 +116,7 @@ export default function LoyaltyClient({ initialProgram, initialSummary, canEdit 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl bg-white p-6 shadow-sm">
           <h2 className="mb-3 font-semibold text-gray-800"><T>Clientes con más puntos</T></h2>
-          {!summary?.top.length ? <p className="text-sm text-gray-500"><T>Aún no hay puntos emitidos.</T></p> : (
+          {!summary?.top.length ? <EmptyList title={<T>Aún no hay puntos emitidos.</T>} /> : (
             <ul className="divide-y divide-gray-100 text-sm">
               {summary.top.map((c) => (
                 <li key={c.customerId} className="flex items-center justify-between gap-2 py-2">

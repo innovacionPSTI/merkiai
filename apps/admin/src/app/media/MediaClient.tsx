@@ -4,7 +4,7 @@ import { appendThumbnail } from '@/lib/thumbnail'
 import { useState, useRef, useCallback } from 'react'
 import type { MediaAsset } from '@merkiai/database'
 import { formatDate } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 // ── Tipos ────────────────────────────────────────────────────────────────────
@@ -212,7 +212,7 @@ export default function MediaClient({ initialAssets, pickerMode = false, onSelec
               onClick={() => fileRef.current?.click()}
             >
               <span className="text-4xl">🖼️</span>
-              <p className="text-sm text-gray-400 font-brand"><T>No hay archivos. Haz clic para subir.</T></p>
+              <EmptyList title={<T>No hay archivos. Haz clic para subir.</T>} />
             </div>
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3">

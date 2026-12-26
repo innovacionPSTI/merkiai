@@ -8,7 +8,7 @@
  */
 import { useState } from 'react'
 import { formatMoney } from '@merkiai/i18n'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface PriceList { id: number; key: string; name: string; scope_type: string; scope_value: string | null; priority: number; active: boolean; currency?: string | null }
@@ -99,7 +99,7 @@ export default function PriceListsManager({ lists: initialLists, products }: { l
         {error && <p className="font-brand text-sm text-red-600">{error}</p>}
       </div>
 
-      {lists.length === 0 && <p className="font-brand text-sm text-brand-primary/40"><T>Aún no hay listas de precio. Sin listas, rige el precio actual de cada producto.</T></p>}
+      {lists.length === 0 && <EmptyList title={<T>Aún no hay listas de precio. Sin listas, rige el precio actual de cada producto.</T>} />}
 
       {lists.map((l) => (
         <ListCard key={l.id} list={l} products={products} onToggle={() => toggleActive(l)} />
@@ -167,7 +167,7 @@ function ListCard({ list, products, onToggle }: { list: PriceList; products: Pro
             </thead>
             <tbody>
               {items == null && <tr><td colSpan={3} className="py-3 text-brand-primary/40"><T>Cargando…</T></td></tr>}
-              {items != null && items.length === 0 && <tr><td colSpan={3} className="py-3 text-brand-primary/40"><T>Sin precios definidos.</T></td></tr>}
+              {items != null && items.length === 0 && <tr><td colSpan={3}><EmptyList title={<T>Sin precios definidos.</T>} /></td></tr>}
               {items?.map((it) => (
                 <tr key={it.id} className="border-t border-gray-100">
                   <td className="py-2 text-brand-primary">{it.product_id != null ? (productName.get(it.product_id) ?? `#${it.product_id}`) : `Variante #${it.variant_id}`}</td>

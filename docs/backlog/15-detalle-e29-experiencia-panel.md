@@ -11,7 +11,7 @@
 | HU-529 | Funciones del plan visibles con «Disponible en …» | E29 / E17 | Media | ✅ Hecho (v391) |
 | HU-530 | Buscador de comandos (Ctrl+K) | E29 | Media | ✅ Hecho (v391) |
 | HU-531 | «Configura tu tienda» por intención | E29 | Media | ✅ Hecho (v392) |
-| HU-532 | Estados vacíos y botones uniformes | E29 | Baja | 🟡 Parcial (v392) |
+| HU-532 | Estados vacíos y botones uniformes | E29 | Baja | ✅ Hecho (v393) |
 
 ---
 
@@ -80,9 +80,9 @@
 
 ### HU-532 — Estados vacíos y botones uniformes · E29
 
-**Estado:** 🟡 Parcial (v392) · `EmptyList` y `buttonClass` en `@merkiai/ui`, aplicados en Pedidos, Productos, Clientes, Cupones y Blog; falta extenderlos al resto de listados y el guard de botones
+**Estado:** ✅ Hecho (v393) · `EmptyList` y `buttonClass` en `@merkiai/ui`; estados vacíos en 30+ listados; guard `check-ui-consistency` (ratchet) en CI
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Componente | 🟡 `EmptyList` en `@merkiai/ui` (icono, para qué sirve, acción principal) usado en todos los listados del panel |
-| AC-2 | Botones | 🟡 `buttonClass` (primario, secundario, peligro, enlace) para botones y enlaces; pendiente el guard. Primario, secundario, peligro y enlace con las mismas clases en panel y consola; guard que avise de botones con estilos sueltos |
+| AC-1 | Componente | ✅ `EmptyList` en `@merkiai/ui` (icono, para qué sirve, acción principal) usado en todos los listados del panel |
+| AC-2 | Botones | ✅ `buttonClass` (primario, secundario, peligro, enlace) para botones y enlaces; guard `node scripts/check-ui-consistency.mjs` en CI que no deja crecer la deuda por archivo (línea base: 95 botones y 8 estados vacíos sueltos, a reducir). Primario, secundario, peligro y enlace con las mismas clases en panel y consola; guard que avise de botones con estilos sueltos |

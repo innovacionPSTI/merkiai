@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 import { formatDateTime } from '@merkiai/i18n'
 import type { RequestType, RequestRecord, Certificate } from '@merkiai/database'
 
@@ -72,7 +72,7 @@ export default function TramitesHub({ vista, supported, types, requests, total, 
                 <th className="text-left px-4 py-3"><T>Solicitante</T></th><th className="text-left px-4 py-3"><T>Estado</T></th><th className="text-right px-4 py-3"><T>Fecha</T></th>
               </tr></thead>
               <tbody>
-                {requests.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-brand-primary/40"><T>No hay solicitudes con estos filtros.</T></td></tr>}
+                {requests.length === 0 && <tr><td colSpan={5}><EmptyList title={<T>No hay solicitudes con estos filtros.</T>} /></td></tr>}
                 {requests.map((r) => (
                   <tr key={r.id} className="border-t border-gray-100 hover:bg-slate-50">
                     <td className="px-4 py-3"><Link href={`/tramites/${r.id}`} className="font-mono text-brand-primary underline-offset-2 hover:underline">{r.number}</Link></td>
@@ -92,7 +92,7 @@ export default function TramitesHub({ vista, supported, types, requests, total, 
       {vista === 'tipos' && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-100">
-            {types.length === 0 && <p className="p-6 font-brand text-sm text-brand-primary/50"><T>Aún no tienes trámites. Crea uno desde una plantilla.</T></p>}
+            {types.length === 0 && <EmptyList title={<T>Aún no tienes trámites. Crea uno desde una plantilla.</T>} />}
             {types.map((t) => (
               <div key={t.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="flex-1 min-w-[200px]">
@@ -124,7 +124,7 @@ export default function TramitesHub({ vista, supported, types, requests, total, 
             <button type="submit" className="rounded-full border border-gray-200 px-3 py-1.5 font-brand text-xs"><T>Buscar</T></button>
           </form>
           <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-100">
-            {certificates.length === 0 && <p className="p-6 font-brand text-sm text-brand-primary/50"><T>Aún no hay certificados emitidos. Se emiten solos cuando un trámite llega a su estado de certificado.</T></p>}
+            {certificates.length === 0 && <EmptyList title={<T>Aún no hay certificados emitidos. Se emiten solos cuando un trámite llega a su estado de certificado.</T>} />}
             {certificates.map((c) => (
               <div key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <div className="flex-1 min-w-[200px]">

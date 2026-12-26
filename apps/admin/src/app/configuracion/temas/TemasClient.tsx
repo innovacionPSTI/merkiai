@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Icon, contrastRatio, contrastLevel, type ContrastLevel } from '@merkiai/ui'
+import { Icon, contrastRatio, contrastLevel, type ContrastLevel, EmptyList } from '@merkiai/ui'
 import { listTemplates } from '@merkiai/database/blocks'
 import type { Theme } from '@merkiai/database'
 import { T } from '@merkiai/ui'
@@ -742,7 +742,7 @@ export default function TemasClient({ initialThemes }: { initialThemes: Theme[] 
       {themes.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <div className="flex justify-center mb-3"><Icon name="palette" size={32} /></div>
-          <div className="text-sm"><T>No hay temas. Crea el primero.</T></div>
+          <EmptyList title={<T>No hay temas. Crea el primero.</T>} />
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

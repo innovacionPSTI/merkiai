@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { PageHeader, T } from '@merkiai/ui'
+import { PageHeader, T, EmptyList } from '@merkiai/ui'
 import { getVitalsSummary, budgetBreaches, VITAL_BUDGET, type RouteVitals, type VitalMetric, type VitalRating } from '@merkiai/database'
 import { requireAdminDb } from '@/lib/admin-context'
 import { userCanAccess } from '@/lib/roles'
@@ -79,7 +79,7 @@ export default async function RendimientoPage({ searchParams }: { searchParams: 
               </thead>
               <tbody>
                 {summary.length === 0 && (
-                  <tr><td colSpan={COLS.length + 3} className="px-4 py-8 text-center text-brand-primary/40"><T>Aún no hay mediciones en este período.</T></td></tr>
+                  <tr><td colSpan={COLS.length + 3}><EmptyList title={<T>Aún no hay mediciones en este período.</T>} /></td></tr>
                 )}
                 {summary.map((r: RouteVitals) => (
                   <tr key={r.route} className="border-t border-gray-100">

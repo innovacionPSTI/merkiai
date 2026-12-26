@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import type { NavItem } from '@merkiai/database'
-import { T } from '@merkiai/ui'
+import { T, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -309,9 +309,7 @@ export default function NavClient({ initialItems, subportalKey = null }: Props) 
         </div>
 
         {tree.length === 0 && (
-          <div className="px-4 py-8 text-center font-brand text-sm text-brand-primary/30">
-            <T>No hay ítems de navegación. Agrega uno abajo.</T>
-          </div>
+          <EmptyList title={<T>No hay ítems de navegación. Agrega uno abajo.</T>} />
         )}
 
         {tree.map((parent) => (

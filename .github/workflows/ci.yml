@@ -55,6 +55,9 @@ jobs:
       - name: Accesibilidad del storefront (HU-154)
         run: node scripts/check-a11y.mjs
 
+      - name: Consistencia visual del panel (HU-532, ratchet)
+        run: node scripts/check-ui-consistency.mjs
+
       - name: Pruebas de scripts (runner de migraciones)
         run: node --test scripts/__tests__/*.test.mjs
 
