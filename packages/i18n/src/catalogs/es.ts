@@ -303,7 +303,7 @@ const es = {
       configuracion_dominio: 'Dominio', configuracion_idiomas: 'Idiomas y mercados', configuracion_envios: 'Envíos',
       configuracion_pagos: 'Pagos', configuracion_emails: 'Correo de la tienda', configuracion_plantillas_correo: 'Plantillas de correo',
       redirects: 'Redirecciones', configuracion_legal: 'Legal', facturacion: 'Mi plan Merkiai', group_system: 'Sistema',
-      usuarios: 'Usuarios del panel', ubicaciones: 'Sedes', auditoria: 'Auditoría', emails: 'Correos enviados', sistema_apariencia: 'Apariencia del panel', configuracion_facturacion: 'Factura electrónica (DIAN)', configuracion_marketing: 'Píxeles y email-marketing', configuracion_mensajeria: 'WhatsApp y SMS', pos: 'Punto de venta', segmentos: 'Segmentos', marketing: 'Campañas y atribución', group_customers: 'Clientes', group_marketing: 'Marketing', group_inventory: 'Inventario', group_site: 'Sitio web',
+      usuarios: 'Usuarios del panel', ubicaciones: 'Sedes', auditoria: 'Auditoría', emails: 'Correos enviados', sistema_apariencia: 'Apariencia del panel', configuracion_facturacion: 'Factura electrónica (DIAN)', configuracion_marketing: 'Píxeles y email-marketing', configuracion_mensajeria: 'WhatsApp y SMS', pos: 'Punto de venta', inicio_ventas: 'Resumen', inicio_clientes: 'Resumen', inicio_marketing: 'Resumen', inicio_inventario: 'Resumen', segmentos: 'Segmentos', marketing: 'Campañas y atribución', group_customers: 'Clientes', group_marketing: 'Marketing', group_inventory: 'Inventario', group_site: 'Sitio web',
     },
   },
   console: {

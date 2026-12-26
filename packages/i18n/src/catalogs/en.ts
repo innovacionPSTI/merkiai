@@ -299,7 +299,7 @@ const en = {
       configuracion_dominio: 'Domain', configuracion_idiomas: 'Languages & markets', configuracion_envios: 'Shipping',
       configuracion_pagos: 'Payments', configuracion_emails: 'Store email', configuracion_plantillas_correo: 'Email templates',
       redirects: 'Redirects', configuracion_legal: 'Legal', facturacion: 'My Merkiai plan', group_system: 'System',
-      usuarios: 'Panel users', ubicaciones: 'Locations', auditoria: 'Audit log', emails: 'Sent emails', sistema_apariencia: 'Panel appearance', configuracion_facturacion: 'E-invoicing (tax authority)', configuracion_marketing: 'Pixels & email marketing', configuracion_mensajeria: 'WhatsApp & SMS', pos: 'Point of sale', segmentos: 'Segments', marketing: 'Campaigns & attribution', group_customers: 'Customers', group_marketing: 'Marketing', group_inventory: 'Inventory', group_site: 'Website',
+      usuarios: 'Panel users', ubicaciones: 'Locations', auditoria: 'Audit log', emails: 'Sent emails', sistema_apariencia: 'Panel appearance', configuracion_facturacion: 'E-invoicing (tax authority)', configuracion_marketing: 'Pixels & email marketing', configuracion_mensajeria: 'WhatsApp & SMS', pos: 'Point of sale', inicio_ventas: 'Overview', inicio_clientes: 'Overview', inicio_marketing: 'Overview', inicio_inventario: 'Overview', segmentos: 'Segments', marketing: 'Campaigns & attribution', group_customers: 'Customers', group_marketing: 'Marketing', group_inventory: 'Inventory', group_site: 'Website',
     },
   },
   console: {

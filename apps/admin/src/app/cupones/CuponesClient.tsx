@@ -6,6 +6,7 @@ import CsvImportModal from '@/components/CsvImportModal'
 import { formatMoney, formatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import { EmptyList } from '@merkiai/ui'
 
 
 const STATUS_BADGE: Record<string, string> = {
@@ -256,9 +257,7 @@ export default function CuponesClient({ initialCoupons }: Props) {
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden overflow-x-auto">
         {coupons.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="font-brand text-brand-primary/40 text-sm"><T>No hay cupones creados aún</T></p>
-          </div>
+          <EmptyList icon="coupon" title={<T>No hay cupones creados aún</T>} description={<T>Crea un código de descuento por porcentaje o valor fijo, con vigencia y límite de usos.</T>} />
         ) : (
           <table className="w-full min-w-[640px]">
             <thead>

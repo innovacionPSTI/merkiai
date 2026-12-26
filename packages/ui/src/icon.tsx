@@ -8,7 +8,7 @@ import type { ReactNode, SVGProps } from 'react'
  */
 export type IconName =
   // genéricos / acciones
-  | 'dashboard' | 'rocket' | 'search' | 'filter' | 'plus' | 'edit' | 'trash'
+  | 'dashboard' | 'summary' | 'rocket' | 'search' | 'filter' | 'plus' | 'edit' | 'trash'
   | 'more' | 'bell' | 'external' | 'check' | 'alert' | 'clock' | 'settings'
   | 'chart' | 'calendar' | 'refresh' | 'truck' | 'ban' | 'money'
   | 'chevron-left' | 'chevron-right' | 'close' | 'grid' | 'list' | 'lock' | 'star' | 'sparkles'
@@ -116,6 +116,7 @@ const P: Record<IconName, ReactNode> = {
   target: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>),
   monitor: (<><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>),
   eye: (<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>),
+  summary: (<><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 16v-3M12 16V8M16 16v-5" /></>),
   badge: (<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M6 16a3 3 0 016 0M14 10h4M14 14h3" /></>),
   scale: (<><path d="M12 3v18M7 21h10" /><path d="M5 7h14" /><path d="M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z" /></>),
 }

@@ -7,6 +7,7 @@ import { formatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
 import { listAdminBlogPosts } from '@merkiai/database'
+import { EmptyList, buttonClass } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Blog' }
 export const dynamic = 'force-dynamic'
@@ -53,8 +54,8 @@ export default async function BlogAdminPage() {
           <tbody className="divide-y divide-gray-50">
             {!posts?.length ? (
               <tr>
-                <td colSpan={5} className="font-brand text-brand-primary/40 text-center py-12">
-                  <T>No hay artículos.</T> <Link href="/blog/nuevo" className="underline"><T>Crear el primero →</T></Link>
+                <td colSpan={5}>
+                  <EmptyList icon="blog" title={<T>Aún no hay artículos</T>} description={<T>Publica novedades, guías o recetas para atraer visitas desde buscadores.</T>} action={<Link href="/blog/nuevo" className={buttonClass('primary', 'sm')}><T>Nueva entrada del blog</T></Link>} />
                 </td>
               </tr>
             ) : (

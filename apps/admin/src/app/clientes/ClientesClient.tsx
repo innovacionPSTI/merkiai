@@ -7,6 +7,7 @@ import CsvImportModal from '@/components/CsvImportModal'
 import { formatMoney, formatDate as i18nFormatDate } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import { EmptyList } from '@merkiai/ui'
 
 export type ClientType = 'con_cuenta' | 'sin_cuenta'
 
@@ -209,13 +210,10 @@ export default function ClientesClient({ clients }: Props) {
               ))
             ) : (
               <tr>
-                <td
-                  colSpan={6}
-                  className="px-6 py-16 text-center font-brand text-sm text-brand-primary/30"
-                >
+                <td colSpan={6}>
                   {search || filter !== 'todos'
-                    ? tx("No hay clientes que coincidan con el filtro.")
-                    : tx("Aún no hay clientes registrados.")}
+                    ? <EmptyList variant="filtered" title={tx("No hay clientes que coincidan con el filtro.")} />
+                    : <EmptyList icon="users" title={tx("Aún no hay clientes registrados.")} description={tx('Se crean solos con cada compra o registro en la tienda; también puedes importarlos.')} />}
                 </td>
               </tr>
             )}

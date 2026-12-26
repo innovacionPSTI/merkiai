@@ -4,6 +4,7 @@ import { getAdminUser } from '@/lib/auth'
 import { userCanAccess } from '@/lib/roles'
 import { getOnboardingOptions, getOnboardingProgress } from '@/lib/onboarding'
 import OnboardingWizard from './OnboardingWizard'
+import SetupPaths from './SetupPaths'
 import { T } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Onboarding · Configura tu tienda' }
@@ -29,6 +30,9 @@ export default async function OnboardingPage() {
           <T>Empieza desde una plantilla de tu nicho y ajusta el resto desde el panel.</T>
         </p>
       </div>
+
+      {/* HU-531 · caminos por intención con avance automático. */}
+      <SetupPaths tenantId={adminUser.tenantId} />
 
       {options ? (
         <OnboardingWizard options={options} progress={progress} />

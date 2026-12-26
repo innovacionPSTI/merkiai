@@ -10,6 +10,7 @@ import { moneyIn } from '@/lib/money'
 import { T } from '@merkiai/ui'
 import { getAdminTx } from '@/lib/ui-locale'
 import { listAdminOrders, listShippedOrdersWithShipment, countUncoveredOrders, ensureOrderRisk } from '@merkiai/database'
+import { EmptyList, buttonClass } from '@merkiai/ui'
 
 export const metadata: Metadata = { title: 'Pedidos' }
 export const dynamic = 'force-dynamic'
@@ -132,8 +133,11 @@ export default async function PedidosAdminPage({
           <tbody className="divide-y divide-gray-50">
             {!orders?.length ? (
               <tr>
-                <td colSpan={7} className="font-brand text-brand-primary/40 text-center py-12">
-                  {q ? `Sin resultados para "${q}"` : tx("No hay pedidos")}
+                <td colSpan={7}>
+                  {/* HU-532 · estado vacío uniforme */}
+                  {q || status
+                    ? <EmptyList variant="filtered" title={q ? tx('Sin resultados para "{q}"', { q }) : tx('No hay pedidos con este filtro')} description={tx('Prueba con otro número, cliente o estado.')} />
+                    : <EmptyList icon="order" title={tx('Aún no tienes pedidos')} description={tx('Cuando alguien compre en tu tienda o en el punto de venta, el pedido aparecerá aquí.')} action={<Link href="/onboarding" className={buttonClass('secondary', 'sm')}>{tx('Configura tu tienda')}</Link>} />}
                 </td>
               </tr>
             ) : (
