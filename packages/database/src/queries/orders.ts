@@ -20,7 +20,7 @@ export interface CreateOrderInput {
   shipping_cost: number
   discount?: number
   total: number
-  payment_method?: 'wompi' | 'mercadopago' | 'tucompra' | 'bold' | 'payzen' | 'stripe' | 'manual'
+  payment_method?: 'wompi' | 'mercadopago' | 'tucompra' | 'bold' | 'payzen' | 'stripe' | 'paypal' | 'manual'
   skydropx_rate_id?: string | null
   carrier_name?: string | null
   coupon_code?: string | null

@@ -26,6 +26,7 @@ import { TuCompraGateway } from './TuCompraGateway'
 import { BoldGateway } from './BoldGateway'
 import { PayzenGateway } from './PayzenGateway'
 import { StripeGateway } from './StripeGateway'
+import { PayPalGateway } from './PayPalGateway'
 import type { PaymentGateway } from './types'
 
 export type { PaymentGateway, CreatePaymentParams, PaymentStatus, WebhookPaymentData } from './types'
@@ -41,6 +42,8 @@ export { PayzenGateway, payzenEnvFromPassword, parsePayzenIpn } from './PayzenGa
 export type { PayzenConfig } from './PayzenGateway'
 export { StripeGateway, verifyStripeSignature, stripeMinorUnits, stripeMajorUnits } from './StripeGateway'
 export type { StripeConfig } from './StripeGateway'
+export { PayPalGateway, paypalAmount, isPayPalId, isPayPalCertUrl, PAYPAL_SIGNATURE_HEADERS } from './PayPalGateway'
+export type { PayPalConfig, PayPalCaptureResult } from './PayPalGateway'
 
 /**
  * Returns the PaymentGateway implementation for the given method.
@@ -141,6 +144,11 @@ export function gatewayFromInstance(
     case 'stripe': // E6 · HU-108 · pasarela internacional
       if (!creds.secret_key) throw new Error('Stripe: falta la llave secreta.')
       return new StripeGateway({ secretKey: creds.secret_key, webhookSecret: creds.webhook_secret })
+    case 'paypal': { // E6 · HU-108
+      if (!creds.client_id || !creds.client_secret) throw new Error('PayPal: faltan credenciales (client id o secret).')
+      const environment = (creds.environment ?? '').trim().toLowerCase() === 'live' ? 'live' : 'sandbox'
+      return new PayPalGateway({ clientId: creds.client_id, clientSecret: creds.client_secret, environment, webhookId: creds.webhook_id })
+    }
     case 'payzen':
     case 'merkiai_pagos': // HU-441: mismas credenciales PayZen, hidratadas desde la consola
       if (!creds.shop_id || !creds.password) throw new Error('PayZen: faltan credenciales (id de tienda o contraseña).')

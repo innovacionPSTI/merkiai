@@ -27,7 +27,7 @@
 
 | Épica | Estado | Qué falta |
 |---|---|---|
-| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111 ✅ v387), Stripe (HU-108 ✅ v398; PayPal pendiente), cookies HU-152 ✅ v315, habeas data HU-151 ✅ v316, a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
+| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111 ✅ v387), Stripe y PayPal (HU-108 ✅ v398/v399; pruebas sandbox pendientes), cookies HU-152 ✅ v315, habeas data HU-151 ✅ v316, a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
 | E2/E3 · Constructor v2 (Olas 1–5) | ✅ | Ola 5: visibilidad por bloque + agregadores por fecha (HU-376/377 v323) |
 | E16 · IA | 🔲 | Cimientos (HU-135…137, HU-222) → **seguridad y gobierno (HU-470…477: guardrails, agencia mínima, RAG seguro, consumo acotado, registro de modelos, pruebas Garak/Giskard, trazabilidad; plantilla de caso de uso con dimensión 8 ✅)** → funciones (IA-01, HU-118/119/138…145, HU-223/224) |
 | E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200 🟡 v394/v397: promoción a BD dedicada, migraciones multi-destino y costos por destino; nivel schema descartado (v398)), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364 🟡 v325: matriz definitiva + verificador de separación; falta ejecutarlo), correo por tienda con su proveedor o SMTP propio + verificación de dominio (HU-175 ✅ v326, ADR-013) |

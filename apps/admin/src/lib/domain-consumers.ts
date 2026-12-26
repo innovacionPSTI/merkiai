@@ -66,7 +66,7 @@ export const orderConfirmationEmail: DomainEventConsumer = {
 }
 
 /** Medios cuyo inventario se descuenta en el pedido web (los de la caja y las cotizaciones llevan su propio flujo). */
-export const GATEWAY_METHODS = new Set(['wompi', 'mercadopago', 'tucompra', 'bold', 'payzen', 'stripe'])
+export const GATEWAY_METHODS = new Set(['wompi', 'mercadopago', 'tucompra', 'bold', 'payzen', 'stripe', 'paypal'])
 
 /**
  * HU-196 F3 · Conciliación del inventario por eventos: el webhook o la conciliación
