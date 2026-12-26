@@ -20,6 +20,10 @@
  *   --reapply-changed  re-aplica archivos que cambiaron después de registrarse
  *                      (por defecto se aborta: un archivo aplicado no debe editarse).
  *
+ * HU-200 AC-5 · Migraciones multi-destino: DEDICATED_DATABASE_URLS (lista separada por
+ * comas o saltos de línea) aplica el plano de tienda también a cada BD dedicada, con
+ * su propio registro y bloqueo. Los DSN se muestran sin credenciales.
+ *
  * MIGRATE_ENV=production bloquea --seeds. Requiere `psql` en el PATH.
  */
 import { createHash } from 'node:crypto'
@@ -28,7 +32,8 @@ import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { computePlan, buildApplyScript, LIST_APPLIED_SQL, parseApplied, summaryMarkdown } from './lib/migrate-core.mjs'
+import { computePlan, buildApplyScript, LIST_APPLIED_SQL, parseApplied, summaryMarkdown, parseTargetList } from './lib/migrate-core.mjs'
+import { maskDsn } from './lib/promote-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SUPA = join(ROOT, 'packages/database/supabase')
@@ -81,8 +86,8 @@ function summary(md) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n')
 }
 
-function run(plane, url) {
-  const label = plane === 'store' ? 'tienda' : 'plataforma'
+function run(plane, url, suffix = '') {
+  const label = (plane === 'store' ? 'tienda' : 'plataforma') + suffix
   const files = filesFor(plane)
   const plan = computePlan(files, listApplied(url).filter((r) => r.plane === plane))
 
@@ -131,5 +136,10 @@ if (planeArg !== 'platform') {
   if (!storeUrl) fail('Define DATABASE_URL (Postgres del plano de tienda).')
   run('store', storeUrl)
   if (apply && seeds) runSeeds(storeUrl)
+  // HU-200 AC-5 · mismo esquema en cada BD dedicada (sin seeds: son tiendas reales).
+  for (const url of parseTargetList(process.env.DEDICATED_DATABASE_URLS)) {
+    if (url === storeUrl) continue
+    run('store', url, ` · dedicada ${maskDsn(url)}`)
+  }
 }
 console.log(apply ? '✓ Migraciones aplicadas.' : '✓ Plan listo (sin cambios en la base). Usa --apply para aplicar.')

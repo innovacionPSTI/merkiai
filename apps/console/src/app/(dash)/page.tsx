@@ -7,6 +7,7 @@ import TenantManage from './tenant-manage'
 import { T } from '@merkiai/ui'
 import { getConsoleTx } from '@/lib/ui-locale'
 import { listTenants } from '@merkiai/database/platform/tenants'
+import { isolationDrift } from '@/lib/plan-validation'
 
 export const dynamic = 'force-dynamic'
 
@@ -83,7 +84,14 @@ export default async function TenantsPage() {
                       <button type="submit" className="mk-btn mk-btn-sm"><T>Asignar</T></button>
                     </form>
                   </td>
-                  <td><Chip variant="neutral">{t.data_isolation}</Chip></td>
+                  <td>
+                    <Chip variant="neutral">{t.data_isolation}</Chip>
+                    {(() => {
+                      // HU-200 AC-3 · el plan pide otro nivel de aislamiento.
+                      const d = isolationDrift(plans.find((p) => p.key === t.plan)?.data_isolation, t.data_isolation)
+                      return d ? <div style={{ fontSize: 11, marginTop: 4, color: d === 'upgrade' ? 'var(--ui-warning, #b45309)' : 'var(--ui-muted)' }}>{d === 'upgrade' ? tx('El plan pide más aislamiento: promover') : tx('Más aislada que su plan')}</div> : null
+                    })()}
+                  </td>
                   <td><StatusBadge tone={statusTone(t.status)}>{t.status}</StatusBadge></td>
                   <td>
                     <form action={setTenantStatus} style={{ display: 'inline' }}>

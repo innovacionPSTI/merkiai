@@ -179,6 +179,7 @@ Clasificación que **congela HU-364** (y que E26/celdas completa). Hoy solo se r
 |---|---|---|
 | `TEST_DATABASE_URL` | Secret | URI Postgres (`postgres://…`) del Supabase de **tienda** de test |
 | `PLATFORM_DATABASE_URL` | Secret | URI Postgres del Supabase de **plataforma** de test (si single-DB, = `TEST_DATABASE_URL`) |
+| `DEDICATED_DATABASE_URLS` | Secret *(opcional, HU-200)* | En el workflow **Migraciones** de cada Environment: DSN de las BDs dedicadas de tiendas promovidas (separadas por comas o líneas). El plano de tienda se aplica también a cada una. |
 | `E2E_INTERNAL_SECRET` | Secret | = `INTERNAL_API_SECRET` de test |
 | `HEXCLAVE_SECRET_SERVER_KEY` | Secret | Server key del Stack **admin** de test (crea el usuario de prueba) |
 | `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | Secret | Credenciales del admin de prueba |
@@ -186,6 +187,13 @@ Clasificación que **congela HU-364** (y que E26/celdas completa). Hoy solo se r
 | `E2E_POS_URL` *(opcional)* | Variable | URL de la app de cajas de test (E25). Sin ella, las specs del POS se saltan |
 | `E2E_TENANT_ID` / `E2E_TENANT_HOST` | Variable | Tenant de prueba (por defecto `00000000-0000-0000-0000-000000000001`) |
 | `NEXT_PUBLIC_STACK_API_URL` / `HEXCLAVE_PROJECT_ID` / `HEXCLAVE_PUBLISHABLE_CLIENT_KEY` | Variable | Datos del Stack admin de test para crear el usuario |
+
+## Operación · promoción a BD dedicada (HU-200, solo en la máquina del operador)
+
+| Nombre | Tipo | Descripción |
+|---|---|---|
+| `PROMOTE_SOURCE_URL` | Secret local | DSN de la BD **compartida** de tienda del ambiente (origen). Solo para `scripts/promote-tenant.mjs`; no va en Vercel ni en GitHub |
+| `PROMOTE_TARGET_URL` | Secret local | DSN de la BD **dedicada** ya migrada (destino). Ídem |
 
 ## Reglas transversales
 

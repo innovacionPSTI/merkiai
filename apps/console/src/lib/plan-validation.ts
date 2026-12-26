@@ -100,3 +100,14 @@ export function parsePlanForm(
     },
   }
 }
+
+/**
+ * HU-200 AC-3 · ¿La tienda está en el aislamiento que pide su plan? `upgrade` = el plan
+ * pide más aislamiento (promover con scripts/promote-tenant.mjs); `downgrade` = la
+ * tienda tiene más del que el plan cubre. PURA.
+ */
+export function isolationDrift(planIsolation: string | null | undefined, tenantIsolation: string | null | undefined): 'upgrade' | 'downgrade' | null {
+  const rank = (v: string | null | undefined) => Math.max(0, (DATA_ISOLATION as readonly string[]).indexOf(v ?? 'shared'))
+  const p = rank(planIsolation), t = rank(tenantIsolation)
+  return p > t ? 'upgrade' : p < t ? 'downgrade' : null
+}

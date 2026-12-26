@@ -77,3 +77,13 @@ describe('parsePlanForm (HU-173)', () => {
     expect(r.ok && r.value.active).toBe(false)
   })
 })
+
+describe('HU-200 AC-3 · aislamiento del plan vs. de la tienda', () => {
+  const { isolationDrift } = jest.requireActual('../plan-validation') as typeof import('../plan-validation')
+  it('detecta cuándo promover', () => {
+    expect(isolationDrift('dedicated', 'shared')).toBe('upgrade')
+    expect(isolationDrift('shared', 'dedicated')).toBe('downgrade')
+    expect(isolationDrift('schema', 'schema')).toBeNull()
+    expect(isolationDrift(undefined, null)).toBeNull()
+  })
+})

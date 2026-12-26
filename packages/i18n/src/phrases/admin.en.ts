@@ -3195,6 +3195,8 @@ const adminEn: Record<string, string> = {
   "Agotadas": "Out of stock",
   "Compras abiertas": "Open purchases",
   "Existencias": "Stock",
+  "El plan pide más aislamiento: promover": "The plan requires more isolation: promote",
+  "Más aislada que su plan": "More isolated than its plan",
 }
 
 export default adminEn
