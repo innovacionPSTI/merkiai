@@ -12,6 +12,7 @@ import { Icon } from '@merkiai/ui'
 import { formatMoney } from '@merkiai/i18n'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
+import { EmptyList, buttonClass } from '@merkiai/ui'
 
 interface Category { id: number; name: string }
 interface Props { products: any[]; categories: Category[]; emptyQ?: string; lowStockThreshold?: number }
@@ -57,11 +58,9 @@ export default function ProductsTable({ products, categories, emptyQ, lowStockTh
 
   if (!products.length) {
     return (
-      <div className="font-brand text-brand-primary/40 text-center py-12">
-        {emptyQ
-          ? tx("Sin resultados para \"{emptyQ}\"", { emptyQ })
-          : <><span><T>No hay productos.</T> </span><Link href="/productos/nuevo" className="underline"><T>Crear el primero →</T></Link></>}
-      </div>
+      emptyQ
+        ? <EmptyList variant="filtered" title={tx("Sin resultados para \"{emptyQ}\"", { emptyQ })} description={tx('Prueba con otro nombre o quita los filtros.')} />
+        : <EmptyList icon="product" title={tx('Aún no tienes productos')} description={tx('Crea tu catálogo uno a uno o impórtalo desde un archivo CSV.')} action={<Link href="/productos/nuevo" className={buttonClass('primary', 'sm')}>{tx('Nuevo producto')}</Link>} />
     )
   }
 

@@ -1,4 +1,5 @@
 export * from './button'
+export * from './empty'
 export * from './badge'
 export * from './product-card'
 export * from './spinner'

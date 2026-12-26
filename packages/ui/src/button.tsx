@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { cn } from './cn'
 
-type ButtonVariant = 'primary' | 'secondary' | 'whatsapp' | 'ghost'
-type ButtonSize = 'sm' | 'md' | 'lg'
+export type ButtonVariant = 'primary' | 'secondary' | 'whatsapp' | 'ghost' | 'danger' | 'link'
+export type ButtonSize = 'sm' | 'md' | 'lg'
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
@@ -20,6 +20,20 @@ const variantStyles: Record<ButtonVariant, string> = {
     'bg-[#25D366] text-white hover:bg-[#1ebe5d] active:scale-95',
   ghost:
     'text-brand-primary hover:bg-brand-cream/50 active:scale-95',
+  danger:
+    'bg-red-600 text-white hover:bg-red-700 active:scale-95',
+  link:
+    'text-brand-primary underline-offset-2 hover:underline !px-0 !py-0',
+}
+
+const BASE = 'inline-flex items-center justify-center gap-2 rounded-full font-brand font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100'
+
+/**
+ * E29 · HU-532 · Clases del botón para usarlas en enlaces (`<Link className={buttonClass('primary', 'sm')}>`),
+ * así botones y enlaces-acción se ven igual en panel y consola.
+ */
+export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'sm', className?: string): string {
+  return cn(BASE, variantStyles[variant], sizeStyles[size], className)
 }
 
 const sizeStyles: Record<ButtonSize, string> = {

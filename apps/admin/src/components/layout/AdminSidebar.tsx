@@ -73,6 +73,7 @@ const NAV: NavNode[] = [
     label: 'Ventas',
     sections: ['pedidos', 'productos'],
     children: [
+      { kind: 'leaf', href: '/inicio/ventas', icon: <Icon name="summary" />, label: 'Resumen', section: 'pedidos' },
       { kind: 'leaf', href: '/pedidos',  icon: <Icon name="order" />,    label: 'Pedidos',  section: 'pedidos' },
       // E25 · «Punto de venta» se gatea por la feature `pos`.
       { kind: 'leaf', href: '/pos', icon: <Icon name="register" />, label: 'Punto de venta', section: 'pedidos' },
@@ -88,6 +89,7 @@ const NAV: NavNode[] = [
     label: 'Clientes',
     sections: ['clientes', 'ventas_vip'],
     children: [
+      { kind: 'leaf', href: '/inicio/clientes', icon: <Icon name="summary" />, label: 'Resumen', section: 'clientes' },
       { kind: 'leaf', href: '/clientes', icon: <Icon name="users" />, label: 'Clientes', section: 'clientes' },
       // Una sola pantalla para segmentos manuales, por reglas y por afinidad.
       { kind: 'leaf', href: '/segmentos', icon: <Icon name="target" />, label: 'Segmentos', section: 'clientes' },
@@ -103,6 +105,7 @@ const NAV: NavNode[] = [
     label: 'Marketing',
     sections: ['pedidos', 'cupones', 'ventas_vip', 'newsletter'],
     children: [
+      { kind: 'leaf', href: '/inicio/marketing', icon: <Icon name="summary" />, label: 'Resumen', section: 'cupones' },
       { kind: 'leaf', href: '/marketing', icon: <Icon name="megaphone" />,   label: 'Campañas y atribución', section: 'pedidos' },
       { kind: 'leaf', href: '/ventas-vip',  icon: <Icon name="crown" />,   label: 'Ventas VIP',  section: 'ventas_vip' },
       { kind: 'leaf', href: '/cupones',     icon: <Icon name="coupon" />, label: 'Cupones',     section: 'cupones' },
@@ -133,6 +136,7 @@ const NAV: NavNode[] = [
     label: 'Inventario',
     sections: ['productos'],
     children: [
+      { kind: 'leaf', href: '/inicio/inventario', icon: <Icon name="summary" />, label: 'Resumen', section: 'productos' },
       { kind: 'leaf', href: '/operaciones', icon: <Icon name="activity" />,   label: 'Tablero',    section: 'productos' },
       { kind: 'leaf', href: '/inventario', icon: <Icon name="grid" />,  label: 'Existencias', section: 'productos' },
       { kind: 'leaf', href: '/compras',    icon: <Icon name="basket" />,    label: 'Compras',    section: 'productos' },
@@ -223,7 +227,7 @@ function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, 
   else hidden.add('/constructor')
   if (!collections) hidden.add('/colecciones')
   // E24 · sin el módulo de inventario, se oculta "Operaciones" (sus leaves).
-  if (!inventory) { hidden.add('/operaciones'); hidden.add('/inventario'); hidden.add('/compras'); hidden.add('/produccion'); hidden.add('/modificadores') }
+  if (!inventory) { hidden.add('/operaciones'); hidden.add('/inventario'); hidden.add('/compras'); hidden.add('/produccion'); hidden.add('/modificadores'); hidden.add('/inicio/inventario') }
   // E24 · HU-407 · "Listas de precio" se gatea por su propia feature `price_lists`.
   if (!priceLists) hidden.add('/listas-precio')
   // E24 · HU-408 · "Cotizaciones" se gatea por su propia feature `quotes`.

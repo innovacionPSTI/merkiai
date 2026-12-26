@@ -7,11 +7,11 @@
 | HU | Título | Épica | Prioridad | Estado |
 |----|--------|-------|-----------|--------|
 | HU-527 | Preferencias de comunicación por cliente | E8 / E29 | Alta | ✅ Hecho (v390) |
-| HU-528 | Inicio por grupo del menú (resumen + accesos) | E29 | Media | 🔲 |
+| HU-528 | Inicio por grupo del menú (resumen + accesos) | E29 | Media | ✅ Hecho (v392) |
 | HU-529 | Funciones del plan visibles con «Disponible en …» | E29 / E17 | Media | ✅ Hecho (v391) |
 | HU-530 | Buscador de comandos (Ctrl+K) | E29 | Media | ✅ Hecho (v391) |
-| HU-531 | «Configura tu tienda» por intención | E29 | Media | 🔲 |
-| HU-532 | Estados vacíos y botones uniformes | E29 | Baja | 🔲 |
+| HU-531 | «Configura tu tienda» por intención | E29 | Media | ✅ Hecho (v392) |
+| HU-532 | Estados vacíos y botones uniformes | E29 | Baja | 🟡 Parcial (v392) |
 
 ---
 
@@ -33,13 +33,15 @@
 
 ### HU-528 — Inicio por grupo del menú · E29
 
+**Estado:** ✅ Hecho (v392) · sin migración · `/inicio/{ventas|clientes|marketing|inventario}` + «Resumen» al inicio de cada grupo del menú
+
 > Como comerciante, al abrir Ventas, Clientes, Marketing o Inventario quiero ver primero cómo voy y a dónde ir.
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Página de grupo | `/ventas`, `/clientes-inicio`, `/marketing-inicio`, `/inventario-inicio` (rutas finales a definir) con 3–4 indicadores del grupo y accesos a sus opciones |
-| AC-2 | Indicadores | Ventas: ventas de hoy y del mes, pedidos por despachar, cartera vencida. Clientes: nuevos del mes, recurrentes, segmentos. Marketing: campañas activas, suscriptores, cupones usados. Inventario: bajo mínimo, compras abiertas |
-| AC-3 | Permisos | Solo se muestran indicadores y accesos de secciones que el rol y el plan permiten |
+| AC-1 | Página de grupo | ✅ `/inicio/ventas`, `/inicio/clientes`, `/inicio/marketing`, `/inicio/inventario` con 3–4 indicadores y accesos |
+| AC-2 | Indicadores | ✅ Ventas: pedidos de hoy, por despachar, ventas pagadas del mes por moneda. Clientes: total, nuevos del mes, segmentos. Marketing: suscriptores, cupones vigentes, promociones activas, campañas VIP en curso. Inventario: bajo mínimo, agotadas, compras abiertas. Un indicador que falla no se muestra. *Pendiente: cartera vencida y clientes recurrentes* |
+| AC-3 | Permisos | ✅ Solo se muestran indicadores y accesos de secciones que el rol y el plan permiten |
 
 ### HU-529 — Funciones del plan visibles · E29 / E17
 
@@ -68,15 +70,19 @@
 
 ### HU-531 — «Configura tu tienda» por intención · E29
 
+**Estado:** ✅ Hecho (v392) · sin migración · «Tu tienda, paso a paso» arriba de Configura tu tienda
+
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Tres caminos | Vender en línea (pagos, envíos, impuestos), Comunicar (correo, WhatsApp, boletín) y Presencia (dominio, plantilla, páginas legales) |
-| AC-2 | Avance | Cada paso se marca solo cuando el dato existe (instancia activa, dominio verificado…) y muestra el porcentaje por camino |
-| AC-3 | Plan | Pasos de funciones no incluidas en el plan no aparecen |
+| AC-1 | Tres caminos | ✅ Vender en línea (primer producto, pagos, envíos, impuestos), Comunicar (correo, WhatsApp/SMS, píxeles y email-marketing) y Presencia (logo, dominio, términos y privacidad) |
+| AC-2 | Avance | ✅ Cada paso se marca solo cuando el dato existe (instancia activa, dominio verificado…) y muestra el porcentaje por camino |
+| AC-3 | Plan | ✅ Pasos de funciones no incluidas en el plan no aparecen |
 
 ### HU-532 — Estados vacíos y botones uniformes · E29
 
+**Estado:** 🟡 Parcial (v392) · `EmptyList` y `buttonClass` en `@merkiai/ui`, aplicados en Pedidos, Productos, Clientes, Cupones y Blog; falta extenderlos al resto de listados y el guard de botones
+
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Componente | `EmptyState` en `@merkiai/ui` (icono, para qué sirve, acción principal) usado en todos los listados del panel |
-| AC-2 | Botones | Primario, secundario, peligro y enlace con las mismas clases en panel y consola; guard que avise de botones con estilos sueltos |
+| AC-1 | Componente | 🟡 `EmptyList` en `@merkiai/ui` (icono, para qué sirve, acción principal) usado en todos los listados del panel |
+| AC-2 | Botones | 🟡 `buttonClass` (primario, secundario, peligro, enlace) para botones y enlaces; pendiente el guard. Primario, secundario, peligro y enlace con las mismas clases en panel y consola; guard que avise de botones con estilos sueltos |
