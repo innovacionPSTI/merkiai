@@ -25,6 +25,9 @@ export interface InfraFormValues {
   sentry_dsn: string | null
   region: string | null
   status: string
+  /** HU-200 AC-7 · costo mensual (centavos) y moneda. */
+  monthly_cost_cents?: number | null
+  cost_currency?: string
 }
 
 const label: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ui-muted)', margin: '0 0 4px' }
@@ -102,6 +105,15 @@ export default function InfraForm({
           <label style={label} htmlFor="sentry_dsn">DSN de monitoreo (opcional)</label>
           <input id="sentry_dsn" name="sentry_dsn" style={wide} placeholder="https://…@sentry.io/…"
             defaultValue={initial?.sentry_dsn ?? ''} />
+        </div>
+        <div style={{ ...field, flex: '1 1 120px' }}>
+          <label style={label} htmlFor="monthly_cost"><T>Costo mensual (opcional)</T></label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input id="monthly_cost" name="monthly_cost" inputMode="decimal" style={wide} placeholder={tx("ej. 25.00")}
+              defaultValue={initial?.monthly_cost_cents != null ? (initial.monthly_cost_cents / 100).toFixed(2) : ''} />
+            <input aria-label={tx("Moneda")} name="cost_currency" style={{ ...input, width: 70 }} maxLength={3}
+              defaultValue={initial?.cost_currency ?? 'USD'} />
+          </div>
         </div>
         <div style={{ ...field, flex: '1 1 120px' }}>
           <label style={label} htmlFor="region">Región (opcional)</label>

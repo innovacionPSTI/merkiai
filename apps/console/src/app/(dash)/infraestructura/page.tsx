@@ -1,6 +1,9 @@
 import { PageHeader, PanelCard, EmptyState, StatusBadge, Icon, type BadgeTone } from '@merkiai/ui'
 import { platformDb } from '@/lib/platform-db'
-import { listTenantInfra, INFRA_STATUS_LABEL } from '@/lib/tenant-infra'
+import { listTenantInfra, INFRA_STATUS_LABEL, costSummary } from '@/lib/tenant-infra'
+import { getPlans } from '@/lib/plans'
+import { listTenants } from '@merkiai/database/platform/tenants'
+import { formatMoney } from '@merkiai/i18n'
 import type { InfraConfigStatus } from '@merkiai/tenancy'
 import { deleteTenantInfraConfig } from '../../actions'
 import InfraForm from './infra-form'
@@ -22,12 +25,17 @@ const statusTone = (s: InfraConfigStatus): BadgeTone =>
 
 export default async function InfraestructuraPage() {
   const tx = await getConsoleTx()
-  const [tenants, configs, tokenRef, hostingDomains] = await Promise.all([
+  const [tenants, configs, tokenRef, hostingDomains, plans, tenantPlans] = await Promise.all([
     listTenantNames(platformDb()),
     listTenantInfra(),
     getSetting(platformDb(), HOSTING_TOKEN_REF_KEY).catch(() => null),
     listHostingDomains(platformDb()).catch(() => []),
+    getPlans().catch(() => []),
+    listTenants(platformDb(), { columns: 'id, plan' }).then((r: { data: unknown }) => (r.data ?? []) as Array<{ id: string; plan: string | null }>).catch(() => []),
   ])
+  // HU-200 AC-7 · costo por destino frente al precio del plan.
+  const costs = costSummary(configs, tenantPlans, plans)
+  const money = (cents: number | null, currency: string | null) => (cents == null || !currency ? '—' : formatMoney(cents / 100, { currency }))
   // HU-516 · dominios agrupados por comercio para el piloto de Cloudflare.
   const pilot = new Map<string, PilotRow>()
   for (const d of hostingDomains) {
@@ -70,6 +78,40 @@ export default async function InfraestructuraPage() {
 
       <PanelCard title={tx("Piloto de dominios en Cloudflare")}>
         <HostingPilot rows={[...pilot.values()]} globalProvider={hosting.provider} stats={activationStats(hostingDomains)} />
+      </PanelCard>
+
+      <PanelCard title={tx("Costos por destino de datos")}>
+        <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--ui-muted)' }}>
+          {tx('Tiendas en el clúster compartido:')} <strong>{costs.shared}</strong>
+          {Object.keys(costs.totalByCurrency).length > 0 && <> · {tx('Costo mensual dedicado:')} <strong>{Object.entries(costs.totalByCurrency).map(([c, v]) => money(v, c)).join(' + ')}</strong></>}
+        </p>
+        {costs.dedicated.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--ui-muted)' }}><T>Ninguna tienda tiene BD dedicada todavía.</T></p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 640, fontSize: 13, borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ textAlign: 'left', color: 'var(--ui-muted)' }}>
+                  <th style={{ padding: '6px 8px' }}><T>Tienda</T></th><th style={{ padding: '6px 8px' }}><T>Destino</T></th>
+                  <th style={{ padding: '6px 8px' }}><T>Plan</T></th><th style={{ padding: '6px 8px' }}><T>Costo / mes</T></th><th style={{ padding: '6px 8px' }}><T>Margen</T></th>
+                </tr>
+              </thead>
+              <tbody>
+                {costs.dedicated.map((d) => (
+                  <tr key={d.tenantId} style={{ borderTop: '1px solid var(--ui-border)' }}>
+                    <td style={{ padding: '6px 8px' }}>{d.tenantName ?? d.tenantId}</td>
+                    <td style={{ padding: '6px 8px' }}><code>{d.dbRef}</code>{d.region ? ` · ${d.region}` : ''} · {INFRA_STATUS_LABEL[d.status]}</td>
+                    <td style={{ padding: '6px 8px' }}>{d.planName ?? '—'} {d.planCents != null && `(${money(d.planCents, d.planCurrency)})`}</td>
+                    <td style={{ padding: '6px 8px' }}>{money(d.costCents, d.costCurrency)}</td>
+                    <td style={{ padding: '6px 8px', color: d.marginCents != null && d.marginCents < 0 ? '#B42318' : undefined, fontWeight: 600 }}>
+                      {d.marginCents != null ? money(d.marginCents, d.costCurrency) : d.costCents != null && d.planCurrency && d.planCurrency !== d.costCurrency ? tx('Monedas distintas') : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </PanelCard>
 
       <PanelCard title={tx("Agregar tenant")}>
@@ -115,6 +157,8 @@ export default async function InfraestructuraPage() {
                         sentry_dsn: c.sentry_dsn,
                         region: c.region,
                         status: c.status,
+                        monthly_cost_cents: c.monthly_cost_cents,
+                        cost_currency: c.cost_currency,
                       }}
                     />
                   </div>
