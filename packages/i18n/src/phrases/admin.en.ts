@@ -3197,6 +3197,8 @@ const adminEn: Record<string, string> = {
   "Existencias": "Stock",
   "El plan pide más aislamiento: promover": "The plan requires more isolation: promote",
   "Más aislada que su plan": "More isolated than its plan",
+  "Cartera vencida": "Overdue receivables",
+  "Clientes recurrentes": "Repeat customers",
 }
 
 export default adminEn

@@ -37,7 +37,7 @@ export default async function GroupHomePage({ params }: { params: Promise<{ grup
 
   const db = getAdminDb(user.tenantId)
   const threshold = grupo === 'inventario' ? (await getStoreConfig(db, user.tenantId).catch(() => null))?.low_stock_threshold : undefined
-  const kpis = (await getGroupKpis(db, user.tenantId, grupo, { lowStockThreshold: threshold ?? undefined })).filter((k) => k.value !== null)
+  const kpis = (await getGroupKpis(db, user.tenantId, grupo, { lowStockThreshold: threshold ?? undefined, receivables: has('receivables') })).filter((k) => k.value !== null)
   const links = visibleLinks(home, (s) => userCanAccess(user, s), has)
 
   return (
