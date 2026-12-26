@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { T, buttonClass } from '@merkiai/ui'
+import { T, buttonClass, EmptyList } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
 interface Order {
@@ -154,9 +154,7 @@ export default function PickupModal({ shippedOrders }: Props) {
                   </div>
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                     {eligible.length === 0 ? (
-                      <p className="font-brand text-sm text-brand-primary/40 text-center py-4">
-                        <T>No hay pedidos con guía de envío generada</T>
-                      </p>
+                      <EmptyList icon="truck" title={<T>No hay pedidos con guía de envío generada</T>} className="py-4" />
                     ) : eligible.map((o) => (
                       <label
                         key={o.id}

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import ImageUpload from '@/components/ImageUpload'
-import { Icon } from '@merkiai/ui'
+import { Icon, EmptyList } from '@merkiai/ui'
 import type { VariantType } from '@merkiai/database'
 import { useDragReorder } from '@/lib/useDragReorder'
 import { formatNumber } from '@merkiai/i18n'
@@ -456,9 +456,7 @@ export default function ProductForm({ product, categories, variantTypes, aiEnabl
             </div>
 
             {variantTypes.length === 0 ? (
-              <p className="font-brand text-sm text-brand-primary/40 text-center py-4">
-                <T>No hay tipos de variante.</T> <a href="/variantes" className="text-brand-primary underline"><T>Crea uno primero.</T></a>
-              </p>
+              <EmptyList icon="variant" title={<T>No hay tipos de variante.</T>} action={<a href="/variantes" className="font-brand text-sm text-brand-primary underline"><T>Crea uno primero.</T></a>} />
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">

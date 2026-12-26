@@ -3208,6 +3208,16 @@ const adminEn: Record<string, string> = {
   "Costo / mes": "Cost / month",
   "Margen": "Margin",
   "Monedas distintas": "Different currencies",
+  "No hay presets disponibles para tu plan": "No presets available for your plan",
+  "Configura tu tienda desde las secciones del panel, o pide a tu administrador que publique presets para este plan.": "Set up your store from the panel sections, or ask your administrator to publish presets for this plan.",
+  "No hay plantillas disponibles para tu plan": "No templates available for your plan",
+  "Pide a tu administrador que publique presets para este plan.": "Ask your administrator to publish presets for this plan.",
+  "No hay usuarios registrados.": "No users yet.",
+  "Agrega el primero con el botón de arriba.": "Add the first one with the button above.",
+  "Aún no hay suficientes compras para sugerir audiencias": "Not enough purchases yet to suggest audiences",
+  "Se necesitan al menos 5 clientes por grupo.": "At least 5 customers per group are needed.",
+  "No hay medios que coincidan.": "No matching media.",
+  "Aún no hay medios.": "No media yet.",
 }
 
 export default adminEn

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useActionState } from 'react'
-import { Icon, buttonClass } from '@merkiai/ui'
+import { Icon, buttonClass, EmptyList } from '@merkiai/ui'
 import { applyPresetAction, type OnboardingActionState } from '../onboarding/actions'
 import type { OnboardingOptions, OnboardingPreset } from '@/lib/onboarding'
 import { T } from '@merkiai/ui'
@@ -56,10 +56,8 @@ export default function PlantillasGallery({ options }: { options: OnboardingOpti
 
   if (!options.presets.length) {
     return (
-      <div className="bg-white rounded-2xl p-6 shadow-sm">
-        <p className="font-brand text-sm text-brand-primary/60">
-          <T>No hay plantillas disponibles para tu plan (</T>{options.plan}). Pide a tu administrador que publique presets para este plan.
-        </p>
+      <div className="bg-white rounded-2xl shadow-sm">
+        <EmptyList icon="template" title={<><T>No hay plantillas disponibles para tu plan</T> ({options.plan})</>} description={<T>Pide a tu administrador que publique presets para este plan.</T>} />
       </div>
     )
   }
