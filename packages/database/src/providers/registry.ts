@@ -100,6 +100,19 @@ export const PAYMENT_PROVIDERS: ProviderDef[] = [
     detectEnv: (_c, s) => ((s?.sandbox ?? true) ? 'test' : 'production'),
     requiredKeys: ['api_key'],
   },
+  // E6 · HU-108 · pasarela internacional (tarjetas de todo el mundo, Apple/Google Pay).
+  {
+    kind: 'payment',
+    provider: 'stripe',
+    label: 'Stripe',
+    description: 'Tarjetas internacionales, Apple Pay y Google Pay en más de 130 monedas',
+    fields: [
+      { key: 'secret_key',     label: 'Llave secreta', type: 'secret', placeholder: 'sk_test_… o sk_live_…', hint: 'Dashboard de Stripe → Desarrolladores → Claves de API. Puede ser una llave restringida (rk_…) con permiso de Checkout Sessions y Refunds.', required: true },
+      { key: 'webhook_secret', label: 'Secreto del webhook', type: 'secret', placeholder: 'whsec_…', hint: 'Desarrolladores → Webhooks → agrega https://<dominio-de-tu-tienda>/api/webhooks/stripe con los eventos checkout.session.* y copia aquí su «Signing secret».', required: true },
+    ],
+    detectEnv: (c) => byPrefix(c.secret_key, ['sk_live_', 'rk_live_'], ['sk_test_', 'rk_test_']),
+    requiredKeys: ['secret_key', 'webhook_secret'],
+  },
   // HU-442 · PayZen/Lyra con la tienda PROPIA del comerciante (Modelo A · BYO).
   {
     kind: 'payment',

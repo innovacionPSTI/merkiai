@@ -10,7 +10,7 @@
 
 | Contexto | Quién es el comercio | Cómo se paga | Cuestionario |
 |---|---|---|---|
-| **Ventas de cada tienda** (storefront) | Cada tenant, con **su propia cuenta** en la pasarela | **Redirección** a la página de pago de la pasarela (Wompi, Mercado Pago, Bold, Tu Compra) | **SAQ A** del tenant |
+| **Ventas de cada tienda** (storefront) | Cada tenant, con **su propia cuenta** en la pasarela | **Redirección** a la página de pago de la pasarela (Wompi, Mercado Pago, Bold, Tu Compra, Stripe Checkout) | **SAQ A** del tenant |
 | **Cobro de planes Merkiai** (panel → Plan y facturación) | **Merkiai** | **Formulario incrustado de PayZen** (campos de tarjeta en *iframes* de PayZen; 3DS en sus iframes) | **SAQ A** de Merkiai (campos alojados por el proveedor) |
 
 Merkiai, como plataforma, **no es proveedor de servicios de pago** para las tiendas: nunca recibe, transmite ni almacena datos de tarjeta de los compradores. Cada tienda contrata su pasarela y las credenciales se guardan cifradas (HU-184).
@@ -72,6 +72,7 @@ Pedir la **Attestation of Compliance (AOC) de proveedor de servicios** vigente a
 | Wompi (Bancolombia) | Pagos de tiendas | Soporte comercial de Wompi / panel de comercios | ☐ | | |
 | Mercado Pago | Pagos de tiendas | Centro de ayuda para desarrolladores / ejecutivo de cuenta | ☐ | | |
 | Bold | Pagos de tiendas | Soporte Bold (correo de comercios) | ☐ | | |
+| Stripe | Pagos internacionales de tiendas (HU-108) | Dashboard de Stripe → Settings → Compliance (AOC PCI de Stripe) | ☐ | | |
 | Tu Compra | Pagos de tiendas | Ejecutivo comercial Tu Compra | ☐ | | |
 | PayZen (Lyra) | Cobro de planes Merkiai | Soporte PayZen / Lyra Collect | ☐ | | |
 | Vercel | Hosting (no procesa tarjeta) | trust.vercel.com (SOC 2 / ISO; PCI como referencia) | ☐ | | |
