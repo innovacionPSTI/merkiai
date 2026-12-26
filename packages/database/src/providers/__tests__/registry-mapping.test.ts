@@ -29,8 +29,8 @@ describe('registry · requeridos', () => {
     expect(missingRequired(w, { public_key: 'x' })).toEqual(['integrity_secret'])
     expect(missingRequired(w, { public_key: 'x', integrity_secret: 'y' })).toEqual([])
   })
-  it('hay 7 pasarelas registradas', () => {
-    expect(PAYMENT_PROVIDERS.map((p) => p.provider).sort()).toEqual(['bold', 'mercadopago', 'merkiai_pagos', 'payzen', 'stripe', 'tucompra', 'wompi'])
+  it('hay 8 pasarelas registradas', () => {
+    expect(PAYMENT_PROVIDERS.map((p) => p.provider).sort()).toEqual(['bold', 'mercadopago', 'merkiai_pagos', 'paypal', 'payzen', 'stripe', 'tucompra', 'wompi'])
   })
   it('HU-108 · Stripe: llave + secreto del webhook, entorno por prefijo y gateway', () => {
     const s = PAYMENT_PROVIDERS.find((p) => p.provider === 'stripe')!

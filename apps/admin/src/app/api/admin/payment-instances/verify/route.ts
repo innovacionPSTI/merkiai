@@ -37,6 +37,15 @@ export async function POST(req: NextRequest) {
       const r = await fetch('https://api.mercadopago.com/users/me', { headers: { Authorization: `Bearer ${c.access_token}` } })
       return NextResponse.json(r.ok ? { ok: true, supported: true } : { ok: false, supported: true, detail: 'el access token no es válido' })
     }
+    if (inst.provider === 'paypal') {
+      // HU-108 · token OAuth (no mueve dinero) + webhook_id obligatorio.
+      if (!c.client_id || !c.client_secret) return NextResponse.json({ ok: false, supported: true, detail: 'faltan el client id o el secret' })
+      const base = (c.environment ?? '').trim().toLowerCase() === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'
+      const r = await fetch(`${base}/v1/oauth2/token`, { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${c.client_id}:${c.client_secret}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' })
+      if (!r.ok) return NextResponse.json({ ok: false, supported: true, detail: 'las credenciales no son válidas para el entorno' })
+      if (!c.webhook_id) return NextResponse.json({ ok: false, supported: true, detail: 'falta el Webhook ID' })
+      return NextResponse.json({ ok: true, supported: true, detail: 'credenciales válidas' })
+    }
     if (inst.provider === 'stripe') {
       // HU-108 · GET /v1/balance responde 401 con una llave inválida (no mueve dinero).
       if (!c.secret_key) return NextResponse.json({ ok: false, supported: true, detail: 'falta la llave secreta' })

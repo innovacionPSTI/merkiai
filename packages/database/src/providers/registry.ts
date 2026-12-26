@@ -113,6 +113,21 @@ export const PAYMENT_PROVIDERS: ProviderDef[] = [
     detectEnv: (c) => byPrefix(c.secret_key, ['sk_live_', 'rk_live_'], ['sk_test_', 'rk_test_']),
     requiredKeys: ['secret_key', 'webhook_secret'],
   },
+  // E6 · HU-108 · PayPal (saldo PayPal y tarjetas) para compradores internacionales.
+  {
+    kind: 'payment',
+    provider: 'paypal',
+    label: 'PayPal',
+    description: 'Saldo PayPal y tarjetas para compradores de otros países (USD, EUR, MXN, BRL, CAD, GBP)',
+    fields: [
+      { key: 'client_id',     label: 'Client ID', type: 'text', placeholder: 'Client ID de tu app de PayPal', hint: 'developer.paypal.com → Apps & Credentials (usa la pestaña Sandbox o Live según el entorno).', required: true },
+      { key: 'client_secret', label: 'Secret', type: 'secret', placeholder: 'Secret de la app', required: true },
+      { key: 'environment',   label: 'Entorno', type: 'text', placeholder: 'sandbox o live', hint: 'Escribe «live» para cobrar de verdad; cualquier otro valor usa el sandbox.', required: true },
+      { key: 'webhook_id',    label: 'Webhook ID', type: 'text', placeholder: 'Id del webhook (p. ej. 8PT597110X687430LKGECATA)', hint: 'En tu app → Webhooks agrega https://<dominio-de-tu-tienda>/api/webhooks/paypal con los eventos PAYMENT.CAPTURE.* y CHECKOUT.ORDER.APPROVED y copia aquí su id. Sin él no se aceptan notificaciones.', required: true },
+    ],
+    detectEnv: (c) => ((c.environment ?? '').trim().toLowerCase() === 'live' ? 'production' : c.environment ? 'test' : 'unknown'),
+    requiredKeys: ['client_id', 'client_secret', 'environment', 'webhook_id'],
+  },
   // HU-442 · PayZen/Lyra con la tienda PROPIA del comerciante (Modelo A · BYO).
   {
     kind: 'payment',

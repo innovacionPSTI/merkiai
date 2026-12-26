@@ -773,7 +773,7 @@ export async function POST(req: NextRequest) {
       shipping_cost: serverShipping,
       discount: effectiveDiscount,
       total: effectiveTotal,
-      payment_method: gatewayMethod(activeProvider) as 'wompi' | 'mercadopago' | 'tucompra' | 'bold' | 'payzen' | 'stripe',
+      payment_method: gatewayMethod(activeProvider) as 'wompi' | 'mercadopago' | 'tucompra' | 'bold' | 'payzen' | 'stripe' | 'paypal',
       skydropx_rate_id,
       carrier_name,
       ...creditOrderFields, ...currencyOrderFields, ...billingOrderFields, ...discountOrderFields,

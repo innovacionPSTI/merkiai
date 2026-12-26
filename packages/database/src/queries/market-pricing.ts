@@ -119,6 +119,8 @@ export const PROVIDER_CURRENCIES: Record<string, readonly string[]> = {
   mercadopago: ['COP', 'MXN', 'ARS', 'BRL', 'CLP', 'PEN', 'UYU'],
   payzen: ['COP', 'USD', 'EUR', 'MXN', 'PEN', 'ARS', 'BRL', 'CLP'],
   // HU-108 · Stripe acepta 130+ monedas; aquí las de los mercados que maneja Merkiai.
+  // HU-108 · PayPal no opera COP; monedas de los mercados internacionales.
+  paypal: ['USD', 'EUR', 'MXN', 'BRL', 'CAD', 'GBP'],
   stripe: ['USD', 'EUR', 'COP', 'MXN', 'GBP', 'CAD', 'BRL', 'CLP', 'PEN', 'ARS'],
   manual: [],
 }

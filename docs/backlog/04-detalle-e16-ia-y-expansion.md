@@ -156,14 +156,14 @@
 
 **Estimación:** L (8 puntos)
 **Módulo:** `packages/database/src/providers/payment/StripeGateway.ts` (o PayPal), factory, webhook, config admin
-**Estado:** 🟡 **Stripe ✅ (v398)** — `StripeGateway` (Stripe Checkout por `fetch`, sin SDK), proveedor `stripe` en el registry de pasarelas (llave secreta + secreto del webhook, entorno por prefijo), webhook `/api/webhooks/stripe` con verificación `Stripe-Signature` (tolerancia 5 min), reembolsos con idempotencia, verificación de llaves en Configuración → Pagos y monedas USD/EUR/COP/MXN/GBP/CAD/BRL/CLP/PEN/ARS. Migración `e17/138_stripe_payment_method`. **Pendiente: PayPal.**
+**Estado:** ✅ código (Stripe v398 · PayPal v399) · 🧪 pruebas sandbox pendientes — **Stripe ✅ (v398)** — `StripeGateway` (Stripe Checkout por `fetch`, sin SDK), proveedor `stripe` en el registry de pasarelas (llave secreta + secreto del webhook, entorno por prefijo), webhook `/api/webhooks/stripe` con verificación `Stripe-Signature` (tolerancia 5 min), reembolsos con idempotencia, verificación de llaves en Configuración → Pagos y monedas USD/EUR/COP/MXN/GBP/CAD/BRL/CLP/PEN/ARS. Migración `e17/138_stripe_payment_method`. **PayPal ✅ (v399):** `PayPalGateway` (Orders v2, OAuth, captura en el servidor al volver por `/api/payments/paypal/return`, webhook verificado con la API de PayPal y `webhook_id`, respaldo por `CHECKOUT.ORDER.APPROVED`, reembolsos idempotentes), migración `e17/139_paypal_payment_method`. Criterios de seguridad y plan de pruebas en `docs/PAGOS-INTERNACIONALES.md`. **Pendiente: pruebas con sandbox.**
 
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
-| AC-1 | Nueva clase que implementa `PaymentGateway` | ✅ (Stripe) Se registra en el factory y en `active_provider` sin tocar el checkout |
-| AC-2 | Configuración en `/configuracion/pagos` | ✅ (Stripe) Nueva pestaña con credenciales + URL de webhook (patrón existente) |
-| AC-3 | Webhook con verificación de firma | ✅ (Stripe) Actualiza la orden y aplica stock igual que las demás pasarelas |
-| AC-4 | Seguridad | ✅ (Stripe) La pasarela se deriva del servidor (consistente con HU-092) |
+| AC-1 | Nueva clase que implementa `PaymentGateway` | ✅ (Stripe y PayPal) Se registra en el factory y en `active_provider` sin tocar el checkout |
+| AC-2 | Configuración en `/configuracion/pagos` | ✅ (Stripe y PayPal) Nueva pestaña con credenciales + URL de webhook (patrón existente) |
+| AC-3 | Webhook con verificación de firma | ✅ (Stripe y PayPal) Actualiza la orden y aplica stock igual que las demás pasarelas |
+| AC-4 | Seguridad | ✅ (Stripe y PayPal) La pasarela se deriva del servidor (consistente con HU-092) |
 
 ---
 
