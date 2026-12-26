@@ -40,7 +40,7 @@
 | # | Escenario | Resultado esperado |
 |---|-----------|-------------------|
 | AC-1 | Página de grupo | ✅ `/inicio/ventas`, `/inicio/clientes`, `/inicio/marketing`, `/inicio/inventario` con 3–4 indicadores y accesos |
-| AC-2 | Indicadores | ✅ Ventas: pedidos de hoy, por despachar, ventas pagadas del mes por moneda. Clientes: total, nuevos del mes, segmentos. Marketing: suscriptores, cupones vigentes, promociones activas, campañas VIP en curso. Inventario: bajo mínimo, agotadas, compras abiertas. Un indicador que falla no se muestra. *Pendiente: cartera vencida y clientes recurrentes* |
+| AC-2 | Indicadores | ✅ Ventas: pedidos de hoy, por despachar, ventas pagadas del mes por moneda, cartera vencida (con la función Cartera). Clientes: total, nuevos del mes, recurrentes (2+ pedidos pagados), segmentos. Marketing: suscriptores, cupones vigentes, promociones activas, campañas VIP en curso. Inventario: bajo mínimo, agotadas, compras abiertas. Un indicador que falla no se muestra. |
 | AC-3 | Permisos | ✅ Solo se muestran indicadores y accesos de secciones que el rol y el plan permiten |
 
 ### HU-529 — Funciones del plan visibles · E29 / E17
