@@ -35,10 +35,6 @@
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/onboarding/OnboardingWizard.tsx": {
-    "loose-primary-button": 0,
-    "loose-empty-state": 1
-  },
   "apps/admin/src/app/pedidos/[id]/ReconcileBoldButton.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
@@ -47,13 +43,9 @@
     "loose-primary-button": 4,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/plantillas/PlantillasGallery.tsx": {
-    "loose-primary-button": 0,
-    "loose-empty-state": 1
-  },
   "apps/admin/src/app/productos/ProductForm.tsx": {
     "loose-primary-button": 1,
-    "loose-empty-state": 1
+    "loose-empty-state": 0
   },
   "apps/admin/src/app/productos/ProductsTable.tsx": {
     "loose-primary-button": 1,
@@ -67,25 +59,9 @@
     "loose-primary-button": 1,
     "loose-empty-state": 0
   },
-  "apps/admin/src/app/usuarios/UsuariosClient.tsx": {
-    "loose-primary-button": 0,
-    "loose-empty-state": 1
-  },
-  "apps/admin/src/app/ventas-vip/SegmentSuggester.tsx": {
-    "loose-primary-button": 0,
-    "loose-empty-state": 1
-  },
   "apps/admin/src/app/ventas-vip/VipManager.tsx": {
     "loose-primary-button": 1,
     "loose-empty-state": 0
-  },
-  "apps/admin/src/components/MediaPicker.tsx": {
-    "loose-primary-button": 0,
-    "loose-empty-state": 1
-  },
-  "apps/admin/src/components/pedidos/PickupModal.tsx": {
-    "loose-primary-button": 0,
-    "loose-empty-state": 1
   },
   "apps/console/src/app/(dash)/merkiai-pagos/page.tsx": {
     "loose-primary-button": 0,

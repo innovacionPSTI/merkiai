@@ -23,26 +23,28 @@
 | [`docs/backlog/15-detalle-e29-experiencia-panel.md`](docs/backlog/15-detalle-e29-experiencia-panel.md) | **E29 Experiencia del panel por intención** (preferencias de comunicación, inicio por grupo, funciones del plan, Ctrl+K, configura tu tienda, estados vacíos) | HU-527…532 |
 | [`docs/backlog/JIRA-MIGRATION.md`](docs/backlog/JIRA-MIGRATION.md) | Plan de migración a Jira (HU→issue, épica→epic, ola→fixVersion, estado→status) | — |
 
-## Estado actual (verificado contra el código · v291 · nov-2026)
+## Estado actual (verificado contra el código · v399 · dic-2026)
 
 | Épica | Estado | Qué falta |
 |---|---|---|
-| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Login social (HU-111 ✅ v387), Stripe y PayPal (HU-108 ✅ v398/v399; pruebas sandbox pendientes), cookies HU-152 ✅ v315, habeas data HU-151 ✅ v316, a11y WCAG HU-154 ✅ v313, Core Web Vitals HU-155 ✅ v312; Sentry en admin/consola HU-170b ✅ v310 |
-| E2/E3 · Constructor v2 (Olas 1–5) | ✅ | Ola 5: visibilidad por bloque + agregadores por fecha (HU-376/377 v323) |
-| E16 · IA | 🔲 | Cimientos (HU-135…137, HU-222) → **seguridad y gobierno (HU-470…477: guardrails, agencia mínima, RAG seguro, consumo acotado, registro de modelos, pruebas Garak/Giskard, trazabilidad; plantilla de caso de uso con dimensión 8 ✅)** → funciones (IA-01, HU-118/119/138…145, HU-223/224) |
-| E17 · Plataforma SaaS | 🟡 | Billing PayZen en pruebas (HU-440/441), aislamiento por plan (HU-200 🟡 v394/v397: promoción a BD dedicada, migraciones multi-destino y costos por destino; nivel schema descartado (v398)), vault por tenant (HU-362), despliegue dedicado (HU-360/363), env final de producción (HU-364 🟡 v325: matriz definitiva + verificador de separación; falta ejecutarlo), correo por tienda con su proveedor o SMTP propio + verificación de dominio (HU-175 ✅ v326, ADR-013) |
-| E18 · Multi-ubicación | ✅ | — (HU-177 ✅ v308 movimiento atómico por sede, HU-179 ✅ v307 ruteo de despacho) |
-| E19 · Club VIP | ✅ MVP | Segmentación por IA (HU-295); campañas recurrentes HU-296 ✅ v309 |
-| E20–E23 · Vertical servicios / portal | 🟡 | Formularios + leads + landings HU-320/321/324 ✅ v317; trámites + certificados HU-322/323 ✅ v319; marketing HU-330/331/332 ✅ v320; membresías y cobros recurrentes HU-310…315 ✅ v321; portal E23: buscador, intranet y plantillas 🟡 v322, sub-portales HU-341: ADR-012 en borrador |
+| E1–E15 · MVP (tienda, carrito, checkout, pagos, envíos, correo, blog, admin, SEO) | ✅ | Pruebas con sandbox de Stripe y PayPal (HU-108 ✅ v398/v399, plan en `docs/PAGOS-INTERNACIONALES.md`) |
+| E2/E3 · Constructor v2 (Olas 1–5) | ✅ | — |
+| E6 · Facturación electrónica | 🟡 | HU-166: costuras agnósticas ✅ (v348); falta elegir y conectar el proveedor tecnológico DIAN |
+| E8 · Correo, newsletter y mensajería | ✅ | — (multiproveedor, supresión, Beehiiv/Mailchimp/Brevo, WhatsApp/SMS, preferencias por cliente HU-527) |
+| E16 · IA | 🟡 | Cimientos, seguridad y gobierno ✅ (HU-135…138, 140…142, 145, 470…477 con pendientes menores en 473/474/476); falta búsqueda por imagen (HU-139/137 imagen), imágenes de producto con IA (HU-144) y completar apariencia por chat (HU-143) — dependen del proveedor de imagen |
+| E17 · Plataforma SaaS | 🟡 | Pruebas del cobro de planes PayZen (HU-440/441); ejecutar el verificador de separación de producción (HU-364); promoción automática a BD dedicada al cambiar de plan (HU-200 AC-3); vault por tenant activo (HU-362, código listo); despliegue de app dedicado (HU-360/363); segundo `IdentityProvider` (HU-201); agregador SEN diferido por figura jurídica (HU-443) |
+| E18 · Multi-ubicación | ✅ | — |
+| E19 · Club VIP | ✅ | — |
+| E20–E23 · Vertical servicios / portal | ✅ | — (formularios, trámites, certificados, marketing, membresías, portal, intranet, sub-portales, buscador) |
 | E24 · Operaciones e inventario | ✅ | — |
-| E25 · Punto de venta | 🔲 | Todo (HU-420…427) |
-| E26 · Infra multi-celda | 🟡 | **Antes del go-live:** costuras de datos (HU-438 fábrica única de conexiones ✅ v301, HU-439 consultas solo en `packages/database` ✅ v299, HU-444 `withTenant` 🟡 v300, HU-445 prueba de carga 🟡 v324 (k6 + guard de índices; falta medir en staging); HU-446 JWT Signing Keys 🟡 v324 (código listo; falta runbook en staging)). Después: Hosting/Storage/caché (HU-431/432/434), celdas, Neon, cómputo portable (HU-430/433/435…437) |
-| E27 · Cartera | ✅ | Cartera en el POS (HU-457, depende de E25) |
-| E28 · Idiomas y mercados | ✅ | Traducción con IA (HU-464 AC-4, depende de E16) |
-| E29 · Experiencia del panel | ✅ | Menú por intención ✅ v389; HU-527 ✅ v390; HU-529/530 ✅ v391; HU-528/531 ✅ v392; HU-532 ✅ v393 — E29 cerrada |
-| Seguridad transversal | 🟡 | logging seguro HU-185 ✅ v314, evidencia PCI SAQ A HU-186 ✅ v318; integridad de scripts HU-187 ✅ (no aplica en redirect, con guarda en CI) |
-| Servicios / arquitectura | 🔲 | Bounded contexts, eventos/outbox, observabilidad distribuida (HU-195…199) |
+| E25 · Punto de venta | ✅ | Confirmación automática del cobro con QR (HU-505: hoy manual; espera proveedor Bre-B/Nequi/Daviplata) |
+| E26 · Infra multi-celda | 🟡 | En staging: primera corrida verde de `withTenant` (HU-444), prueba de carga k6 (HU-445), runbook de JWT Signing Keys (HU-446). Después: celdas, Neon y cómputo portable (HU-430/433/435…437) |
+| E27 · Cartera | ✅ | — |
+| E28 · Idiomas y mercados | ✅ | — |
+| E29 · Experiencia del panel | ✅ | Deuda visual registrada: 20 pestañas/filtros con estilo propio y 1 estado vacío (consola · Merkiai Pagos) |
+| Seguridad transversal | ✅ | Revalidar PCI SAQ A con Stripe/PayPal tras sus pruebas |
+| Servicios / arquitectura | ✅ | — (límites por dominio, outbox, eventos, trazas W3C/OTLP: HU-195…199) |
 
-Los estados de cada HU se verificaron contra el código en v291 (marca **"verificado v291"** en la línea de estado de las HU que cambiaron).
+Los estados se verificaron contra el código en v399 (dic-2026). Detalle por HU en `docs/backlog/`.
 
 > **Changelog / progreso de implementación:** `PROGRESS.md` (entradas por versión, más recientes arriba).

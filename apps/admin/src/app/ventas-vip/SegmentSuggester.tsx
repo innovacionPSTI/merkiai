@@ -5,7 +5,7 @@
  * «Usar» elige un segmento existente; «Crear y usar» crea el propuesto. Nunca envía nada.
  */
 import { useState } from 'react'
-import { T, useTx } from '@merkiai/ui'
+import { T, useTx, EmptyList } from '@merkiai/ui'
 
 interface Suggestion { kind: 'existing' | 'rules' | 'affinity'; key: string; name: string; size: number; score: number; affinityPct: number; activePct: number; reason: string; segmentId?: number }
 
@@ -50,7 +50,7 @@ export default function SegmentSuggester({ productIds, categoryIds, onUse, onCre
         <span className="font-brand text-xs text-brand-primary/50"><T>Según lo que incluye la campaña y cómo compran tus clientes. Tú decides; no se envía nada.</T></span>
       </div>
       {msg && <p role="status" className="font-brand text-xs text-brand-primary/70">{msg}</p>}
-      {items && items.length === 0 && <p className="font-brand text-xs text-brand-primary/50"><T>Aún no hay suficientes compras para sugerir audiencias (mínimo 5 clientes por grupo).</T></p>}
+      {items && items.length === 0 && <EmptyList icon="target" title={<T>Aún no hay suficientes compras para sugerir audiencias</T>} description={<T>Se necesitan al menos 5 clientes por grupo.</T>} className="py-6" />}
       {items && items.length > 0 && (
         <ul className="divide-y divide-brand-primary/10">
           {items.map((s) => (

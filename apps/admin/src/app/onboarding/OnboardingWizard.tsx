@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
-import { Icon, buttonClass } from '@merkiai/ui'
+import { Icon, buttonClass, EmptyList } from '@merkiai/ui'
 import { applyPresetAction, setOnboardingDoneAction, type OnboardingActionState } from './actions'
 import type { OnboardingOptions, OnboardingProgress } from '@/lib/onboarding'
 import { T } from '@merkiai/ui'
@@ -33,11 +33,8 @@ export default function OnboardingWizard({ options, progress }: { options: Onboa
 
   if (!options.presets.length) {
     return (
-      <div className="bg-white rounded-2xl p-6 shadow-sm">
-        <p className="font-brand text-sm text-brand-primary/60">
-          <T>No hay presets disponibles para tu plan (</T>{options.plan}). Configura tu tienda desde las
-          secciones del panel, o pide a tu administrador que publique presets para este plan.
-        </p>
+      <div className="bg-white rounded-2xl shadow-sm">
+        <EmptyList icon="template" title={<><T>No hay presets disponibles para tu plan</T> ({options.plan})</>} description={<T>Configura tu tienda desde las secciones del panel, o pide a tu administrador que publique presets para este plan.</T>} />
       </div>
     )
   }

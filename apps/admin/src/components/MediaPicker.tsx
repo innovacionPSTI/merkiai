@@ -8,7 +8,7 @@
  * imagen/archivo, sin re-subirlo. Búsqueda por nombre/alt. Genérico.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Icon } from '@merkiai/ui'
+import { Icon, EmptyList } from '@merkiai/ui'
 import { T } from '@merkiai/ui'
 import { useTx } from '@merkiai/ui'
 
@@ -62,7 +62,7 @@ export default function MediaPicker({
           {loading ? (
             <p className="text-sm text-slate-400 text-center py-10"><T>Cargando…</T></p>
           ) : filtered.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-10"><T>No hay medios</T> {q ? 'que coincidan' : 'aún'}.</p>
+            <EmptyList icon="media" variant={q ? 'filtered' : 'empty'} title={q ? <T>No hay medios que coincidan.</T> : <T>Aún no hay medios.</T>} />
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
               {filtered.map((a) => (

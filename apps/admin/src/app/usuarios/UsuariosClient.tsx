@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { PageHeader, Icon, buttonClass } from '@merkiai/ui'
+import { PageHeader, Icon, buttonClass, EmptyList } from '@merkiai/ui'
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from '@/lib/roles'
 import type { AssignableRole } from '@/lib/roles'
 import { formatDate } from '@merkiai/i18n'
@@ -306,11 +306,8 @@ export default function UsuariosClient({ users: initialUsers, currentUserEmail }
               })
             ) : (
               <tr>
-                <td
-                  colSpan={4}
-                  className="px-6 py-16 text-center font-brand text-sm text-brand-primary/30"
-                >
-                  <T>No hay usuarios registrados. Agrega el primero con el botón de arriba.</T>
+                <td colSpan={4}>
+                  <EmptyList icon="badge" title={<T>No hay usuarios registrados.</T>} description={<T>Agrega el primero con el botón de arriba.</T>} />
                 </td>
               </tr>
             )}
