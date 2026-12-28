@@ -30,32 +30,35 @@ Con el correo de **producción** (cuentas separadas de dev/test, `CICD.md` §7):
 
 ## 2. Migraciones **[OPS]** — todas idempotentes, se pueden repetir
 
-```bash
-# TIENDA (web/admin): baseline + upgrade + e17/* en orden. En prod SIEMPRE --no-seeds.
-DATABASE_URL="postgres://…tienda-prod…" bash scripts/db-apply.sh --no-seeds
+Preferido: GitHub Actions → **Migraciones** → `production` · `all` · `plan` y luego `apply`
+(requiere aprobación). Alternativa local con el mismo runner:
 
-# PLATAFORMA (console): platform/01 … 14 en orden.
-PLATFORM_DATABASE_URL="postgres://…plataforma-prod…" bash scripts/db-apply-platform.sh
+```bash
+# Plan (no escribe) y aplicación. En prod nunca --seeds.
+DATABASE_URL="postgres://…tienda-prod…" PLATFORM_DATABASE_URL="postgres://…plataforma-prod…" \
+  node scripts/migrate.mjs --plane all            # plan
+DATABASE_URL=… PLATFORM_DATABASE_URL=… MIGRATE_ENV=production node scripts/migrate.mjs --plane all --apply
 ```
 
-- [ ] Tienda: llega hasta `e17/81_profile_ui_locale.sql` (incluye `75` uso de storage, `76` cartera, `77` RLS de storage, `78` mercados, `79` direcciones por país `80` traducciones y `81` idioma del panel por usuario).
-- [ ] Plataforma: llega hasta `14_fee_invoices.sql` (incluye `10` infra por tenant, `11` vault, `12` billing, `13` Merkiai Pagos, `14` cobro de comisiones).
+- [ ] Tienda: llega hasta `e17/139_paypal_payment_method.sql` (antes de la `99` activa la extensión `vector`).
+- [ ] Plataforma: llega hasta `18_infra_costs.sql`.
+- [ ] Con BDs dedicadas: secreto `DEDICATED_DATABASE_URLS` en el Environment `production` (el runner las migra también).
 - [ ] Verificación rápida en plataforma: `select count(*) from plans;` (> 0) y que existan `subscriptions`, `merkiai_payment_accounts`, `fee_invoices`.
 
 ## 3. Variables de entorno **[OPS]**
 
-Cargar la columna **prod** de `docs/ENV-VARS-MATRIZ.md` en cada proyecto de Vercel. Puntos que más se olvidan:
+Cargar la columna **Producción** de `docs/ENV-VARS-MATRIZ.md` (§1–§5) en cada proyecto de Vercel (web, admin, consola y, si aplica, pos). Puntos que más se olvidan:
 
 - [ ] **`CONSOLE_URL`** en web y admin. `CONTROL_PLANE_URL` ya no se lee: si quedó cargada, bórrala.
-- [ ] **`INTERNAL_API_SECRET`** idéntico en las 3 apps de prod, distinto de dev/test (≥ 24 caracteres aleatorios).
+- [ ] **`INTERNAL_API_SECRET`** idéntico en las 4 apps de prod, distinto de staging/test (≥ 24 caracteres aleatorios).
 - [ ] **`PREVIEW_SIGNING_SECRET`** idéntico en web y admin.
 - [ ] **Console**: `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_REGION`/`MERKIAI_VAULT_KEY_ALIAS=alias/merkiai-prod-tenant-secrets` (sin esto, en prod el vault falla cerrado).
 - [ ] **Console**: `PAYZEN_SHOP_ID`, `PAYZEN_PASSWORD` (`prodpassword_…`), `PAYZEN_PUBLIC_KEY`, `RESEND_API_KEY`, `BILLING_EMAIL_FROM`, **`CRON_SECRET`**.
-- [ ] **Web**: `TENANT_RESOLUTION_STRICT=true`; **sin** `DEFAULT_TENANT_ID` ni `DRAFT_SECRET`. *(Recomendado)* `UPSTASH_REDIS_REST_URL`/`_TOKEN` para el rate limit (HU-434).
+- [ ] **Web**: `TENANT_RESOLUTION_STRICT=true`; **sin** `DEFAULT_TENANT_ID`, `DRAFT_SECRET` ni `MAINTENANCE_MODE` (retirada: el mantenimiento se activa por tienda en el panel). *(Recomendado)* `UPSTASH_REDIS_REST_URL`/`_TOKEN` para el rate limit (HU-434).
 - [ ] **Admin**: `STORAGE_RLS_ENFORCED=true` (tras la migración e17/77; probar una subida de imagen en dev primero).
 - [ ] **Redeploy** de las 3 apps después de cargar variables (las `NEXT_PUBLIC_*` se fijan en el build).
 - [ ] *(Recomendado, HU-175 · ADR-013)* **Web y admin**: `PLATFORM_EMAIL_API_KEY` (llave de Resend **solo de envío**, «Sending access») + `PLATFORM_EMAIL_FROM` (dominio de la plataforma verificado). Solo la usan las tiendas **en trial** sin correo configurado, y solo para correos transaccionales.
-- [ ] **Verificar la separación (HU-364 AC-4)** — en una carpeta temporal fuera del repo, exporta las variables de cada proyecto y ambiente (`vercel env pull <carpeta>/web.prod.env --environment=production`, `…/web.dev.env --environment=preview`, y lo mismo para admin y console) y corre `node scripts/verify-env-separation.mjs <carpeta>`. Falla si un secreto de prod se repite en dev/test o si las variables «= web» / «compartido» no coinciden. No imprime valores. **Borra la carpeta al terminar.**
+- [ ] **Verificar la separación (HU-364 AC-4)** — en una carpeta temporal fuera del repo, exporta las variables de cada proyecto y ambiente (`vercel env pull <carpeta>/web.prod.env --environment=production`, `…/web.staging.env --environment=preview --git-branch=develop`, `…/web.test.env --environment=preview --git-branch=test`, y lo mismo para admin, console y pos) y corre `node scripts/verify-env-separation.mjs <carpeta>`. Falla si un secreto de prod se repite en staging/test o si las variables «= web» / «compartido» no coinciden. No imprime valores. **Borra la carpeta al terminar.**
 
 ## 4. Stack Auth en producción **[OPS]**
 
@@ -108,6 +111,7 @@ Cargar la columna **prod** de `docs/ENV-VARS-MATRIZ.md` en cada proyecto de Verc
 ### Historial
 - **sep-2026**: alta multi-tenant validada en vivo (aprovisionamiento, config por tenant, login del dueño, storefront por subdominio, aislamiento RLS).
 - **nov-2026 (v260)**: cobro de planes, pasarelas de venta PayZen (propia y Merkiai Pagos), comisiones, vault KMS y separación de prod incorporados a este runbook.
+- **dic-2026 (v400)**: migraciones hasta `e17/139` y `platform/18` con el runner, matriz por ambiente (Producción · Staging · Test) con la app de cajas, pagos internacionales por tienda (Stripe/PayPal, sin variables) y `MAINTENANCE_MODE` retirada. Runbook por versión en `docs/CICD.md` §9.
 
 ### Pendientes de código conocidos (no bloquean el release)
 - Ninguno de seguridad. (RLS de `storage.objects` resuelto en v270 · e17/77.)
