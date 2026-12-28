@@ -14,17 +14,23 @@ rama. Las pruebas E2E se definen en `apps/e2e` (guía: `docs/E2E-PRUEBAS.md`).
 | `develop` | **Staging** | Integración continua, QA manual, demo | Vercel Preview (staging) + Supabase branch *staging* |
 | `main` | **Producción** | Release estable | Vercel **Production** + Supabase producción |
 
-**Flujo de promoción:**
+**Flujo de promoción (el que se usa desde v300):**
 
 ```
-feature/* ──PR──▶ test ──PR──▶ develop ──PR──▶ main
-   (CI)         (CI+E2E)      (CI+E2E)        (CI, protegida)
+feature/* ──merge --no-ff──▶ develop ──fast-forward──▶ test ──fast-forward──▶ main
+   (CI local)                (CI + E2E staging)        (CI + E2E test)         (CI · smoke prod)
 ```
 
-- Trabajas en `feature/*` y abres PR hacia `test`. CI (lint/type-check/unit) debe pasar.
-- Al mergear en `test`, se despliega el entorno de pruebas y corre **E2E**.
-- PR de `test`→`develop`: vuelve a correr CI+E2E; al mergear, deploy a **staging**.
-- PR de `develop`→`main`: CI (y E2E si se desea); al mergear, deploy a **producción**.
+- Cada cambio vive en una rama `feature/*` (o `docs/*`, `fix/*`) y se integra en `develop` con
+  `git merge --no-ff` (un commit de merge por versión, p. ej. «Merge feature/paypal (v399)»).
+- `test` y `main` avanzan por **fast-forward** al mismo commit de `develop`: las tres ramas quedan
+  idénticas tras cada versión y producción recibe exactamente lo probado.
+- **Antes** de llevar una versión con migraciones a un ambiente, se aplican sus migraciones en ese
+  ambiente (workflow **Migraciones**). Las migraciones son aditivas: el código anterior sigue
+  funcionando con la base ya migrada.
+- Con la protección de ramas activa (§4), el avance de `develop`/`main` se hace por *pull request*
+  (`feature → develop`, `develop → test`, `develop → main`) con los mismos commits.
+- Runbook de cada versión: §9.
 
 ---
 
@@ -115,6 +121,9 @@ Reglas recomendadas para `develop` y `main`:
 ---
 
 ## 5. Secretos y variables
+
+> **Fuente única:** `docs/ENV-VARS-MATRIZ.md` §6 (GitHub por Environment y del repositorio) y
+> §1–§5 (Vercel por app y ambiente). Lo que sigue es el resumen del Environment `test`.
 
 En GitHub → Settings → Secrets and variables → Actions (y en el *Environment* `test`):
 
@@ -265,3 +274,29 @@ Mientras tanto, los barridos frecuentes los dispara **GitHub Actions** (`.github
 - También se puede ejecutar a mano (Actions → «Barridos frecuentes (consola)» → Run workflow).
 
 Al comprar Pro: restaurar la columna «Con Pro» en `vercel.json` y poner `FREQUENT_CRONS = off`.
+
+---
+
+## 9. Despliegue de cada versión (runbook)
+
+Para cada versión `vNNN` (ver `PROGRESS.md` y la guía de ambientes, §9–§10):
+
+1. **Leer las notas de la versión**: migraciones nuevas (tienda `e17/…` y/o plataforma
+   `platform/…`), variables nuevas y configuración externa (webhooks, planes en la consola).
+2. **Variables**: si la versión agrega variables, cargarlas en Vercel **antes** de desplegar, en
+   el alcance correcto (*Production* en la cuenta de producción; *Preview* + rama `develop` o
+   `test` en la cuenta de staging/test). Fuente: `docs/ENV-VARS-MATRIZ.md`.
+3. **Migraciones por ambiente** (test → staging → producción): Actions → **Migraciones** →
+   Environment · `all` · `plan` (revisar) → `apply` (producción pide aprobación). Con BDs
+   dedicadas, el secreto `DEDICATED_DATABASE_URLS` las incluye. Test y staging también se
+   migran solos en el job E2E.
+4. **Promover**: `develop` (staging) → `test` → `main` (fast-forward). Vercel despliega cada
+   rama; la consola primero o a la vez que web/admin/pos.
+5. **Verificar**: E2E verdes en staging/test (`Gate de promoción`), smoke de producción verde,
+   Sentry sin errores nuevos y, si la versión trae integraciones, su «Verificar» en el panel.
+6. **Separación de producción** (tras cambiar variables): exportar con `vercel env pull` a
+   `<app>.<prod|staging|test>.env` y correr `node scripts/verify-env-separation.mjs <carpeta>`.
+
+**Rollback:** revertir el merge en `develop` y avanzar de nuevo `test`/`main`, o en Vercel
+«Promote» del despliegue anterior. Las migraciones **no** se revierten (son aditivas); cada
+archivo trae su bloque `Rollback` comentado si hiciera falta.

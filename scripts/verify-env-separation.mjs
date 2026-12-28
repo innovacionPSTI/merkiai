@@ -11,12 +11,14 @@
  *   # 2) Verificar y borrar la carpeta:
  *   node scripts/verify-env-separation.mjs /tmp/env && rm -rf /tmp/env
  *
- * Archivos esperados: `<app>.<amb>.env` con app ∈ web|admin|console y amb ∈ prod|dev|test.
+ * Archivos esperados: `<app>.<amb>.env` con app ∈ web|admin|console|pos y amb ∈ prod|staging|test
+ * (`dev` se acepta como alias de staging).
  * Los que falten se omiten (se avisa).
  *
  * Reglas (por celda de la matriz):
  *   propio            → el valor de prod difiere del de dev y test
- *   compartido-<amb>  → igual entre las apps de ese ambiente; prod distinto de dev/test
+ *   compartido        → igual entre las apps de ese ambiente; prod distinto de staging/test
+ *                       (también se acepta la forma antigua `compartido-<amb>`)
  *   = <app>           → igual al de esa app en el mismo ambiente
  *   igual en los 3    → sin regla
  * Además, cualquier variable con nombre de secreto (KEY, SECRET, TOKEN, PASSWORD,
@@ -26,7 +28,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const APPS = ['web', 'admin', 'console']
+export const APPS = ['web', 'admin', 'console', 'pos']
 export const ENVS = ['prod', 'dev', 'test']
 const SECRET_RE = /(KEY|SECRET|TOKEN|PASSWORD|PRIVATE)/
 
@@ -50,7 +52,8 @@ export function parseMatrix(md) {
   const rules = {}
   let app = null
   for (const line of String(md).split('\n')) {
-    const h = /^##\s+merkiai-(web|admin|console)\b/.exec(line)
+    // Acepta «## merkiai-web» y «## 1. merkiai-web (…)».
+    const h = /^##\s+(?:\d+\.\s+)?merkiai-(web|admin|console|pos)\b/.exec(line)
     if (h) { app = h[1]; rules[app] = {}; continue }
     if (/^##\s/.test(line)) { app = null; continue }
     if (!app || !line.startsWith('|') || /^\|\s*-/.test(line) || /\|\s*Variable\s*\|/.test(line)) continue
@@ -95,11 +98,12 @@ export function checkSeparation(rules, envs) {
         if (eq && has(e[v]) && envs[eq[1]]?.[amb] && has(val(eq[1], amb, v)) && val(eq[1], amb, v) !== e[v]) {
           problems.push({ app, variable: v, rule: `${amb}: debe ser igual al de ${eq[1]}` })
         }
-        if (/^compartido-/.test(cell) && has(e[v])) {
+        if (/^compartido\b/.test(cell) && has(e[v])) {
           for (const other of APPS) {
             if (other === app) continue
             const oc = String(rules[other]?.[v]?.[amb] ?? '').toLowerCase()
-            if (oc === cell && has(val(other, amb, v)) && val(other, amb, v) !== e[v] && app < other) {
+            const otherShared = oc === cell || (/^compartido\b/.test(oc) && /^compartido$/.test(cell))
+            if (otherShared && has(val(other, amb, v)) && val(other, amb, v) !== e[v] && app < other) {
               problems.push({ app, variable: v, rule: `${amb}: debe ser igual en ${app} y ${other} (${cell})` })
             }
           }
@@ -123,9 +127,11 @@ function main() {
   for (const app of APPS) {
     envs[app] = {}
     for (const amb of ENVS) {
-      const f = `${app}.${amb}.env`
-      if (files.has(f)) envs[app][amb] = parseEnv(readFileSync(join(dir, f), 'utf8'))
-      else console.warn(`· falta ${f} (se omite)`)
+      // Staging: `<app>.staging.env` (o el nombre antiguo `<app>.dev.env`).
+      const names = amb === 'dev' ? [`${app}.staging.env`, `${app}.dev.env`] : [`${app}.${amb}.env`]
+      const f = names.find((n) => files.has(n))
+      if (f) envs[app][amb] = parseEnv(readFileSync(join(dir, f), 'utf8'))
+      else console.warn(`· falta ${names[0]} (se omite)`)
     }
   }
   const problems = checkSeparation(rules, envs)
@@ -134,7 +140,7 @@ function main() {
     for (const p of problems) console.error(`  - ${p.app} · ${p.variable}: ${p.rule}`)
     process.exit(1)
   }
-  console.log('✓ Producción separada de dev/test según la matriz (sin valores compartidos indebidos)')
+  console.log('✓ Producción separada de staging/test según la matriz (sin valores compartidos indebidos)')
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main()

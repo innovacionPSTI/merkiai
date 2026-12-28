@@ -82,4 +82,15 @@ test('la matriz real del repo se puede parsear', () => {
   assert.equal(r.web.SUPABASE_JWT_SECRET.prod, 'propio')
   assert.ok(Object.keys(r.admin).length > 10)
   assert.ok(Object.keys(r.console).length > 5)
+  assert.ok(Object.keys(r.pos).length > 3)
+  assert.equal(r.admin.SUPABASE_JWT_SECRET.dev, '= web')
+  assert.equal(r.web.INTERNAL_API_SECRET.prod, 'compartido')
+})
+
+test('formato v400: «compartido» sin sufijo también exige igualdad entre apps del ambiente', () => {
+  const md = MATRIX.replace(/compartido-(prod|dev|test)/g, 'compartido').replace('## merkiai-web', '## 1. merkiai-web')
+  const e = ok(); e.admin.dev.INTERNAL_API_SECRET = 'distinto'
+  const p = checkSeparation(parseMatrix(md), e)
+  assert.ok(p.some((x) => x.variable === 'INTERNAL_API_SECRET' && /dev: debe ser igual en admin y web/.test(x.rule)))
+  assert.deepEqual(checkSeparation(parseMatrix(md), ok()), [])
 })
