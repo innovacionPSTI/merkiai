@@ -75,14 +75,14 @@ const NAV: NavNode[] = [
     children: [
       { kind: 'leaf', href: '/inicio/ventas', icon: <Icon name="summary" />, label: 'Resumen', section: 'pedidos' },
       { kind: 'leaf', href: '/pedidos',  icon: <Icon name="order" />,    label: 'Pedidos',  section: 'pedidos' },
-      // E25 · «Punto de venta» se gatea por la feature `pos`.
-      { kind: 'leaf', href: '/pos', icon: <Icon name="register" />, label: 'Punto de venta', section: 'pedidos' },
       { kind: 'leaf', href: '/cotizaciones', icon: <Icon name="clipboard" />, label: 'Cotizaciones', section: 'productos' },
       { kind: 'leaf', href: '/cartera',      icon: <Icon name="wallet" />,    label: 'Cartera',      section: 'productos' },
       { kind: 'leaf', href: '/reportes', icon: <Icon name="chart" />,    label: 'Reportes', section: 'pedidos' },
       { kind: 'leaf', href: '/reportes/patrones', icon: <Icon name="trend" />, label: 'Patrones de compra', section: 'pedidos' },
     ],
   },
+  // E25 · la caja es un canal propio: va en el primer nivel (gateada por la feature `pos`).
+  { kind: 'leaf', href: '/pos', icon: <Icon name="register" />, label: 'Punto de venta', section: 'pedidos' },
   {
     kind: 'group',
     icon: <Icon name="customer" />,
@@ -249,8 +249,9 @@ function navFor(pageBuilder: boolean, collections: boolean, inventory: boolean, 
       return { ...node, children: node.children.filter((c) => !hidden.has(c.href)) }
     }
     return node
-  // Oculta grupos que quedaron sin hijos (p. ej. "Operaciones" sin el módulo).
-  }).filter((node) => node.kind !== 'group' || node.children.length > 0)
+  // Oculta grupos que quedaron sin hijos (p. ej. "Operaciones" sin el módulo) y
+  // los accesos de primer nivel gateados (p. ej. «Punto de venta» sin `pos`).
+  }).filter((node) => (node.kind !== 'group' || node.children.length > 0) && (node.kind !== 'leaf' || !hidden.has(node.href)))
 }
 
 /**
