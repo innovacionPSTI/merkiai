@@ -34,6 +34,15 @@ describe('AdminSidebar', () => {
     expect(aside.className).not.toContain('-translate-x-full')
   })
 
+  it('E25 · «Punto de venta» va en el primer nivel con la feature pos y se oculta sin ella', () => {
+    const { unmount } = render(<AdminSidebar role="super_admin" pos />)
+    expect(screen.getByRole('link', { name: /Punto de venta/ })).toHaveAttribute('href', '/pos')
+    unmount()
+    render(<AdminSidebar role="super_admin" pos={false} />)
+    fireEvent.click(screen.getByRole('button', { name: /Ventas/ }))
+    expect(screen.queryByText('Punto de venta')).not.toBeInTheDocument()
+  })
+
   it('expande un grupo al hacer clic y muestra sus hijos', () => {
     render(<AdminSidebar role="super_admin" />)
     expect(screen.queryByText('Productos')).not.toBeInTheDocument()
